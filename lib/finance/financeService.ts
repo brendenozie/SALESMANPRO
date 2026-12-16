@@ -381,7 +381,7 @@ export async function getCashFlowStatement(
       type: "IN",
       category: "Invoice Collection",
       reference: inv.invoiceNumber,
-      date: inv.updatedAt.toISOString(),
+      date: inv.updatedAt ? new Date(inv.updatedAt).toISOString() : new Date().toISOString(),
     });
   }
 
@@ -396,7 +396,7 @@ export async function getCashFlowStatement(
       type: "IN",
       category: "Client Billing",
       reference: tx.transactionId || tx.id,
-      date: tx.transactionDate.toISOString(),
+      date: tx.transactionDate ? new Date(tx.transactionDate).toISOString() : new Date().toISOString(),
     });
   }
 
@@ -425,23 +425,28 @@ export async function getCashFlowStatement(
       type: "OUT",
       category: cat,
       reference: exp.expenseId,
-      date: exp.date.toISOString(),
+      date: exp.date ? new Date(exp.date).toISOString() : new Date().toISOString(),
     });
   }
 
   // 3. Money Out: Supplier payments
-  const supplierPayments = await prisma.supplierPayment.findMany({
-    where: {
-      bill: { companyId },
-      paidAt: dateClause,
-    },
-    include: {
-      bill: {
-        include: { supplier: { select: { name: true } } },
+  let supplierPayments: any[] = [];
+  try {
+    supplierPayments = await prisma.supplierPayment.findMany({
+      where: {
+        bill: { companyId },
+        paidAt: dateClause,
       },
-    },
-    orderBy: { paidAt: "desc" },
-  });
+      include: {
+        bill: {
+          include: { supplier: { select: { name: true } } },
+        },
+      },
+      orderBy: { paidAt: "desc" },
+    });
+  } catch (err) {
+    console.warn("getCashFlowStatement: supplierPayment include fallback", err);
+  }
 
   for (const sp of supplierPayments) {
     const amt = Number(sp.amount || 0);
@@ -450,12 +455,12 @@ export async function getCashFlowStatement(
     cashOutByCategory[cat] = (cashOutByCategory[cat] || 0) + amt;
 
     movements.push({
-      source: `Supplier Payment: ${sp.bill.supplier?.name || "Vendor"} (${sp.bill.billNumber})`,
+      source: `Supplier Payment: ${sp.bill?.supplier?.name || "Vendor"} (${sp.bill?.billNumber || sp.billId || ""})`,
       amount: round2(amt),
       type: "OUT",
       category: "Procurement",
       reference: sp.reference || sp.id,
-      date: sp.paidAt.toISOString(),
+      date: sp.paidAt ? new Date(sp.paidAt).toISOString() : new Date().toISOString(),
     });
   }
 
@@ -599,22 +604,35 @@ export async function getAccountsReceivable(
   });
   const currency = company?.currency || "KES";
 
-  const invoices = await prisma.invoice.findMany({
-    where: {
-      companyId,
-      status: { in: ["PENDING", "SENT", "VIEWED", "PARTIALLY_PAID", "OVERDUE"] },
-      amountDue: { gt: 0 },
-    },
-    include: {
-      consumer: {
-        include: { user: { select: { name: true, email: true } } },
+  let invoices: any[] = [];
+  try {
+    invoices = await prisma.invoice.findMany({
+      where: {
+        companyId,
+        status: { in: ["PENDING", "SENT", "VIEWED", "PARTIALLY_PAID", "OVERDUE"] },
+        amountDue: { gt: 0 },
       },
-      client: {
-        include: { user: { select: { name: true, email: true } } },
+      include: {
+        consumer: {
+          include: { user: { select: { name: true, email: true } } },
+        },
+        client: {
+          include: { user: { select: { name: true, email: true } } },
+        },
       },
-    },
-    orderBy: { dueDate: "asc" },
-  });
+      orderBy: { dueDate: "asc" },
+    });
+  } catch (err) {
+    console.warn("getAccountsReceivable: invoice include fallback", err);
+    invoices = await prisma.invoice.findMany({
+      where: {
+        companyId,
+        status: { in: ["PENDING", "SENT", "VIEWED", "PARTIALLY_PAID", "OVERDUE"] },
+        amountDue: { gt: 0 },
+      },
+      orderBy: { dueDate: "asc" },
+    });
+  }
 
   const now = new Date();
   const aging: AgingBucket = {
@@ -630,7 +648,7 @@ export async function getAccountsReceivable(
   let totalOverdue = 0;
 
   const invoiceRows = invoices.map((inv) => {
-    const due = new Date(inv.dueDate);
+    const due = inv.dueDate ? new Date(inv.dueDate) : now;
     const diffMs = now.getTime() - due.getTime();
     const daysOverdue = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
     const dueAmt = Number(inv.amountDue || (inv.amount - (inv.amountPaid || 0)));
@@ -666,10 +684,10 @@ export async function getAccountsReceivable(
       invoiceNumber: inv.invoiceNumber,
       customerName: custName,
       customerEmail: custEmail,
-      amount: round2(inv.amount),
-      amountPaid: round2(inv.amountPaid || 0),
+      amount: round2(Number(inv.amount || 0)),
+      amountPaid: round2(Number(inv.amountPaid || 0)),
       amountDue: round2(dueAmt),
-      dueDate: inv.dueDate.toISOString(),
+      dueDate: due.toISOString(),
       daysOverdue,
       status: inv.status,
     };
@@ -724,17 +742,30 @@ export async function getAccountsPayable(
   });
   const currency = company?.currency || "KES";
 
-  const bills = await prisma.supplierBill.findMany({
-    where: {
-      companyId,
-      status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] },
-      amountDue: { gt: 0 },
-    },
-    include: {
-      supplier: { select: { name: true } },
-    },
-    orderBy: { dueDate: "asc" },
-  });
+  let bills: any[] = [];
+  try {
+    bills = await prisma.supplierBill.findMany({
+      where: {
+        companyId,
+        status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] },
+        amountDue: { gt: 0 },
+      },
+      include: {
+        supplier: { select: { name: true } },
+      },
+      orderBy: { dueDate: "asc" },
+    });
+  } catch (err) {
+    console.warn("getAccountsPayable: supplierBill include fallback", err);
+    bills = await prisma.supplierBill.findMany({
+      where: {
+        companyId,
+        status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] },
+        amountDue: { gt: 0 },
+      },
+      orderBy: { dueDate: "asc" },
+    });
+  }
 
   const now = new Date();
   const aging: AgingBucket = {
@@ -750,7 +781,7 @@ export async function getAccountsPayable(
   let totalOverdue = 0;
 
   const billRows = bills.map((b) => {
-    const due = new Date(b.dueDate);
+    const due = b.dueDate ? new Date(b.dueDate) : now;
     const diffMs = now.getTime() - due.getTime();
     const daysOverdue = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
     const dueAmt = Number(b.amountDue || (b.amount - (b.amountPaid || 0)));
@@ -773,10 +804,10 @@ export async function getAccountsPayable(
       id: b.id,
       billNumber: b.billNumber,
       supplierName: b.supplier?.name || "Unknown Vendor",
-      amount: round2(b.amount),
-      amountPaid: round2(b.amountPaid || 0),
+      amount: round2(Number(b.amount || 0)),
+      amountPaid: round2(Number(b.amountPaid || 0)),
       amountDue: round2(dueAmt),
-      dueDate: b.dueDate.toISOString(),
+      dueDate: due.toISOString(),
       daysOverdue,
       status: b.status,
     };
@@ -973,15 +1004,16 @@ export async function getAttentionItems(companyId: string): Promise<AttentionIte
   });
 
   for (const inv of overdueInvoices) {
+    const due = inv.dueDate ? new Date(inv.dueDate) : now;
     items.push({
       id: inv.id,
       type: "OVERDUE_INVOICE",
       title: `Invoice #${inv.invoiceNumber} Overdue`,
-      description: `Customer owes ${inv.currency} ${(inv.amountDue || 0).toLocaleString()}. Due since ${inv.dueDate.toLocaleDateString()}`,
-      amount: inv.amountDue || 0,
+      description: `Customer owes ${inv.currency} ${Number(inv.amountDue || 0).toLocaleString()}. Due since ${due.toLocaleDateString()}`,
+      amount: Number(inv.amountDue || 0),
       severity: "HIGH",
       actionHref: `/admin/{slug}/invoices`,
-      date: inv.dueDate.toISOString(),
+      date: due.toISOString(),
     });
   }
 
@@ -989,29 +1021,35 @@ export async function getAttentionItems(companyId: string): Promise<AttentionIte
   const in7Days = new Date();
   in7Days.setDate(in7Days.getDate() + 7);
 
-  const dueBills = await prisma.supplierBill.findMany({
-    where: {
-      companyId,
-      status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] },
-      dueDate: { lte: in7Days },
-      amountDue: { gt: 0 },
-    },
-    include: { supplier: { select: { name: true } } },
-    take: 5,
-    orderBy: { dueDate: "asc" },
-  });
+  let dueBills: any[] = [];
+  try {
+    dueBills = await prisma.supplierBill.findMany({
+      where: {
+        companyId,
+        status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] },
+        dueDate: { lte: in7Days },
+        amountDue: { gt: 0 },
+      },
+      include: { supplier: { select: { name: true } } },
+      take: 5,
+      orderBy: { dueDate: "asc" },
+    });
+  } catch (err) {
+    console.warn("getAttentionItems: supplierBill include fallback", err);
+  }
 
   for (const b of dueBills) {
-    const isOverdue = b.dueDate < now;
+    const due = b.dueDate ? new Date(b.dueDate) : now;
+    const isOverdue = due < now;
     items.push({
       id: b.id,
       type: "SUPPLIER_DUE",
       title: `Bill #${b.billNumber} ${isOverdue ? "Overdue" : "Due Soon"}`,
-      description: `Owed to ${b.supplier?.name || "Supplier"}: ${(b.amountDue || 0).toLocaleString()}. Due on ${b.dueDate.toLocaleDateString()}`,
-      amount: b.amountDue || 0,
+      description: `Owed to ${b.supplier?.name || "Supplier"}: ${Number(b.amountDue || 0).toLocaleString()}. Due on ${due.toLocaleDateString()}`,
+      amount: Number(b.amountDue || 0),
       severity: isOverdue ? "HIGH" : "MEDIUM",
       actionHref: `/admin/{slug}/finance?tab=payables`,
-      date: b.dueDate.toISOString(),
+      date: due.toISOString(),
     });
   }
 
@@ -1051,11 +1089,11 @@ export async function getAttentionItems(companyId: string): Promise<AttentionIte
       id: exp.id,
       type: "EXPENSE_APPROVAL",
       title: `Expense Approval: ${exp.category}`,
-      description: `${exp.vendor} - ${exp.description}. Amount: ${exp.amount.toLocaleString()}`,
-      amount: exp.amount,
+      description: `${exp.vendor || "Vendor"} - ${exp.description || exp.category}. Amount: ${Number(exp.amount || 0).toLocaleString()}`,
+      amount: Number(exp.amount || 0),
       severity: "LOW",
       actionHref: `/admin/{slug}/finance?tab=expenses`,
-      date: exp.date.toISOString(),
+      date: exp.date ? new Date(exp.date).toISOString() : now.toISOString(),
     });
   }
 

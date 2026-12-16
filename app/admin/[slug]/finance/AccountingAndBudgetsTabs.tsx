@@ -298,7 +298,7 @@ export function AccountingTab({
                     <td className="py-2 font-mono font-bold">{a.code}</td>
                     <td className="py-2 font-medium">{a.name}</td>
                     <td className="py-2">{a.type}</td>
-                    <td className="py-2 text-right font-mono">{a.openingBalance.toLocaleString()}</td>
+                    <td className="py-2 text-right font-mono">{Number(a.openingBalance || 0).toLocaleString()}</td>
                   </tr>
                 ))
               )}
@@ -517,14 +517,14 @@ export function AccountingTab({
                     <tr key={r.accountId} className={`border-b border-slate-100 dark:border-slate-800/60`}>
                       <td className="py-2 font-mono">{r.code}</td>
                       <td className="py-2">{r.name}</td>
-                      <td className="py-2 text-right font-mono">{r.debitBalance > 0 ? r.debitBalance.toLocaleString() : "—"}</td>
-                      <td className="py-2 text-right font-mono">{r.creditBalance > 0 ? r.creditBalance.toLocaleString() : "—"}</td>
+                      <td className="py-2 text-right font-mono">{Number(r.debitBalance || 0) > 0 ? Number(r.debitBalance).toLocaleString() : "—"}</td>
+                      <td className="py-2 text-right font-mono">{Number(r.creditBalance || 0) > 0 ? Number(r.creditBalance).toLocaleString() : "—"}</td>
                     </tr>
                   ))}
                   <tr className="font-black">
                     <td colSpan={2} className="py-3">Total</td>
-                    <td className="py-3 text-right font-mono">{trialBalance.totalDebit.toLocaleString()}</td>
-                    <td className="py-3 text-right font-mono">{trialBalance.totalCredit.toLocaleString()}</td>
+                    <td className="py-3 text-right font-mono">{Number(trialBalance.totalDebit || 0).toLocaleString()}</td>
+                    <td className="py-3 text-right font-mono">{Number(trialBalance.totalCredit || 0).toLocaleString()}</td>
                   </tr>
                 </tbody>
               </table>
@@ -665,7 +665,7 @@ export function BudgetsTab({
                     </div>
                     <div className="text-right text-xs">
                       <div className="font-mono font-bold">
-                        {currency} {b.actualSpent.toLocaleString()} / {b.allocatedAmount.toLocaleString()} ({b.utilizationPct}%)
+                        {currency} {Number(b.actualSpent || 0).toLocaleString()} / {Number(b.allocatedAmount || 0).toLocaleString()} ({b.utilizationPct ?? 0}%)
                       </div>
                       <span
                         className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${b.alertState === "OVER_BUDGET"
@@ -776,7 +776,7 @@ export function RetainersTab({
         <div className="px-4 py-2 rounded-xl bg-blue-500/10 border border-blue-500/20 text-right">
           <div className="text-[10px] font-bold uppercase text-blue-600 dark:text-blue-400">Total Trust Liability</div>
           <div className="text-lg font-black text-blue-600 dark:text-blue-400">
-            {currency} {totalTrust.toLocaleString()}
+            {currency} {Number(totalTrust || 0).toLocaleString()}
           </div>
         </div>
       </div>

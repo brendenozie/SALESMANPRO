@@ -133,7 +133,11 @@ export default function FinanceHubClient({
       if (json.success) {
         setOverviewData(json.data);
       } else {
-        setError(json.error || "Failed to load financial data");
+        const errMsg =
+          typeof json.error === "string"
+            ? json.error
+            : json.error?.message || json.message || "Failed to load financial data";
+        setError(errMsg);
       }
     } catch (err: any) {
       setError(err?.message || "An error occurred");
@@ -182,7 +186,11 @@ export default function FinanceHubClient({
         });
         fetchOverview();
       } else {
-        alert(json.error || "Failed to record expense");
+        const errMsg =
+          typeof json.error === "string"
+            ? json.error
+            : json.error?.message || json.message || "Failed to record expense";
+        alert(errMsg);
       }
     } catch (err: any) {
       alert(err.message || "Failed to record expense");
@@ -214,7 +222,11 @@ export default function FinanceHubClient({
         setSelectedInvoice(null);
         fetchOverview();
       } else {
-        alert(json.error || "Failed to record payment");
+        const errMsg =
+          typeof json.error === "string"
+            ? json.error
+            : json.error?.message || json.message || "Failed to record payment";
+        alert(errMsg);
       }
     } catch (err: any) {
       alert(err.message || "Failed to record payment");
@@ -247,7 +259,11 @@ export default function FinanceHubClient({
         setSelectedBill(null);
         fetchOverview();
       } else {
-        alert(json.error || "Failed to record payment");
+        const errMsg =
+          typeof json.error === "string"
+            ? json.error
+            : json.error?.message || json.message || "Failed to record payment";
+        alert(errMsg);
       }
     } catch (err: any) {
       alert(err.message || "Failed to record payment");
@@ -262,11 +278,11 @@ export default function FinanceHubClient({
   const payables = overviewData?.payables;
   const inventory = overviewData?.inventory;
   const tax = overviewData?.tax;
-  const attentionItems = overviewData?.attentionItems || [];
+  const attentionItems = Array.isArray(overviewData?.attentionItems) ? overviewData.attentionItems : [];
 
   // Filtered lists for table search
   const filteredInvoices = useMemo(() => {
-    if (!receivables?.invoices) return [];
+    if (!Array.isArray(receivables?.invoices)) return [];
     if (!searchTerm) return receivables.invoices;
     return receivables.invoices.filter((inv: any) =>
       inv.invoiceNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -275,7 +291,7 @@ export default function FinanceHubClient({
   }, [receivables?.invoices, searchTerm]);
 
   const filteredBills = useMemo(() => {
-    if (!payables?.bills) return [];
+    if (!Array.isArray(payables?.bills)) return [];
     if (!searchTerm) return payables.bills;
     return payables.bills.filter((b: any) =>
       b.billNumber?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -284,7 +300,7 @@ export default function FinanceHubClient({
   }, [payables?.bills, searchTerm]);
 
   const filteredCashMovements = useMemo(() => {
-    if (!cashFlow?.movements) return [];
+    if (!Array.isArray(cashFlow?.movements)) return [];
     if (!searchTerm) return cashFlow.movements;
     return cashFlow.movements.filter((m: any) =>
       m.source?.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -460,7 +476,7 @@ export default function FinanceHubClient({
             </div>
             <div className="text-[11px] mt-1.5 flex items-center justify-between text-emerald-500 font-bold">
               <span>Gross Margin</span>
-              <span>{(pnl?.profitability?.grossMarginPercentage || 0).toFixed(1)}%</span>
+              <span>{(Number(pnl?.profitability?.grossMarginPercentage) || 0).toFixed(1)}%</span>
             </div>
           </div>
 
@@ -500,7 +516,7 @@ export default function FinanceHubClient({
             </div>
             <div className={`text-[11px] mt-1.5 flex items-center justify-between ${textMuted}`}>
               <span>Net Margin</span>
-              <span className="font-bold text-emerald-500">{(pnl?.profitability?.netMarginPercentage || 0).toFixed(1)}%</span>
+              <span className="font-bold text-emerald-500">{(Number(pnl?.profitability?.netMarginPercentage) || 0).toFixed(1)}%</span>
             </div>
           </div>
 
@@ -672,7 +688,7 @@ export default function FinanceHubClient({
                 </div>
                 <div className="flex justify-between py-3.5 font-extrabold text-emerald-500 text-base">
                   <span>Gross Profit</span>
-                  <span>{currency} {(pnl?.profitability?.grossProfit || 0).toLocaleString()} ({(pnl?.profitability?.grossMarginPercentage || 0).toFixed(1)}%)</span>
+                  <span>{currency} {(pnl?.profitability?.grossProfit || 0).toLocaleString()} ({(Number(pnl?.profitability?.grossMarginPercentage) || 0).toFixed(1)}%)</span>
                 </div>
                 <div className="flex justify-between py-3 text-rose-500 font-medium">
                   <span>Less Operating Expenses</span>
@@ -694,19 +710,19 @@ export default function FinanceHubClient({
                 <p className={`text-xs mb-6 ${textMuted}`}>Distribution across operating centers</p>
 
                 <div className="space-y-4">
-                  {pnl?.expenseBreakdown?.length === 0 ? (
+                  {!Array.isArray(pnl?.expenseBreakdown) || pnl.expenseBreakdown.length === 0 ? (
                     <div className={`py-12 text-center text-xs ${textMuted}`}>No operating expenses recorded yet.</div>
                   ) : (
-                    pnl?.expenseBreakdown?.slice(0, 6).map((item: any) => (
+                    pnl.expenseBreakdown.slice(0, 6).map((item: any) => (
                       <div key={item.category} className="space-y-1.5">
                         <div className="flex justify-between text-xs font-bold">
                           <span className={textSubtle}>{item.category}</span>
-                          <span className={textTitle}>{currency} {item.amount.toLocaleString()} ({item.percentage}%)</span>
+                          <span className={textTitle}>{currency} {Number(item.amount || 0).toLocaleString()} ({item.percentage ?? 0}%)</span>
                         </div>
                         <div className={`h-2 w-full rounded-full overflow-hidden bg-slate-100 dark:bg-slate-800`}>
                           <div
                             className="h-full bg-gradient-to-r from-emerald-500 to-teal-400 rounded-full transition-all duration-500"
-                            style={{ width: `${Math.min(100, item.percentage)}%` }}
+                            style={{ width: `${Math.min(100, Number(item.percentage) || 0)}%` }}
                           />
                         </div>
                       </div>
@@ -774,7 +790,7 @@ export default function FinanceHubClient({
                   </div>
                   <div className={`flex justify-between font-black text-emerald-500 pt-2.5 border-t ${borderClass} text-base`}>
                     <span>Gross Profit</span>
-                    <span>{currency} {(pnl?.profitability?.grossProfit || 0).toLocaleString()} ({(pnl?.profitability?.grossMarginPercentage || 0).toFixed(1)}%)</span>
+                    <span>{currency} {(pnl?.profitability?.grossProfit || 0).toLocaleString()} ({(Number(pnl?.profitability?.grossMarginPercentage) || 0).toFixed(1)}%)</span>
                   </div>
                 </div>
               </div>
@@ -782,10 +798,10 @@ export default function FinanceHubClient({
               <div className="py-4">
                 <h4 className="text-xs font-bold text-amber-500 uppercase tracking-widest mb-3">3. Operating Expenses</h4>
                 <div className="space-y-2.5 pl-4">
-                  {pnl?.expenseBreakdown?.map((cat: any) => (
+                  {Array.isArray(pnl?.expenseBreakdown) && pnl.expenseBreakdown.map((cat: any) => (
                     <div key={cat.category} className="flex justify-between">
-                      <span className={textMuted}>{cat.category} ({cat.count} records)</span>
-                      <span className={`font-semibold ${textSubtle}`}>{currency} {cat.amount.toLocaleString()}</span>
+                      <span className={textMuted}>{cat.category} ({cat.count ?? 0} records)</span>
+                      <span className={`font-semibold ${textSubtle}`}>{currency} {Number(cat.amount || 0).toLocaleString()}</span>
                     </div>
                   ))}
                   <div className={`flex justify-between font-bold pt-2.5 border-t ${borderClass} ${textTitle}`}>
@@ -899,7 +915,7 @@ export default function FinanceHubClient({
                           <td className={`py-3.5 px-4 text-right font-bold text-sm ${
                             m.type === "IN" ? "text-emerald-500" : "text-rose-500"
                           }`}>
-                            {m.type === "IN" ? "+" : "-"}{currency} {m.amount.toLocaleString()}
+                            {m.type === "IN" ? "+" : "-"}{currency} {Number(m.amount || 0).toLocaleString()}
                           </td>
                         </tr>
                       ))
@@ -929,11 +945,11 @@ export default function FinanceHubClient({
 
             {/* Category Cards */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-              {pnl?.expenseBreakdown?.map((cat: any) => (
+              {Array.isArray(pnl?.expenseBreakdown) && pnl.expenseBreakdown.map((cat: any) => (
                 <div key={cat.category} className={`p-4 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-900 dark:border-slate-800`}>
                   <div className={`text-[10px] font-extrabold uppercase truncate ${textMuted}`}>{cat.category}</div>
-                  <div className={`text-base font-black mt-1 ${textTitle}`}>{currency} {cat.amount.toLocaleString()}</div>
-                  <div className={`text-[9px] mt-0.5 ${textMuted}`}>{cat.count} records</div>
+                  <div className={`text-base font-black mt-1 ${textTitle}`}>{currency} {Number(cat.amount || 0).toLocaleString()}</div>
+                  <div className={`text-[9px] mt-0.5 ${textMuted}`}>{cat.count ?? 0} records</div>
                 </div>
               ))}
             </div>
@@ -1014,14 +1030,14 @@ export default function FinanceHubClient({
                             </span>
                           </td>
                           <td className={`py-3.5 px-4 text-right font-black text-sm ${textTitle}`}>
-                            {currency} {inv.amountDue.toLocaleString()}
+                            {currency} {Number(inv.amountDue || 0).toLocaleString()}
                           </td>
                           <td className="py-3.5 px-4 text-center">
                             <button
                               onClick={() => {
                                 setSelectedInvoice(inv);
                                 setPaymentForm({
-                                  amountPaid: inv.amountDue.toString(),
+                                  amountPaid: String(inv.amountDue ?? 0),
                                   paymentMethod: "MPESA",
                                   reference: "",
                                 });
@@ -1113,14 +1129,14 @@ export default function FinanceHubClient({
                             </span>
                           </td>
                           <td className={`py-3.5 px-4 text-right font-black text-sm ${textTitle}`}>
-                            {currency} {b.amountDue.toLocaleString()}
+                            {currency} {Number(b.amountDue || 0).toLocaleString()}
                           </td>
                           <td className="py-3.5 px-4 text-center">
                             <button
                               onClick={() => {
                                 setSelectedBill(b);
                                 setBillPaymentForm({
-                                  amount: b.amountDue.toString(),
+                                  amount: String(b.amountDue ?? 0),
                                   paymentMethod: "BANK",
                                   reference: "",
                                   notes: "",
@@ -1339,7 +1355,7 @@ export default function FinanceHubClient({
             <div className={`text-xs space-y-1.5 p-3.5 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700/60`}>
               <div><span className={`font-bold ${textSubtle}`}>Invoice:</span> <span className={textTitle}>{selectedInvoice.invoiceNumber}</span></div>
               <div><span className={`font-bold ${textSubtle}`}>Customer:</span> <span className={textTitle}>{selectedInvoice.customerName}</span></div>
-              <div><span className={`font-bold ${textSubtle}`}>Amount Due:</span> <span className="font-extrabold text-emerald-500">{currency} {selectedInvoice.amountDue.toLocaleString()}</span></div>
+              <div><span className={`font-bold ${textSubtle}`}>Amount Due:</span> <span className="font-extrabold text-emerald-500">{currency} {Number(selectedInvoice.amountDue || 0).toLocaleString()}</span></div>
             </div>
             <form onSubmit={handleRecordInvoicePayment} className="space-y-3.5 text-xs">
               <div>
@@ -1410,7 +1426,7 @@ export default function FinanceHubClient({
             <div className={`text-xs space-y-1.5 p-3.5 rounded-xl border bg-slate-50 border-slate-200 dark:bg-slate-800/40 dark:border-slate-700/60`}>
               <div><span className={`font-bold ${textSubtle}`}>Bill #:</span> <span className={textTitle}>{selectedBill.billNumber}</span></div>
               <div><span className={`font-bold ${textSubtle}`}>Supplier:</span> <span className={textTitle}>{selectedBill.supplierName}</span></div>
-              <div><span className={`font-bold ${textSubtle}`}>Amount Due:</span> <span className="font-extrabold text-purple-500">{currency} {selectedBill.amountDue.toLocaleString()}</span></div>
+              <div><span className={`font-bold ${textSubtle}`}>Amount Due:</span> <span className="font-extrabold text-purple-500">{currency} {Number(selectedBill.amountDue || 0).toLocaleString()}</span></div>
             </div>
             <form onSubmit={handleRecordBillPayment} className="space-y-3.5 text-xs">
               <div>

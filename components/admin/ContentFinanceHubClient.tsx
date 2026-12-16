@@ -298,13 +298,13 @@ export default function ContentFinanceHubClient({
                         </span>
                       </td>
                       <td className="p-4 font-mono font-medium text-slate-600 dark:text-slate-300">
-                        {currency} {c.price.toFixed(2)}
+                        {currency} {Number(c.price || 0).toFixed(2)}
                       </td>
                       <td className="p-4 font-bold text-emerald-600 dark:text-emerald-400">
-                        {c.unlocks}
+                        {c.unlocks ?? 0}
                       </td>
                       <td className="p-4 text-right font-black text-slate-900 dark:text-white">
-                        {currency} {c.revenue.toLocaleString()}
+                        {currency} {Number(c.revenue || 0).toLocaleString()}
                       </td>
                     </tr>
                   ))
@@ -347,7 +347,7 @@ export default function ContentFinanceHubClient({
                   purchases.map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition">
                       <td className="p-4 font-mono text-[10px] text-slate-400">
-                        {p.id.slice(-8).toUpperCase()}
+                        {String(p.id || "").slice(-8).toUpperCase()}
                       </td>
                       <td className="p-4 font-bold text-slate-900 dark:text-white line-clamp-1">
                         {p.title}
@@ -369,7 +369,7 @@ export default function ContentFinanceHubClient({
                         {new Date(p.createdAt).toLocaleString()}
                       </td>
                       <td className="p-4 text-right font-black text-slate-900 dark:text-white font-mono">
-                        {p.currency} {p.amount.toLocaleString()}
+                        {p.currency} {Number(p.amount || 0).toLocaleString()}
                       </td>
                     </tr>
                   ))
