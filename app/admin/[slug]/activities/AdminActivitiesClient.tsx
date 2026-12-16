@@ -897,6 +897,10 @@ export default function AdminActivitiesClient({
   const getActivityPlayUrl = (act: ActivityItem) => {
     const typeSlug = act.activityType?.slug || 'drawing';
     const content = (act as any).content;
+    const legacyPlayTypes = new Set(['drawing', 'story-time', 'puzzle-play', 'sing-along', 'make-friends']);
+    if (content?.interactiveDefinition || !legacyPlayTypes.has(typeSlug)) {
+      return `/admin/${schoolSlug}/play/activity/${act.id}`;
+    }
     const itemSlug = content?.slug || act.id;
     return `/admin/${schoolSlug}/play/${typeSlug}/${itemSlug}`;
   };

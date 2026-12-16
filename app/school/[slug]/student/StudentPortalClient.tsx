@@ -5,6 +5,8 @@ import Link from "next/link";
 import Image from "next/image";
 import TimetableScheduleView from "@/components/school/TimetableScheduleView";
 import StudentLearningCompanion from "@/components/school/ai/StudentLearningCompanion";
+import ActivityRenderer from "@/components/learning/ActivityRenderer";
+import { buildDefaultLessonActivities } from "@/lib/learning-engine/activityEngine";
 import {
   HiAcademicCap,
   HiClipboardDocumentList,
@@ -1385,6 +1387,41 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                   </div>
                 </div>
               )}
+
+              {/* Universal Interactive Practice Activities */}
+              <div className="space-y-4 pt-4 border-t border-slate-800">
+                <h4 className="text-sm font-bold text-indigo-300 flex items-center gap-1.5">
+                  <HiSparkles className="w-4 h-4 text-indigo-400" />
+                  Interactive Learning Practice
+                </h4>
+                {buildDefaultLessonActivities({
+                  id: `topic-${activeTopicStudy.subject}-${activeTopicStudy.topic}`.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+                  title: activeTopicStudy.topic,
+                  objectives: activeTopicStudy.notes?.keyPoints,
+                  description: activeTopicStudy.notes?.summary,
+                }).map((act) => (
+                  <ActivityRenderer
+                    key={act.id}
+                    activity={act}
+                    onComplete={async (_evalRes, response, meta) => {
+                      try {
+                        await fetch("/api/learning/activity/submit", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({
+                            companyId: data.school.id,
+                            contextType: "SCHOOL",
+                            activity: act,
+                            response,
+                            timeSpentSeconds: meta?.timeSpentSeconds ?? 0,
+                            attemptsCount: meta?.attemptsCount ?? 1,
+                          }),
+                        });
+                      } catch {}
+                    }}
+                  />
+                ))}
+              </div>
 
               {/* Topic Mastery Check (3 Questions) */}
               <div className="space-y-4 pt-4 border-t border-slate-800">

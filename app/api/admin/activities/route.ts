@@ -11,6 +11,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 import { ensureDefaultActivityTypesAndActivities } from "@/lib/school/defaultActivitiesSeed";
+import { validateInteractiveActivitySchema } from "@/lib/learning-engine/activityEngine";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -126,6 +127,26 @@ export const POST = withApiHandler(
         "companyId, activityTypeId, and title are required",
         400
       );
+    }
+
+    // Structured validation gate: if an activity is marked interactive or carries an interactiveDefinition,
+    // reject description-only payloads that lack real interactive tasks.
+    if (body.requireInteractiveValidation || content?.interactiveDefinition) {
+      const targetDef = content?.interactiveDefinition || {
+        id: "draft",
+        title,
+        type: content?.type,
+        payload: content?.payload,
+      };
+      const check = validateInteractiveActivitySchema(targetDef);
+      if (!check.valid) {
+        return formatResponse(
+          false,
+          { errors: check.errors },
+          `Activity cannot be published as interactive: ${check.errors.join(" ")}`,
+          422
+        );
+      }
     }
 
     const activity = await prisma.activity.create({

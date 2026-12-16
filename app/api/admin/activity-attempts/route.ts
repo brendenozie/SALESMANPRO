@@ -12,13 +12,14 @@ import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import {
+  adaptLegacyActivityToUniversal,
+  evaluateLearningActivity,
+} from "@/lib/learning-engine/activityEngine";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-function isValidObjectId(id?: string | null): boolean {
-  return typeof id === "string" && /^[0-9a-fA-F]{24}$/.test(id);
-}
 
 // ── GET ──────────────────────────────────────────────────────────────────────
 export const GET = withApiHandler(
@@ -273,18 +274,54 @@ export const POST = withApiHandler(
       where: { activityAssignmentId, studentId, companyId },
     });
 
+    // Server-side validation when structured response is submitted for a stored Activity
+    let verifiedEvaluation: any = null;
+    if (body.response !== undefined && activityId && isValidObjectId(activityId)) {
+      const fullAct = await prisma.activity.findFirst({
+        where: { id: activityId, companyId },
+        include: { activityType: { select: { slug: true, name: true } } },
+      });
+      if (fullAct) {
+        const universalDef = adaptLegacyActivityToUniversal(fullAct);
+        verifiedEvaluation = evaluateLearningActivity(universalDef, body.response);
+      }
+    }
+
+    const mergedData = {
+      ...(data || {}),
+      ...(verifiedEvaluation
+        ? {
+            scorePercent: verifiedEvaluation.scorePercent,
+            earnedPoints: verifiedEvaluation.earnedPoints,
+            maxPoints: verifiedEvaluation.maxPoints,
+            passed: verifiedEvaluation.passed,
+            feedback: verifiedEvaluation.feedback,
+            areasForPractice: verifiedEvaluation.areasForPractice || [],
+            starsEarned: verifiedEvaluation.passed ? 3 : 1,
+            timeSpentSeconds: Number(body.timeSpentSeconds) || 0,
+            attemptsCount: ((existingAttempt?.data as any)?.attemptsCount || 0) + 1,
+            serverVerified: true,
+          }
+        : {}),
+    };
+
     let attempt;
-    const completedBool = isCompleted !== undefined ? Boolean(isCompleted) : true;
+    const completedBool =
+      verifiedEvaluation !== null
+        ? Boolean(verifiedEvaluation.passed || isCompleted)
+        : isCompleted !== undefined
+        ? Boolean(isCompleted)
+        : true;
     const completedDate = completedBool ? new Date() : (existingAttempt?.completedAt || null);
 
     if (existingAttempt) {
       attempt = await prisma.activityAttempt.update({
         where: { id: existingAttempt.id },
         data: {
-          data: data ? { ...((existingAttempt.data as any) || {}), ...data } : undefined,
+          data: Object.keys(mergedData).length > 0 ? { ...((existingAttempt.data as any) || {}), ...mergedData } : undefined,
           mediaAssetId: (mediaAssetId && isValidObjectId(mediaAssetId)) ? mediaAssetId : existingAttempt.mediaAssetId,
-          isCompleted: completedBool,
-          completedAt: completedDate,
+          isCompleted: existingAttempt.isCompleted || completedBool,
+          completedAt: existingAttempt.completedAt || completedDate,
           teacherNote: teacherNote !== undefined ? teacherNote : existingAttempt.teacherNote,
         },
         include: {
@@ -300,7 +337,7 @@ export const POST = withApiHandler(
           companyId,
           activityAssignmentId,
           studentId,
-          data: data ?? undefined,
+          data: Object.keys(mergedData).length > 0 ? mergedData : undefined,
           mediaAssetId: (mediaAssetId && isValidObjectId(mediaAssetId)) ? mediaAssetId : null,
           isCompleted: completedBool,
           completedAt: completedDate,

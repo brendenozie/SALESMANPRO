@@ -6,6 +6,7 @@ import {
   InteractiveActivityType,
   LearningActivityDefinition,
 } from "@/lib/learning-engine/activityEngine";
+import { buildDeterministicActivityFromObjective } from "@/lib/learning-engine/activityIntelligence";
 
 interface LessonActivityAuthoringEditorProps {
   activities: LearningActivityDefinition[];
@@ -13,12 +14,19 @@ interface LessonActivityAuthoringEditorProps {
 }
 
 const SUPPORTED_TYPES: Array<{ value: InteractiveActivityType; label: string }> = [
-  { value: "FLASHCARDS", label: "Flashcards" },
-  { value: "MATCHING", label: "Matching Pairs" },
-  { value: "ORDERING", label: "Ordering / Sequence" },
-  { value: "SCENARIO", label: "Scenario Challenge" },
-  { value: "STEP_BY_STEP", label: "Step-by-Step Problem" },
+  { value: "MULTI_STAGE", label: "Multi-Stage Interactive Lesson" },
+  { value: "INTERACTIVE_MATH", label: "Interactive Math & Fractions" },
+  { value: "MATCHING", label: "Matching Pairs (Drag & Tap)" },
   { value: "MULTIPLE_CHOICE", label: "Multiple Choice" },
+  { value: "FILL_IN_THE_BLANK", label: "Fill in the Blank" },
+  { value: "ORDERING", label: "Ordering / Sequence" },
+  { value: "CATEGORIZATION", label: "Categorization & Sorting" },
+  { value: "TRUE_FALSE", label: "True or False" },
+  { value: "DIAGRAM_LABELING", label: "Interactive Diagram Labeling" },
+  { value: "WORD_LANGUAGE", label: "Word & Language Builder" },
+  { value: "SCENARIO", label: "Scenario Challenge" },
+  { value: "FLASHCARDS", label: "Flashcards & Memory" },
+  { value: "STEP_BY_STEP", label: "Step-by-Step Problem" },
   { value: "SHORT_ANSWER", label: "Short Answer" },
   { value: "REFLECTION", label: "Reflection" },
 ];
@@ -118,7 +126,6 @@ function createDefaultActivity(type: InteractiveActivityType): LearningActivityD
         },
       };
     case "REFLECTION":
-    default:
       return {
         id,
         title: "Lesson Reflection",
@@ -129,6 +136,14 @@ function createDefaultActivity(type: InteractiveActivityType): LearningActivityD
           minLength: 20,
         },
       };
+    default:
+      return buildDeterministicActivityFromObjective(
+        {
+          topic: "Lesson Practice",
+          preferredType: type,
+        },
+        id
+      );
   }
 }
 

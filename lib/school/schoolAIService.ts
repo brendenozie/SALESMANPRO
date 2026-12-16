@@ -17,6 +17,12 @@ import {
   AIExecutionContext,
   AICapability,
 } from "@/lib/ai/types";
+import { LearningActivityDefinition } from "@/lib/learning-engine/activityEngine";
+import {
+  ActivityGenerationRequest,
+  buildDeterministicActivityFromObjective,
+  generateIntelligentInteractiveActivity,
+} from "@/lib/learning-engine/activityIntelligence";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CREDIT COSTS (school-specific estimates, adjust as needed)
@@ -156,6 +162,7 @@ export interface DraftActivityContent {
   title: string;
   instructions: string;
   content: Record<string, unknown>; // type-specific JSON payload
+  interactiveDefinition?: LearningActivityDefinition;
   creditsConsumed: number;
 }
 
@@ -550,7 +557,43 @@ Return JSON exactly matching this shape: ${jsonShape}`;
       }
     );
 
-    return { ...parsed, creditsConsumed: result.creditsConsumed };
+    const interactiveDefinition = buildDeterministicActivityFromObjective({
+      title: parsed.title,
+      topic: input.theme || input.activityType,
+      gradeLevel: input.ageGroup || "Early Years",
+      preferredType:
+        input.activityType === "puzzle-play"
+          ? "MATCHING"
+          : input.activityType === "make-friends"
+          ? "SCENARIO"
+          : undefined,
+    });
+
+    return {
+      ...parsed,
+      content: {
+        ...parsed.content,
+        interactiveDefinition,
+      },
+      interactiveDefinition,
+      creditsConsumed: result.creditsConsumed,
+    };
+  }
+
+  /**
+   * Generates a universal, schema-validated interactive learning activity from a learning objective.
+   */
+  async generateInteractiveActivity(
+    input: ActivityGenerationRequest,
+    companyId: string,
+    userId: string,
+    idempotencyKey?: string
+  ): Promise<LearningActivityDefinition> {
+    return generateIntelligentInteractiveActivity(input, {
+      companyId,
+      userId,
+      idempotencyKey,
+    });
   }
 }
 
