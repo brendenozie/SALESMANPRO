@@ -30,12 +30,16 @@ export interface StaffRoleDashboardProps {
   roleName: string;
   accessScope: string;
   permissions: string[];
+  educationModel?: string | null;
   assignedStores: { id: string; name: string; city?: string }[];
   metrics: {
     ordersCount?: number;
     lowStockCount?: number;
     customersCount?: number;
     pendingDeliveriesCount?: number;
+    outstandingFeesCount?: number;
+    libraryBooksCount?: number;
+    studentsCount?: number;
   };
 }
 
@@ -59,13 +63,74 @@ export default function StaffRoleDashboard({
   roleName,
   accessScope,
   permissions,
+  educationModel,
   assignedStores,
   metrics,
 }: StaffRoleDashboardProps) {
   const permSet = new Set(permissions);
   const hasAny = (list: string[]) => list.some((p) => permSet.has(p));
+  const isSchoolContext = educationModel === "SCHOOL" || educationModel === "HYBRID";
 
-  const allTiles: ModuleTile[] = [
+  const schoolTiles: ModuleTile[] = [
+    {
+      key: "school_fees",
+      title: "School Fees & Invoices",
+      description: "Manage student fee structures, arrears invoices, receipts, and payment links.",
+      href: `/admin/${slug}/fee`,
+      icon: Wallet,
+      requiredAny: ["finance.view", "finance.transactions"],
+      writePerms: ["finance.transactions", "finance.approve"],
+      accent: "from-emerald-600 to-teal-700",
+      metricLabel: "Fee Records",
+      metricValue: metrics.outstandingFeesCount,
+    },
+    {
+      key: "school_library",
+      title: "Library Inventory & Borrowing",
+      description: "Manage library catalog, book issuances, returns, and overdue fines.",
+      href: `/admin/${slug}/library-books`,
+      icon: Package,
+      requiredAny: ["inventory.view", "inventory.edit"],
+      writePerms: ["inventory.create", "inventory.edit"],
+      accent: "from-indigo-500 to-violet-600",
+      metricLabel: "Books",
+      metricValue: metrics.libraryBooksCount,
+    },
+    {
+      key: "school_admissions",
+      title: "Students & Admissions",
+      description: "Manage student enrollments, class placements, and school notices.",
+      href: `/admin/${slug}/students`,
+      icon: Users,
+      requiredAny: ["school.view", "customers.view"],
+      writePerms: ["school.manage", "customers.create"],
+      accent: "from-sky-500 to-blue-600",
+      metricLabel: "Students",
+      metricValue: metrics.studentsCount,
+    },
+    {
+      key: "school_communications",
+      title: "School Announcements & Notices",
+      description: "Prepare and send official parent and staff communications.",
+      href: `/admin/${slug}/schoolAnnouncements`,
+      icon: Megaphone,
+      requiredAny: ["cms.view", "marketing.view", "customers.view"],
+      writePerms: ["cms.publish", "marketing.manage"],
+      accent: "from-amber-500 to-orange-600",
+    },
+    {
+      key: "school_transport",
+      title: "School Transport & Routes",
+      description: "Monitor school buses, routes, and student transport manifests.",
+      href: `/admin/${slug}/transport-routes`,
+      icon: Truck,
+      requiredAny: ["logistics.view", "logistics.manage"],
+      writePerms: ["logistics.manage"],
+      accent: "from-cyan-500 to-blue-700",
+    },
+  ];
+
+  const allTiles: ModuleTile[] = isSchoolContext ? schoolTiles : [
     {
       key: "pos",
       title: "Point of Sale (POS)",

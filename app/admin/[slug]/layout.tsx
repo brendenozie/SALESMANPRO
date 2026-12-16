@@ -8,7 +8,7 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
 import { enforcePageRouteAccess } from "@/lib/route-access/enforcement";
-import { canAccessRoute, resolveAuthorizationContext } from "@/lib/rbac";
+import { canAccessEducationRoute, canAccessRoute, resolveAuthorizationContext } from "@/lib/rbac";
 import prisma from "@/server/db/prismadb";
 import ImpersonationBanner from "@/components/admin/ImpersonationBanner";
 
@@ -142,8 +142,13 @@ export default async function AdminStoreLayout({ params, children }: Props) {
     redirect("/unauthorized?reason=account_inactive");
   }
 
-  // Server-side direct URL route protection for non-education staff members
-  if (!isEducationRole) {
+  // Server-side direct URL route protection for both Education and Non-Education roles
+  if (isEducationRole) {
+    const eduDecision = canAccessEducationRoute(userRoleUpper, currentPathname);
+    if (!eduDecision.allowed) {
+      redirect(`/unauthorized?reason=insufficient_permissions&from=${encodeURIComponent(currentPathname)}`);
+    }
+  } else {
     const routeDecision = canAccessRoute(authCtx, currentPathname);
     if (!routeDecision.allowed) {
       redirect(`/unauthorized?reason=insufficient_permissions&from=${encodeURIComponent(currentPathname)}`);

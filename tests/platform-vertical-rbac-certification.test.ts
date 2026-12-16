@@ -1,5 +1,6 @@
 import assert from "assert";
 import {
+  canAccessEducationRoute,
   findVerticalRoleSpec,
   getVerticalRoleRegistryEntry,
   resolveDashboardExperience,
@@ -210,7 +211,23 @@ function runVerticalCertification() {
   assert.strictEqual(logisticsEntry.verticalKey, "logistics");
   console.log("[PASS] 8. Automotive & Logistics");
 
-  console.log("ALL MULTI-VERTICAL RBAC & EXPERIENCE CERTIFICATION CHECKS PASSED (8/8)");
+  // 9. Education Route Policy Enforcement (Direct URL Guard)
+  assert.strictEqual(canAccessEducationRoute("STUDENT", "/admin/mount-moriah/student-portal").allowed, true);
+  assert.strictEqual(canAccessEducationRoute("STUDENT", "/admin/mount-moriah/play/activity/123").allowed, true);
+  assert.strictEqual(canAccessEducationRoute("STUDENT", "/admin/mount-moriah/teacherclasslist").allowed, false);
+  assert.strictEqual(canAccessEducationRoute("STUDENT", "/admin/mount-moriah/fee").allowed, false);
+  assert.strictEqual(canAccessEducationRoute("STUDENT", "/admin/mount-moriah/staff-payroll").allowed, false);
+  assert.strictEqual(canAccessEducationRoute("STUDENT", "/admin/mount-moriah/students").allowed, false);
+  assert.strictEqual(canAccessEducationRoute("JUNIOR", "/admin/mount-moriah/play").allowed, true);
+  assert.strictEqual(canAccessEducationRoute("JUNIOR", "/admin/mount-moriah/fee").allowed, false);
+  assert.strictEqual(canAccessEducationRoute("PARENT", "/admin/mount-moriah/parent-portal").allowed, true);
+  assert.strictEqual(canAccessEducationRoute("PARENT", "/admin/mount-moriah/teachers").allowed, false);
+  assert.strictEqual(canAccessEducationRoute("TEACHER", "/admin/mount-moriah/teachersubjectlist").allowed, true);
+  assert.strictEqual(canAccessEducationRoute("TEACHER", "/admin/mount-moriah/fee").allowed, false);
+  assert.strictEqual(canAccessEducationRoute("TEACHER", "/admin/mount-moriah/staff-payroll").allowed, false);
+  console.log("[PASS] 9. Education Direct-URL Route Policy Enforcement");
+
+  console.log("ALL MULTI-VERTICAL RBAC & EXPERIENCE CERTIFICATION CHECKS PASSED (9/9)");
 }
 
 runVerticalCertification();

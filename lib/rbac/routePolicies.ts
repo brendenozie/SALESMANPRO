@@ -247,3 +247,76 @@ export function getRecommendedStaffLandingPath(
   if (set.has("customers.view")) return `/admin/${slug}/customers`;
   return `/admin/${slug}`;
 }
+
+/**
+ * Enforces direct-URL subpath access for Education roles (`STUDENT`, `JUNIOR`, `SENIOR`,
+ * `PARENT`, `TEACHER`, `EDUCATOR`, `SCHOOL_DRIVER`, `PRINCIPAL`/`HEAD_TEACHER`).
+ */
+export function canAccessEducationRoute(
+  userRole: string,
+  pathname: string,
+): { allowed: boolean; reason?: string } {
+  const role = String(userRole || "").toUpperCase();
+  const clean = pathname.split("?")[0].replace(/\/+$/, "");
+  const match = clean.match(/^\/admin\/[^/]+(?:\/(.+))?$/);
+  if (!match) return { allowed: true };
+  const subPath = (match[1] || "").toLowerCase();
+
+  // Root dashboard /admin/[slug] is always allowed (page.tsx renders role-specific view)
+  if (!subPath) return { allowed: true };
+
+  const sharedAllowed = ["notifications", "calendar"];
+  if (sharedAllowed.some((p) => subPath === p || subPath.startsWith(`${p}/`))) {
+    return { allowed: true };
+  }
+
+  if (["STUDENT", "SENIOR", "SOPHOMORE", "FRESHMAN"].includes(role)) {
+    if (subPath === "students" || subPath.startsWith("students/")) {
+      return { allowed: false, reason: "Students cannot access the school student directory." };
+    }
+    const ok = ["student-", "studentclasses", "studentassignments", "studentgrades", "studentschedule", "studentmessages", "studentresources", "play", "learn", "report-card", "activities"].some(
+      (p) => subPath === p || subPath.startsWith(`${p}/`) || (p.endsWith("-") && subPath.startsWith(p))
+    );
+    return ok ? { allowed: true } : { allowed: false, reason: "Students cannot access staff or administrative pages." };
+  }
+
+  if (role === "JUNIOR") {
+    if (subPath === "students" || subPath.startsWith("students/")) {
+      return { allowed: false, reason: "Early years pupils cannot access the student directory." };
+    }
+    const ok = ["play", "student-portal", "studentclasses", "studentassignments", "studentmessages", "studentresources", "activities"].some(
+      (p) => subPath === p || subPath.startsWith(`${p}/`)
+    );
+    return ok ? { allowed: true } : { allowed: false, reason: "Early years pupils can only access the Pupil Play Hub." };
+  }
+
+  if (role === "PARENT") {
+    if (subPath === "parents" || subPath.startsWith("parents/")) {
+      return { allowed: false, reason: "Parents cannot access the school parent directory." };
+    }
+    const ok = ["parent-", "parentchildren", "parentgrades", "parentmessages", "parentresources", "report-card", "student-id"].some(
+      (p) => subPath === p || subPath.startsWith(`${p}/`) || (p.endsWith("-") && subPath.startsWith(p))
+    );
+    return ok ? { allowed: true } : { allowed: false, reason: "Parents can only access the Parent Portal and linked child documents." };
+  }
+
+  if (role === "SCHOOL_DRIVER") {
+    const ok = subPath.startsWith("school-driver");
+    return ok ? { allowed: true } : { allowed: false, reason: "School drivers can only access transport driver routes." };
+  }
+
+  if (["TEACHER", "EDUCATOR", "TUTOR", "LECTURER"].includes(role)) {
+    const restricted = ["fee", "staff-payroll", "staff-roles", "db-management", "subscriptions", "subscriptionpayments", "etims", "payments", "invoices", "settings"];
+    if (restricted.some((p) => subPath === p || subPath.startsWith(`${p}/`) || subPath.startsWith(`${p}-`))) {
+      return { allowed: false, reason: "Teachers cannot access school finance, payroll, or system settings." };
+    }
+    return { allowed: true };
+  }
+
+  // Principal / Headteacher / School Admin
+  if (subPath === "db-management" || subPath.startsWith("db-management/")) {
+    return { allowed: false, reason: "Database management is restricted to platform owners." };
+  }
+
+  return { allowed: true };
+}

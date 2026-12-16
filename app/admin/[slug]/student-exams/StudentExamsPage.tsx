@@ -14,6 +14,7 @@ import {
 } from "@heroicons/react/24/outline";
 import LearningEmptyState from "@/components/learning/LearningEmptyState";
 import LearningProgressRing from "@/components/learning/LearningProgressRing";
+import ActivityRenderer from "@/components/learning/ActivityRenderer";
 
 export interface ExamQuestionItem {
   id: string;
@@ -448,26 +449,39 @@ export default function StudentExamsPage({
                 </p>
 
                 {currentQ.options && currentQ.options.length > 0 ? (
-                  <div className="space-y-2">
-                    {currentQ.options.map((opt, idx) => {
-                      const selected = answers[currentQ.id] === opt;
-                      return (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() =>
-                            setAnswers((prev) => ({ ...prev, [currentQ.id]: opt }))
-                          }
-                          className={`w-full text-left px-4 py-3 rounded-xl border text-sm transition ${selected
-                              ? "border-indigo-600 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-900 dark:text-indigo-100 font-bold"
-                              : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800"
-                            }`}
-                        >
-                          {opt}
-                        </button>
-                      );
-                    })}
-                  </div>
+                  <ActivityRenderer
+                    key={currentQ.id}
+                    activity={{
+                      id: `${activeExam.id}-${currentQ.id}`,
+                      title: `Question ${activeStep + 1}`,
+                      topic: activeExam.subject,
+                      type: "MULTIPLE_CHOICE",
+                      points: currentQ.points,
+                      payload: {
+                        question: currentQ.questionText,
+                        options: currentQ.options,
+                        correctIndex: currentQ.correctAnswer
+                          ? Math.max(0, currentQ.options.indexOf(currentQ.correctAnswer))
+                          : 0,
+                        explanation: "Answer saved for your exam submission.",
+                      },
+                    }}
+                    initialResponse={
+                      answers[currentQ.id] && currentQ.options.includes(answers[currentQ.id])
+                        ? { selectedIndex: currentQ.options.indexOf(answers[currentQ.id]) }
+                        : undefined
+                    }
+                    onComplete={(_res, resp) => {
+                      const chosen =
+                        typeof resp?.selectedIndex === "number"
+                          ? currentQ.options[resp.selectedIndex]
+                          : "";
+                      if (chosen) {
+                        setAnswers((prev) => ({ ...prev, [currentQ.id]: chosen }));
+                      }
+                    }}
+                  />
+                ) : (
                 ) : (
                   <input
                     type="text"

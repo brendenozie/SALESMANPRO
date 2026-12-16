@@ -436,16 +436,31 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
   if (company && !educationRolesList.includes(userRole) && userRole !== 'STORE_DRIVER') {
     const authCtx = await resolveAuthorizationContext(session.user as any, company.id);
     if (authCtx.authorized && authCtx.isStaff && !authCtx.isCompanyOwner && !authCtx.isSuperAdmin) {
-      const [assignedStores, ordersCount, lowStockCount, customersCount] = await Promise.all([
+      const staffTaxonomy = resolveVerticalTaxonomy(company, slug, userRole);
+      const isSchoolStaffCtx =
+        staffTaxonomy.isPhysicalSchoolCategory ||
+        staffTaxonomy.educationModel === 'SCHOOL' ||
+        staffTaxonomy.educationModel === 'HYBRID';
+
+      const [assignedStores, ordersCount, lowStockCount, customersCount, outstandingFeesCount, libraryBooksCount, studentsCount] = await Promise.all([
         getAuthorizedStores(authCtx),
-        authCtx.permissionSet.has('orders.view') || authCtx.permissionSet.has('orders.process')
+        !isSchoolStaffCtx && (authCtx.permissionSet.has('orders.view') || authCtx.permissionSet.has('orders.process'))
           ? prisma.customerOrder.count({ where: { companyId: company.id } }).catch(() => undefined)
           : Promise.resolve(undefined),
-        authCtx.permissionSet.has('inventory.view')
+        !isSchoolStaffCtx && authCtx.permissionSet.has('inventory.view')
           ? prisma.inventoryItem.count({ where: { companyId: company.id, quantity: { lte: 5 } } }).catch(() => undefined)
           : Promise.resolve(undefined),
-        authCtx.permissionSet.has('customers.view')
+        !isSchoolStaffCtx && authCtx.permissionSet.has('customers.view')
           ? prisma.client.count({ where: { companyId: company.id } }).catch(() => undefined)
+          : Promise.resolve(undefined),
+        isSchoolStaffCtx && authCtx.permissionSet.has('finance.view')
+          ? prisma.studentFeeRecord.count({ where: { student: { companyId: company.id } } }).catch(() => undefined)
+          : Promise.resolve(undefined),
+        isSchoolStaffCtx && authCtx.permissionSet.has('inventory.view')
+          ? prisma.libraryBook.count({ where: { companyId: company.id } }).catch(() => undefined)
+          : Promise.resolve(undefined),
+        isSchoolStaffCtx && (authCtx.permissionSet.has('school.view') || authCtx.permissionSet.has('customers.view'))
+          ? prisma.student.count({ where: { companyId: company.id } }).catch(() => undefined)
           : Promise.resolve(undefined),
       ]);
 
@@ -457,8 +472,9 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
           roleName={authCtx.roleName || userRole}
           accessScope={authCtx.accessScope}
           permissions={authCtx.permissions}
+          educationModel={isSchoolStaffCtx ? (staffTaxonomy.educationModel || 'SCHOOL') : staffTaxonomy.educationModel}
           assignedStores={assignedStores}
-          metrics={{ ordersCount, lowStockCount, customersCount }}
+          metrics={{ ordersCount, lowStockCount, customersCount, outstandingFeesCount, libraryBooksCount, studentsCount }}
         />
       );
     }
