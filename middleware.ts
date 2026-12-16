@@ -391,10 +391,18 @@ export default async function middleware(
   }
 
   if (
-    pathname.startsWith("/dashboards") ||
-    pathname.startsWith("/stores") ||
-    pathname === "/admin"
+    isOperatorPath(pathname) ||
+    pathname.startsWith("/school/") ||
+    pathname === "/school" ||
+    pathname.startsWith("/unauthorized") ||
+    pathname.startsWith("/logout")
   ) {
+    if (pathname === "/admin" && (host.endsWith(".salesmanpro.store") || host.endsWith(".salesmanpro.site"))) {
+      const subdomain = host.replace(/\.salesmanpro\.(store|site)$/, "");
+      if (subdomain && subdomain !== "www" && subdomain !== "auth") {
+        return NextResponse.redirect(new URL(`/admin/${subdomain}`, request.url));
+      }
+    }
     if (pathname.startsWith("/stores")) {
       const isRSC =
         url.searchParams.has("_rsc") ||
@@ -407,7 +415,15 @@ export default async function middleware(
         new URL(`https://${PRIMARY_HOST_NAME}${pathname}${url.search}`),
       );
     }
-    return NextResponse.redirect(new URL("/", request.url));
+    if (pathname.startsWith("/dashboards") || pathname === "/admin") {
+      return NextResponse.redirect(new URL("/", request.url));
+    }
+    return nextWithRouteHeaders(request, pathname, pathname, {
+      host,
+      proto,
+      requestId,
+      hostKind: classified.kind,
+    });
   }
 
   if (host.endsWith(".salesmanpro.store") || host.endsWith(".salesmanpro.site")) {

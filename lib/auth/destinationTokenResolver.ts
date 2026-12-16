@@ -58,8 +58,24 @@ export function resolveDestinationFromToken(
   if (role === "DRIVER" || role === "TRANSPORT_DRIVER") {
     return token.companySlug ? `/admin/${token.companySlug}/store-transport-routes` : "/dashboards";
   }
-  if (["EDUCATOR", "TEACHER", "HEADTEACHER", "HEAD_TEACHER", "STUDENT", "PARENT"].includes(role)) {
-    return token.companySlug ? `/admin/${token.companySlug}` : "/school";
+  if (
+    [
+      "EDUCATOR",
+      "TEACHER",
+      "TUTOR",
+      "LECTURER",
+      "HEADTEACHER",
+      "HEAD_TEACHER",
+      "PRINCIPAL",
+      "SCHOOL_HEAD",
+      "HEAD_OF_SCHOOL",
+      "STUDENT",
+      "JUNIOR",
+      "SENIOR",
+      "PARENT",
+    ].includes(role)
+  ) {
+    return token.companySlug ? `/admin/${token.companySlug}` : "/dashboards";
   }
   if (role === "DOCTOR") return "/doctor";
   if (role === "PATIENT") return "/patient";

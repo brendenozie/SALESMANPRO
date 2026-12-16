@@ -68,24 +68,13 @@ export default function LoginPage() {
         const resolveRoleDestination = (role: string, slug: string): string => {
           if (!slug) return '/dashboards';
           switch (role) {
-            case 'STUDENT':
-            case 'JUNIOR':
-            case 'SENIOR':
-              return `/admin/${slug}/student-portal`;
-            case 'PARENT':
-              return `/admin/${slug}/parent-portal`;
-            case 'EDUCATOR':
-            case 'TEACHER':
-              return `/admin/${slug}/teachersubjectlist`;
-            case 'HEAD_TEACHER':
-            case 'PRINCIPAL':
-            case 'ADMIN':
-            case 'SUPER_ADMIN':
-            case 'OWNER':
-              return `/admin/${slug}`;
             case 'AGENT':
-              return '/agent';
+            case 'SALES_AGENT':
+              return '/agents';
             default:
+              // Unified role-based dashboard entry: app/admin/[slug]/page.tsx
+              // resolves PrincipalDashboard, TutorDashboard, StudentDashboard,
+              // PlaygroupDashboard (JUNIOR), ParentDashboard, or StaffRoleDashboard.
               return `/admin/${slug}`;
           }
         };

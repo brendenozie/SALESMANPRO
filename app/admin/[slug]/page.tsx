@@ -408,6 +408,11 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
   // 4. Cached company fetch using the page strategy
   const company = await findCompanyCached(slug, "page");
 
+  // Normalize ObjectId URLs (e.g. /admin/69d15c062f1867c810687ab7) to canonical company slug
+  if (company?.slug && /^[0-9a-fA-F]{24}$/.test(slug) && slug !== company.slug) {
+    redirect(`/admin/${company.slug}`);
+  }
+
   const educationRolesList = [
     'STUDENT', 'EDUCATOR', 'TEACHER', 'TUTOR', 'LECTURER',
     'HEADTEACHER', 'HEAD_TEACHER', 'PRINCIPAL', 'HEAD_OF_SCHOOL',
