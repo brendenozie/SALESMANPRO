@@ -939,16 +939,18 @@ export default function PrincipalDashboard({
 
       {/* Weekly Learning-Impact Digest */}
       {payload?.companyId && (
-        <WeeklyLearningImpactCard companyId={payload.companyId} contextType="SCHOOL" />
+        <>
+          <WeeklyLearningImpactCard companyId={payload.companyId} contextType="SCHOOL" />
 
-        <ClassMasteryHeatmap companyId={payload.companyId} slug={effectiveSlug} />
+          <ClassMasteryHeatmap companyId={payload.companyId} slug={effectiveSlug} />
 
-        <GradingPolicyCard companyId={payload.companyId} slug={effectiveSlug} />
+          <GradingPolicyCard companyId={payload.companyId} slug={effectiveSlug} />
 
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
-          <TermClosingDashboard companyId={payload.companyId} slug={effectiveSlug} />
-          <AcademicProgressionCentre companyId={payload.companyId} slug={effectiveSlug} />
-        </div>
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+            <TermClosingDashboard companyId={payload.companyId} slug={effectiveSlug} />
+            <AcademicProgressionCentre companyId={payload.companyId} slug={effectiveSlug} />
+          </div>
+        </>
       )}
     </div>
   );

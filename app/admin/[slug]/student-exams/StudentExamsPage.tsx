@@ -482,7 +482,6 @@ export default function StudentExamsPage({
                     }}
                   />
                 ) : (
-                ) : (
                   <input
                     type="text"
                     value={answers[currentQ.id] || ""}
