@@ -13,6 +13,8 @@ import {
 } from '@heroicons/react/24/outline';
 
 import AcademicLevelFormModal from './AcademicLevelFormModal'; // Import the new modal component
+import AcademicResourcesDrawer from '@/components/school/AcademicResourcesDrawer';
+import { useParams } from 'next/navigation';
 import { clientFetchJson } from '@/lib/api/clientFetch';
 
 // --- Type Definitions (matching API response) ---
@@ -33,10 +35,13 @@ interface AcademicLevelsClientProps {
 }
 
 export default function AcademicLevelsClient({ initialAcademicLevels, companyId, apiBaseUrl }: AcademicLevelsClientProps) {
+  const params = useParams<{ slug?: string }>();
+  const schoolSlug = String(params?.slug || '');
   const [academicLevels, setAcademicLevels] = useState<AcademicLevelType[]>(initialAcademicLevels || []);
   const [searchTerm, setSearchTerm] = useState('');
   const [showFormModal, setShowFormModal] = useState(false);
   const [editingAcademicLevel, setEditingAcademicLevel] = useState<AcademicLevelType | null>(null);
+  const [resourceDrawerLevel, setResourceDrawerLevel] = useState<AcademicLevelType | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -269,6 +274,13 @@ export default function AcademicLevelsClient({ initialAcademicLevels, companyId,
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex items-center justify-end space-x-2">
                         <button
+                          onClick={() => setResourceDrawerLevel(level)}
+                          className="p-2 rounded-full text-purple-600 hover:bg-purple-50 transition-colors duration-200"
+                          title="View Academic Resources (Lesson Plans, Schemes, Exams)"
+                        >
+                          <AcademicCapIcon className="h-5 w-5" />
+                        </button>
+                        <button
                           onClick={() => { setEditingAcademicLevel(level); setShowFormModal(true); }}
                           className="p-2 rounded-full text-indigo-600 hover:bg-indigo-50 hover:text-indigo-800 transition-colors duration-200"
                           title="Edit Academic Level"
@@ -301,6 +313,16 @@ export default function AcademicLevelsClient({ initialAcademicLevels, companyId,
       </div>
 
       {/* Modals */}
+      {resourceDrawerLevel && (
+        <AcademicResourcesDrawer
+          isOpen={true}
+          onClose={() => setResourceDrawerLevel(null)}
+          companyId={companyId}
+          slug={schoolSlug}
+          title={`${resourceDrawerLevel.name} — Academic Resources`}
+          academicLevelId={resourceDrawerLevel.id}
+        />
+      )}
       {showFormModal && (
         <AcademicLevelFormModal
           academicLevelData={editingAcademicLevel}

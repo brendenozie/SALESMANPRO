@@ -13,6 +13,8 @@ import {
   Squares2X2Icon,
   ArrowPathIcon
 } from '@heroicons/react/24/outline';
+import { useParams } from 'next/navigation';
+import AcademicResourcesDrawer from '@/components/school/AcademicResourcesDrawer';
 import { clientFetchJson } from '@/lib/api/clientFetch';
 
 export type ClassroomType = {
@@ -42,11 +44,14 @@ interface ClassroomsClientProps {
 }
 
 export default function ClassroomsClient({ initialClassrooms, academicLevels, companyId, apiBaseUrl }: ClassroomsClientProps) {
+  const params = useParams<{ slug?: string }>();
+  const schoolSlug = String(params?.slug || '');
   const [classrooms, setClassrooms] = useState<ClassroomType[]>(initialClassrooms || []);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLevelFilter, setSelectedLevelFilter] = useState<string>('ALL');
   const [showFormModal, setShowFormModal] = useState(false);
   const [editingClassroom, setEditingClassroom] = useState<ClassroomType | null>(null);
+  const [resourceDrawerClassroom, setResourceDrawerClassroom] = useState<ClassroomType | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -253,6 +258,13 @@ export default function ClassroomsClient({ initialClassrooms, academicLevels, co
 
                   {/* Operational Management Row */}
                   <div className="flex items-center justify-end gap-1.5 border-t border-slate-50 dark:border-slate-700/40 pt-4 mt-6">
+                    <button
+                      onClick={() => setResourceDrawerClassroom(cls)}
+                      className="p-2.5 text-slate-400 hover:text-purple-600 dark:hover:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/20 rounded-xl transition-all"
+                      title="Academic Resources & Playgroup Packs"
+                    >
+                      <SparklesIcon className="h-5 w-5" />
+                    </button>
                     <button 
                       onClick={() => openFormModal(cls)}
                       className="p-2.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-50 dark:hover:bg-slate-900 rounded-xl transition-all"
@@ -381,6 +393,18 @@ export default function ClassroomsClient({ initialClassrooms, academicLevels, co
 
             </div>
           </div>
+        )}
+
+        {resourceDrawerClassroom && (
+          <AcademicResourcesDrawer
+            isOpen={true}
+            onClose={() => setResourceDrawerClassroom(null)}
+            companyId={companyId}
+            slug={schoolSlug}
+            title={`${resourceDrawerClassroom.name} — Academic Resources`}
+            classroomId={resourceDrawerClassroom.id}
+            academicLevelId={resourceDrawerClassroom.academicLevelId}
+          />
         )}
 
       </div>

@@ -22,6 +22,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 import CourseFormModal from './CourseFormModal'; // Import the new modal component
+import AcademicResourcesDrawer from '@/components/school/AcademicResourcesDrawer';
 import { useRouter } from 'next/navigation';
 import { clientFetchJson } from '@/lib/api/clientFetch';
 
@@ -120,6 +121,7 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
   const [error, setError] = useState<string | null>(null);
   const [showCurriculumModal, setShowCurriculumModal] = useState(false);
   const [selectedCourseForCurriculum, setSelectedCourseForCurriculum] = useState<CourseType | null>(null);
+  const [resourceDrawerCourse, setResourceDrawerCourse] = useState<CourseType | null>(null);
 
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -570,6 +572,13 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
                           </span>
                         </button>
                         <button
+                          onClick={() => setResourceDrawerCourse(course)}
+                          className="p-2 rounded-full text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/30 transition-colors"
+                          title="Academic Resources (Lesson Plans, Schemes, Exams, Remedial)"
+                        >
+                          <BookOpenIcon className="h-5 w-5" />
+                        </button>
+                        <button
                           onClick={() => { setEditingCourse(course); setShowFormModal(true); }}
                           className="p-2 rounded-full text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/30 hover:text-indigo-800 transition-colors duration-200"
                           title="Edit Course"
@@ -602,6 +611,16 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
       </div>
 
       {/* Modals */}
+      {resourceDrawerCourse && (
+        <AcademicResourcesDrawer
+          isOpen={true}
+          onClose={() => setResourceDrawerCourse(null)}
+          companyId={companyId}
+          slug={effectiveSlug}
+          title={`${resourceDrawerCourse.title} — Academic Resources`}
+          courseId={resourceDrawerCourse.id}
+        />
+      )}
       {showFormModal && (
         <CourseFormModal
           isOpen={showFormModal}
