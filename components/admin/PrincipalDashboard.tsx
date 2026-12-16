@@ -5,6 +5,8 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import WeeklyLearningImpactCard from '@/components/learning/WeeklyLearningImpactCard';
 import ClassMasteryHeatmap from '@/components/school/ClassMasteryHeatmap';
+import TermClosingDashboard from '@/components/school/TermClosingDashboard';
+import AcademicProgressionCentre from '@/components/school/AcademicProgressionCentre';
 import type { PrincipalDashboardPayload } from '@/lib/school/schoolService';
 import {
   UsersIcon,
@@ -939,6 +941,11 @@ export default function PrincipalDashboard({
         <WeeklyLearningImpactCard companyId={payload.companyId} contextType="SCHOOL" />
 
         <ClassMasteryHeatmap companyId={payload.companyId} slug={effectiveSlug} />
+
+        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+          <TermClosingDashboard companyId={payload.companyId} slug={effectiveSlug} />
+          <AcademicProgressionCentre companyId={payload.companyId} slug={effectiveSlug} />
+        </div>
       )}
     </div>
   );

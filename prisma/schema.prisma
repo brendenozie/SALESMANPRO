@@ -5872,6 +5872,13 @@ model AcademicYear {
   @@index([isActive])
 }
 
+enum TermLifecycleStatus {
+  OPEN
+  IN_REVIEW
+  PUBLISHED
+  CLOSED
+}
+
 model Term {
   id String @id @default(auto()) @map("_id") @db.ObjectId
 
@@ -5886,7 +5893,11 @@ model Term {
 
   academicYear AcademicYear @relation(fields: [academicYearId], references: [id])
 
-  isActive Boolean @default(true)
+  isActive        Boolean             @default(true)
+  lifecycleStatus TermLifecycleStatus @default(OPEN)
+  closedAt        DateTime?
+  closedById      String?             @db.ObjectId
+  reopenReason    String?
 
   createdAt         DateTime           @default(now())
   updatedAt         DateTime           @updatedAt
@@ -6033,11 +6044,12 @@ model StudentAcademicLevel {
   classRoomId String?    @db.ObjectId
   classRoom   Classroom? @relation(fields: [classRoomId], references: [id])
 
-  assignedAt  DateTime            @default(now())
-  year        String? // e.g., "2023-2024"
-  term        String? // e.g., "Fall", "Spring"
-  session     String? // e.g., "Morning", "Afternoon"
-  levelStatus StudentLevelStatus? // NEW FIELD: Junior/Senior role for the student
+  assignedAt     DateTime            @default(now())
+  academicYearId String?             @db.ObjectId
+  year           String? // e.g., "2023-2024"
+  term           String? // e.g., "Fall", "Spring"
+  session        String? // e.g., "Morning", "Afternoon"
+  levelStatus    StudentLevelStatus? // NEW FIELD: Junior/Senior role for the student
 
   repeatReason String?
 
@@ -6049,6 +6061,7 @@ model StudentAcademicLevel {
   @@unique([studentId, academicLevelId])
   @@index([studentId])
   @@index([academicLevelId])
+  @@index([academicYearId])
 }
 
 enum EducatorStatus {
@@ -7539,10 +7552,14 @@ model Grade {
   courseAssignmentId String?           @db.ObjectId // Optional: Grade might not be tied to a specific exam
   courseAssignment   CourseAssignment? @relation(fields: [courseAssignmentId], references: [id])
 
-  score       Float
-  gradeValue  String? // e.g., "A", "B+", "Pass"
-  gradeStatus GradeStatus? // Enum: PASSED, FAILED, PENDING
-  comments    String?
+  score            Float
+  maxScore         Float?                @default(100)
+  weightUsed       Float?
+  assessmentStatus GradeAssessmentStatus @default(ASSESSED)
+  isPublished      Boolean               @default(false)
+  gradeValue       String? // e.g., "A", "B+", "Pass"
+  gradeStatus      GradeStatus? // Enum: PASSED, FAILED, PENDING
+  comments         String?
 
   academicYearId String?       @db.ObjectId
   academicYear   AcademicYear? @relation(fields: [academicYearId], references: [id])
@@ -7580,6 +7597,123 @@ enum GradeStatus {
   PASSED
   FAILED
   PENDING
+}
+
+enum GradeAssessmentStatus {
+  ASSESSED
+  ABSENT
+  EXEMPTED
+  INCOMPLETE
+  NOT_ASSESSED
+}
+
+enum GradingModelType {
+  CBC_4_LEVEL
+  PERCENTAGE_LETTER
+  GPA_4_SCALE
+  COMPETENCY_ONLY
+}
+
+enum PromotionDecisionStatus {
+  PROMOTED
+  CONDITIONAL
+  REPEATED
+  GRADUATED
+  TRANSFERRED
+}
+
+model GradingPolicy {
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId           String   @unique @db.ObjectId
+  gradingModel        GradingModelType @default(CBC_4_LEVEL)
+  caWeightPercent     Float    @default(40)
+  examWeightPercent   Float    @default(60)
+  passMarkPercent     Float    @default(50)
+  gamificationEnabled Boolean  @default(true)
+  gradeBoundaries     Json? // [{ label, descriptor, minScore, maxScore, gpaPoints? }]
+  promotionPolicy     Json? // { mode: "AUTO" | "MIN_PERFORMANCE" | "TEACHER_RECOMMENDATION", minAveragePercent: number }
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+}
+
+model GradeAmendment {
+  id             String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId      String   @db.ObjectId
+  gradeId        String   @db.ObjectId
+  studentId      String   @db.ObjectId
+  previousScore  Float
+  newScore       Float
+  previousStatus String?
+  newStatus      String?
+  reason         String
+  amendedById    String   @db.ObjectId
+  createdAt      DateTime @default(now())
+
+  @@index([companyId])
+  @@index([gradeId])
+  @@index([studentId])
+}
+
+model StudentCompetencyRecord {
+  id                   String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId            String   @db.ObjectId
+  studentId            String   @db.ObjectId
+  termId               String?  @db.ObjectId
+  academicYearId       String?  @db.ObjectId
+  category             String // ACADEMIC | PRACTICAL | PERSONAL
+  competencyKey        String
+  rating               String // e.g., EE, ME, AE, BE or Proficient / Developing
+  teacherEvidence      String?
+  verifiedByEducatorId String?  @db.ObjectId
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
+
+  @@index([companyId, studentId])
+  @@index([termId])
+}
+
+model ReportCardSnapshot {
+  id                  String   @id @default(auto()) @map("_id") @db.ObjectId
+  companyId           String   @db.ObjectId
+  studentId           String   @db.ObjectId
+  academicYearId      String?  @db.ObjectId
+  termId              String?  @db.ObjectId
+  academicLevelId     String?  @db.ObjectId
+  gradingModel        String
+  overallAverage      Float
+  overallGrade        String
+  attendanceRate      Float?
+  subjectResults      Json
+  competencies        Json?
+  classTeacherComment String?
+  headteacherComment  String?
+  promotionStatus     String?
+  isPublished         Boolean  @default(false)
+  approvedById        String?  @db.ObjectId
+  publishedAt         DateTime?
+  createdAt           DateTime @default(now())
+
+  @@index([companyId, studentId])
+  @@index([termId])
+}
+
+model PromotionDecision {
+  id                  String                  @id @default(auto()) @map("_id") @db.ObjectId
+  companyId           String                  @db.ObjectId
+  studentId           String                  @db.ObjectId
+  fromAcademicYearId  String?                 @db.ObjectId
+  toAcademicYearId    String?                 @db.ObjectId
+  fromAcademicLevelId String?                 @db.ObjectId
+  toAcademicLevelId   String?                 @db.ObjectId
+  toClassroomId       String?                 @db.ObjectId
+  decision            PromotionDecisionStatus
+  finalAverage        Float?
+  notes               String?
+  approvedById        String                  @db.ObjectId
+  createdAt           DateTime                @default(now())
+
+  @@index([companyId, studentId])
+  @@index([fromAcademicYearId])
 }
 
 model UserActivity {
