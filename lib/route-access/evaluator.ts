@@ -1030,7 +1030,8 @@ export async function evaluateRouteAccess(
   if (
     route.accessScope === "AUTHORIZED_ROLES" &&
     route.requiredRoles.length > 0 &&
-    !isSuperAdmin
+    !isSuperAdmin &&
+    !isEducationPortalTenantRoute
   ) {
     const allowedRolesUpper = route.requiredRoles.map((r) => r.toUpperCase());
     if (!allowedRolesUpper.includes(userRole)) {
@@ -1054,6 +1055,7 @@ export async function evaluateRouteAccess(
     route.status === "ACTIVE" &&
     route.requiredRoles.length > 0 &&
     !isSuperAdmin &&
+    !isEducationPortalTenantRoute &&
     route.accessScope !== "PUBLIC" &&
     route.accessScope !== "AUTHENTICATED"
   ) {
@@ -1077,7 +1079,12 @@ export async function evaluateRouteAccess(
     }
   }
 
-  if (route.requiredPermissions && route.requiredPermissions.length > 0 && !isSuperAdmin) {
+  if (
+    route.requiredPermissions &&
+    route.requiredPermissions.length > 0 &&
+    !isSuperAdmin &&
+    !isEducationPortalTenantRoute
+  ) {
     const userPerms = new Set((context.user?.permissions || []).map((p) => p.toLowerCase()));
     const hasAll =
       userPerms.has("all") ||
