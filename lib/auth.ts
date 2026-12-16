@@ -117,13 +117,19 @@ async function findUserByLoginCode(loginCode: string) {
     where: { loginCode },
     include: { user: true, Company: true },
   });
-  if (student && student.user)
+  if (student && student.user) {
+    const rawStudentRole = String(student.user.role || "").toUpperCase();
+    const resolvedStudentRole =
+      rawStudentRole === "JUNIOR" || rawStudentRole === "SENIOR"
+        ? rawStudentRole
+        : "STUDENT";
     return {
       user: student.user,
-      role: "STUDENT",
+      role: resolvedStudentRole,
       companyId: student.companyId,
       companySlug: student.Company?.slug,
     };
+  }
 
   const educator = await prisma.educator.findUnique({
     where: { loginCode },

@@ -21,6 +21,7 @@ const EDUCATION_ROLES = new Set([
   "TUTOR",
   "LECTURER",
   "HEADTEACHER",
+  "HEAD_TEACHER",
   "PRINCIPAL",
   "HEAD_OF_SCHOOL",
   "SCHOOL_HEAD",
@@ -60,6 +61,11 @@ export default async function AdminStoreLayout({ params, children }: Props) {
     notFound();
   }
 
+  // Normalize ObjectId URLs (e.g. /admin/69d15c062f1867c810687ab7) to canonical company slug
+  if (rawCompany.slug && /^[0-9a-fA-F]{24}$/.test(slug) && slug !== rawCompany.slug) {
+    redirect(`/admin/${rawCompany.slug}`);
+  }
+
   const staff = await prisma.staffProfile
     .findFirst({
       where: { userId: user.id, employmentStatus: "ACTIVE" },
@@ -75,8 +81,14 @@ export default async function AdminStoreLayout({ params, children }: Props) {
     if (user.companyId === rawCompany.id) {
       isEducationAuthorized = true;
     } else {
-      const [educator, student, parent] = await Promise.all([
+      const [educator, headTeacher, student, parent] = await Promise.all([
         prisma.educator
+          .findFirst({
+            where: { userId: user.id, companyId: rawCompany.id },
+            select: { id: true },
+          })
+          .catch(() => null),
+        prisma.headTeacher
           .findFirst({
             where: { userId: user.id, companyId: rawCompany.id },
             select: { id: true },
@@ -95,7 +107,7 @@ export default async function AdminStoreLayout({ params, children }: Props) {
           })
           .catch(() => null),
       ]);
-      if (educator || student || parent) {
+      if (educator || headTeacher || student || parent) {
         isEducationAuthorized = true;
       }
     }

@@ -17,44 +17,65 @@ export interface UserMembershipOption {
 
 /**
  * Lists all active, verified institutional/business memberships & roles held by a user
- * across companies (owned, staff, educator, headteacher, student, parent, doctor, agent).
+ * across companies (owned, staff, educator, headteacher, student, parent).
  */
 export async function listUserAuthorizedContexts(
   userId: string
 ): Promise<UserMembershipOption[]> {
   const user = await prisma.user.findUnique({
     where: { id: userId },
-    include: {
-      companies: { select: { id: true, slug: true, name: true, category: true, variant: true, educationModel: true } },
-      staffProfile: {
-        where: { employmentStatus: "ACTIVE" },
-        include: {
-          company: { select: { id: true, slug: true, name: true, category: true, variant: true, educationModel: true } },
-          role: { select: { name: true } },
-        },
-      },
-      Educator: {
-        include: { Company: { select: { id: true, slug: true, name: true, category: true, variant: true, educationModel: true } } },
-      },
-      HeadTeacher: {
-        include: { Company: { select: { id: true, slug: true, name: true, category: true, variant: true, educationModel: true } } },
-      },
-      Student: {
-        include: { Company: { select: { id: true, slug: true, name: true, category: true, variant: true, educationModel: true } } },
-      },
-      Parent: {
-        include: { Company: { select: { id: true, slug: true, name: true, category: true, variant: true, educationModel: true } } },
-      },
-    },
+    select: { id: true, isActive: true },
   });
 
   if (!user || user.isActive === false) return [];
+
+  const compSelect = {
+    id: true,
+    slug: true,
+    name: true,
+    category: true,
+    variant: true,
+    educationModel: true,
+  };
+
+  const [ownedCompanies, staffProfiles, headTeachers, educators, students, parents] =
+    await Promise.all([
+      prisma.company.findMany({ where: { userId }, select: compSelect }).catch(() => []),
+      prisma.staffProfile
+        .findMany({
+          where: { userId, employmentStatus: "ACTIVE" },
+          include: { company: { select: compSelect }, role: { select: { name: true } } },
+        })
+        .catch(() => []),
+      prisma.headTeacher
+        .findMany({ where: { userId }, include: { Company: { select: compSelect } } })
+        .catch(() => []),
+      prisma.educator
+        .findMany({ where: { userId }, include: { Company: { select: compSelect } } })
+        .catch(() => []),
+      prisma.student
+        .findMany({ where: { userId }, include: { Company: { select: compSelect } } })
+        .catch(() => []),
+      prisma.parent
+        .findMany({ where: { userId }, include: { Company: { select: compSelect } } })
+        .catch(() => []),
+    ]);
 
   const options: UserMembershipOption[] = [];
   const seen = new Set<string>();
 
   const pushOption = (
-    comp: { id: string; slug: string; name: string; category?: string | null; variant?: string | null; educationModel?: string | null } | null | undefined,
+    comp:
+      | {
+          id: string;
+          slug: string;
+          name: string;
+          category?: string | null;
+          variant?: string | null;
+          educationModel?: string | null;
+        }
+      | null
+      | undefined,
     roleKey: string,
     roleLabel: string
   ) => {
@@ -86,18 +107,20 @@ export async function listUserAuthorizedContexts(
     });
   };
 
-  for (const c of user.companies) pushOption(c, "ADMIN", "Owner / Administrator");
-  if (user.staffProfile?.company) {
-    pushOption(
-      user.staffProfile.company,
-      user.staffProfile.staffRole || "STAFF",
-      user.staffProfile.role?.name || user.staffProfile.staffRole || "Staff"
-    );
+  for (const c of ownedCompanies) pushOption(c, "ADMIN", "Owner / Administrator");
+  for (const sp of staffProfiles) {
+    if (sp.company) {
+      pushOption(
+        sp.company,
+        sp.staffRole || "STAFF",
+        sp.role?.name || sp.staffRole || "Staff"
+      );
+    }
   }
-  for (const ht of user.HeadTeacher) pushOption(ht.Company, "HEAD_TEACHER", "Headteacher");
-  for (const ed of user.Educator) pushOption(ed.Company, "TEACHER", "Teacher / Educator");
-  for (const st of user.Student) pushOption(st.Company, "STUDENT", "Student");
-  for (const pr of user.Parent) pushOption(pr.Company, "PARENT", "Parent / Guardian");
+  for (const ht of headTeachers) pushOption(ht.Company, "HEAD_TEACHER", "Headteacher");
+  for (const ed of educators) pushOption(ed.Company, "TEACHER", "Teacher / Educator");
+  for (const st of students) pushOption(st.Company, "STUDENT", "Student");
+  for (const pr of parents) pushOption(pr.Company, "PARENT", "Parent / Guardian");
 
   return options;
 }
