@@ -717,8 +717,10 @@ export default function WeeklyTimetable({ initialTimetable, allCourses, allEduca
           onClose={() => setShowPdfPreview(false)}
           documentType="CLASS_TIMETABLE"
           documentId={timetableDocId}
+          documentNumber={`TT-${timetableDocId.split(":").pop()?.slice(-6).toUpperCase() || "ALL"}`}
+          companySlug={slug || companyId}
+          companyId={companyId}
           initialTemplateId="timetable-grid"
-          title="Official Academic Timetable"
         />
       )}
     </div>

@@ -16,7 +16,10 @@ function isValidDocumentResourceId(rawId: string): boolean {
   const parts = rawId.split(":").filter(Boolean);
   if (parts.length === 0) return false;
 
-  const idParts = parts[0] === "class" ? parts.slice(1) : parts;
+  const idParts =
+    parts[0] === "class" || parts[0] === "level" || parts[0] === "educator"
+      ? parts.slice(1)
+      : parts;
   if (idParts.length === 0) return false;
   return idParts.every((part) => isValidObjectId(part));
 }
@@ -37,7 +40,11 @@ export async function GET(
     const { searchParams } = new URL(req.url);
     const templateId = searchParams.get("templateId") || undefined;
     const isDownload = searchParams.get("download") === "true";
-    const requestedCompanyId = searchParams.get("companyId");
+    const rawRequestedCompanyId = searchParams.get("companyId");
+    const requestedCompanyId =
+      rawRequestedCompanyId && rawRequestedCompanyId !== "undefined" && rawRequestedCompanyId !== "null"
+        ? rawRequestedCompanyId
+        : null;
 
     const session = await getServerSession(authOptions);
 
@@ -185,19 +192,35 @@ export async function GET(
         resolvedCompanyId = client?.companyId || (session?.user as any)?.companyId || null;
       }
     } else if (docType === "CLASS_TIMETABLE") {
-      const rawClassId = id.includes(":") ? id.replace("class:", "").split(":").pop()! : id;
-      const classroom = await prisma.classroom.findUnique({
-        where: { id: rawClassId },
-        select: { companyId: true },
-      });
-      if (classroom?.companyId) {
-        resolvedCompanyId = classroom.companyId;
-      } else {
+      if (id.startsWith("educator:")) {
+        const educatorId = id.replace("educator:", "");
+        const educator = await prisma.educator.findUnique({
+          where: { id: educatorId },
+          select: { companyId: true },
+        });
+        if (educator?.companyId) resolvedCompanyId = educator.companyId;
+      } else if (id.startsWith("level:")) {
+        const levelId = id.replace("level:", "");
         const level = await prisma.academicLevel.findUnique({
-          where: { id: rawClassId },
+          where: { id: levelId },
           select: { companyId: true },
         });
         if (level?.companyId) resolvedCompanyId = level.companyId;
+      } else {
+        const rawClassId = id.includes(":") ? id.replace("class:", "").split(":").pop()! : id;
+        const classroom = await prisma.classroom.findUnique({
+          where: { id: rawClassId },
+          select: { companyId: true },
+        });
+        if (classroom?.companyId) {
+          resolvedCompanyId = classroom.companyId;
+        } else {
+          const level = await prisma.academicLevel.findUnique({
+            where: { id: rawClassId },
+            select: { companyId: true },
+          });
+          if (level?.companyId) resolvedCompanyId = level.companyId;
+        }
       }
     } else if (docType === "CERTIFICATE") {
       const courseCert = await prisma.courseCertificate.findUnique({

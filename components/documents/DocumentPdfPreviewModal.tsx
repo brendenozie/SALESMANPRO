@@ -116,8 +116,10 @@ export default function DocumentPdfPreviewModal({
     try {
       const queryParams = new URLSearchParams({
         templateId: selectedTemplateId,
-        companyId,
       });
+      if (companyId) {
+        queryParams.set("companyId", companyId);
+      }
       if (forceOriginal) {
         queryParams.set("original", "true");
       }
