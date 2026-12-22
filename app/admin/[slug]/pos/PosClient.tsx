@@ -35,6 +35,8 @@ import {
 import { useStoreContext } from "@/contexts/StoreContext";
 import { IStoreCategory, MarketListingForm } from "@/types/typings";
 import POSSessionHeader from "@/components/pos/POSSessionHeader";
+import POSMpesaModeToggle from "@/components/pos/POSMpesaModeToggle";
+import { buildPosMpesa, type TillEntry } from "@/lib/pos/posMpesaTender";
 import POSOperatorModal from "@/components/pos/POSOperatorModal";
 import POSShiftModal from "@/components/pos/POSShiftModal";
 import POSCustomerSelector from "@/components/pos/POSCustomerSelector";
@@ -173,6 +175,7 @@ export default function PosClient({
   const [mpesaStatus, setMpesaStatus] = useState<'idle' | 'sending' | 'pending' | 'completed' | 'failed'>('idle');
   const [mpesaReceipt, setMpesaReceipt] = useState<string | null>(null);
   const [mpesaCountdown, setMpesaCountdown] = useState(45);
+  const [tillEntry, setTillEntry] = useState<TillEntry | null>(null);
   const mpesaPollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const mpesaCountdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -725,6 +728,16 @@ export default function PosClient({
     return () => cleanupMpesaPolling();
   }, [cleanupMpesaPolling]);
 
+  // Start each sale clean, so one customer's payment is never offered for the next.
+  useEffect(() => {
+    if (showPaymentModal) return;
+    cleanupMpesaPolling();
+    setMpesaStatus("idle");
+    setMpesaCheckoutId(null);
+    setMpesaReceipt(null);
+    setTillEntry(null);
+  }, [showPaymentModal, cleanupMpesaPolling]);
+
   // Trigger M-Pesa STK Push to customer phone
   const handleSendStkPush = useCallback(async () => {
     const phone = mpesaPhoneInput || currentCustomer?.phone;
@@ -848,6 +861,11 @@ export default function PosClient({
       return alert("Customer selection is required to redeem loyalty points.");
     }
 
+    const mpesaTender = paymentMethod === "mpesa"
+      ? buildPosMpesa({ till: tillEntry, stkStatus: mpesaStatus, checkoutRequestId: mpesaCheckoutId, total: totalAmount })
+      : null;
+    if (mpesaTender?.error) return alert(mpesaTender.error);
+
     setIsProcessingPayment(true);
     try {
       const paymentOption =
@@ -908,7 +926,7 @@ export default function PosClient({
         skipEtims: receiptMode === "STANDARD",
         customerPin: receiptMode === "ETIMS" && customerPin ? customerPin.trim() : undefined,
         paidAmount: totalAmount,
-        mpesaReceipt: mpesaReceipt || undefined,
+        posMpesa: mpesaTender?.posMpesa,
       };
 
       const res = await fetch("/api/shop/orders", {
@@ -2075,7 +2093,7 @@ export default function PosClient({
             <div className="grid grid-cols-5 gap-2 mb-4">
               {[
                 { id: "cash", label: "Cash", icon: BanknotesIcon },
-                { id: "mpesa", label: "M-Pesa STK", icon: DevicePhoneMobileIcon },
+                { id: "mpesa", label: "M-Pesa", icon: DevicePhoneMobileIcon },
                 { id: "card", label: "Card", icon: CreditCardIcon },
                 { id: "credit", label: "Credit", icon: UserCircleIcon },
                 { id: "loyalty", label: "Loyalty", icon: StarIcon },
@@ -2147,7 +2165,7 @@ export default function PosClient({
               <div className="space-y-3 mb-4 bg-emerald-950/20 p-4 rounded-2xl border border-emerald-800/40">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                    Safaricom M-Pesa STK Push
+                    M-Pesa
                   </span>
                   {mpesaStatus === "pending" && (
                     <span className="text-xs font-mono text-amber-400 font-bold flex items-center gap-1">
@@ -2162,7 +2180,15 @@ export default function PosClient({
                   )}
                 </div>
 
-                <div className="flex gap-2">
+                <POSMpesaModeToggle
+                  value={tillEntry}
+                  onChange={setTillEntry}
+                  total={totalAmount}
+                  currencySymbol={currencySymbol}
+                  disabled={mpesaStatus === "sending" || mpesaStatus === "pending" || mpesaStatus === "completed"}
+                />
+
+                <div className={tillEntry ? "hidden" : "flex gap-2"}>
                   <input
                     type="tel"
                     placeholder="Customer M-Pesa Phone (e.g. 0712345678)"
@@ -2192,9 +2218,9 @@ export default function PosClient({
                     <span className="font-mono font-bold text-white uppercase">{mpesaReceipt}</span>
                   </div>
                 )}
-                {mpesaStatus === "failed" && (
+                {mpesaStatus === "failed" && !tillEntry && (
                   <p className="text-xs text-rose-400 font-medium">
-                    STK Push timed out or cancelled on handset. Try again or tender via another method.
+                    The prompt timed out or was cancelled. Try again, or choose Paid to till if the money arrived.
                   </p>
                 )}
               </div>

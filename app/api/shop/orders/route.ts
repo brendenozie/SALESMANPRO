@@ -3,7 +3,9 @@ import prisma from "@/server/db/prismadb";
 import { unifiedOrderSchema } from "@/lib/orders/orderSchemas";
 import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
+import { PosPaymentError, preparePosMpesaPayment, settlePosMpesaPayment } from "@/lib/pos/posMpesaSettlement";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { verifyAuth, type VerifiedUser } from "@/lib/verifyAuth";
 import { extractListingId } from "@/lib/ghuba-slug";
 import { getCorsHeaders } from "@/lib/cors";
 
@@ -140,13 +142,27 @@ export const POST = withApiHandler(
 
       const data = parsed.data;
       const optCheck = String(data.paymentOption || "").toLowerCase();
-      if (optCheck === "cash" || optCheck === "split" || String(data.source || "").toUpperCase() === "POS") {
-        const callerRole = String(context?.user?.role || "").toUpperCase();
+      let staffUser: VerifiedUser | undefined;
+      if (optCheck === "cash" || optCheck === "split" || String(data.source || "").toUpperCase() === "POS" || incoming.posMpesa) {
+        // This route also serves guests, so the wrapper does not load the signed-in user.
+        staffUser = context?.user ?? (await verifyAuth(req)).user;
+        const callerRole = String(staffUser?.role || "").toUpperCase();
         const isStaffCaller = ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "STAFF", "STAFF_MEMBER", "EDUCATOR", "SERVICE_PROVIDER"].includes(callerRole);
-        if (!context?.user?.id || !isStaffCaller) {
+        if (!staffUser?.id || !isStaffCaller) {
           return response({ success: false, error: "Staff authentication required for counter/POS immediate payment." }, 403);
         }
       }
+
+      const posMpesa =
+        incoming.posMpesa && optCheck === "mpesa"
+          ? await preparePosMpesaPayment({
+              input: incoming.posMpesa,
+              user: staffUser,
+              companyId: data.companyId,
+              saleTotal: Number(incoming.totalFinalPrice ?? incoming.totalPrice ?? 0),
+              cashierName: data.cashierName,
+            })
+          : null;
 
       /**
        * --------------------------------------------------
@@ -209,15 +225,17 @@ export const POST = withApiHandler(
        * PAYMENT PROCESSING
        * --------------------------------------------------
        */
-      const payment = await processOrderPayment({
-        order: result.order,
-        companyId: data.companyId,
-        paymentOption: data.paymentOption,
-        email: data.email,
-        phone: data.phone,
-        mpesaPhone: data.mpesaPhone,
-        paymentData: data.paymentData,
-      });
+      const payment: any = posMpesa
+        ? await settlePosMpesaPayment(result.order, posMpesa)
+        : await processOrderPayment({
+            order: result.order,
+            companyId: data.companyId,
+            paymentOption: data.paymentOption,
+            email: data.email,
+            phone: data.phone,
+            mpesaPhone: data.mpesaPhone,
+            paymentData: data.paymentData,
+          });
 
       /**
        * --------------------------------------------------
@@ -287,6 +305,7 @@ export const POST = withApiHandler(
           finalTotal: result.pricing?.total ?? (result.order.totalFinalPrice || 0),
           paymentMethod: data.paymentOption,
           paymentMethodDetails: (data.paymentData as any)?.paymentMethodDetails || data.paymentOption.toUpperCase(),
+          transactionReference: posMpesa?.receipt,
           items: rawItems.map((item: any, idx: number) => ({
             id: item.marketplaceListingId || `item-${idx}`,
             name: item.name || item.marketplaceListing?.name || `Item ${idx + 1}`,
@@ -349,6 +368,9 @@ export const POST = withApiHandler(
       );
 
     } catch (error: any) {
+      if (error instanceof PosPaymentError) {
+        return response({ success: false, error: error.message }, error.status);
+      }
       console.error("[SHOP_ORDER_ERROR]", error);
 
       return response(

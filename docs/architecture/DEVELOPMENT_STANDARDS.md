@@ -73,6 +73,7 @@ Tests are ts-node scripts run one at a time by `npm run test:<name>`; there is n
 | Payment confirmation, escrow | `npm run test:payment-bypass` |
 | Seller payouts | `npm run test:payout-eligibility` |
 | Store balances and withdrawals | `npm run test:double-payout` (needs a local MongoDB replica set in `TEST_DATABASE_URL`) |
+| POS M-Pesa, cash and paybill payments | `npm run test:pos-till` (same database setting) |
 | Sync, POS offline | `npm run test:offline-first` |
 | Hosts and domains | `npm run test:domain` |
 | Ghuba orders | `npm run test:ghuba-fulfillment` |

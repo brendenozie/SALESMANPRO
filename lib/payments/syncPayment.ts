@@ -180,6 +180,15 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
         ? null
         : await tx.payment.findFirst({ where: { orderId: order.id, status: normStatus } }));
 
+    if (
+      normStatus === PaymentStatus.COMPLETED &&
+      existingPayment?.status === PaymentStatus.COMPLETED &&
+      existingPayment.orderId !== order.id
+    ) {
+      // Updating it would take the payment away from the order it already paid for.
+      throw new Error(`Payment ${transactionId} is already recorded on another order.`);
+    }
+
     let paymentRecord;
     const paymentData = {
       orderId: order.id,

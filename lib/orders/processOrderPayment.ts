@@ -37,7 +37,12 @@ export async function processOrderPayment(input: ProcessOrderPaymentInput) {
   } = input;
 
   // CRITICAL: Double Charge Protection
-  if (order.paymentStatus === "COMPLETED" || order.status === "PAID") {
+  // Counter sales are created as paid, so for those only an existing payment record means paid.
+  const isCounterSale = ["cash", "split"].includes((paymentOption || "").toLowerCase());
+  const isAlreadyPaid =
+    (order.paymentStatus === "COMPLETED" || order.status === "PAID") &&
+    (!isCounterSale || (await prisma.payment.count({ where: { orderId: order.id, status: "COMPLETED" } })) > 0);
+  if (isAlreadyPaid) {
     throw new Error(
       `Order #${order.trackingNumber || order.id} is already paid and confirmed. Duplicate payment is prohibited.`
     );

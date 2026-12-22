@@ -74,6 +74,13 @@ export function normalizeMpesaPhone(phone: string): string {
   return digits;
 }
 
+/** Whether POS prompts for this store are paid into the store's own till or paybill, not Ghuba's. */
+export async function usesStoreMpesaCredentials(companyId: string): Promise<boolean> {
+  const config = await getCompanyPaymentConfig(companyId);
+  const creds = config?.provider === 'mpesa' ? (config.credentials as any) : null;
+  return Boolean(creds?.consumerKey && creds?.consumerSecret && creds?.shortcode);
+}
+
 /**
  * Initiates an STK Push to the customer's phone.
  * Prioritizes the store's custom payment credentials, using Ghuba platform defaults as backup.

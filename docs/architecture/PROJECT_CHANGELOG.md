@@ -8,6 +8,7 @@ Format: **Change** → architectural impact. Affected docs.
 
 - **Partial refunds no longer count as full** → a partly refunded order stays `COMPLETED`, keeps the customer's access and pays out a reduced amount. `REFUNDED` now means the whole payment was returned, and a repeated confirmation of the refunded charge no longer reopens the order. BUSINESS_LOGIC.
 - **Five unused Paystack verify routes removed** (`/api/payments/{paystack,stripe,paypal,mpesa,ghuba}`) → they could not record a successful payment. Those addresses now reach `/api/payments/[gateway]`, which requires sign-in. `/api/payments/verify` is the route in use.
+- **POS records direct till payments** → order routes accept `posMpesa` and settle it without a second prompt. A payment reference can pay only one order. Counter cash no longer adds to a store's withdrawable balance. Cash, split and service POS sales, which the order routes were refusing, work again. BUSINESS_LOGIC.
 
 ## 2026-12-22
 

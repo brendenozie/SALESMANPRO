@@ -35,6 +35,8 @@ import {
 import { useStoreContext } from '@/contexts/StoreContext';
 import { IStoreCategory, MarketListingForm } from '@/types/typings';
 import type { Company } from '@prisma/client';
+import POSMpesaModeToggle from '@/components/pos/POSMpesaModeToggle';
+import { buildPosMpesa, type TillEntry } from '@/lib/pos/posMpesaTender';
 import POSOperatorModal from '@/components/pos/POSOperatorModal';
 import POSSessionHeader from '@/components/pos/POSSessionHeader';
 import POSShiftModal from '@/components/pos/POSShiftModal';
@@ -450,6 +452,7 @@ const AdminServicePOSClient: React.FC<{
     const [mpesaStatus, setMpesaStatus] = useState<'idle' | 'sending' | 'pending' | 'completed' | 'failed'>('idle');
     const [mpesaReceipt, setMpesaReceipt] = useState<string | null>(null);
     const [mpesaCountdown, setMpesaCountdown] = useState(45);
+    const [tillEntry, setTillEntry] = useState<TillEntry | null>(null);
     const mpesaPollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
     const mpesaCountdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -812,6 +815,12 @@ const AdminServicePOSClient: React.FC<{
             return alert("Amount received cannot be less than the total invoice value.");
         }
 
+        const mpesaTender = !isPending && !isSplit && selectedPaymentMethod === 'mpesa'
+            ? buildPosMpesa({ till: tillEntry, stkStatus: mpesaStatus, checkoutRequestId: mpesaCheckoutId, total: finalTotal })
+            : null;
+        if (mpesaTender?.error) return alert(mpesaTender.error);
+        const paymentReference = mpesaTender ? (tillEntry?.code || mpesaReceipt || undefined) : (transactionRef || undefined);
+
         setIsLoading(true);
         try {
             const itemsPayload = cart.map(item => ({
@@ -849,7 +858,8 @@ const AdminServicePOSClient: React.FC<{
                     cashierName: operator?.name || userName,
                     paymentOption: isPending ? 'credit' : (isSplit ? 'split' : selectedPaymentMethod),
                     splitLedger: isSplit ? splits : undefined,
-                    transactionReference: transactionRef || undefined,
+                    transactionReference: paymentReference,
+                    posMpesa: mpesaTender?.posMpesa,
                     totalPrice: finalTotal,
                     assignedStaffId: selectedStaffId || undefined,
                     serviceNotes: [
@@ -887,7 +897,7 @@ const AdminServicePOSClient: React.FC<{
                 paymentMethod: isPending ? 'CREDIT / PENDING' : (isSplit ? 'SPLIT BILL' : selectedPaymentMethod.toUpperCase()),
                 amountReceived: (!isSplit && selectedPaymentMethod === 'cash') ? (parseFloat(amountReceived) || finalTotal) : undefined,
                 changeDue: (!isSplit && selectedPaymentMethod === 'cash') ? changeDue : undefined,
-                transactionReference: transactionRef || undefined,
+                transactionReference: paymentReference,
                 agentId: operator?.id || currentAgent?.id || 'N/A',
                 agentName: operator?.name || currentAgent?.name || 'N/A',
                 transactionId: result.data?.trackingNumber || `SRV-${Date.now()}`,
@@ -995,7 +1005,7 @@ const AdminServicePOSClient: React.FC<{
         } finally {
             setIsLoading(false);
         }
-    }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, apiBaseUrl, userId, currentAgent, operator, posSession, currentCustomer, clientDetails, companyInfo, currencySymbol, isSplit, isPending, splits, selectedPaymentMethod, amountReceived, changeDue, transactionRef, selectedStaffId, serviceNotes, appointmentDate, timeSlot, bookingMode, activeStaffName, companyId, selectedPackageCredit]);
+    }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, apiBaseUrl, userId, currentAgent, operator, posSession, currentCustomer, clientDetails, companyInfo, currencySymbol, isSplit, isPending, splits, selectedPaymentMethod, amountReceived, changeDue, transactionRef, tillEntry, mpesaStatus, mpesaCheckoutId, mpesaReceipt, selectedStaffId, serviceNotes, appointmentDate, timeSlot, bookingMode, activeStaffName, companyId, selectedPackageCredit]);
 
     // M-Pesa Polling Cleanup
     const cleanupMpesaPolling = useCallback(() => {
@@ -1006,6 +1016,16 @@ const AdminServicePOSClient: React.FC<{
     useEffect(() => {
         return () => cleanupMpesaPolling();
     }, [cleanupMpesaPolling]);
+
+    // Start each sale clean, so one customer's payment is never offered for the next.
+    useEffect(() => {
+        if (showPaymentModal) return;
+        cleanupMpesaPolling();
+        setMpesaStatus('idle');
+        setMpesaCheckoutId(null);
+        setMpesaReceipt(null);
+        setTillEntry(null);
+    }, [showPaymentModal, cleanupMpesaPolling]);
 
     // Handle Service M-Pesa STK Push
     const handleSendStkPush = useCallback(async () => {
@@ -1063,7 +1083,6 @@ const AdminServicePOSClient: React.FC<{
                         cleanupMpesaPolling();
                         setMpesaStatus('completed');
                         setMpesaReceipt(txn.mpesaReceiptNumber || 'CONFIRMED');
-                        setTransactionRef(txn.mpesaReceiptNumber || 'CONFIRMED');
                     } else if (txn?.status === 'FAILED' || txn?.status === 'TIMEOUT') {
                         cleanupMpesaPolling();
                         setMpesaStatus('failed');
@@ -1807,7 +1826,7 @@ const AdminServicePOSClient: React.FC<{
                                                 <div className="grid grid-cols-2 gap-2">
                                                     {[
                                                         { id: 'cash', label: 'Cash payment', icon: BanknotesIcon },
-                                                        { id: 'mpesa', label: 'M-Pesa STK', icon: DevicePhoneMobileIcon },
+                                                        { id: 'mpesa', label: 'M-Pesa', icon: DevicePhoneMobileIcon },
                                                         { id: 'stripe', label: 'Card Reader / Stripe', icon: CreditCardIcon },
                                                         { id: 'credit', label: 'Customer Credit', icon: UserCircleIcon },
                                                         { id: 'loyalty', label: 'Redeem Loyalty', icon: StarIcon },
@@ -1850,7 +1869,7 @@ const AdminServicePOSClient: React.FC<{
                                             {selectedPaymentMethod === 'mpesa' && (
                                                 <div className="p-3.5 bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 rounded-xl space-y-3">
                                                     <div className="flex items-center justify-between">
-                                                        <label className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 block uppercase">M-Pesa STK Push</label>
+                                                        <label className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 block uppercase">M-Pesa</label>
                                                         {mpesaStatus === 'pending' && (
                                                             <span className="text-xs font-mono text-amber-500 font-bold flex items-center gap-1">
                                                                 <ClockIcon className="w-3.5 h-3.5 animate-spin" />
@@ -1863,7 +1882,14 @@ const AdminServicePOSClient: React.FC<{
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <div className="flex gap-2">
+                                                    <POSMpesaModeToggle
+                                                        value={tillEntry}
+                                                        onChange={setTillEntry}
+                                                        total={finalTotal}
+                                                        currencySymbol={currencySymbol}
+                                                        disabled={mpesaStatus === 'sending' || mpesaStatus === 'pending' || mpesaStatus === 'completed'}
+                                                    />
+                                                    <div className={tillEntry ? 'hidden' : 'flex gap-2'}>
                                                         <input
                                                             type="tel"
                                                             placeholder="Customer Phone (e.g. 0712345678)"
@@ -1881,14 +1907,6 @@ const AdminServicePOSClient: React.FC<{
                                                             {mpesaStatus === 'sending' || mpesaStatus === 'pending' ? <ArrowPathIcon className="w-3.5 h-3.5 animate-spin" /> : <DevicePhoneMobileIcon className="w-3.5 h-3.5" />}
                                                             <span>{mpesaStatus === 'completed' ? 'Sent ✓' : 'Send STK'}</span>
                                                         </button>
-                                                    </div>
-                                                    <div className="pt-1 border-t border-emerald-100 dark:border-emerald-900/40">
-                                                        <label className="text-[10px] font-bold text-zinc-400 block uppercase mb-1">Or Enter Manual Receipt Code</label>
-                                                        <input
-                                                            placeholder="e.g. QX76HJ92LK" value={transactionRef}
-                                                            onChange={e => setTransactionRef(e.target.value.toUpperCase())}
-                                                            className="w-full px-3 py-1.5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl text-xs font-semibold uppercase tracking-wider outline-none"
-                                                        />
                                                     </div>
                                                 </div>
                                             )}

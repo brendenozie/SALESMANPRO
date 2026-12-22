@@ -35,6 +35,8 @@ import { useRouter, usePathname, useSearchParams } from 'next/navigation';
 import { MarketListingForm, IStoreCategory } from '@/types/typings';
 import type { Company } from '@prisma/client';
 import { receiptRenderer } from '@/lib/receipts/receiptRenderer';
+import POSMpesaModeToggle from '@/components/pos/POSMpesaModeToggle';
+import { buildPosMpesa, type TillEntry } from '@/lib/pos/posMpesaTender';
 import POSOperatorModal from '@/components/pos/POSOperatorModal';
 import POSSessionHeader from '@/components/pos/POSSessionHeader';
 import POSShiftModal from '@/components/pos/POSShiftModal';
@@ -406,6 +408,8 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
   const [mpesaStatus, setMpesaStatus] = useState<'idle' | 'sending' | 'pending' | 'completed' | 'failed'>('idle');
   const [mpesaReceipt, setMpesaReceipt] = useState<string | null>(null);
   const [mpesaCountdown, setMpesaCountdown] = useState(45);
+  const [tillEntry, setTillEntry] = useState<TillEntry | null>(null);
+  const isFinalizingRef = useRef(false);
   const mpesaPollingRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const mpesaCountdownRef = useRef<ReturnType<typeof setInterval> | null>(null);
   // Ref used to call finalizeSale from within the M-Pesa polling interval (forward-ref pattern)
@@ -1078,6 +1082,7 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
       setMpesaCheckoutId(null);
       setMpesaReceipt(null);
       setMpesaCountdown(45);
+      setTillEntry(null);
     }
   }, [showPaymentModal, cleanupMpesaPolling]);
 
@@ -1247,6 +1252,11 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
       }
     }
 
+    const mpesaTender = !isPending && !isSplit && splits[0].method === 'mpesa'
+      ? buildPosMpesa({ till: tillEntry, stkStatus: mpesaStatus, checkoutRequestId: mpesaCheckoutId, total: finalTotal })
+      : null;
+    if (mpesaTender?.error) return alert(mpesaTender.error);
+
     setPaymentStatus(null);
 
     const orderPayload = {
@@ -1258,6 +1268,7 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
       posSessionId: posSession?.id || undefined,
       operatorId: operator?.id || userId || undefined,
       cashierName: operator?.name || userName || "Cashier",
+      posMpesa: mpesaTender?.posMpesa,
       // Store 'split', 'pending', or the singular choice
       paymentOption: isPending ? "pending" : (isSplit ? "split" : splits[0].method),
       totalPrice: subtotal,
@@ -1553,11 +1564,20 @@ const StorePOSPageClient: React.FC<StorePOSPageClientProps> = ({ companyId, init
       setPaymentStatus('failed');
       alert(`Error: ${error}`);
     }
-  }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, companyId, userId, currentAgent, companyInfo, currencySymbol, isSplit, isPending, splits, selectedPackageCredit]);
+  }, [cart, finalTotal, subtotal, totalDiscountAmount, totalTax, companyId, userId, currentAgent, companyInfo, currencySymbol, isSplit, isPending, splits, selectedPackageCredit, tillEntry, mpesaStatus, mpesaCheckoutId, mpesaReceipt]);
 
   // Keep finalizeSaleRef in sync so the M-Pesa polling closure can call it (forward-ref pattern)
   useEffect(() => {
-    finalizeSaleRef.current = finalizeSale;
+    finalizeSaleRef.current = async () => {
+      // A double click, or a click as a prompt is confirmed, must not create a second order.
+      if (isFinalizingRef.current) return;
+      isFinalizingRef.current = true;
+      try {
+        await finalizeSale();
+      } finally {
+        isFinalizingRef.current = false;
+      }
+    };
   }, [finalizeSale]);
 
   const finalizeSalev1 = useCallback(async () => {
@@ -2426,7 +2446,7 @@ const handleProcessPayment = useCallback(() => {
                       <div className="grid grid-cols-2 gap-2">
                         {[
                           { id: 'cash', label: 'Cash payment', icon: BanknotesIcon },
-                          { id: 'mpesa', label: 'M-Pesa STK', icon: DevicePhoneMobileIcon },
+                          { id: 'mpesa', label: 'M-Pesa', icon: DevicePhoneMobileIcon },
                           { id: 'stripe', label: 'Card Reader / Stripe', icon: CreditCardIcon },
                           { id: 'credit', label: 'Customer Credit', icon: UserCircleIcon },
                           { id: 'loyalty', label: 'Redeem Loyalty', icon: StarIcon },
@@ -2520,7 +2540,15 @@ const handleProcessPayment = useCallback(() => {
                       {/* M-Pesa STK Push Inline Panel */}
                       {splits[0]?.method === 'mpesa' && (
                         <div className="mt-3 p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 space-y-3 animate-in fade-in slide-in-from-top-2 duration-150">
-                          {mpesaStatus === 'idle' || mpesaStatus === 'failed' ? (
+                          {(mpesaStatus === 'idle' || mpesaStatus === 'failed') && (
+                            <POSMpesaModeToggle
+                              value={tillEntry}
+                              onChange={setTillEntry}
+                              total={finalTotal}
+                              currencySymbol={currencySymbol}
+                            />
+                          )}
+                          {tillEntry ? null : mpesaStatus === 'idle' || mpesaStatus === 'failed' ? (
                             <>
                               <label className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400 block">
                                 Customer M-Pesa Phone Number
@@ -2546,7 +2574,7 @@ const handleProcessPayment = useCallback(() => {
                                 </button>
                               </div>
                               {mpesaStatus === 'failed' && (
-                                <p className="text-xs text-rose-600 dark:text-rose-400 font-semibold">Payment failed or timed out. Please retry.</p>
+                                <p className="text-xs text-rose-600 dark:text-rose-400 font-semibold">Payment failed or timed out. Retry, or choose Paid to till if the money arrived.</p>
                               )}
                             </>
                           ) : mpesaStatus === 'sending' ? (
@@ -2727,7 +2755,7 @@ const handleProcessPayment = useCallback(() => {
                   </button>
                   <button
                     type="button"
-                    onClick={finalizeSale}
+                    onClick={() => finalizeSaleRef.current?.()}
                     className="flex-1 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-sm shadow-lg shadow-indigo-600/10 active:scale-98 transition"
                   >
                     Confirm & Complete

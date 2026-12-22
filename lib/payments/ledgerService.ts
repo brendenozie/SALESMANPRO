@@ -928,7 +928,10 @@ export async function creditStoreSettlementOnPaymentSuccess(
     String(order.orderSource || "").toUpperCase() === "GHUBA" ||
     (order.items || []).some((i: any) => !!i.marketplaceListingId);
 
-  if (isExplicitMerchantManaged || (!isExplicitGhubaManaged && !isGhubaOrder)) {
+  // Cash taken at the counter is already with the store.
+  const isCounterCash = payment.transactionId.toUpperCase().startsWith("CASH-");
+
+  if (isCounterCash || isExplicitMerchantManaged || (!isExplicitGhubaManaged && !isGhubaOrder)) {
     return;
   }
 
