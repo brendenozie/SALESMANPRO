@@ -3,11 +3,12 @@ import prisma from "@/server/db/prismadb";
 import { unifiedOrderSchema } from "@/lib/orders/orderSchemas";
 import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
+import { PosPaymentError, preparePosMpesaPayment, settlePosMpesaPayment } from "@/lib/pos/posMpesaSettlement";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { verifyAuth, type VerifiedUser } from "@/lib/verifyAuth";
 import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
 import { calculateServiceAvailability } from "@/lib/services/availabilityEngine";
 import { getVerticalProfile } from "@/lib/services/verticalProfiles";
-import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import { getCorsHeaders } from "@/lib/cors";
 
 const CORS_HEADERS = {
@@ -98,7 +99,7 @@ export const POST = withApiHandler(
             null,
           appointmentId: item.appointmentId ?? incoming.appointmentId,
         })),
-        shippingAddress: incoming.shippingAddress ?? incoming.address ?? null,
+        shippingAddress: incoming.shippingAddress ?? incoming.address ?? undefined,
         shippingMethod: incoming.shippingMethod ?? undefined,
         promoCode: incoming.promoCode ?? undefined,
         notes: incoming.notes ?? incoming.serviceNotes ?? undefined,
@@ -243,6 +244,39 @@ export const POST = withApiHandler(
 
       /**
        * --------------------------------------------------
+       * STAFF AND M-PESA CHECKS (before the order exists)
+       * --------------------------------------------------
+       */
+      const svcOpt = String(data.paymentOption || "").toLowerCase();
+      let staffUser: VerifiedUser | undefined;
+      if (isPos || svcOpt === "cash" || svcOpt === "split" || incoming.posMpesa) {
+        // This route also serves guests, so the wrapper does not load the signed-in user.
+        staffUser = context?.user ?? (await verifyAuth(req)).user;
+        const callerRole = String(staffUser?.role || "").toUpperCase();
+        const isStaffCaller = ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "STAFF", "STAFF_MEMBER", "EDUCATOR", "SERVICE_PROVIDER"].includes(callerRole);
+        if (!staffUser?.id || !isStaffCaller) {
+          return response({ success: false, error: "Staff authentication required for POS / counter payment completion." }, 403);
+        }
+      }
+      // Older POS screens send only the typed code.
+      const posMpesaInput =
+        incoming.posMpesa ??
+        (isPos && incoming.transactionReference
+          ? { type: "TILL", code: String(incoming.transactionReference), amount: incoming.totalPrice }
+          : null);
+      const posMpesa =
+        posMpesaInput && svcOpt === "mpesa"
+          ? await preparePosMpesaPayment({
+              input: posMpesaInput,
+              user: staffUser,
+              companyId: data.companyId,
+              saleTotal: Number(incoming.totalPrice ?? 0),
+              cashierName: data.cashierName,
+            })
+          : null;
+
+      /**
+       * --------------------------------------------------
        * UNIFIED CREATE ORDER
        * --------------------------------------------------
        */
@@ -285,26 +319,8 @@ export const POST = withApiHandler(
        * --------------------------------------------------
        */
       let payment: any;
-      const svcOpt = String(data.paymentOption || "").toLowerCase();
-      if (isPos || svcOpt === "cash" || svcOpt === "split") {
-        const callerRole = String(context?.user?.role || "").toUpperCase();
-        const isStaffCaller = ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "STAFF", "STAFF_MEMBER", "EDUCATOR", "SERVICE_PROVIDER"].includes(callerRole);
-        if (!context?.user?.id || !isStaffCaller) {
-          return response({ success: false, error: "Staff authentication required for POS / counter payment completion." }, 403);
-        }
-      }
-      if (isPos && incoming.transactionReference && data.paymentOption === "mpesa") {
-        payment = await syncAuthoritativePayment({
-          orderId: result.order.id,
-          companyId: data.companyId,
-          transactionId: String(incoming.transactionReference),
-          providerTransactionId: String(incoming.transactionReference),
-          amount: Number(result.order.totalFinalPrice || 0),
-          provider: "MPESA",
-          channel: "POS",
-          status: "COMPLETED",
-          paidAt: new Date(),
-        });
+      if (posMpesa) {
+        payment = await settlePosMpesaPayment(result.order, posMpesa);
       } else {
         payment = await processOrderPayment({
           order: result.order,
@@ -577,6 +593,9 @@ export const POST = withApiHandler(
         result.alreadyExists ? 200 : 201,
       );
     } catch (error: any) {
+      if (error instanceof PosPaymentError) {
+        return response({ success: false, error: error.message }, error.status);
+      }
       console.error("[SERVICE_ORDER_ERROR]", error);
 
       return response(

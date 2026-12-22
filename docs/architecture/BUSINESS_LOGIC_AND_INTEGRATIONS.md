@@ -48,6 +48,8 @@ Providers: M-Pesa (STK, paybill, till), Paystack, Stripe, PayPal, Ghuba, cash an
 
 Not on this path: the return-URL verifier `app/api/payments/verify/route.ts` and `app/api/webhooks/paystack/order/route.ts`. They write the order and payment themselves, so settlement credit depends on another path also running. `lib/paymentsv2/` is still imported.
 
+**M-Pesa at the POS.** The screens send `posMpesa` to the order routes: either a confirmed prompt's id, or the code and amount of a payment made directly to the store's till. `lib/pos/posMpesaSettlement.ts` checks it before the order is created and refuses used codes; `lib/pos/posMpesaTender.ts` holds the rules shared with the screens. A typed code is the cashier's word, so it never counts as money held by Ghuba. Direct paybill payments whose account number is an order's tracking number are matched by `processMpesaC2bCallback` in `lib/whatsapp/payments/mpesaCallbackHandler.ts`, once Safaricom's notices are registered to `app/api/webhooks/mpesa/route.ts`.
+
 ## 3. Inventory
 
 Stock is held on the listing, the product and the inventory item (see [DATABASE_ARCHITECTURE](DATABASE_ARCHITECTURE.md)). `createOrder` deducts all three, including variants through `lib/products/variant-engine.ts`. Other movements: `lib/inventory/inventory-service.ts` and `app/api/admin/post-restock/route.ts`. `lib/inventory/stockMovementLedger.ts` is used only by offline sync.

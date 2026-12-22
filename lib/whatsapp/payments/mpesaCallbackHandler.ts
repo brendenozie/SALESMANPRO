@@ -11,6 +11,7 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { getPlatformMpesaCredentials } from "@/lib/payments/resolver";
 import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
@@ -833,6 +834,21 @@ export async function processMpesaC2bCallback(payload: MpesaC2bCallbackPayload):
   const cleanRef = (BillRefNumber || "").trim();
   const phone = MSISDN ? String(MSISDN) : "";
 
+  // A cashier may have recorded this payment already, or Safaricom may be resending it.
+  const recorded = await prisma.payment.findFirst({
+    where: { status: "COMPLETED", OR: [{ transactionId: TransID }, { providerTransactionId: TransID }] },
+    select: { orderId: true },
+  });
+  if (recorded) {
+    return { success: true, message: `C2B payment ${TransID} is already recorded.`, orderId: recorded.orderId };
+  }
+
+  // Till payments carry no account number, so there is nothing to match them to.
+  if (!cleanRef) {
+    console.warn(`[MPESA_C2B_UNMATCHED] ${TransID}: no account number`);
+    return { success: false, message: `C2B payment received (${TransID}) without an account number.` };
+  }
+
   // 0. Try matching PENDING Nonprofit Donation by transactionId (e.g. DON-2026-XXXXXX)
   if (cleanRef.toUpperCase().startsWith("DON-")) {
     const { reconcileNonprofitDonation } = await import("@/lib/nonprofit/donationSettlement");
@@ -955,22 +971,59 @@ export async function processMpesaC2bCallback(payload: MpesaC2bCallbackPayload):
     };
   }
 
-  // 2. Fallback: Check if BillRefNumber matches a CustomerOrder tracking number
+  // 2. Match an order by the tracking number (or id) typed as the account number
   const order = await prisma.customerOrder.findFirst({
     where: {
       OR: [
-        { trackingNumber: cleanRef },
-        { id: cleanRef },
+        { trackingNumber: { equals: cleanRef, mode: "insensitive" } },
+        ...(/^[0-9a-fA-F]{24}$/.test(cleanRef) ? [{ id: cleanRef }] : []),
       ],
     },
   });
 
   if (order) {
+    const total = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
+    const orderRef = order.trackingNumber || order.id;
+    const problem =
+      order.paymentStatus === "COMPLETED"
+        ? "it was already paid"
+        : order.paymentStatus === "REFUNDED" || ["CANCELLED", "REFUNDED", "DISPUTED", "CHARGEBACK"].includes(order.status)
+          ? `it is ${order.status.toLowerCase()}`
+          : amountPaid <= total - 1
+            ? `its total is KES ${total.toLocaleString()}`
+            : null;
+
+    if (problem) {
+      // The money is real but does not settle this order, so staff must decide what to do.
+      if (order.companyId) {
+        NotificationService.publishEvent({
+          title: "M-Pesa payment needs attention",
+          message: `Received KES ${amountPaid.toLocaleString()} (${TransID}) for order ${orderRef}, but ${problem}.`,
+          eventType: "PAYMENT_FAILED",
+          severity: "WARNING",
+          companyId: order.companyId,
+          actionUrl: `/admin/orders?orderId=${order.id}`,
+          resourceType: "payment",
+          resourceId: TransID,
+          recipientPolicy: { type: "STORE_STAFF" },
+          channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
+          idempotencyKey: `c2b_attention_${TransID}`,
+        }).catch(() => {});
+      }
+      return {
+        success: false,
+        message: `C2B payment ${TransID} was not applied to order ${orderRef}: ${problem}.`,
+        orderId: order.id,
+      };
+    }
+
+    const platformShortcode = getPlatformMpesaCredentials().shortcode;
+    const isPlatformPaybill = Boolean(platformShortcode) && String(payload.BusinessShortCode || "") === platformShortcode;
     await syncAuthoritativePayment({
       orderId: order.id,
       transactionId: TransID,
       providerTransactionId: TransID,
-      internalReference: cleanRef || undefined,
+      internalReference: cleanRef,
       amount: amountPaid,
       provider: "MPESA",
       channel: order.channel || "WEBSITE",
@@ -982,12 +1035,13 @@ export async function processMpesaC2bCallback(payload: MpesaC2bCallbackPayload):
         transTime: payload.TransTime,
         phone,
         type: "C2B_PAYBILL",
+        ownership: isPlatformPaybill ? "GHUBA_MANAGED" : "MERCHANT_MANAGED",
       },
     });
 
     return {
       success: true,
-      message: `Reconciled C2B payment to Order #${order.trackingNumber || order.id}`,
+      message: `Reconciled C2B payment to Order #${orderRef}`,
       orderId: order.id,
     };
   }
