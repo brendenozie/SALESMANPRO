@@ -50,3 +50,6 @@ scripts/*.conf
 
 # Desktop build bundles (90+ MB; use GitHub Releases instead)
 public/download-desktop/*.zip
+
+# Maintainer's private working notes
+docs/architecture/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md

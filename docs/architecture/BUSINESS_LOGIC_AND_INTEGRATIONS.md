@@ -1,0 +1,150 @@
+# Business Logic and Integrations
+
+For each domain: the file to use, and the rules it holds. Status is in [FEATURE_IMPLEMENTATION_STATUS](FEATURE_IMPLEMENTATION_STATUS.md).
+
+## 1. Orders and checkout
+
+```mermaid
+flowchart LR
+  S[Storefront] & P[POS] & WA[WhatsApp] & O[Offline sync] --> CO[createOrder]
+  CO --> PR[calculateOrderPricing] --> TX[Transaction: order, items, stock, log]
+  TX --> PP[processOrderPayment] --> G[Provider]
+  G -->|webhook or verification| SP[syncAuthoritativePayment] --> L[Settlement ledger]
+```
+
+| Step | File |
+| --- | --- |
+| Create | `lib/orders/centralizedCreateOrder.ts` |
+| Price | `lib/pricing/index.ts` |
+| Start payment | `lib/orders/processOrderPayment.ts` |
+| Public endpoint | `app/api/shop/orders/route.ts` |
+
+- Prices, discounts and totals are recalculated on the server.
+- Order creation and stock deduction share one transaction. Idempotency keys return the existing order on retry.
+- `cash` and `split` complete immediately, so the endpoint requires a staff session for them.
+- Offline POS arrives at `app/api/pos/sync/route.ts`, goes through `lib/sync/syncCommandProcessor.ts`, and reaches `createOrder`. Online gateways are never confirmed offline.
+- Admin cancellation restores `InventoryItem` and logs a `RETURN` (`app/api/admin/customer-orders/route.ts`).
+- Revenue reports must exclude cancelled and failed orders.
+
+Not on this path: `lib/orders/createOrder.ts` (legacy, still used by `app/api/shop/events/route.ts`), and about a dozen routes that create orders directly, including KDS, logistics, LMS checkout and service bookings.
+
+## 2. Payments
+
+| Concern | File |
+| --- | --- |
+| Confirm a payment | `lib/payments/syncPayment.ts` |
+| Provider credentials, platform or company | `lib/payments/resolver.ts` |
+| Who receives the money, commission | `lib/payments/attribution.ts` |
+| Seller settlement and withdrawals | `lib/payments/ledgerService.ts` |
+| Rider earnings | `lib/payments/riderLedger.ts` |
+| Till payments | `lib/payments/tillService.ts` |
+
+Providers: M-Pesa (STK, paybill, till), Paystack, Stripe, PayPal, Ghuba, cash and cash on delivery.
+
+- Starting a payment proves nothing. Only a verified webhook, or a server-side query to the provider, may complete one.
+- `syncAuthoritativePayment` writes the payment, updates the order and its bookings, and credits settlement in one transaction.
+- Webhook handlers are in `app/api/webhooks/`. The older `app/api/payments/[gateway]/webhook/route.ts` only forwards Paystack events to the signed handler. M-Pesa results are processed by `lib/whatsapp/payments/mpesaCallbackHandler.ts`, which despite its location handles all channels, including AI credits and subscriptions.
+- The default Ghuba commission is 5%; the value in `attribution.ts` is authoritative.
+
+Not on this path: the return-URL verifier `app/api/payments/verify/route.ts` and `app/api/webhooks/paystack/order/route.ts`. They write the order and payment themselves, so settlement credit depends on another path also running. `lib/paymentsv2/` is still imported.
+
+## 3. Inventory
+
+Stock is held on the listing, the product and the inventory item (see [DATABASE_ARCHITECTURE](DATABASE_ARCHITECTURE.md)). `createOrder` deducts all three, including variants through `lib/products/variant-engine.ts`. Other movements: `lib/inventory/inventory-service.ts` and `app/api/admin/post-restock/route.ts`. `lib/inventory/stockMovementLedger.ts` is used only by offline sync.
+
+## 4. Ghuba marketplace
+
+A listing appears when published and `showOnGhuba` is set.
+
+| Concern | File |
+| --- | --- |
+| Publish and visibility | `lib/marketplace/publicationService.ts` |
+| Product to listing policy | `lib/marketplace/productListingPolicy.ts`, `lib/marketplace/linkingService.ts` |
+| Paid listing capacity | `lib/marketplace/listingCapacityService.ts` |
+| Category attributes | `lib/marketplace/categoryAttributeRegistry.ts` |
+| Feed | `lib/ghuba-feed-service.ts` |
+| Search | `lib/search/searchService.ts` |
+| Order coordination between seller, buyer and rider | `lib/orders/ghubaCoordinationService.ts` |
+| Escrow release rules | `lib/orders/escrowRelease.ts` |
+| Whether an order may be paid out | `lib/orders/payoutEligibility.ts` |
+| Store balance: order payouts and withdrawals both draw on it, through guarded updates inside `runBalanceTransaction`. Never write a balance computed from an earlier read | `lib/payments/ledgerService.ts` |
+| Refunds: each store gives back its credited earnings in proportion to the amount refunded, so Ghuba gives up its commission on that part. A store that was already paid goes below zero and its next sales cover it | `deductRefundsFromBalances` in `lib/payments/ledgerService.ts` |
+| Partial refunds: the order keeps `paymentStatus` `COMPLETED` and the customer's access, and its payout shrinks by the refunded share. Once refunds add up to the full payment, the order becomes `REFUNDED` and access is revoked. A repeated confirmation of that charge does not reopen it; any route that marks an order paid must check `isFullyRefundedCharge` (`syncAuthoritativePayment` does) | `getRefundedShare` in `lib/orders/payoutEligibility.ts` |
+
+Escrow is released only by the buyer or platform staff, and only for a paid order. Release completes the order and never writes the payment status.
+
+Payouts need money that Ghuba received: a completed payment record into Ghuba's account. Cash the store collected, and payments into the store's own gateway, are never paid out. For cash on Ghuba-managed deliveries, platform staff confirm receipt at approval, and that is recorded in the ledger and order audit.
+
+## 5. Services and bookings
+
+`lib/services/serviceLifecycle.ts` owns booking status changes, `lib/services/availabilityEngine.ts` slots and conflicts, `lib/services/bookingReminderNotifier.ts` reminders. Bookings can create an order, and a completed payment updates the booking.
+
+## 6. School and learning
+
+`Company` has an education model (`lib/education/educationModelGuard.ts`): SCHOOL, ONLINE_COURSES, TRAINING_INSTITUTE or HYBRID. It decides which features apply.
+
+| Concern | File |
+| --- | --- |
+| Who the caller is in the school | `lib/school/schoolAuthContext.ts` |
+| Competency-based curriculum assessment | `lib/school/cbcEngine.ts` |
+| Promotion and term closing | `lib/school/academicProgressionService.ts`, `lib/school/termClosingService.ts` |
+| Payroll | `lib/school/payrollService.ts` |
+| Adaptive learning | `lib/learning-engine/` |
+| Online courses | `lib/lms/` |
+
+Parents may see only their own children, and teachers their assigned classes; the actor context is what enforces that.
+
+## 7. Property, hospitality and restaurants
+
+Leases and rent automation: `lib/properties/rentAutomationWorker.ts`. Room and unit booking: `lib/properties/variantBooking.ts`. Restaurant tables, reservations and kitchen display: `lib/pos/restaurantService.ts` and `app/api/pos/kds/`. Travel: `lib/travel/`.
+
+## 8. Finance and compliance
+
+Double-entry posting: `lib/finance/accountingEngine.ts` and `lib/finance/autoPostLedger.ts`. Reporting: `lib/finance/financeService.ts`. Kenya tax invoices: `lib/etims/`.
+
+## 9. Delivery
+
+`lib/delivery-lifecycle.ts` owns status changes. `lib/dispatch/` finds riders and `lib/logistics-pricing.ts` prices trips.
+
+## 10. AI
+
+| Concern | File |
+| --- | --- |
+| Model calls | `lib/ai/aiService.ts` |
+| Provider choice and fallback | `lib/ai/routing/intelligentRouter.ts`, `lib/ai/modelRegistry.ts` |
+| Credits | `lib/ai/creditLedger.ts` (reserve, then settle or refund) |
+| Selly assistant | `lib/ai/mascot/` |
+| Autonomous agents | `lib/ai/workforce/` |
+| Image and video production | `lib/ai/production/` |
+
+AI may propose content or actions. It is never the source of prices, stock or balances. Chargeable calls go through the ledger.
+
+## 11. Other domains
+
+| Domain | Location | Rule to know |
+| --- | --- | --- |
+| Fitness | `server/services/fitnessService.ts` | Paid content is gated by `verifyEntitlement` on the server |
+| Events | `app/api/events/checkout/route.ts` | Ticket allocation uses a lock and a guarded increment, so it cannot oversell |
+| Event check-in | `app/api/admin/check-in/scan/route.ts` | A ticket checks in once |
+| Benefits and packages | `lib/benefits/`, `lib/packages/` | |
+| Subscriptions and limits | `lib/subscriptions/` | |
+| CRM and outreach | `lib/crm/`, `lib/outreach/` | |
+| Healthcare, nonprofit, automotive | `lib/healthcare/`, `lib/nonprofit/`, `lib/automotive/` | |
+| Documents and PDF | `lib/documents/`, `lib/pdf-editor/` | |
+
+## 12. External services
+
+| Service | Code | Used for |
+| --- | --- | --- |
+| Safaricom M-Pesa | `lib/payments/mpesa.ts`, `lib/pos/mpesaService.ts` | Payments |
+| Paystack, Stripe, PayPal | `lib/payments/`, `lib/paymentsv2/` | Payments |
+| Meta WhatsApp Cloud API | `lib/whatsapp/` | Commerce and support chat |
+| OpenAI, Gemini, Groq | `lib/ai/providers/` | AI |
+| AWS S3 and CloudFront | `lib/media/` | Media |
+| Cloudinary | `server/cloudinary.ts` | Some media |
+| KRA eTIMS | `lib/etims/` | Tax invoices |
+| Social networks | `lib/social/` | Publishing |
+| Email and SMS | `lib/email/`, `lib/sms/` | Messaging |
+| Hikvision, ZKTeco | `lib/access/` | Door and attendance hardware |
+
+Credentials come from the environment or encrypted company settings. Never document their values.

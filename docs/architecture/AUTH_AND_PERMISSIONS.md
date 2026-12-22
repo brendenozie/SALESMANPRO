@@ -1,0 +1,66 @@
+# Authentication and Permissions
+
+Authoritative files: roles in the `ROLES` enum of `prisma/schema.prisma`; permissions in `lib/rbac/permissions.ts`; default permissions per role in `lib/rbac/roleTemplates.ts`; route requirements in `lib/rbac/routePolicies.ts`. Do not copy their contents elsewhere.
+
+## Sign-in
+
+NextAuth configuration: `lib/auth.ts`. Adapter: `lib/prisma-adapter.ts`.
+
+| Provider | Used for |
+| --- | --- |
+| Email and password | Everyone |
+| Google | When configured. Links to an existing account with the same email |
+| School code | Students, 6-digit code |
+| Token sign-in | Handover from the auth host to a storefront or custom domain |
+
+Other entry points: `app/api/auth/app-login/`, `app/api/auth/mobile-login/`, `app/api/auth/accept-invite/`, `app/api/agent/auth/login-code/`, and the POS PIN in `lib/pos/posSessionService.ts`.
+
+**Sessions** are JWTs valid 30 days, refreshed daily. Browsers use a cookie; desktop and mobile send the same encrypted token as `Authorization: Bearer`. There is no server-side session record, so access is revoked by the database status checks in `lib/rbac/authorize.ts` (cached about 30 seconds), not by invalidating the token.
+
+## User types
+
+| Group | Roles (examples) | Home |
+| --- | --- | --- |
+| Platform | SUPER_ADMIN, GHUBA_ADMIN | `app/super-admin/` |
+| Business owner and admin | ADMIN, or the company owner | `app/admin/[slug]/` |
+| Staff | STAFF, STAFF_MEMBER, SERVICE_PROVIDER, editorial and social roles | Admin or agents, limited by permissions |
+| Sales agent | AGENT | `app/agents/[slug]/` |
+| School | HEADTEACHER, EDUCATOR, STUDENT, PARENT | `app/school/[slug]/` |
+| Healthcare | DOCTOR, PATIENT | `app/doctor/[slug]/`, `app/patient/[slug]/` |
+| Delivery | RIDER, STORE_DRIVER, SCHOOL_DRIVER | Ghuba rider pages |
+| Customer | USER, CONSUMER, CLIENT | Storefront account, `app/clients/[slug]/` |
+
+Dashboard role checks also accept strings that are not in the enum (such as MANAGER, CASHIER, PRINCIPAL), which come from staff and POS roles.
+
+## Authorization layers
+
+A request passes each in order.
+
+1. **Middleware** (`middleware.ts`). `/api/admin` needs a dashboard-capable role; `/api/super-admin` needs SUPER_ADMIN or GHUBA_ADMIN (route-access management: SUPER_ADMIN only). A short allowlist of admin paths is public, such as contact and enquiry submission.
+2. **Wrapper** (`lib/hooks/withApiHandler.ts`). Session, rate limit, `allowedRoles`, then tenant. A `companyId` in the query, header or body must agree and be one the user may access, otherwise 403.
+3. **RBAC** (`lib/rbac/authorize.ts`). Builds the effective permissions: owner and SUPER_ADMIN get everything; others get the role template, plus grants, minus revocations. Enforced where the route sets `requiredPermissions`.
+4. **Store scope**. COMPANY, ASSIGNED_STORES, ASSIGNED_BRANCHES, ASSIGNED_LOCATIONS or OWN_RECORDS. Enforced only with `requireStoreScope`, or when the handler applies the scope itself.
+5. **Route access** (`lib/route-access/`). A policy engine that can disable, pilot or restrict routes and features globally or per tenant. See [ROUTE_ACCESS_ARCHITECTURE](ROUTE_ACCESS_ARCHITECTURE.md).
+
+**Admin pages** apply the same sequence in `app/admin/[slug]/layout.tsx`. A page check does not protect the API behind it.
+
+**Multiple roles and tenants**: `lib/rbac/experienceResolver.ts` picks the landing area; `lib/rbac/contextSwitcher.ts` with `app/api/auth/switch-context/` changes the active one.
+
+## Which guard to use
+
+| Situation | Use |
+| --- | --- |
+| New API route | `withApiHandler` with `requiredPermissions` |
+| Public endpoint | `withApiHandler` with `requireAuth: false` and rate limiting; validate everything |
+| Server component | `getAuthSession`, then `resolveAuthorizedCompany` |
+| School route | `resolveSchoolActorContext` in `lib/school/schoolAuthContext.ts` |
+| AI route | `resolveAIAuth` in `lib/ai/authHelper.ts` |
+| Agent workspace | `lib/auth/agentGuard.ts` |
+| Webhook | Provider signature, failing closed |
+| Cron route | Secret from the environment, failing closed |
+
+## Coverage
+
+- Hiding a menu item from staff does not block its API. Declare `requiredPermissions` on the route itself.
+- Verified: `npm run test:staff-rbac` passed (32 checks) on 2026-12-22. It tests the permission resolver, not every route.
+- When loading by `[id]`, also match `companyId`.

@@ -1,5 +1,7 @@
 # SalesmanPro — Canonical Architecture & System Knowledge Map
 
+> **Superseded on 2026-12-22 by [docs/architecture/PROJECT_MAP.md](architecture/PROJECT_MAP.md).** Kept for its theme catalogue and change-impact notes. Some paths and names below no longer exist, so verify against code.
+
 > **Authoritative System Architecture Map**  
 > **Architecture Map Version:** 1.0.0  
 > **Last Verified:** 2026-09-18  

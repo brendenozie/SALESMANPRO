@@ -1,0 +1,26 @@
+{
+  "$comment": "Single source for (a) which docs a code change affects and (b) which docs to read for a task. Used by scripts/architecture/arch.js. First matching 'pattern' prefixes win nothing: every matching rule applies.",
+  "docsDir": "docs/architecture",
+  "rules": [
+    { "topic": "Database", "paths": ["prisma/schema.prisma", "server/db/"], "docs": ["DATABASE_ARCHITECTURE.md"] },
+    { "topic": "Auth and permissions", "paths": ["middleware.ts", "lib/auth.ts", "lib/auth/", "lib/rbac/", "lib/route-access/", "lib/verifyAuth.ts", "lib/prisma-adapter.ts", "app/api/auth/", "lib/hooks/withApiHandler.ts", "app/admin/[slug]/layout.tsx", "app/agents/[slug]/layout.tsx", "app/super-admin/layout.tsx"], "docs": ["AUTH_AND_PERMISSIONS.md"] },
+    { "topic": "Tenant and domain resolution", "paths": ["middleware.ts", "lib/auth/domain.ts", "lib/auth/tenantScope.ts", "lib/company-fetcher.ts", "lib/loadStore.ts", "lib/tenant/", "workers/domain-ssl-worker.ts"], "docs": ["SYSTEM_ARCHITECTURE.md", "AUTH_AND_PERMISSIONS.md"] },
+    { "topic": "Routes: pages", "paths": ["app/"], "suffixes": ["/page.tsx", "/page.jsx", "/layout.tsx"], "structural": true, "docs": ["ROUTES_AND_MODULES.md"] },
+    { "topic": "Routes: API", "paths": ["app/"], "suffixes": ["/route.ts", "/route.tsx", "/route.js"], "structural": true, "docs": ["ROUTES_AND_MODULES.md"] },
+    { "topic": "Orders and pricing", "paths": ["lib/orders/", "lib/pricing/", "lib/inventory/", "lib/idempotency.ts", "app/api/shop/orders/", "app/api/shop/serviceOrders/"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md"] },
+    { "topic": "Payments", "paths": ["lib/payments/", "lib/paymentsv1/", "lib/paymentsv2/", "app/api/payments/", "app/api/webhooks/", "app/api/mpesa/", "app/api/pay/"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md"] },
+    { "topic": "Ghuba marketplace", "paths": ["lib/marketplace/", "lib/ghuba", "app/ghuba/", "app/api/ghuba/", "components/ghuba/", "lib/search/", "lib/recommendations/"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md"] },
+    { "topic": "Services, bookings and POS", "paths": ["lib/services/", "lib/pos/", "app/api/pos/", "app/api/services/", "lib/printing/", "app/api/devices/"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md"] },
+    { "topic": "School and learning", "paths": ["lib/school/", "lib/learning-engine/", "lib/lms/", "lib/education/", "app/school/", "app/api/school/", "app/api/teacher/", "app/api/student/", "app/api/parent/", "app/api/lms/"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md"] },
+    { "topic": "Other verticals", "paths": ["lib/properties/", "lib/travel/", "lib/healthcare/", "lib/automotive/", "lib/nonprofit/", "lib/events/", "lib/finance/", "lib/etims/", "server/services/"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md"] },
+    { "topic": "Delivery and riders", "paths": ["lib/logistics/", "lib/dispatch/", "lib/delivery-lifecycle.ts", "app/api/rider/", "app/api/driver/", "app/api/logistics/"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md"] },
+    { "topic": "AI", "paths": ["lib/ai/", "app/api/ai/", "components/ai/"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md"] },
+    { "topic": "Messaging and social", "paths": ["lib/whatsapp/", "lib/email/", "lib/notifications/", "lib/outreach/", "lib/social/", "lib/crm/"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md"] },
+    { "topic": "Offline sync, desktop and mobile", "paths": ["lib/sync/", "app/api/sync/", "desktop-ui/", "contracts/", "lib/offline/", "public/sw.js"], "docs": ["BUSINESS_LOGIC_AND_INTEGRATIONS.md", "SYSTEM_ARCHITECTURE.md"] },
+    { "topic": "Media and storage", "paths": ["lib/media/", "app/api/media/", "server/cloudinary.ts"], "docs": ["SYSTEM_ARCHITECTURE.md"] },
+    { "topic": "Workers, queues and cron", "paths": ["workers/", "ecosystem.config.js", "app/api/cron/", "lib/redis.ts", "lib/lock/"], "docs": ["SYSTEM_ARCHITECTURE.md"] },
+    { "topic": "Storefront themes and builder", "paths": ["lib/website-builder/", "components/site/layouts/siteLayoutMap.ts", "components/site/BodyComponentMap.tsx", "components/site/layouts/categoryHeaderFooterLayoutMap.ts", "components/website-builder/"], "docs": ["SYSTEM_ARCHITECTURE.md", "DEVELOPMENT_STANDARDS.md"] },
+    { "topic": "API conventions", "paths": ["lib/hooks/", "lib/api/", "lib/formatResponse.ts", "lib/rate-limit.ts", "lib/cors.ts", "lib/cache.ts"], "docs": ["DEVELOPMENT_STANDARDS.md"] },
+    { "topic": "Build, deploy and dependencies", "paths": ["package.json", "next.config.js", "tsconfig.json", "tsconfig.worker.json", ".github/workflows/", "deploy/", "docker/", ".env.example"], "docs": ["PROJECT_MAP.md", "DEVELOPMENT_STANDARDS.md"] }
+  ]
+}
