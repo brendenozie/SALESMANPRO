@@ -6,6 +6,12 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { PaymentStatus } from "@prisma/client";
+import {
+  ESCROW_BLOCKED_ORDER_STATUSES,
+  checkEscrowRelease,
+  isEscrowFunded,
+} from "@/lib/orders/escrowRelease";
 
 const storefrontPayloadSchema = z.object({}).passthrough();
 
@@ -80,12 +86,15 @@ export async function GET(req: NextRequest) {
     const isCompleted = order.status === "COMPLETED" || order.deliveryStatus === "Delivered";
     const isInTransit = order.deliveryStatus === "InTransit" || order.deliveryStatus === "Dispatched" || order.status === "SHIPPED";
     const isProcessing = order.status === "PROCESSING" || order.deliveryStatus === "Processing";
+    const isFunded = isEscrowFunded(order);
 
     const milestones = [
       {
         id: "step-1",
-        title: "Order Placed & Escrow Secured",
-        description: "Payment confirmed via M-Pesa and held safely in Ghuba Escrow.",
+        title: isFunded ? "Order Placed & Escrow Secured" : "Order Placed",
+        description: isFunded
+          ? "Payment confirmed and held safely in Ghuba Escrow."
+          : "Order received. Payment has not been confirmed yet.",
         timestamp: new Date(order.createdAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
         completed: true,
         current: !isProcessing && !isInTransit && !isCompleted,
@@ -165,8 +174,8 @@ export async function GET(req: NextRequest) {
       createdAt: order.createdAt.toISOString(),
       status: order.status,
       deliveryStatus: order.deliveryStatus || "InTransit",
-      paymentStatus: isCompleted ? "COMPLETED" : "ESCROW_HELD",
-      escrowStatus: isCompleted ? "RELEASED" : "HELD",
+      paymentStatus: !isFunded ? order.paymentStatus : isCompleted ? "COMPLETED" : "ESCROW_HELD",
+      escrowStatus: !isFunded ? "NOT_FUNDED" : isCompleted ? "RELEASED" : "HELD",
       escrowGuaranteed: true,
       customer: {
         name: isAuthenticated ? order.name : maskName(order.name),
@@ -293,27 +302,35 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const role = String(user.role || "").toUpperCase();
-    const isAdmin = role === "ADMIN" || role === "SUPER_ADMIN" || role === "GHUBA_ADMIN";
-    const isBuyer =
-      (existing.consumerId && existing.consumerId === user.id) ||
-      (existing.email && user.email && existing.email.toLowerCase() === String(user.email).toLowerCase());
-
-    if (!isAdmin && !isBuyer) {
+    const decision = checkEscrowRelease(existing, user);
+    if (!decision.allowed) {
       return NextResponse.json(
-        { success: false, error: "Forbidden: You are not authorized to release escrow for this order." },
-        { status: 403 }
+        { success: false, error: decision.error },
+        { status: decision.status }
       );
     }
 
-    await prisma.customerOrder.update({
-      where: { id: existing.id },
+    // Re-check payment and state in the write itself, so a refund or cancellation
+    // that lands after the read above cannot be overwritten. Never sets paymentStatus:
+    // only a verified provider payment may do that (lib/payments/syncPayment.ts).
+    const released = await prisma.customerOrder.updateMany({
+      where: {
+        id: existing.id,
+        paymentStatus: PaymentStatus.COMPLETED,
+        status: { notIn: ESCROW_BLOCKED_ORDER_STATUSES },
+      },
       data: {
         status: "COMPLETED",
         deliveryStatus: "Delivered",
-        paymentStatus: "COMPLETED",
       },
     });
+
+    if (released.count === 0) {
+      return NextResponse.json(
+        { success: false, error: "This order changed while escrow was being released. Refresh and try again." },
+        { status: 409 }
+      );
+    }
 
     return NextResponse.json({
       success: true,

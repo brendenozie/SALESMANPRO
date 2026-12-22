@@ -201,6 +201,7 @@ async function runGhubaMarketplaceTests() {
       storeConfirmationStatus: "PENDING",
       overallStage: "AWAITING_STORE_CONFIRMATION",
       settlementEligibilityStatus: "PENDING_FULFILLMENT",
+      payout: { state: "READY", reason: null },
       items: [
         {
           orderItemId: "item_1",

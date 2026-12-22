@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { isFullyRefundedCharge } from "@/lib/payments/syncPayment";
 import * as crypto from "crypto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
@@ -47,7 +48,11 @@ export async function POST(req: Request) {
 
       if (order) {
         // Idempotency check
-        if (order.paymentStatus !== "COMPLETED") {
+        const isRefunded = await isFullyRefundedCharge(order, {
+          transactionId: String(data.id || reference),
+          reference,
+        });
+        if (order.paymentStatus !== "COMPLETED" && !isRefunded) {
           await prisma.$transaction(async (tx) => {
             await tx.customerOrder.update({
               where: { id: order.id },

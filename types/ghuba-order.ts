@@ -93,6 +93,12 @@ export interface GhubaStoreItemSummary {
   declineReason?: string | null;
 }
 
+/** Whether Ghuba holds the money needed to pay the store. Decided by lib/orders/payoutEligibility.ts */
+export interface GhubaPayoutState {
+  state: "READY" | "NEEDS_CASH_CONFIRMATION" | "BLOCKED";
+  reason: string | null;
+}
+
 export interface GhubaStoreOrderPackage {
   orderId: string;
   orderNumber: string;
@@ -113,6 +119,7 @@ export interface GhubaStoreOrderPackage {
   storeConfirmationStatus: StoreConfirmationStatus;
   overallStage: GhubaFulfillmentStage;
   settlementEligibilityStatus: SettlementEligibilityStatus;
+  payout: GhubaPayoutState;
   estimatedPrepTime?: string | null;
   readyForPickupAt?: string | null;
   items: GhubaStoreItemSummary[];
