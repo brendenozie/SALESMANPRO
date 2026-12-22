@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import { approveWithdrawalRequest } from "@/lib/payments/ledgerService";
+import { PayoutBlockedError } from "@/lib/orders/payoutEligibility";
 import { formatResponse } from "@/lib/formatResponse";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -62,6 +63,9 @@ export const POST = withApiHandler(
         `Withdrawal request ${updated.reference} approved successfully`
       );
     } catch (error) {
+      if (error instanceof PayoutBlockedError) {
+        return formatResponse(false, null, error.message, error.status);
+      }
       console.error("[WITHDRAWAL_APPROVE_ERROR]", error);
       return formatResponse(
         false,

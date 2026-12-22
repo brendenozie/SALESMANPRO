@@ -67,6 +67,7 @@ export default function AdminGhubaOrdersCoordination({
   const [paymentReference, setPaymentReference] = useState("");
   const [payoutMethod, setPayoutMethod] = useState("MPESA_B2C");
   const [settlementNotes, setSettlementNotes] = useState("");
+  const [cashReceivedByGhuba, setCashReceivedByGhuba] = useState(false);
 
   const [submittingAction, setSubmittingAction] = useState(false);
 
@@ -503,6 +504,11 @@ export default function AdminGhubaOrdersCoordination({
                   <div className="text-[10px] font-semibold text-zinc-400 mt-0.5">
                     Settlement: {pkg.settlementEligibilityStatus}
                   </div>
+                  {pkg.settlementEligibilityStatus === "REQUESTED" && pkg.payout.reason && (
+                    <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400 mt-0.5 max-w-[14rem]">
+                      {pkg.payout.reason}
+                    </div>
+                  )}
                 </div>
 
                 {/* Right: Operational Actions */}
@@ -535,10 +541,11 @@ export default function AdminGhubaOrdersCoordination({
                   )}
 
                   {/* Approve Settlement */}
-                  {pkg.settlementEligibilityStatus === "REQUESTED" && (
+                  {pkg.settlementEligibilityStatus === "REQUESTED" && pkg.payout.state !== "BLOCKED" && (
                     <button
                       onClick={() => {
                         setSelectedOrder(pkg);
+                        setCashReceivedByGhuba(false);
                         setShowSettleModal(true);
                       }}
                       className="flex-1 lg:w-full py-1.5 px-3 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl text-[11px] font-semibold transition shadow-sm flex items-center justify-center space-x-1"
@@ -798,6 +805,20 @@ export default function AdminGhubaOrdersCoordination({
                   className="w-full mt-1 px-3 py-2 bg-zinc-50 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 rounded-xl text-xs outline-none"
                 />
               </div>
+
+              {selectedOrder.payout.state === "NEEDS_CASH_CONFIRMATION" && (
+                <label className="flex items-start gap-2 p-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 border border-amber-200 dark:border-amber-500/30 text-xs text-amber-800 dark:text-amber-300">
+                  <input
+                    type="checkbox"
+                    checked={cashReceivedByGhuba}
+                    onChange={(e) => setCashReceivedByGhuba(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    This is a cash order. I confirm Ghuba has received the customer&apos;s cash. This is recorded under my name.
+                  </span>
+                </label>
+              )}
             </div>
 
             <div className="mt-6 flex items-center justify-end space-x-2">
@@ -813,9 +834,14 @@ export default function AdminGhubaOrdersCoordination({
                     paymentReference,
                     payoutMethod,
                     notes: settlementNotes,
+                    cashReceivedByGhuba,
                   })
                 }
-                disabled={submittingAction || !paymentReference.trim()}
+                disabled={
+                  submittingAction ||
+                  !paymentReference.trim() ||
+                  (selectedOrder.payout.state === "NEEDS_CASH_CONFIRMATION" && !cashReceivedByGhuba)
+                }
                 className="px-4 py-2 text-xs font-semibold bg-emerald-600 text-white rounded-xl hover:bg-emerald-700 transition disabled:opacity-50"
               >
                 {submittingAction ? "Executing..." : "Confirm & Record Settlement"}

@@ -551,7 +551,8 @@ export default function GhubaOrderTrackingClient() {
               </div>
             </div>
 
-            {/* 5. Buyer Escrow Release Action Card */}
+            {/* 5. Buyer Escrow Release Action Card: only when there are funds to release */}
+            {(isEscrowReleased || order.escrowStatus === "HELD") && (
             <div className="bg-zinc-900 border border-amber-500/40 rounded-3xl p-5 sm:p-6 shadow-xl relative overflow-hidden">
               {isEscrowReleased ? (
                 <div className="text-center py-4 space-y-3">
@@ -620,6 +621,7 @@ export default function GhubaOrderTrackingClient() {
                 </div>
               )}
             </div>
+            )}
 
             {/* 6. Order Items & Receipt Breakdown */}
             <div className="bg-zinc-900/90 border border-zinc-800 rounded-3xl p-5 sm:p-6 shadow-xl space-y-4">

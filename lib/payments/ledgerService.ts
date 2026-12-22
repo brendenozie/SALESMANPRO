@@ -14,10 +14,33 @@ import {
   WithdrawalStatus,
   PayoutMethod,
   LedgerEntryType,
+  PaymentStatus,
   Prisma,
 } from "@prisma/client";
-import { roundCurrency } from "./attribution";
+import { attributeOrderFinancials, roundCurrency } from "./attribution";
 import { getStorePaymentMetrics } from "./reportingService";
+import { PayoutBlockedError } from "@/lib/orders/payoutEligibility";
+
+/** Balances are floats, so comparisons allow for less than one cent of rounding drift. */
+const ROUNDING_TOLERANCE = 0.005;
+const bootstrapReference = (companyId: string) => `BOOTSTRAP-${companyId.slice(-6)}`;
+
+/**
+ * Run a balance change. When two touch the same balance, MongoDB aborts one with a write conflict
+ * (P2034); running it again lets it see the new balance and succeed or be refused properly.
+ */
+export async function runBalanceTransaction<T>(
+  work: (tx: Prisma.TransactionClient) => Promise<T>
+): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await prisma.$transaction(work, { maxWait: 10_000, timeout: 20_000 });
+    } catch (error: any) {
+      if (error?.code !== "P2034" || attempt === 8) throw error;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 50 + Math.random() * 100));
+    }
+  }
+}
 
 export interface CreateWithdrawalInput {
   companyId: string;
@@ -88,9 +111,27 @@ export async function getOrCreateStoreSettlementBalance(
         amount: historicalNetGhuba,
         balanceAfter: historicalNetGhuba,
         currency: "KES",
-        reference: `BOOTSTRAP-${companyId.slice(-6)}`,
+        reference: bootstrapReference(companyId),
         description: "Initial bootstrap of historical Ghuba net merchant earnings",
       });
+
+      // The opening balance counts refunded payments in full, so take earlier refunds back out.
+      const refunded = await prisma.payment.findMany({
+        where: {
+          status: PaymentStatus.REFUNDED,
+          OR: [
+            { companyId },
+            { order: { companyId } },
+            { order: { items: { some: { marketplaceListing: { companyId } } } } },
+          ],
+        },
+        select: { orderId: true },
+        distinct: ["orderId"],
+      });
+      for (const { orderId } of refunded) {
+        await runBalanceTransaction((tx) => deductRefundsFromBalances(tx, orderId, companyId));
+      }
+      record = (await prisma.storeSettlementBalance.findUnique({ where: { companyId } })) ?? record;
     }
   }
 
@@ -119,8 +160,8 @@ export async function recordLedgerEntry(entry: {
   withdrawalRequestId?: string;
   operatorId?: string;
   metadata?: any;
-}) {
-  return await prisma.transactionLedger.create({
+}, client: Prisma.TransactionClient = prisma) {
+  return await client.transactionLedger.create({
     data: {
       companyId: entry.companyId,
       entryType: entry.entryType,
@@ -135,6 +176,303 @@ export async function recordLedgerEntry(entry: {
       metadata: entry.metadata || undefined,
     },
   });
+}
+
+type OrderPayment = { id: string; status: string; createdAt?: Date | null };
+
+export interface PayoutFunding {
+  /** Withdrawable balance per store. Absent when the store has no balance record yet. */
+  available: Map<string, number>;
+  /** When each store's opening balance was calculated from its earlier payments. */
+  bootstrappedAt: Map<string, Date>;
+  /** "companyId:paymentId" for each payment credited to a store's balance. */
+  credited: Set<string>;
+}
+
+/** Load what is needed to tell whether order payouts are still covered by the stores' balances. */
+export async function loadPayoutFunding(
+  companyIds: string[],
+  paymentIds: string[],
+  client: Prisma.TransactionClient = prisma
+): Promise<PayoutFunding> {
+  const stores = [...new Set(companyIds)];
+  const [balances, bootstraps, credits] = await Promise.all([
+    client.storeSettlementBalance.findMany({
+      where: { companyId: { in: stores } },
+      select: { companyId: true, availableBalance: true },
+    }),
+    client.transactionLedger.findMany({
+      where: { companyId: { in: stores }, reference: { in: stores.map(bootstrapReference) } },
+      select: { companyId: true, createdAt: true },
+    }),
+    client.transactionLedger.findMany({
+      where: {
+        companyId: { in: stores },
+        paymentId: { in: paymentIds },
+        entryType: LedgerEntryType.COLLECTION_CUSTOMER,
+      },
+      select: { companyId: true, paymentId: true },
+    }),
+  ]);
+  return {
+    available: new Map(balances.map((b) => [b.companyId, b.availableBalance])),
+    bootstrappedAt: new Map(bootstraps.map((b) => [b.companyId, b.createdAt])),
+    credited: new Set(credits.map((c) => `${c.companyId}:${c.paymentId}`)),
+  };
+}
+
+/**
+ * Whether an order's money is already part of the store's withdrawable balance: credited when
+ * the payment was confirmed, or counted in the opening balance. It is not for cash collected by
+ * Ghuba, or for payments recorded by routes that bypass syncAuthoritativePayment.
+ */
+export function isOrderInBalance(funding: PayoutFunding, companyId: string, payments: OrderPayment[]): boolean {
+  const bootstrappedAt = funding.bootstrappedAt.get(companyId);
+  return payments.some(
+    (p) =>
+      p.status === "COMPLETED" &&
+      (funding.credited.has(`${companyId}:${p.id}`) ||
+        Boolean(bootstrappedAt && p.createdAt && p.createdAt <= bootstrappedAt))
+  );
+}
+
+/** Why the store's balance cannot cover an order payout, or null when it can. */
+export function getPayoutShortfall(
+  funding: PayoutFunding,
+  companyId: string,
+  payments: OrderPayment[],
+  amount: number
+): string | null {
+  const available = funding.available.get(companyId);
+  if (available === undefined || !isOrderInBalance(funding, companyId, payments)) return null;
+  if (available >= amount - ROUNDING_TOLERANCE) return null;
+  if (available < 0) {
+    return `The store owes Ghuba KES ${roundCurrency(-available).toLocaleString()} after a customer refund, so its balance does not cover this payout.`;
+  }
+  return `The store's balance (KES ${roundCurrency(available).toLocaleString()}) does not cover this payout. The money for this order has already been withdrawn or is reserved for a withdrawal.`;
+}
+
+/**
+ * Pay a store for one order out of its settlement balance, inside the caller's transaction.
+ * Withdrawals draw on the same balance, so the same money cannot be paid out through both.
+ */
+export async function debitBalanceForOrderPayout(
+  tx: Prisma.TransactionClient,
+  params: {
+    companyId: string;
+    orderId: string;
+    /** What is paid out now. */
+    amount: number;
+    /** What the store earned on the order before refunds. */
+    earnings: number;
+    payments: OrderPayment[];
+    orderRef: string;
+    reference: string;
+    operatorId: string;
+    description: string;
+    metadata: Record<string, any>;
+  }
+) {
+  const { companyId, orderId, payments, orderRef, reference, operatorId, description, metadata } = params;
+  const amount = roundCurrency(params.amount);
+  const earnings = roundCurrency(params.earnings);
+  const completed = payments.filter((p) => p.status === "COMPLETED");
+  const funding = await loadPayoutFunding([companyId], completed.map((p) => p.id), tx);
+
+  if (!isOrderInBalance(funding, companyId, completed)) {
+    // Record the money first, so earnings and payouts still reconcile.
+    const credited = await tx.storeSettlementBalance.update({
+      where: { companyId },
+      data: { lifetimeEarnings: { increment: earnings }, availableBalance: { increment: earnings } },
+    });
+    await recordLedgerEntry(
+      {
+        companyId,
+        entryType: LedgerEntryType.COLLECTION_CUSTOMER,
+        amount: earnings,
+        balanceAfter: credited.availableBalance,
+        reference,
+        paymentId: completed[0]?.id,
+        operatorId,
+        description: `Earnings for Order #${orderRef} recorded at payout; they had not been credited before`,
+        metadata,
+      },
+      tx
+    );
+    await deductRefundsFromBalances(tx, orderId, companyId);
+  }
+
+  const debited = await tx.storeSettlementBalance.updateMany({
+    where: { companyId, availableBalance: { gte: amount - ROUNDING_TOLERANCE } },
+    data: { availableBalance: { decrement: amount }, lifetimeWithdrawn: { increment: amount } },
+  });
+  if (debited.count === 0) {
+    throw new PayoutBlockedError(
+      getPayoutShortfall(funding, companyId, completed, amount) || "The store's balance does not cover this payout."
+    );
+  }
+
+  const balance = await tx.storeSettlementBalance.findUnique({ where: { companyId } });
+  await recordLedgerEntry(
+    {
+      companyId,
+      entryType: LedgerEntryType.WITHDRAWAL_RELEASE,
+      amount: -amount,
+      balanceAfter: balance?.availableBalance ?? 0,
+      reference,
+      operatorId,
+      description,
+      metadata,
+    },
+    tx
+  );
+}
+
+export interface RefundDeduction {
+  companyId: string;
+  amount: number;
+  refundPaymentId: string;
+  reference: string;
+  currency: string;
+  orderRef: string;
+}
+
+/**
+ * What each store's balance still has to give back for an order's refunds.
+ *
+ * A store returns the share of its credited earnings that matches the share of the payment that
+ * was refunded, so Ghuba gives up its commission on the refunded part. The result is the total
+ * due minus what was already deducted, which makes repeated webhooks and retries harmless.
+ */
+export async function getRefundDeductions(
+  orderId: string,
+  client: Prisma.TransactionClient = prisma
+): Promise<RefundDeduction[]> {
+  const payments = await client.payment.findMany({
+    where: { orderId, status: { in: [PaymentStatus.COMPLETED, PaymentStatus.REFUNDED] } },
+    orderBy: { createdAt: "asc" },
+  });
+  const gross = (p: { grossAmount: number; amount: number }) => p.grossAmount || p.amount || 0;
+  const refunds = payments.filter((p) => p.status === PaymentStatus.REFUNDED);
+  const latestRefund = refunds[refunds.length - 1];
+  if (!latestRefund) return [];
+  const refunded = refunds.reduce((sum, p) => sum + gross(p), 0);
+
+  const order = await client.customerOrder.findUnique({
+    where: { id: orderId },
+    include: {
+      items: {
+        include: {
+          marketplaceListing: { include: { CommissionRate: true } },
+          product: true,
+          Return: true,
+        },
+      },
+    },
+  });
+  if (!order) return [];
+
+  const paymentIds = payments.map((p) => p.id);
+  const attributions = attributeOrderFinancials(order as any).attributions;
+  const entries = await client.transactionLedger.findMany({
+    where: {
+      paymentId: { in: paymentIds },
+      entryType: { in: [LedgerEntryType.COLLECTION_CUSTOMER, LedgerEntryType.REFUND_DEDUCTION] },
+    },
+    select: { companyId: true, paymentId: true, entryType: true, amount: true },
+  });
+  const stores = [...new Set([...Object.keys(attributions), ...entries.map((e) => e.companyId)])].filter(
+    (id) => /^[0-9a-fA-F]{24}$/.test(id)
+  );
+  const { bootstrappedAt } = await loadPayoutFunding(stores, paymentIds, client);
+
+  return stores.flatMap((companyId) => {
+    const credits = entries.filter(
+      (e) => e.companyId === companyId && e.entryType === LedgerEntryType.COLLECTION_CUSTOMER
+    );
+    let credited = credits.reduce((sum, e) => sum + e.amount, 0);
+    let paid = payments
+      .filter((p) => credits.some((e) => e.paymentId === p.id))
+      .reduce((sum, p) => sum + gross(p), 0);
+
+    const openedAt = bootstrappedAt.get(companyId);
+    if (!credits.length && openedAt) {
+      // Not credited individually, but maybe counted in the opening balance. That counted the main
+      // store's Ghuba payments, and other stores' items only while the order was still paid. A partly
+      // refunded order stays paid; those marked REFUNDED in full before that was so were not counted.
+      const before = (p: { createdAt: Date | null }) => Boolean(p.createdAt && p.createdAt <= openedAt);
+      const refundedBefore = refunds.filter(before).reduce((sum, p) => sum + gross(p), 0);
+      const largestPayment = Math.max(0, ...payments.filter((p) => p.status === PaymentStatus.COMPLETED).map(gross));
+      const wasStillPaid =
+        refundedBefore === 0 ||
+        (refundedBefore < largestPayment &&
+          !(order.paymentStatus === PaymentStatus.REFUNDED && refunded < largestPayment));
+      const counted = payments.filter(
+        (p) =>
+          p.status === PaymentStatus.COMPLETED &&
+          before(p) &&
+          (order.companyId === companyId || p.companyId === companyId
+            ? p.channel === "GHUBA"
+            : wasStillPaid)
+      );
+      if (counted.length) {
+        credited = attributions[companyId]?.netAmount ?? 0;
+        paid = Math.max(...counted.map(gross));
+      }
+    }
+    if (credited <= 0 || paid <= 0) return [];
+
+    const deducted = entries
+      .filter((e) => e.companyId === companyId && e.entryType === LedgerEntryType.REFUND_DEDUCTION)
+      .reduce((sum, e) => sum - e.amount, 0);
+    const amount = roundCurrency(credited * Math.min(1, refunded / paid) - deducted);
+    if (amount < ROUNDING_TOLERANCE) return [];
+
+    return [
+      {
+        companyId,
+        amount,
+        refundPaymentId: latestRefund.id,
+        reference: latestRefund.transactionId,
+        currency: latestRefund.currency,
+        orderRef: order.trackingNumber || order.id.slice(-6),
+      },
+    ];
+  });
+}
+
+/**
+ * Take an order's refunds out of the stores' balances, inside the caller's transaction. A balance
+ * goes below zero when the store was already paid; its next earnings then cover what it owes.
+ */
+export async function deductRefundsFromBalances(
+  tx: Prisma.TransactionClient,
+  orderId: string,
+  onlyCompanyId?: string
+) {
+  for (const deduction of await getRefundDeductions(orderId, tx)) {
+    const { companyId, amount, refundPaymentId, reference, currency, orderRef } = deduction;
+    if (onlyCompanyId && companyId !== onlyCompanyId) continue;
+
+    const balance = await tx.storeSettlementBalance.update({
+      where: { companyId },
+      data: { lifetimeEarnings: { decrement: amount }, availableBalance: { decrement: amount } },
+    });
+    await recordLedgerEntry(
+      {
+        companyId,
+        entryType: LedgerEntryType.REFUND_DEDUCTION,
+        amount: -amount,
+        balanceAfter: balance.availableBalance,
+        currency,
+        reference,
+        paymentId: refundPaymentId,
+        description: `Customer refund for Order #${orderRef}`,
+        metadata: { orderId },
+      },
+      tx
+    );
+  }
 }
 
 /**
@@ -160,20 +498,6 @@ export async function requestStoreWithdrawal(input: CreateWithdrawalInput) {
   // Ensure balance record is ready
   await getOrCreateStoreSettlementBalance(companyId);
 
-  // Atomic update: ensure availableBalance >= requestedAmount
-  const currentBalance = await prisma.storeSettlementBalance.findUnique({
-    where: { companyId },
-  });
-
-  if (!currentBalance || currentBalance.availableBalance < requestedAmount) {
-    const available = currentBalance ? currentBalance.availableBalance : 0;
-    throw new Error(
-      `Insufficient available settlement balance. Requested: KES ${requestedAmount.toFixed(
-        2
-      )}, Available: KES ${available.toFixed(2)}`
-    );
-  }
-
   // Generate unique reference
   const reference = generateWithdrawalReference();
 
@@ -181,19 +505,27 @@ export async function requestStoreWithdrawal(input: CreateWithdrawalInput) {
   const feeAmount = 0.0;
   const netPayout = roundCurrency(requestedAmount - feeAmount);
 
-  const newAvailable = roundCurrency(currentBalance.availableBalance - requestedAmount);
-  const newReserved = roundCurrency(currentBalance.reservedBalance + requestedAmount);
-
-  // Update balance and create withdrawal request
-  const [updatedBalance, withdrawal] = await prisma.$transaction([
-    prisma.storeSettlementBalance.update({
-      where: { companyId },
+  // The balance check is part of the write, so concurrent withdrawals and order payouts
+  // cannot both spend the same funds.
+  const { withdrawal, newAvailable, newReserved } = await runBalanceTransaction(async (tx) => {
+    const reserved = await tx.storeSettlementBalance.updateMany({
+      where: { companyId, availableBalance: { gte: requestedAmount - ROUNDING_TOLERANCE } },
       data: {
-        availableBalance: newAvailable,
-        reservedBalance: newReserved,
+        availableBalance: { decrement: requestedAmount },
+        reservedBalance: { increment: requestedAmount },
       },
-    }),
-    prisma.withdrawalRequest.create({
+    });
+    const balance = await tx.storeSettlementBalance.findUnique({ where: { companyId } });
+
+    if (reserved.count === 0 || !balance) {
+      throw new Error(
+        `Insufficient available settlement balance. Requested: KES ${requestedAmount.toFixed(
+          2
+        )}, Available: KES ${(balance?.availableBalance ?? 0).toFixed(2)}`
+      );
+    }
+
+    const created = await tx.withdrawalRequest.create({
       data: {
         reference,
         companyId,
@@ -201,31 +533,39 @@ export async function requestStoreWithdrawal(input: CreateWithdrawalInput) {
         amount: requestedAmount,
         feeAmount,
         netPayout,
-        currency: currentBalance.currency || "KES",
+        currency: balance.currency || "KES",
         status: WithdrawalStatus.REQUESTED,
         payoutMethod,
         destinationDetails,
         notes: notes || undefined,
       },
-    }),
-  ]);
+    });
 
-  // Record ledger entry
-  await recordLedgerEntry({
-    companyId,
-    entryType: LedgerEntryType.WITHDRAWAL_RESERVE,
-    amount: -requestedAmount,
-    balanceAfter: newAvailable,
-    currency: currentBalance.currency,
-    reference,
-    withdrawalRequestId: withdrawal.id,
-    operatorId: requestedById,
-    description: `Funds reserved for withdrawal request ${reference} via ${payoutMethod}`,
-    metadata: {
-      destination: destinationDetails,
-      feeAmount,
-      netPayout,
-    },
+    await recordLedgerEntry(
+      {
+        companyId,
+        entryType: LedgerEntryType.WITHDRAWAL_RESERVE,
+        amount: -requestedAmount,
+        balanceAfter: balance.availableBalance,
+        currency: balance.currency,
+        reference,
+        withdrawalRequestId: created.id,
+        operatorId: requestedById,
+        description: `Funds reserved for withdrawal request ${reference} via ${payoutMethod}`,
+        metadata: {
+          destination: destinationDetails,
+          feeAmount,
+          netPayout,
+        },
+      },
+      tx
+    );
+
+    return {
+      withdrawal: created,
+      newAvailable: roundCurrency(balance.availableBalance),
+      newReserved: roundCurrency(balance.reservedBalance),
+    };
   });
 
   return {
@@ -263,8 +603,19 @@ export async function approveWithdrawalRequest(
     );
   }
 
+  // A refund after the request can leave the store owing money. Rejecting returns the reserved funds.
+  const balance = await prisma.storeSettlementBalance.findUnique({
+    where: { companyId: withdrawal.companyId },
+  });
+  if (balance && balance.availableBalance < -ROUNDING_TOLERANCE) {
+    throw new PayoutBlockedError(
+      `This store owes Ghuba KES ${roundCurrency(-balance.availableBalance).toLocaleString()} after a customer refund. Reject this withdrawal so the store can request the correct amount.`
+    );
+  }
+
   const updated = await prisma.withdrawalRequest.update({
-    where: { id: withdrawalId },
+    // Matching the status stops a stale approval from reviving a request rejected meanwhile.
+    where: { id: withdrawalId, status: withdrawal.status },
     data: {
       status: WithdrawalStatus.APPROVED,
       reviewedById: reviewerId,
@@ -309,49 +660,47 @@ export async function rejectWithdrawalRequest(
     throw new Error(`Cannot reject withdrawal in status '${withdrawal.status}'.`);
   }
 
-  const balance = await prisma.storeSettlementBalance.findUnique({
-    where: { companyId: withdrawal.companyId },
-  });
-
-  if (!balance) {
-    throw new Error("Store settlement balance not found");
-  }
-
   const amountToRelease = withdrawal.amount;
-  const newReserved = Math.max(0, roundCurrency(balance.reservedBalance - amountToRelease));
-  const newAvailable = roundCurrency(balance.availableBalance + amountToRelease);
 
-  // Perform atomic release and status transition
-  const [updatedBalance, updatedWithdrawal] = await prisma.$transaction([
-    prisma.storeSettlementBalance.update({
-      where: { companyId: withdrawal.companyId },
-      data: {
-        reservedBalance: newReserved,
-        availableBalance: newAvailable,
-      },
-    }),
-    prisma.withdrawalRequest.update({
-      where: { id: withdrawalId },
+  // The status check is part of the write, so funds are released only once.
+  const [updatedBalance, updatedWithdrawal] = await runBalanceTransaction(async (tx) => {
+    const claimed = await tx.withdrawalRequest.updateMany({
+      where: { id: withdrawalId, status: withdrawal.status },
       data: {
         status: WithdrawalStatus.REJECTED,
         rejectionReason: reason,
         reviewedById: reviewerId,
         reviewedAt: new Date(),
       },
-    }),
-  ]);
+    });
+    if (claimed.count === 0) {
+      throw new Error("This withdrawal was changed by someone else. Refresh and try again.");
+    }
 
-  // Record ledger reversal entry
-  await recordLedgerEntry({
-    companyId: withdrawal.companyId,
-    entryType: LedgerEntryType.WITHDRAWAL_REVERSAL,
-    amount: amountToRelease,
-    balanceAfter: newAvailable,
-    currency: withdrawal.currency,
-    reference: withdrawal.reference,
-    withdrawalRequestId: withdrawal.id,
-    operatorId: reviewerId,
-    description: `Reversal of reserved funds: Withdrawal ${withdrawal.reference} was rejected. Reason: ${reason}`,
+    const balance = await tx.storeSettlementBalance.update({
+      where: { companyId: withdrawal.companyId },
+      data: {
+        reservedBalance: { decrement: amountToRelease },
+        availableBalance: { increment: amountToRelease },
+      },
+    });
+
+    await recordLedgerEntry(
+      {
+        companyId: withdrawal.companyId,
+        entryType: LedgerEntryType.WITHDRAWAL_REVERSAL,
+        amount: amountToRelease,
+        balanceAfter: balance.availableBalance,
+        currency: withdrawal.currency,
+        reference: withdrawal.reference,
+        withdrawalRequestId: withdrawal.id,
+        operatorId: reviewerId,
+        description: `Reversal of reserved funds: Withdrawal ${withdrawal.reference} was rejected. Reason: ${reason}`,
+      },
+      tx
+    );
+
+    return [balance, await tx.withdrawalRequest.findUnique({ where: { id: withdrawalId } })] as const;
   });
 
   return {
@@ -395,28 +744,12 @@ export async function executeWithdrawalPayout(
     );
   }
 
-  const balance = await prisma.storeSettlementBalance.findUnique({
-    where: { companyId: withdrawal.companyId },
-  });
-
-  if (!balance) {
-    throw new Error("Store settlement balance not found");
-  }
-
   const amountSettled = withdrawal.amount;
-  const newReserved = Math.max(0, roundCurrency(balance.reservedBalance - amountSettled));
-  const newLifetimeWithdrawn = roundCurrency(balance.lifetimeWithdrawn + withdrawal.netPayout);
 
-  const [updatedBalance, updatedWithdrawal] = await prisma.$transaction([
-    prisma.storeSettlementBalance.update({
-      where: { companyId: withdrawal.companyId },
-      data: {
-        reservedBalance: newReserved,
-        lifetimeWithdrawn: newLifetimeWithdrawn,
-      },
-    }),
-    prisma.withdrawalRequest.update({
-      where: { id: withdrawalId },
+  // The status check is part of the write, so a payout is recorded only once.
+  const [updatedBalance, updatedWithdrawal] = await runBalanceTransaction(async (tx) => {
+    const claimed = await tx.withdrawalRequest.updateMany({
+      where: { id: withdrawalId, status: withdrawal.status },
       data: {
         status: WithdrawalStatus.PAID,
         providerReference: execution.providerReference.trim(),
@@ -427,27 +760,42 @@ export async function executeWithdrawalPayout(
           ? `${withdrawal.notes ? withdrawal.notes + " | " : ""}${execution.notes}`
           : withdrawal.notes,
       },
-    }),
-  ]);
+    });
+    if (claimed.count === 0) {
+      throw new Error("This withdrawal was changed by someone else. Refresh and try again.");
+    }
 
-  // Record ledger release
-  await recordLedgerEntry({
-    companyId: withdrawal.companyId,
-    entryType: LedgerEntryType.WITHDRAWAL_RELEASE,
-    amount: -amountSettled,
-    balanceAfter: balance.availableBalance, // Available balance was already decremented at reserve time
-    currency: withdrawal.currency,
-    reference: execution.providerReference.trim(),
-    withdrawalRequestId: withdrawal.id,
-    operatorId,
-    description: `Settlement payout completed. Transferred net KES ${withdrawal.netPayout.toFixed(
-      2
-    )} via ${withdrawal.payoutMethod}. Receipt: ${execution.providerReference}`,
-    metadata: {
-      providerReference: execution.providerReference,
-      payoutMethod: withdrawal.payoutMethod,
-      destinationDetails: withdrawal.destinationDetails,
-    },
+    const balance = await tx.storeSettlementBalance.update({
+      where: { companyId: withdrawal.companyId },
+      data: {
+        reservedBalance: { decrement: amountSettled },
+        lifetimeWithdrawn: { increment: withdrawal.netPayout },
+      },
+    });
+
+    await recordLedgerEntry(
+      {
+        companyId: withdrawal.companyId,
+        entryType: LedgerEntryType.WITHDRAWAL_RELEASE,
+        amount: -amountSettled,
+        balanceAfter: balance.availableBalance, // Available balance was already decremented at reserve time
+        currency: withdrawal.currency,
+        reference: execution.providerReference.trim(),
+        withdrawalRequestId: withdrawal.id,
+        operatorId,
+        description: `Settlement payout completed. Transferred net KES ${withdrawal.netPayout.toFixed(
+          2
+        )} via ${withdrawal.payoutMethod}. Receipt: ${execution.providerReference}`,
+        metadata: {
+          providerReference: execution.providerReference,
+          payoutMethod: withdrawal.payoutMethod,
+          destinationDetails: withdrawal.destinationDetails,
+        },
+      },
+      tx
+    );
+
+    return [balance, await tx.withdrawalRequest.findUnique({ where: { id: withdrawalId } })] as const;
   });
 
   return {

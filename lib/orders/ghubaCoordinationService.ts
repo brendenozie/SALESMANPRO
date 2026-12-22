@@ -10,7 +10,7 @@
  */
 
 import prisma from "@/server/db/prismadb";
-import { OrderStatus, PaymentStatus, LedgerEntryType } from "@prisma/client";
+import { OrderStatus, PaymentStatus } from "@prisma/client";
 import {
   FulfillmentResponsibility,
   StoreConfirmationStatus,
@@ -23,7 +23,21 @@ import {
 } from "@/types/ghuba-order";
 import { roundCurrency, attributeOrderFinancials } from "@/lib/payments/attribution";
 import { NotificationService } from "@/lib/notifications/notificationService";
-import { getOrCreateStoreSettlementBalance, recordLedgerEntry } from "@/lib/payments/ledgerService";
+import {
+  debitBalanceForOrderPayout,
+  getOrCreateStoreSettlementBalance,
+  getPayoutShortfall,
+  loadPayoutFunding,
+  runBalanceTransaction,
+} from "@/lib/payments/ledgerService";
+import {
+  PAYOUT_PAYMENT_SELECT,
+  PayoutBlockedError,
+  assertPayoutApprovable,
+  assertPayoutRequestable,
+  getPayoutAfterRefunds,
+  getPayoutState,
+} from "@/lib/orders/payoutEligibility";
 import crypto from "crypto";
 
 /* -------------------------------------------------------------------------- */
@@ -209,6 +223,7 @@ export async function getGhubaOrderPackages(options: {
           },
         },
         Company: { select: { id: true, name: true, contactPhone: true, contactEmail: true, slug: true } },
+        Payment: { select: PAYOUT_PAYMENT_SELECT },
       },
       orderBy: { createdAt: "desc" },
       take: limit,
@@ -218,6 +233,7 @@ export async function getGhubaOrderPackages(options: {
   ]);
 
   const packages: GhubaStoreOrderPackage[] = [];
+  const paymentsByOrder = new Map(rawOrders.map((order) => [order.id, order.Payment]));
 
   for (const order of rawOrders) {
     // Financial attribution
@@ -305,7 +321,8 @@ export async function getGhubaOrderPackages(options: {
         deliveryLocation,
         orderAmount: storeGross,
         totalGhubaCommission: storeCommission,
-        expectedSettlementAmount: storeNet,
+        expectedSettlementAmount:
+          storeSettlement === "SETTLED" ? storeNet : getPayoutAfterRefunds(storeNet, order.Payment),
         paymentStatus: order.paymentStatus,
         paymentOption: order.paymentOption || "mpesa",
         isPaid: order.paymentStatus === "COMPLETED",
@@ -313,12 +330,33 @@ export async function getGhubaOrderPackages(options: {
         storeConfirmationStatus: storeConfirmation as StoreConfirmationStatus,
         overallStage,
         settlementEligibilityStatus: storeSettlement as SettlementEligibilityStatus,
+        payout: getPayoutState(order),
         estimatedPrepTime: (order as any).estimatedPrepTime || null,
         readyForPickupAt: (order as any).readyForPickupAt ? new Date((order as any).readyForPickupAt).toISOString() : null,
         items: itemsSummaries,
         createdAt: order.createdAt ? new Date(order.createdAt).toISOString() : new Date().toISOString(),
         updatedAt: order.updatedAt ? new Date(order.updatedAt).toISOString() : new Date().toISOString(),
       });
+    }
+  }
+
+  // Say so before staff send money, not after, when the balance no longer covers a payout.
+  const payable = packages.filter(
+    (p) => p.payout.state !== "BLOCKED" && p.settlementEligibilityStatus !== "SETTLED" && isValidObjectId(p.companyId)
+  );
+  if (payable.length > 0) {
+    const funding = await loadPayoutFunding(
+      payable.map((p) => p.companyId),
+      payable.flatMap((p) => (paymentsByOrder.get(p.orderId) || []).map((payment) => payment.id))
+    );
+    for (const pkg of payable) {
+      const reason = getPayoutShortfall(
+        funding,
+        pkg.companyId,
+        paymentsByOrder.get(pkg.orderId) || [],
+        pkg.expectedSettlementAmount
+      );
+      if (reason) pkg.payout = { state: "BLOCKED", reason };
     }
   }
 
@@ -824,6 +862,7 @@ export async function requestOrderSettlement(params: {
           product: true,
         },
       },
+      Payment: { select: PAYOUT_PAYMENT_SELECT },
     },
   });
 
@@ -853,14 +892,21 @@ export async function requestOrderSettlement(params: {
     throw new Error(`Settlement has already been requested or settled for this store's items.`);
   }
 
+  assertPayoutRequestable(order);
+
   // Calculate authoritative net payable for this store
   const financials = attributeOrderFinancials(order as any);
   const storeAttribution = financials.attributions[companyId];
-  const netPayable = storeAttribution ? storeAttribution.netAmount : 0;
+  const netPayable = getPayoutAfterRefunds(storeAttribution?.netAmount ?? 0, order.Payment);
 
   if (netPayable <= 0) {
     throw new Error("No payable store balance attributed to this order.");
   }
+
+  await getOrCreateStoreSettlementBalance(companyId);
+  const funding = await loadPayoutFunding([companyId], order.Payment.map((p) => p.id));
+  const shortfall = getPayoutShortfall(funding, companyId, order.Payment, netPayable);
+  if (shortfall) throw new PayoutBlockedError(shortfall);
 
   const now = new Date();
   await prisma.$transaction(async (tx) => {
@@ -925,9 +971,11 @@ export async function approveAndSettleOrder(params: {
   paymentReference: string;
   payoutMethod?: string;
   notes?: string;
+  /** Platform staff confirm that Ghuba has the cash for a Ghuba-delivered cash order. */
+  cashReceivedByGhuba?: boolean;
   actor: { id: string; name: string; role: any };
 }) {
-  const { orderId, companyId, adminId, paymentReference, payoutMethod = "MPESA_B2C", notes, actor } = params;
+  const { orderId, companyId, adminId, paymentReference, payoutMethod = "MPESA_B2C", notes, cashReceivedByGhuba = false, actor } = params;
 
   if (!paymentReference || !paymentReference.trim()) {
     throw new Error("A valid transaction payment reference (e.g. M-Pesa receipt code) is required.");
@@ -942,6 +990,7 @@ export async function approveAndSettleOrder(params: {
           product: true,
         },
       },
+      Payment: { select: PAYOUT_PAYMENT_SELECT },
     },
   });
 
@@ -955,21 +1004,59 @@ export async function approveAndSettleOrder(params: {
     throw new Error("This store's items have already been settled for this order.");
   }
 
+  const payout = assertPayoutApprovable(order, cashReceivedByGhuba);
+  const cashConfirmed = payout.state === "NEEDS_CASH_CONFIRMATION";
+
   const financials = attributeOrderFinancials(order as any);
   const storeAttribution = financials.attributions[companyId];
-  const netSettlement = storeAttribution ? storeAttribution.netAmount : 0;
+  const earnings = storeAttribution?.netAmount ?? 0;
+  const netSettlement = getPayoutAfterRefunds(earnings, order.Payment);
+  if (netSettlement <= 0) {
+    throw new PayoutBlockedError("No payable store balance is attributed to this order.");
+  }
 
+  // Creates the opening balance if the store has none, which must happen outside the transaction.
+  await getOrCreateStoreSettlementBalance(companyId);
+
+  const orderRef = order.trackingNumber || order.id.slice(-6);
+  const storeItemIds = storeItems.map((item) => item.id);
   const now = new Date();
-  await prisma.$transaction(async (tx) => {
-    // 1. Update this store's OrderItems
-    await tx.orderItem.updateMany({
-      where: {
+  await runBalanceTransaction(async (tx) => {
+    // 1. Re-check inside the transaction: another approval may have finished since the read above.
+    const current = await tx.orderItem.findMany({
+      where: { id: { in: storeItemIds } },
+      select: { settlementStatus: true },
+    });
+    if (current.every((item) => item.settlementStatus === "SETTLED")) {
+      throw new PayoutBlockedError("This store's items have already been settled for this order.");
+    }
+
+    // 2. Pay from the balance that withdrawals also use, and record it in the ledger
+    await debitBalanceForOrderPayout(tx, {
+      companyId,
+      amount: netSettlement,
+      earnings,
+      orderId,
+      payments: order.Payment,
+      orderRef,
+      reference: paymentReference.trim(),
+      operatorId: adminId,
+      description: `Ghuba Marketplace settlement payout for Order #${orderRef}. Net transferred: KES ${netSettlement.toLocaleString()} via ${payoutMethod}.`,
+      metadata: {
         orderId,
-        OR: [
-          { marketplaceListing: { companyId } },
-          { product: { companyId } },
-        ],
+        trackingNumber: order.trackingNumber,
+        paymentReference: paymentReference.trim(),
+        gross: storeAttribution?.grossAmount,
+        commission: storeAttribution?.feeAmount,
+        netSettlement,
+        notes,
+        ...(cashConfirmed && { cashReceivedConfirmedBy: adminId }),
       },
+    });
+
+    // 3. Mark this store's items settled
+    await tx.orderItem.updateMany({
+      where: { id: { in: storeItemIds } },
       data: {
         settlementStatus: "SETTLED" as any,
       } as any,
@@ -985,43 +1072,12 @@ export async function approveAndSettleOrder(params: {
     await recomputeParentOrderState(tx, orderId);
   });
 
-  // 3. Credit store settlement balance and record double-entry release in ledger
-  const balance = await getOrCreateStoreSettlementBalance(companyId);
-  const newLifetimeWithdrawn = roundCurrency(balance.lifetimeWithdrawn + netSettlement);
-
-  await prisma.storeSettlementBalance.update({
-    where: { companyId },
-    data: {
-      lifetimeWithdrawn: newLifetimeWithdrawn,
-    },
-  });
-
-  await recordLedgerEntry({
-    companyId,
-    entryType: LedgerEntryType.WITHDRAWAL_RELEASE,
-    amount: netSettlement,
-    balanceAfter: balance.availableBalance,
-    currency: "KES",
-    reference: paymentReference.trim(),
-    operatorId: adminId,
-    description: `Ghuba Marketplace settlement payout for Order #${order.trackingNumber || order.id.slice(-6)}. Net transferred: KES ${netSettlement.toLocaleString()} via ${payoutMethod}.`,
-    metadata: {
-      orderId,
-      trackingNumber: order.trackingNumber,
-      paymentReference: paymentReference.trim(),
-      gross: storeAttribution?.grossAmount,
-      commission: storeAttribution?.feeAmount,
-      netSettlement,
-      notes,
-    },
-  });
-
   await appendOrderAudit(orderId, {
     actor,
     action: "SETTLEMENT_COMPLETED",
     previousState: "REQUESTED",
     newState: "SETTLED",
-    description: `Settlement payout approved and executed. Reference: ${paymentReference.trim()}. Net: KES ${netSettlement.toLocaleString()}`,
+    description: `Settlement payout approved and executed. Reference: ${paymentReference.trim()}. Net: KES ${netSettlement.toLocaleString()}${cashConfirmed ? ". Approver confirmed that Ghuba received the customer's cash." : ""}`,
     reference: paymentReference.trim(),
   });
 

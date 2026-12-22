@@ -1,6 +1,7 @@
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { isFullyRefundedCharge } from "@/lib/payments/syncPayment";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 import { getAuthSession } from "@/lib/auth";
 import { getCorsHeaders } from "@/lib/cors";
@@ -249,7 +250,9 @@ export async function GET(req: Request) {
       }
 
       // If payment succeeded, update both order and payment records
-      if (paymentStatus === "success") {
+      if (await isFullyRefundedCharge(order, { transactionId: String(transactionId), reference })) {
+        // The money went back to the customer, so this old confirmation must not reopen the order.
+      } else if (paymentStatus === "success") {
         await prisma.$transaction(async (tx) => {
           await tx.customerOrder.update({
             where: { id: order.id },

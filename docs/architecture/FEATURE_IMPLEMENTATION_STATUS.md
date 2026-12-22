@@ -1,0 +1,80 @@
+# Feature Implementation Status
+
+**How to read this.** Status comes from reading code (UI, API, service and model all present and connected), not from using the running product. "Implemented" means the path is complete in code. "Tests" names a suite that exists; unless marked passed, it was not run for this review.
+
+| Status | Meaning |
+| --- | --- |
+| Implemented | Complete path in code |
+| Partial | Works with a verified gap |
+| Legacy | Live but superseded |
+| Unverified | Present, not traced end to end |
+
+## Core
+
+| Feature | Status | Location | Tests | Notes |
+| --- | --- | --- | --- | --- |
+| Tenancy and custom domains | Implemented | `lib/tenant/`, `lib/company-fetcher.ts` | `npm run test:domain` | |
+| Sign-in and handover | Implemented | `lib/auth.ts`, `lib/auth/` | | |
+| Staff RBAC | Partial | `lib/rbac/` | `npm run test:staff-rbac` passed 2026-12-22 | Engine complete; rollout to routes continues |
+| Route access control | Implemented | `lib/route-access/` | `npm run test:route-access` | |
+| Subscriptions and limits | Implemented | `lib/subscriptions/` | | |
+| Website builder and themes | Implemented | `lib/website-builder/` | `npm run test:theme-ecosystem` | |
+
+## Commerce
+
+| Feature | Status | Location | Tests | Notes |
+| --- | --- | --- | --- | --- |
+| Storefront checkout | Implemented | `app/api/shop/orders/route.ts` | | |
+| Payment confirmation | Partial | `lib/payments/syncPayment.ts` | `npm run test:payment-bypass` passed 2026-12-22 | Older routes are being consolidated |
+| Inventory | Partial | `lib/inventory/`, `lib/orders/centralizedCreateOrder.ts` | | Cancellation restores only part of the stock |
+| POS | Implemented | `lib/pos/`, `app/api/pos/` | `npm run test:pos-ecosystem` | |
+| Offline sync | Partial | `lib/sync/` | `npm run test:offline-first` | Bulk writes are not captured |
+| Ghuba marketplace | Implemented | `lib/marketplace/`, `app/ghuba/` | `npm run test:ghuba-fulfillment` | Payouts require money received by Ghuba (`npm run test:payout-eligibility` passed 2026-12-22) and draw on the same balance as withdrawals (`npm run test:double-payout` passed 2026-12-22); Paystack refunds reduce that balance |
+| Rider dispatch | Partial | `lib/dispatch/` | `npm run test:rider` | The queue has no deployed worker |
+| Loyalty lookup | Partial | `app/api/loyalty/` | | |
+
+## Industry modules
+
+| Feature | Status | Location | Tests | Notes |
+| --- | --- | --- | --- | --- |
+| Services and bookings | Implemented | `lib/services/` | | Coexists with older booking models |
+| School management | Implemented | `lib/school/`, `app/school/` | | |
+| Online courses | Implemented | `lib/lms/`, `lib/education/` | | |
+| Adaptive learning | Unverified | `lib/learning-engine/` | | |
+| Property and rent | Implemented | `lib/properties/` | | |
+| Restaurant and kitchen display | Implemented | `lib/pos/restaurantService.ts` | | |
+| Fitness | Implemented | `server/services/fitnessService.ts` | | |
+| Events and ticketing | Implemented | `app/api/events/` | | `app/api/shop/events/route.ts` uses legacy order creation |
+| Finance and legal | Implemented | `lib/finance/` | `npm run test:finance-legal` | |
+| KRA eTIMS | Unverified | `lib/etims/` | | Needs live credentials to confirm |
+| Healthcare, travel, nonprofit, automotive | Unverified | `lib/healthcare/`, `lib/travel/`, `lib/nonprofit/`, `lib/automotive/` | | |
+
+## Platform services
+
+| Feature | Status | Location | Tests | Notes |
+| --- | --- | --- | --- | --- |
+| AI services and credits | Implemented | `lib/ai/` | | |
+| Selly assistant | Implemented | `lib/ai/mascot/` | `npm run test:mascot` | |
+| AI workforce | Unverified | `lib/ai/workforce/` | `npm run test:agents-ops` | |
+| WhatsApp commerce | Implemented | `lib/whatsapp/` | `npm test` | Several WhatsApp agent and knowledge models look unused |
+| Social publishing | Partial | `lib/social/` | `npm run test:social` | The queue has no deployed worker |
+| Media library and transcoding | Implemented | `lib/media/` | `npm run test:media` | |
+| Media AI processing | Partial | `lib/media/queue/` | | Producer and consumer use different queue names |
+| Device discovery | Partial | `app/api/devices/` | `npm run test:device-discovery` | |
+| Hardware access control | Unverified | `lib/access/` | | Needs devices to confirm |
+| Backups | Implemented | `lib/backup/`, `workers/backup-worker.ts` | | Restore not tested |
+
+## Legacy or unused
+
+| Item | State |
+| --- | --- |
+| `lib/paymentsv1/` | No importers |
+| `lib/paymentsv2/` | Still imported; superseded by `lib/payments/` |
+| `lib/orders/createOrder.ts` | One live caller |
+| `lib/orders/processOrder.ts`, `lib/orders/updateOrderStatus.ts` | No live callers |
+| `workers/reconcileOrders.ts` | Entirely commented out |
+| `deploy/ecosystem.config.js` | Older process layout, not used by the release script |
+
+## Planned
+
+No planned feature was verified. Plans in older reports are not recorded here as commitments.

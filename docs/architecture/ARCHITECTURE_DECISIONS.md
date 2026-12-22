@@ -1,0 +1,124 @@
+# Architecture Decisions
+
+**Never silently reverse a decision here.** To change one, add a new entry that supersedes it and mark the old one.
+
+Entries 1 to 12 were reconstructed from code on 2026-12-22. Dates are when the implementing file first appears in git, so a decision may be older than its file. The discussions are not recorded: reasons marked *inferred* are the best reading of the code, not a record of what was said.
+
+Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
+
+## ADR-001: Shared database, tenant isolation in application code
+
+- **Date**: not recorded
+- **Decision**: All companies share one MongoDB database, separated by `companyId`.
+- **Reason** *(inferred)*: Ghuba reads across tenants, and one database is simpler to run.
+- **Alternatives**: A database per tenant.
+- **Affects**: Every query; `lib/auth/tenantScope.ts`, `lib/hooks/withApiHandler.ts`.
+- **Migration**: A missing filter is a data leak. Changing model means re-homing all data and redesigning Ghuba.
+
+## ADR-002: Product and listing are separate
+
+- **Date**: not recorded
+- **Decision**: `Product` is the internal catalogue; `marketplaceListings` is what is sold.
+- **Reason** *(inferred)*: Internal stock can exist without being public; one product can be listed differently.
+- **Alternatives**: One model with a published flag.
+- **Affects**: Orders, inventory, storefronts, Ghuba, sync.
+- **Migration**: Stock is duplicated on both and must be updated together.
+
+## ADR-003: One order creation service
+
+- **Date**: 2026-08-25 (first commit of `lib/orders/centralizedCreateOrder.ts`)
+- **Decision**: All channels create orders with `lib/orders/centralizedCreateOrder.ts`.
+- **Reason**: One place for pricing, stock and idempotency.
+- **Alternatives**: Per-channel creation, which remains in about a dozen routes.
+- **Affects**: Checkout, POS, WhatsApp, sync.
+- **Migration**: Move the remaining direct creators when touching them.
+
+## ADR-004: One payment confirmation service
+
+- **Date**: 2026-09-04 (first commit of `lib/payments/syncPayment.ts`)
+- **Decision**: Payments complete through `lib/payments/syncPayment.ts` after provider verification.
+- **Reason**: Order, booking and settlement must change together, once.
+- **Alternatives**: Each gateway route updates orders itself, which remains in older routes.
+- **Affects**: Webhooks, settlement, commission.
+- **Migration**: Converge the routes listed in known issues, then remove `lib/paymentsv2/`.
+
+## ADR-005: JWT sessions with cross-domain handover
+
+- **Date**: 2026-08-31 (first commit of `lib/auth/handover.ts`)
+- **Decision**: Stateless JWTs, with a short-lived token to start a session on another domain.
+- **Reason**: Stores use their own domains, where a shared cookie is impossible.
+- **Alternatives**: Database sessions.
+- **Affects**: `lib/auth.ts`, `lib/auth/handover.ts`, desktop and mobile sign-in.
+- **Migration**: Tokens cannot be revoked individually; revocation relies on database status checks.
+
+## ADR-006: RBAC with templates plus overrides
+
+- **Date**: 2026-12-02 (first commit of `lib/rbac/authorize.ts`)
+- **Decision**: Permissions come from role templates with per-person grants and revocations, scoped to stores.
+- **Reason** *(inferred)*: Businesses need to vary one person's access without new roles.
+- **Alternatives**: Role checks only, still present as `allowedRoles`.
+- **Affects**: `lib/rbac/`, admin layout, API wrapper.
+- **Migration**: Add `requiredPermissions` to routes gradually.
+
+## ADR-007: Route access is separate from RBAC
+
+- **Date**: 2026-11-23 (first commit of `lib/route-access/`)
+- **Decision**: Availability of a route or feature (`lib/route-access/`) is evaluated separately from a user's permission.
+- **Reason**: Disabling or piloting a feature must not alter anyone's permissions.
+- **Alternatives**: Feature flags inside RBAC.
+- **Affects**: Layouts and the API wrapper.
+- **Migration**: None. See [ROUTE_ACCESS_ARCHITECTURE](ROUTE_ACCESS_ARCHITECTURE.md).
+
+## ADR-008: Desktop is offline-first, Ghuba mobile is online-first
+
+- **Date**: 2026-10-30 (first commit of `lib/sync/syncCommandProcessor.ts`)
+- **Decision**: Desktop syncs through a versioned change log and command protocol. Ghuba mobile does not work offline.
+- **Reason**: Shops must sell without internet; marketplace stock and payment need live data.
+- **Alternatives**: Last write wins on both.
+- **Affects**: `lib/sync/`, `app/api/sync/`, `contracts/`.
+- **Migration**: Deployed clients lag behind, so protocol changes must stay backward compatible.
+
+## ADR-009: Themes are registered components with configuration on top
+
+- **Date**: 2026-09-08 (first commit of `lib/website-builder/template-registry.ts`)
+- **Decision**: Each storefront theme is code; the builder stores overrides in `Website.publishedConfig`.
+- **Reason** *(inferred)*: Industry-specific designs with safe customization.
+- **Alternatives**: Fully data-driven pages.
+- **Affects**: `lib/website-builder/`, `components/site/`.
+- **Migration**: Changes to a config shape must accept already published configurations.
+
+## ADR-010: AI is advisory and metered
+
+- **Date**: 2026-08-27 (first commit of `lib/ai/creditLedger.ts`)
+- **Decision**: AI goes through one service, a router and a credit ledger, and never decides prices, stock or balances.
+- **Reason**: Cost control and correctness.
+- **Alternatives**: Direct provider calls.
+- **Affects**: `lib/ai/`, WhatsApp, Selly.
+- **Migration**: Route any new provider through `lib/ai/providers/`.
+
+## ADR-011: Workers are separate PM2 processes
+
+- **Date**: 2026-11-27 (first commit of `workers/core-workers.ts`)
+- **Decision**: Queues and schedules run outside the web process, with light workers consolidated in `workers/core-workers.ts`.
+- **Reason** *(inferred)*: Isolation from web traffic with limited server memory.
+- **Alternatives**: One process per worker, the older layout in `deploy/ecosystem.config.js`.
+- **Affects**: `workers/`, `ecosystem.config.js`, `deploy/deploy-release.sh`.
+- **Migration**: Remove the older layout once confirmed unused.
+
+## ADR-012: Builds do not fail on type errors
+
+- **Date**: not recorded
+- **Decision**: `next.config.js` ignores TypeScript and ESLint errors.
+- **Reason** *(inferred)*: Existing errors, or the memory a full check needs, would block releases.
+- **Alternatives**: Fail the build, or fail only on new errors.
+- **Affects**: Every deployment.
+- **Migration**: Baseline current errors, block new ones, then remove the setting.
+
+## ADR-013: Architecture docs are maintained by git-based change detection
+
+- **Date**: 2026-12-22
+- **Decision**: `docs/architecture/` is the reference. `scripts/architecture/arch.js` compares git with the last verified commit, maps changes to documents and validates references. It supersedes `docs/ARCHITECTURE_MAP.md`.
+- **Reason**: Agents should not rescan the repository, and unvalidated docs drift; the previous map had references to files that no longer exist.
+- **Alternatives**: Generated documentation, which cannot explain intent; git hooks, which slow every commit.
+- **Affects**: `AGENTS.md`, `docs/architecture/`, pull request checks.
+- **Migration**: None.

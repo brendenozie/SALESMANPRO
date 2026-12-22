@@ -571,20 +571,24 @@ export async function POST(req: Request) {
             } else if (event.event === "refund.processed") {
               const data = event.data;
               const reference = String(data?.transaction_reference || data?.reference || "");
+              const refundId = String(data?.refund_reference || data?.id || `${reference}-${data?.amount}`);
               if (reference) {
                 const order = await prisma.customerOrder.findFirst({
                   where: {
                     OR: [
                       { trackingNumber: reference },
                       { transactionReference: reference },
+                      // A confirmed charge replaces the order's reference; its payment record keeps it.
+                      { Payment: { some: { internalReference: reference } } },
                     ],
                   },
                 });
                 if (order) {
-                  await syncAuthoritativePayment({
+                  const { isFullRefund } = await syncAuthoritativePayment({
                     orderId: order.id,
-                    transactionId: String(data?.id || `PSTK-REFUND-${reference}`),
-                    providerTransactionId: String(data?.id || reference),
+                    // Unique per refund, so partial refunds of one charge are counted separately.
+                    transactionId: `PSTK-REFUND-${refundId}`,
+                    providerTransactionId: refundId,
                     internalReference: reference,
                     amount: Number(data?.amount || 0) / 100,
                     currency: data?.currency || "KES",
@@ -594,7 +598,9 @@ export async function POST(req: Request) {
                     companyId: order.companyId,
                     metadata: data,
                   });
-                  console.log(`✅ [PAYSTACK_WEBHOOK] Order ${order.id} refunded & entitlements revoked.`);
+                  console.log(`✅ [PAYSTACK_WEBHOOK] Order ${order.id} ${isFullRefund ? "fully refunded & entitlements revoked" : "partially refunded"}.`);
+                } else {
+                  console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
                 }
               }
               return NextResponse.json({ ok: true, type: "REFUND_PROCESSED" });

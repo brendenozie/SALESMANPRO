@@ -7,9 +7,14 @@
  */
 
 import prisma from "@/server/db/prismadb";
-import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
+import { PaymentMethodType, PaymentStatus, OrderChannel, Prisma } from "@prisma/client";
 import { attributeOrderFinancials, roundCurrency } from "./attribution";
-import { creditStoreSettlementOnPaymentSuccess } from "./ledgerService";
+import {
+  creditStoreSettlementOnPaymentSuccess,
+  deductRefundsFromBalances,
+  runBalanceTransaction,
+} from "./ledgerService";
+import { getRefundedShare } from "@/lib/orders/payoutEligibility";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { processTelemetryBatch } from "@/lib/analytics/aggregationService";
 import { InteractionEventType, InteractionChannel, TelemetryEventPayload } from "@/lib/analytics/types";
@@ -35,6 +40,28 @@ export interface SyncPaymentInput {
   metadata?: Record<string, any>;
   paidAt?: Date | null;
   settlementStatus?: "UNSETTLED" | "PENDING" | "SETTLED" | "NOT_APPLICABLE";
+}
+
+/**
+ * Whether a payment confirmation is for a charge that was already refunded in full. Providers can
+ * resend confirmations, and customers can reopen the payment link; neither may reopen the order.
+ * A new charge for the same order has its own transaction id and reference, so it is not affected.
+ */
+export async function isFullyRefundedCharge(
+  order: { id: string; totalFinalPrice?: number | null; totalPrice?: number | null },
+  charge: { transactionId: string; reference?: string | null },
+  client: Prisma.TransactionClient = prisma
+): Promise<boolean> {
+  const payments = await client.payment.findMany({
+    where: { orderId: order.id },
+    select: { status: true, amount: true, grossAmount: true, transactionId: true, internalReference: true },
+  });
+  if (getRefundedShare(payments, Number(order.totalFinalPrice ?? order.totalPrice ?? 0)) !== 1) return false;
+  return payments.some(
+    (p) =>
+      (p.status === PaymentStatus.COMPLETED && p.transactionId === charge.transactionId) ||
+      (p.status === PaymentStatus.REFUNDED && Boolean(charge.reference) && p.internalReference === charge.reference)
+  );
 }
 
 export async function syncAuthoritativePayment(input: SyncPaymentInput) {
@@ -135,16 +162,23 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       : null;
 
   // 4. Atomic Database Upsert within Transaction
-  const result = await prisma.$transaction(async (tx) => {
-    // Check for existing Payment with this transactionId or for this order
-    const existingPayment = await tx.payment.findFirst({
-      where: {
-        OR: [
-          { transactionId },
-          { orderId: order.id, status: normStatus },
-        ],
-      },
-    });
+  const result = await runBalanceTransaction(async (tx) => {
+    const isRefundedCharge =
+      normStatus === PaymentStatus.COMPLETED &&
+      (await isFullyRefundedCharge(order, { transactionId, reference: internalReference }, tx));
+
+    // Check for existing Payment with this transactionId or for this order.
+    // An order can have several partial refunds, so each refund keeps its own record. So does a new
+    // payment for a refunded order; reusing the old record would leave the store without its money.
+    const isNewPaymentAfterRefund =
+      normStatus === PaymentStatus.COMPLETED &&
+      order.paymentStatus === PaymentStatus.REFUNDED &&
+      !isRefundedCharge;
+    const existingPayment =
+      (await tx.payment.findFirst({ where: { transactionId } })) ??
+      (normStatus === PaymentStatus.REFUNDED || isNewPaymentAfterRefund
+        ? null
+        : await tx.payment.findFirst({ where: { orderId: order.id, status: normStatus } }));
 
     let paymentRecord;
     const paymentData = {
@@ -179,15 +213,32 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       });
     }
 
+    // A partly refunded order is still a paid order: it keeps its status, payment details and the
+    // customer's access. Only refunding the whole payment, at once or in parts, changes those.
+    let isFullRefund = false;
+    if (normStatus === PaymentStatus.REFUNDED) {
+      const payments = await tx.payment.findMany({
+        where: { orderId: order.id },
+        select: { status: true, amount: true, grossAmount: true },
+      });
+      isFullRefund = getRefundedShare(payments, Number(order.totalFinalPrice ?? order.totalPrice ?? 0)) === 1;
+    }
+    const isPartialRefund = normStatus === PaymentStatus.REFUNDED && !isFullRefund;
+
     // 5. Authoritatively update CustomerOrder status
-    const orderUpdateData: any = {
+    // Keeping the order as it is still writes the order, so two simultaneous refunds conflict and one retries;
+    // otherwise neither would see that together they refund everything.
+    const keepOrderAsIs = isPartialRefund || isRefundedCharge;
+    const orderUpdateData: any = keepOrderAsIs ? { updatedAt: new Date() } : {
       paymentStatus: normStatus,
       paymentMethod: normProvider,
       transactionId: paymentRecord.transactionId,
       transactionReference: providerTransactionId || internalReference || transactionId,
     };
 
-    if (normStatus === PaymentStatus.COMPLETED) {
+    if (isRefundedCharge) {
+      // Nothing to restore: the money went back to the customer.
+    } else if (normStatus === PaymentStatus.COMPLETED) {
       orderUpdateData.status = "PAID";
       orderUpdateData.transactionDate = resolvedPaidAt || new Date();
       orderUpdateData.deliveryStatus = "Payment Confirmed";
@@ -211,7 +262,7 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       data: orderUpdateData,
     });
 
-    if (normStatus === PaymentStatus.COMPLETED) {
+    if (normStatus === PaymentStatus.COMPLETED && !isRefundedCharge) {
       await tx.serviceBooking.updateMany({
         where: { orderId: order.id, status: "AWAITING_DEPOSIT" },
         data: {
@@ -227,7 +278,9 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
           paymentStatus: PaymentStatus.COMPLETED,
         },
       });
+    }
 
+    if (normStatus === PaymentStatus.COMPLETED) {
       await creditStoreSettlementOnPaymentSuccess(tx, {
         payment: {
           id: paymentRecord.id,
@@ -244,15 +297,22 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       });
     }
 
+    // Also after a payment, in case its refund was reported first.
+    if (normStatus === PaymentStatus.COMPLETED || normStatus === PaymentStatus.REFUNDED) {
+      await deductRefundsFromBalances(tx, order.id);
+    }
+
     return {
       success: true,
       payment: paymentRecord,
       financialSummary,
+      isFullRefund,
+      isRefundedCharge,
     };
   });
 
   // Emit real-time payment notification across Web, Android, and Desktop
-  if (normStatus === PaymentStatus.COMPLETED && targetCompanyId) {
+  if (normStatus === PaymentStatus.COMPLETED && !result.isRefundedCharge && targetCompanyId) {
     const paymentId = result.payment?.transactionId || transactionId;
     NotificationService.publishEvent({
       title: `Payment Received: ${currency} ${gross.toLocaleString()}`,
@@ -371,8 +431,8 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
     }
   }
 
-  // Phase 6B: Revoke digital downloads, course enrollments & fitness entitlements if payment is refunded
-  if (normStatus === PaymentStatus.REFUNDED && targetCompanyId) {
+  // Phase 6B: Revoke digital downloads, course enrollments & fitness entitlements once the whole payment is refunded
+  if (result.isFullRefund && targetCompanyId) {
     revokeOrderAccessEntitlements(targetCompanyId, order.id, "PAYMENT_REFUNDED").catch((revErr) => {
       console.warn("[syncPayment] Unified access revocation warning:", revErr?.message || revErr);
     });

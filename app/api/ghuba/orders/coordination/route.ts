@@ -30,6 +30,7 @@ import {
 import { clampLimit } from "@/lib/api/pagination";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { PayoutBlockedError } from "@/lib/orders/payoutEligibility";
 
 const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -275,6 +276,7 @@ export async function POST(req: NextRequest) {
           paymentReference,
           payoutMethod: data.payoutMethod,
           notes: data.notes,
+          cashReceivedByGhuba: data.cashReceivedByGhuba === true,
           actor,
         });
         return NextResponse.json({ success: true, data: res });
@@ -284,6 +286,9 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: `Unknown action: ${action}` }, { status: 400 });
     }
   } catch (error: any) {
+    if (error instanceof PayoutBlockedError) {
+      return NextResponse.json({ success: false, error: error.message }, { status: error.status });
+    }
     console.error("[GHUBA_COORDINATION_POST_ERROR]", error);
     return NextResponse.json(
       { success: false, error: error?.message || "Failed to process coordination action" },

@@ -513,6 +513,10 @@ export default function StoreGhubaOrdersView({
                     <div className="w-full py-2 text-center text-xs text-emerald-500 font-semibold bg-emerald-500/10 rounded-xl">
                       Settled & Paid
                     </div>
+                  ) : pkg.payout.state === "BLOCKED" ? (
+                    <div className="w-full py-2 px-3 text-center text-[11px] text-zinc-500 dark:text-zinc-400 bg-zinc-100 dark:bg-zinc-800 rounded-xl">
+                      {pkg.payout.reason}
+                    </div>
                   ) : (
                     <button
                       onClick={() => {
@@ -1038,7 +1042,11 @@ export default function StoreGhubaOrdersView({
                     Delivered & Completed
                   </h4>
                   <p className="text-[11px] text-zinc-500">
-                    Fulfillment confirmed. Eligible for Ghuba settlement payout.
+                    Fulfillment confirmed.{" "}
+                    {selectedOrder.payout.state === "BLOCKED"
+                      ? selectedOrder.payout.reason
+                      : (selectedOrder.payout.state === "READY" && selectedOrder.payout.reason) ||
+                        "Eligible for Ghuba settlement payout."}
                   </p>
                 </div>
               )}

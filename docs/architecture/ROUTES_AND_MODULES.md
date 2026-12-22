@@ -1,0 +1,72 @@
+# Routes and Modules
+
+Areas and owners. For individual routes use `npm run arch:find -- <term>`; the file system is the authority. Access enforcement: [AUTH_AND_PERMISSIONS](AUTH_AND_PERMISSIONS.md).
+
+## Pages
+
+| Audience | Location | Guard |
+| --- | --- | --- |
+| Public and marketing | `app/page.tsx`, `app/about/`, `app/pricing/`, `app/blog/`, `app/careers/`, `app/contact/`, `app/help-center/` | None |
+| Sign-in and onboarding | `app/signin/`, `app/signup/`, `app/auth/`, `app/accept-invite/`, `app/verify-email/`, `app/get-started/`, `app/desktop-login/`, `app/setup-service/` | None |
+| Business admin | `app/admin/[slug]/` (about 465 pages) | Session, membership, RBAC, route access |
+| Platform admin | `app/super-admin/` | Super-admin layout |
+| Sales agents and staff | `app/agents/[slug]/` | Agent guard |
+| Client portal | `app/clients/[slug]/` | Layout |
+| School portal | `app/school/[slug]/` | School access |
+| Healthcare portals | `app/doctor/[slug]/`, `app/patient/[slug]/` | Layout |
+| POS displays | `app/pos/cfd/`, `app/pos/kds/` | Layout |
+| Storefront and customer account | `app/site/[slug]/` (about 820 pages) | Public; account pages need a session |
+| Ghuba marketplace | `app/ghuba/` | Public browsing; seller, rider and orders need a session |
+| Internal dashboards | `app/dashboards/` | Layout |
+| Store creation and selection | `app/stores/` | Layout |
+| Billing and payment results | `app/pay/`, `app/payments/`, `app/subscription/`, `app/checkout/` | Mixed |
+
+`app/site/[slug]/` holds one folder per theme or industry (for example `app/site/[slug]/fashionecommerce/`, `app/site/[slug]/healthcare/`), which is why it is large. Shared account pages are in `app/site/[slug]/me/`, and builder-made pages are served by the catch-all `app/site/[slug]/[...pageSlug]/`.
+
+## API areas
+
+| Area | Location | Default protection |
+| --- | --- | --- |
+| Business admin | `app/api/admin/` | Middleware JWT and role, then `withApiHandler` |
+| Platform admin | `app/api/super-admin/` | Middleware super-admin role |
+| Storefront | `app/api/site/`, `app/api/shop/` | Mostly public; orders are priced on the server |
+| Ghuba | `app/api/ghuba/` | Per handler |
+| Payments | `app/api/payments/`, `app/api/pay/`, `app/api/pay-links/` | Per handler |
+| Webhooks | `app/api/webhooks/`, `app/api/mpesa/` | Provider signature or shared secret |
+| POS and devices | `app/api/pos/`, `app/api/devices/`, `app/api/access/` | Per handler |
+| Staff and agents | `app/api/agent/`, `app/api/staff/`, `app/api/attendance/` | Per handler |
+| School | `app/api/school/`, `app/api/teacher/`, `app/api/student/`, `app/api/parent/`, `app/api/lms/`, `app/api/learning/` | `resolveSchoolActorContext` or per handler |
+| Services and healthcare | `app/api/services/`, `app/api/doctor/`, `app/api/patient/`, `app/api/fitness/` | Per handler |
+| Delivery | `app/api/rider/`, `app/api/driver/`, `app/api/logistics/` | Per handler |
+| Customer benefits | `app/api/benefits/`, `app/api/loyalty/`, `app/api/member/` | Per handler |
+| AI | `app/api/ai/` | `resolveAIAuth` |
+| Media, documents, PDF | `app/api/media/`, `app/api/documents/`, `app/api/pdf/` | Per handler |
+| Messaging | `app/api/whatsapp/`, `app/api/social/`, `app/api/notifications/`, `app/api/support/` | Per handler |
+| Desktop sync | `app/api/sync/` | Device registration and session |
+| Scheduled jobs | `app/api/cron/` | Cron secret |
+| Auth | `app/api/auth/` | Public by nature, rate limited |
+
+"Per handler" means nothing protects the route unless its own code does.
+
+## Modules
+
+| Module | Admin UI | API | Services |
+| --- | --- | --- | --- |
+| Orders | `app/admin/[slug]/customerorders/` | `app/api/admin/customer-orders/`, `app/api/shop/orders/` | `lib/orders/`, `lib/pricing/` |
+| POS | `app/admin/[slug]/company-pos/` | `app/api/pos/` | `lib/pos/`, `lib/printing/` |
+| Marketplace | listing pages in admin, `app/ghuba/seller/` | `app/api/ghuba/` | `lib/marketplace/` |
+| Finance | `app/admin/[slug]/finance/` | `app/api/admin/finance/` | `lib/finance/`, `lib/etims/` |
+| School | academic, class, exam and fee pages in admin | `app/api/school/`, `app/api/admin/cbc/` | `lib/school/`, `lib/learning-engine/` |
+| Courses | `app/admin/[slug]/courses/`, `app/admin/[slug]/course-builder/` | `app/api/lms/` | `lib/lms/`, `lib/education/` |
+| Fitness | `app/admin/[slug]/fitness-dashboard/` | `app/api/fitness/` | `server/services/fitnessService.ts` |
+| Events | `app/admin/[slug]/company-events/` | `app/api/events/`, `app/api/admin/events/` | `lib/events/` |
+| Delivery | `app/admin/[slug]/deliveries/`, `app/admin/[slug]/deliveries-dispatch/` | `app/api/rider/`, `app/api/logistics/` | `lib/dispatch/`, `lib/logistics/` |
+| AI | `app/admin/[slug]/ai-studio/`, `app/admin/[slug]/ai-workforce/` | `app/api/ai/` | `lib/ai/` |
+| Benefits | `app/admin/[slug]/benefits/` | `app/api/benefits/` | `lib/benefits/` |
+| Email and campaigns | `app/admin/[slug]/email/`, `app/admin/[slug]/campaigns/` | `app/api/admin/campaigns/` | `lib/email/`, `lib/outreach/` |
+
+Which modules a business sees depends on its category, through `constant/CATEGORY_MENUS.ts` and `lib/vertical-dashboard-resolver.ts`.
+
+## Related documents
+
+[ADMIN_AGENT_FEATURE_MAP](ADMIN_AGENT_FEATURE_MAP.md) maps admin features to AI agents. [ROUTE_ACCESS_AUDIT](ROUTE_ACCESS_AUDIT.md) is a generated route inventory from 2026-12-05 and has since drifted.

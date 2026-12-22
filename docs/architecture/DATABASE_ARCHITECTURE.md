@@ -1,0 +1,121 @@
+# Database Architecture
+
+**The schema is the source of truth: `prisma/schema.prisma`.** This document says which models are authoritative and how they relate. It does not repeat fields. Jump to a model with `npm run arch:find -- <Model>`.
+
+MongoDB through Prisma. Consequences:
+
+- No migrations. Schema changes apply with `prisma db push` (indexes and uniques only); renamed fields leave old data behind and need a backfill script.
+- Transactions need a replica set.
+- Relations and cascades are enforced by Prisma, not the database. Direct writes bypass them. 291 relations cascade on delete, so deleting a `Company` or `User` reaches widely.
+
+## Tenant ownership
+
+`Company` is the tenant root. Most business models carry `companyId`. Three kinds do not follow the simple rule:
+
+| Kind | Examples | How to scope |
+| --- | --- | --- |
+| Global identity | User, Account, Session | Membership through StaffProfile, Consumer, Student or company ownership |
+| Child records | OrderItem, ServiceBookingItem | Through the parent |
+| Cross-tenant by design | Ghuba reads of marketplaceListings | Only published listings |
+
+Never infer that a model is tenant-scoped; check it for `companyId`.
+
+## Authoritative models
+
+### Tenancy, people and access
+
+| Model | Role |
+| --- | --- |
+| `Company` | Tenant root: profile, settings, subscription, AI credit balance. Very large; select only what you need |
+| `Location` | A place. Its slug is globally unique |
+| `CompanyLocation` | A company's store or branch. Unique per company and location |
+| `User` | Login identity, global across tenants |
+| `StaffProfile` | A user's staff membership and permissions. One per user, so a user is staff at one company only |
+| `UserRole` | Additional role assignments with scope |
+| `Consumer` | Customer record for commerce. `userId` is unique, so one per user globally |
+| `Client` | CRM client, and portal and invoicing customer. Not the same as Consumer |
+
+### Commerce
+
+| Model | Role |
+| --- | --- |
+| `Product` | Internal catalogue item |
+| `marketplaceListings` | The sellable, public item (lowercase model name). Linked to Product by `productId`; `showOnGhuba` publishes it |
+| `InventoryItem` | Stock per product and company |
+| `InventoryLog` | Stock movement history |
+| `CustomerOrder` | The order, for every channel |
+| `OrderItem` | Order line, pointing to a listing, product or appointment |
+| `Payment` | Payment record. `transactionId` is unique, which prevents double recording |
+| `Invoice` | Bill for a client, consumer or order |
+| `PosSession` | Cashier shift |
+| `Delivery` | Physical delivery linked to orders |
+| `DeliveryRequest` | Rider dispatch request |
+
+Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quantity` and `InventoryItem.quantity`. `createOrder` updates all three together. Any other stock write must do the same.
+
+### Services and property
+
+| Model | Role |
+| --- | --- |
+| `ServiceBooking` | Booking for a service listing. Use this for new service work |
+| `ServiceJobCard` | Work performed against a booking |
+| `Appointment` | Older appointment model, still used |
+| `Booking` | Property and accommodation booking |
+| `FinanceAppointment` | Legal and finance appointments |
+| `PropertyLease` | Tenancy and rent |
+
+These coexist. `lib/services/unifiedBookingsReader.ts` reads them as one list.
+
+### School and learning
+
+| Model | Role |
+| --- | --- |
+| `Student` | Learner, optionally linked to a user and parent. `admissionNumber` is globally unique, not per school |
+| `Parent` | Guardian |
+| `Educator` | Teacher or instructor |
+| `Course` | Course, shared by school and online learning |
+| `CourseEnrollment` | Student in a course |
+
+### Content, sync and AI
+
+| Model | Role |
+| --- | --- |
+| `Website` | One per company; `publishedConfig` holds the live builder settings |
+| `SyncChangeLog` | Ordered change feed for desktop. Unique per company and sequence |
+| `AICreditTransaction` | AI credit ledger, paired with the balance on Company |
+
+## Main relationships
+
+```mermaid
+erDiagram
+  Company ||--o{ StaffProfile : employs
+  User ||--o| StaffProfile : "is staff"
+  User ||--o| Consumer : "is customer"
+  Company ||--o{ Product : owns
+  Company ||--o{ marketplaceListings : sells
+  Product ||--o{ marketplaceListings : "listed as"
+  Product ||--o{ InventoryItem : "stocked as"
+  Company ||--o{ CustomerOrder : receives
+  CustomerOrder ||--o{ OrderItem : contains
+  CustomerOrder ||--o{ Payment : "paid by"
+  CustomerOrder }o--o| Delivery : "shipped in"
+  Company ||--o{ ServiceBooking : schedules
+  Company ||--o{ Student : enrols
+  Student ||--o{ CourseEnrollment : has
+  Course ||--o{ CourseEnrollment : has
+```
+
+## Constraints that cause surprises
+
+- One `StaffProfile` and one `Consumer` per user globally. Multi-company staff, or a customer record per store, needs a schema change.
+- `Student.admissionNumber` and `Student.loginCode` are unique across all schools, so two schools cannot both issue the same admission number.
+- `Company.slug` and `Company.domain` are unique and used for routing.
+- `PaymentStatus` has `COMPLETED`, not `PAID`. `OrderStatus` has both `PAID` and `COMPLETED`.
+
+## Writing to synced models
+
+Product, marketplaceListings, InventoryItem, CustomerOrder, Consumer, Expense, StaffProfile and StockTransfer are captured for desktop sync by `lib/sync/prismaSyncMiddleware.ts`, for `create`, `update`, `upsert` and `delete` only. After a bulk write, append to the log with `lib/sync/changeLogService.ts`.
+
+## Dependencies and risk
+
+Changing these affects the most code: Company, marketplaceListings, User, CustomerOrder, Student, Product. About 40 models have no direct Prisma delegate use (for example the WhatsApp agent, automation and knowledge models, `deal`, `hub`, `monitoringMetric`). They may be written through relations or be unused; confirm before relying on or removing them.
