@@ -220,4 +220,4 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Reason**: `SubscriptionCompany` holds both store activation and a software store's customers, so matching `companyId` alone cannot tell them apart.
 - **Alternatives**: Closing the routes to every store admin, which would stop software stores from serving their customers.
 - **Affects**: `lib/subscriptions/approval.ts`, the subscription approval, action, create and update APIs, till review and the self-service plan switch.
-- **Migration**: None. Gateway callbacks activate a subscription as before.
+- **Migration**: None. An M-Pesa callback activates a subscription only after `settleMpesaPayment` has confirmed it with Safaricom.

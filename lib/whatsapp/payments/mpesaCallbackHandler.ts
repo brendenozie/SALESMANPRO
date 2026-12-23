@@ -12,15 +12,13 @@
 
 import prisma from "@/server/db/prismadb";
 import { getPlatformMpesaCredentials } from "@/lib/payments/resolver";
-import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
-import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import { completeCapacityPurchase } from "@/lib/marketplace/listingCapacityService";
 import { MetaWhatsAppClient } from "../metaClient";
 import { decrypt } from "@/lib/crypto";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation";
-import { purchasedPlan } from "@/lib/subscriptions/platformPurchase";
+import { settleMpesaPayment } from "@/lib/subscriptions/settleMpesaPayment";
 
 export interface MpesaStkCallbackPayload {
   Body?: {
@@ -464,66 +462,20 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
       gatewayRef: { in: [CheckoutRequestID, MerchantRequestID].filter(Boolean) as string[] },
       status: "PENDING",
     },
-    include: { subscription: true },
   });
 
   if (subPayment) {
-    if (isSuccess) {
-      const sub = subPayment.subscription;
-      // Handles MONTHLY, ANNUALLY and LAUNCH:<pkg> (multi-month launch packages)
-      const purchase = purchasedPlan(subPayment);
-      const renewalDate = computeRenewalDate(purchase.billingCycle || sub.billingCycle);
-
-      await prisma.$transaction(async (tx) => {
-        await tx.subscriptionPayment.update({
-          where: { id: subPayment.id },
-          data: {
-            status: "SUCCESS",
-            paidAt: new Date(),
-            gatewayRef: mpesaReceipt,
-            gatewayMessage: `M-Pesa STK confirmed. Receipt: ${mpesaReceipt}`,
-          },
-        });
-
-        await tx.subscriptionCompany.update({
-          where: { id: sub.id },
-          data: {
-            ...purchase,
-            status: "ACTIVE",
-            gateway: "MPESA",
-            renewalDate,
-          },
-        });
-
-        await tx.company.update({
-          where: { id: sub.companyId },
-          data: { hasWebsite: true },
-        });
-
-        // Purge tenant cache immediately so plan upgrade reflects
-        await revalidateCompanyCache(sub.companyId);
-      });
-
-      return {
-        success: true,
-        message: "Subscription activated upon verified M-Pesa STK callback",
-        subscriptionId: sub.id,
-      };
-    } else {
-      await prisma.subscriptionPayment.update({
-        where: { id: subPayment.id },
-        data: {
-          status: "FAILED",
-          gatewayMessage: `M-Pesa failed: ${ResultDesc}`,
-        },
-      });
-
-      return {
-        success: false,
-        message: `Subscription M-Pesa payment failed: ${ResultDesc}`,
-        subscriptionId: subPayment.subscriptionId,
-      };
-    }
+    // The message is a hint. Safaricom's own answer decides.
+    const outcome = await settleMpesaPayment(subPayment.id, {
+      receipt: mpesaReceipt === CheckoutRequestID ? undefined : mpesaReceipt,
+      attempts: 3,
+    });
+    const paid = outcome === "PAID" || outcome === "ALREADY_PAID";
+    return {
+      success: paid,
+      message: paid ? "Subscription activated after confirming the payment with Safaricom" : `Subscription M-Pesa payment ${outcome.toLowerCase()}`,
+      subscriptionId: subPayment.subscriptionId,
+    };
   }
 
   // =========================================================================

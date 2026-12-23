@@ -182,10 +182,11 @@ export default function PricingSection({
 
     const intervalId = setInterval(async () => {
       try {
-        const queryParam = pendingVerification.checkoutRequestId
-          ? `checkoutRequestId=${encodeURIComponent(pendingVerification.checkoutRequestId)}`
-          : pendingVerification.paymentId
+        // The checkout id is replaced by the receipt once paid, so the payment id comes first.
+        const queryParam = pendingVerification.paymentId
           ? `paymentId=${encodeURIComponent(pendingVerification.paymentId)}`
+          : pendingVerification.checkoutRequestId
+          ? `checkoutRequestId=${encodeURIComponent(pendingVerification.checkoutRequestId)}`
           : `subscriptionId=${encodeURIComponent(pendingVerification.subscriptionId || "")}`;
 
         const res = await fetch(`/api/payments/subscription/mpesa?${queryParam}`);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { applyLicenseStatusSync } from "@/lib/saas/licenseSync";
+import { recheckPendingMpesaPayments } from "@/lib/subscriptions/settleMpesaPayment";
 
 /**
  * Automated Dunning & Grace-Period Enforcement Cron
@@ -20,6 +21,9 @@ export async function POST(request: Request) {
   let expiredCount = 0;
 
   try {
+    // 0. A payment Safaricom could not confirm at the time may be confirmed now, before anything expires
+    const recheck = await recheckPendingMpesaPayments();
+
     // 1. Enforce expired grace periods
     const expiredGraceSubs = await prisma.subscriptionCompany.findMany({
       where: {
@@ -84,6 +88,8 @@ export async function POST(request: Request) {
       success: true,
       dunningQueued,
       expiredCount,
+      paymentsRechecked: recheck.checked,
+      paymentsConfirmed: recheck.paid,
       processedAt: now.toISOString(),
     });
   } catch (error: any) {

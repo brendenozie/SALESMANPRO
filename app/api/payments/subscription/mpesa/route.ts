@@ -19,6 +19,8 @@ import { z } from "zod";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 import { startPlatformPurchase } from "@/lib/subscriptions/platformPurchase";
 import { isPlatformPlan } from "@/lib/subscriptions/approval";
+import { settleMpesaPayment } from "@/lib/subscriptions/settleMpesaPayment";
+import { cacheGet, cacheSet } from "@/lib/cache";
 
 const subMpesaSchema = z.object({
   companyId: objectIdSchema,
@@ -192,7 +194,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: "Missing query parameter" }, { status: 400 });
     }
 
-    const payment = await prisma.subscriptionPayment.findFirst({
+    const find = () => prisma.subscriptionPayment.findFirst({
       where: {
         OR: [
           ...(checkoutRequestId ? [{ gatewayRef: checkoutRequestId }] : []),
@@ -213,6 +215,17 @@ export async function GET(req: Request) {
         },
       },
     });
+
+    let payment = await find();
+    // The callback normally answers first. If it has not, ask Safaricom, at most every 15 seconds.
+    if (payment?.status === "PENDING" && Date.now() - payment.createdAt.getTime() > 45_000) {
+      const key = `subscription:mpesa:check:${payment.id}`;
+      if (!(await cacheGet(key).catch(() => null))) {
+        await cacheSet(key, 1, 15).catch(() => {});
+        await settleMpesaPayment(payment.id);
+        payment = await prisma.subscriptionPayment.findUnique({ where: { id: payment.id }, include: { subscription: true } });
+      }
+    }
 
     if (!payment) {
       return NextResponse.json({ success: false, error: "Subscription payment not found" }, { status: 404 });
