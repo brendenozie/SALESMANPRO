@@ -87,6 +87,9 @@ import * as subCreateApi from "../app/api/admin/subscriptions-companies/route";
 import * as storePaymentApi from "../app/api/admin/checkout-store-payments/[id]/route";
 import { TillPaymentService } from "../lib/payments/tillService";
 import { PLATFORM_COMPANY_ID } from "../lib/subscriptions/approval";
+import { startPlatformPurchase } from "../lib/subscriptions/platformPurchase";
+import * as subCallbackApi from "../app/api/subscriptions/mpesa/callback/route";
+import * as plansApi from "../app/api/plans/route";
 import * as rosterApi from "../app/api/admin/departments/roster/route";
 
 // Plan limits are not under test.
@@ -632,6 +635,44 @@ async function main() {
     // Stopping its own platform subscription stays with the store
     assert.equal((await act(admin, await pending(platform), { action: "CANCEL" })).status, 200);
     assert.equal((await put(admin, await pending(platform), { status: "CANCELLED" })).status, 200);
+  });
+
+  await check("upgrades: a plan changes when it is paid for, not when payment starts", async () => {
+    const admin = await person(s.id, "ADMIN");
+    const plan = async (companyId: string) => (await prisma.plan.create({ data: { name: `Plan ${oid()}`, description: "D", features: [], currency: "KES", priceMonthly: 100, companyId } as any })).id;
+    const [small, big, own] = [await plan(PLATFORM_COMPANY_ID), await plan(PLATFORM_COMPANY_ID), await plan(other.id)];
+    const mine = await prisma.subscriptionCompany.create({ data: { companyId: other.id, userId: admin.user, planId: small, status: "ACTIVE", billingCycle: "MONTHLY", amountPaid: 100 } as any });
+    const customer = await prisma.subscriptionCompany.create({ data: { companyId: other.id, userId: admin.user, planId: own, status: "ACTIVE", amountPaid: 5 } as any });
+    const load = async (id: string) => (await prisma.subscriptionCompany.findUnique({ where: { id } }))!;
+    const buy = () => startPlatformPurchase({ companyId: other.id, userId: admin.user, planId: big, billingCycle: "ANNUALLY", price: 900, gateway: "MPESA", gatewayRef: `ws_${oid()}`, gatewayMessage: "Sent" });
+    const answer = async (ref: string, ResultCode: number) => {
+      const body = { Body: { stkCallback: { CheckoutRequestID: ref, ResultCode, ResultDesc: "x", CallbackMetadata: { Item: [{ Name: "Amount", Value: 900 }, { Name: "MpesaReceiptNumber", Value: `R${oid()}` }] } } } };
+      const r: Response = await subCallbackApi.POST(new Request("http://localhost/api/subscriptions/mpesa/callback", { method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" } }));
+      assert.equal(r.status, 200);
+    };
+    const first = await buy();
+    assert.equal(first.subscription.id, mine.id, "the store's own platform subscription, not a customer's");
+    assert.equal((await load(mine.id)).planId, small);
+    await answer(first.payment.gatewayRef!, 1032);
+    const refused = await load(mine.id);
+    assert.deepEqual([refused.planId, refused.billingCycle, refused.status, refused.amountPaid], [small, "MONTHLY", "ACTIVE", 100]);
+    const second = await buy();
+    await answer(second.payment.gatewayRef!, 0);
+    const paid = await load(mine.id);
+    assert.deepEqual([paid.planId, paid.billingCycle, paid.status, paid.amountPaid], [big, "ANNUALLY", "ACTIVE", 900]);
+    assert.ok(paid.renewalDate!.getTime() > Date.now() + 300 * 86400_000);
+    assert.deepEqual([(await load(customer.id)).planId, (await load(customer.id)).amountPaid], [own, 5]);
+  });
+  await check("upgrades: only an admin creates plans, and only for their own store", async () => {
+    const admin = await person(s.id, "ADMIN");
+    const make = (who: any, body: any = {}) => call(plansApi.POST, "POST", "plans", who, { name: `Plan ${oid()}`, description: "D", features: ["A"], priceMonthly: 5, ...body });
+    assert.equal((await make(await person(s.id, "CLIENT"))).status, 403);
+    assert.equal((await make(await member(s.id, ["services.manage"]))).status, 403);
+    assert.equal((await make(admin, { companyId: PLATFORM_COMPANY_ID })).status, 403);
+    assert.equal((await make(admin, { name: `Ghuba Growth ${oid()}` })).status, 403);
+    const ok = await make(admin);
+    assert.equal(ok.status, 201, ok.text);
+    assert.equal(JSON.parse(ok.text).companyId, s.id);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

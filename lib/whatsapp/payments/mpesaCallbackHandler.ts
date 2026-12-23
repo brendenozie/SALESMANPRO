@@ -20,6 +20,7 @@ import { MetaWhatsAppClient } from "../metaClient";
 import { decrypt } from "@/lib/crypto";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation";
+import { purchasedPlan } from "@/lib/subscriptions/platformPurchase";
 
 export interface MpesaStkCallbackPayload {
   Body?: {
@@ -470,7 +471,8 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
     if (isSuccess) {
       const sub = subPayment.subscription;
       // Handles MONTHLY, ANNUALLY and LAUNCH:<pkg> (multi-month launch packages)
-      const renewalDate = computeRenewalDate(sub.billingCycle);
+      const purchase = purchasedPlan(subPayment);
+      const renewalDate = computeRenewalDate(purchase.billingCycle || sub.billingCycle);
 
       await prisma.$transaction(async (tx) => {
         await tx.subscriptionPayment.update({
@@ -486,6 +488,7 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
         await tx.subscriptionCompany.update({
           where: { id: sub.id },
           data: {
+            ...purchase,
             status: "ACTIVE",
             gateway: "MPESA",
             renewalDate,

@@ -19,6 +19,7 @@ import { getCorsHeaders } from "@/lib/cors";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { purchasedPlan } from "@/lib/subscriptions/platformPurchase";
 
 const requestPayloadSchema = z.object({}).passthrough();
 const CORS_HEADERS = {
@@ -104,7 +105,8 @@ export async function POST(req: Request) {
           );
         }
 
-        const effectiveCycle = sub.billingCycle || "MONTHLY";
+        const purchase = purchasedPlan(matchingPayment);
+        const effectiveCycle = purchase.billingCycle || sub.billingCycle || "MONTHLY";
         const renewalDate = computeRenewalDate(effectiveCycle);
 
         // Atomic Transaction: update payment, update subscription, upgrade company status
@@ -123,9 +125,10 @@ export async function POST(req: Request) {
           await tx.subscriptionCompany.update({
             where: { id: sub.id },
             data: {
+              ...purchase,
               status: "ACTIVE",
               gateway: "MPESA",
-              amountPaid: amountPaid > 0 ? amountPaid : sub.amountPaid,
+              amountPaid: amountPaid > 0 ? amountPaid : purchase.amountPaid ?? sub.amountPaid,
               renewalDate,
               gracePeriodEndsAt: null,
               meta: applyLicenseStatusSync(sub.meta, "RESTORE_ACTIVE"),
@@ -153,7 +156,10 @@ export async function POST(req: Request) {
         if (recipientPhone) {
           try {
             const storeName = sub.company?.name || "Merchant";
-            const planName = sub.plan?.name || "SaaS Plan";
+            const bought = purchase.planId
+              ? await prisma.plan.findUnique({ where: { id: purchase.planId }, select: { name: true } })
+              : sub.plan;
+            const planName = bought?.name || "SaaS Plan";
             const formattedRenewal = renewalDate.toLocaleDateString("en-KE", {
               day: "numeric",
               month: "short",

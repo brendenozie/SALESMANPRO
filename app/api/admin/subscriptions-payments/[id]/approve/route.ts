@@ -6,6 +6,7 @@ import { applyLicenseStatusSync } from "@/lib/saas/licenseSync";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { mayDecideSubscription, PLATFORM_APPROVAL_ONLY } from "@/lib/subscriptions/approval";
+import { purchasedPlan } from "@/lib/subscriptions/platformPurchase";
 
 export const POST = withApiHandler(
   async (_request, context) => {
@@ -37,11 +38,13 @@ export const POST = withApiHandler(
         if (sub.status === "ACTIVE") throw new Error("ALREADY_ACTIVE");
 
         const now = new Date();
-        const renewalDate = computeRenewalDate(sub.billingCycle, now);
+        const purchase = purchasedPlan(sub.payments[0]);
+        const renewalDate = computeRenewalDate(purchase.billingCycle || sub.billingCycle, now);
 
         const updatedSub = await tx.subscriptionCompany.update({
           where: { id: subscriptionId },
           data: {
+            ...purchase,
             status: "ACTIVE",
             startedAt: now,
             renewalDate,

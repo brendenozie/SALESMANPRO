@@ -13,6 +13,7 @@ import {
 import { clampLimit } from "@/lib/api/pagination";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { isPlatformPlan } from "@/lib/subscriptions/approval";
 
 const requestPayloadSchema = z.object({}).passthrough();
 // =================================================================================================
@@ -210,7 +211,8 @@ const postHandler = async (request: Request, context: any) => {
   const parsed_data = await parseJsonBody(request, requestPayloadSchema);
   if (!parsed_data.success) return parsed_data.response;
   const data = parsed_data.data as any;
-  const companyId = context.companyId || context.user?.companyId || data.companyId;
+  const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
+  const companyId = isSuperAdmin ? data.companyId || context.companyId : context.companyId;
 
   const {
     name,
@@ -228,6 +230,10 @@ const postHandler = async (request: Request, context: any) => {
       { message: "Missing required fields for plan creation." },
       { status: 400 }
     );
+  }
+
+  if (!isSuperAdmin && isPlatformPlan({ name, companyId })) {
+    return NextResponse.json({ message: "Only a super admin can create a platform plan." }, { status: 403 });
   }
 
   const newPlan = await prisma.plan.create({
@@ -253,4 +259,8 @@ const postHandler = async (request: Request, context: any) => {
   return NextResponse.json(newPlan, { status: 201 });
 };
 
-export const POST = withApiHandler(postHandler);
+export const POST = withApiHandler(postHandler, {
+  requireAuth: true,
+  requireTenant: true,
+  allowedRoles: ["SUPER_ADMIN", "ADMIN"],
+});
