@@ -107,7 +107,6 @@ API-0058-GET,BATCH-006,P0,"/api/admin/backup/list",GET,"app/api/admin/backup/lis
 API-0059-GET,BATCH-006,P0,"/api/admin/billing",GET,"app/api/admin/billing/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0059-POST,BATCH-006,P0,"/api/admin/billing",POST,"app/api/admin/billing/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0060-GET,BATCH-006,P0,"/api/admin/billing/invoices",GET,"app/api/admin/billing/invoices/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
-API-0060-POST,BATCH-006,P0,"/api/admin/billing/invoices",POST,"app/api/admin/billing/invoices/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0061-GET,BATCH-007,P0,"/api/admin/billing/transactions",GET,"app/api/admin/billing/transactions/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0062-PATCH,BATCH-007,P0,"/api/admin/calendar-services",PATCH,"app/api/admin/calendar-services/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0063-GET,BATCH-007,P0,"/api/admin/campaigns",GET,"app/api/admin/campaigns/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
@@ -667,7 +666,6 @@ API-0372-PATCH,BATCH-038,P0,"/api/admin/hostel/maintenance/[id]",PATCH,"app/api/
 API-0372-DELETE,BATCH-038,P0,"/api/admin/hostel/maintenance/[id]",DELETE,"app/api/admin/hostel/maintenance/[id]/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0373-POST,BATCH-038,P0,"/api/admin/hostel/maintenance/new",POST,"app/api/admin/hostel/maintenance/new/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0374-GET,BATCH-038,P0,"/api/admin/hostel/residents",GET,"app/api/admin/hostel/residents/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
-API-0374-POST,BATCH-038,P0,"/api/admin/hostel/residents",POST,"app/api/admin/hostel/residents/route.ts",19,20,14,14,10,8,5,5,95,,95,PASS
 API-0375-PUT,BATCH-038,P0,"/api/admin/hostel/residents/[id]",PUT,"app/api/admin/hostel/residents/[id]/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0375-DELETE,BATCH-038,P0,"/api/admin/hostel/residents/[id]",DELETE,"app/api/admin/hostel/residents/[id]/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0376-PATCH,BATCH-038,P0,"/api/admin/hostel/residents/checkout",PATCH,"app/api/admin/hostel/residents/checkout/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
@@ -972,7 +970,6 @@ API-0541-GET,BATCH-055,P0,"/api/admin/prescriptions",GET,"app/api/admin/prescrip
 API-0541-POST,BATCH-055,P0,"/api/admin/prescriptions",POST,"app/api/admin/prescriptions/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0542-GET,BATCH-055,P0,"/api/admin/prescriptions/[id]",GET,"app/api/admin/prescriptions/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0542-PUT,BATCH-055,P0,"/api/admin/prescriptions/[id]",PUT,"app/api/admin/prescriptions/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
-API-0542-DELETE,BATCH-055,P0,"/api/admin/prescriptions/[id]",DELETE,"app/api/admin/prescriptions/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0543-POST,BATCH-055,P0,"/api/admin/prescriptions/[id]/dispense",POST,"app/api/admin/prescriptions/[id]/dispense/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0544-GET,BATCH-055,P0,"/api/admin/procurement/bills",GET,"app/api/admin/procurement/bills/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0544-POST,BATCH-055,P0,"/api/admin/procurement/bills",POST,"app/api/admin/procurement/bills/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
@@ -1001,13 +998,11 @@ API-0553-POST,BATCH-056,P0,"/api/admin/project-members",POST,"app/api/admin/proj
 API-0554-GET,BATCH-056,P0,"/api/admin/project-members/[id]",GET,"app/api/admin/project-members/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0554-PUT,BATCH-056,P0,"/api/admin/project-members/[id]",PUT,"app/api/admin/project-members/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0554-DELETE,BATCH-056,P0,"/api/admin/project-members/[id]",DELETE,"app/api/admin/project-members/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
-API-0554-POST,BATCH-056,P0,"/api/admin/project-members/[id]",POST,"app/api/admin/project-members/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0555-GET,BATCH-056,P0,"/api/admin/projects",GET,"app/api/admin/projects/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0555-POST,BATCH-056,P0,"/api/admin/projects",POST,"app/api/admin/projects/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0556-GET,BATCH-056,P0,"/api/admin/projects/[id]",GET,"app/api/admin/projects/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0556-PUT,BATCH-056,P0,"/api/admin/projects/[id]",PUT,"app/api/admin/projects/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0556-DELETE,BATCH-056,P0,"/api/admin/projects/[id]",DELETE,"app/api/admin/projects/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
-API-0556-POST,BATCH-056,P0,"/api/admin/projects/[id]",POST,"app/api/admin/projects/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0557-GET,BATCH-056,P0,"/api/admin/promotion-discount",GET,"app/api/admin/promotion-discount/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0557-POST,BATCH-056,P0,"/api/admin/promotion-discount",POST,"app/api/admin/promotion-discount/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0558-PUT,BATCH-056,P0,"/api/admin/promotion-discount/[promotionId]",PUT,"app/api/admin/promotion-discount/[promotionId]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
@@ -1448,20 +1443,15 @@ API-0794-GET,BATCH-080,P0,"/api/payments/[gateway]",GET,"app/api/payments/[gatew
 API-0795-POST,BATCH-080,P0,"/api/payments/[gateway]/initiate",POST,"app/api/payments/[gateway]/initiate/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-0796-POST,BATCH-080,P0,"/api/payments/[gateway]/test",POST,"app/api/payments/[gateway]/test/route.ts",19,20,14,14,7,8,5,5,92,,92,PASS
 API-0797-POST,BATCH-080,P0,"/api/payments/[gateway]/webhook",POST,"app/api/payments/[gateway]/webhook/route.ts",19,19,14,14,7,8,5,4,90,,90,PASS
-API-0798-GET,BATCH-080,P0,"/api/payments/ghuba",GET,"app/api/payments/ghuba/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-0799-POST,BATCH-080,P0,"/api/payments/ghuba/test",POST,"app/api/payments/ghuba/test/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
-API-0800-GET,BATCH-080,P0,"/api/payments/mpesa",GET,"app/api/payments/mpesa/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-0801-POST,BATCH-081,P0,"/api/payments/mpesa/stkpush",POST,"app/api/payments/mpesa/stkpush/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0802-POST,BATCH-081,P0,"/api/payments/mpesa/test",POST,"app/api/payments/mpesa/test/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0803-POST,BATCH-081,P0,"/api/payments/mpesatill",POST,"app/api/payments/mpesatill/route.ts",19,19,14,14,10,10,5,4,95,,95,PASS
 API-0804-POST,BATCH-081,P0,"/api/payments/mpesatill/admin",POST,"app/api/payments/mpesatill/admin/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-0805-POST,BATCH-081,P0,"/api/payments/mpesatill/stkpush",POST,"app/api/payments/mpesatill/stkpush/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0806-POST,BATCH-081,P0,"/api/payments/mpesatill/test",POST,"app/api/payments/mpesatill/test/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
-API-0807-GET,BATCH-081,P0,"/api/payments/paypal",GET,"app/api/payments/paypal/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-0808-POST,BATCH-081,P0,"/api/payments/paypal/test",POST,"app/api/payments/paypal/test/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
-API-0809-GET,BATCH-081,P0,"/api/payments/paystack",GET,"app/api/payments/paystack/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-0810-POST,BATCH-081,P0,"/api/payments/paystack/test",POST,"app/api/payments/paystack/test/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
-API-0811-GET,BATCH-082,P0,"/api/payments/stripe",GET,"app/api/payments/stripe/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-0812-POST,BATCH-082,P0,"/api/payments/stripe/test",POST,"app/api/payments/stripe/test/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0813-OPTIONS,BATCH-082,P0,"/api/payments/subscribe",OPTIONS,"app/api/payments/subscribe/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-0813-POST,BATCH-082,P0,"/api/payments/subscribe",POST,"app/api/payments/subscribe/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
@@ -2033,7 +2023,6 @@ API-1201-GET,BATCH-112,P2,"/api/shop/activity",GET,"app/api/shop/activity/route.
 API-1202-GET,BATCH-112,P2,"/api/shop/categories",GET,"app/api/shop/categories/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-1203-GET,BATCH-112,P2,"/api/shop/consumer",GET,"app/api/shop/consumer/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-1204-DELETE,BATCH-112,P2,"/api/shop/deleteLocation",DELETE,"app/api/shop/deleteLocation/route.ts",19,19,14,14,7,8,5,4,90,,90,PASS
-API-1205-OPTIONS,BATCH-112,P2,"/api/shop/events",OPTIONS,"app/api/shop/events/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-1205-POST,BATCH-112,P2,"/api/shop/events",POST,"app/api/shop/events/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-1206-OPTIONS,BATCH-113,P2,"/api/shop/events/pay",OPTIONS,"app/api/shop/events/pay/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-1206-POST,BATCH-113,P2,"/api/shop/events/pay",POST,"app/api/shop/events/pay/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
@@ -2182,7 +2171,6 @@ API-1301-PUT,BATCH-119,P2,"/api/social/brand-profile",PUT,"app/api/social/brand-
 API-1302-GET,BATCH-119,P2,"/api/social/callback/[platform]",GET,"app/api/social/callback/[platform]/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-1303-GET,BATCH-119,P2,"/api/social/campaigns",GET,"app/api/social/campaigns/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-1303-POST,BATCH-119,P2,"/api/social/campaigns",POST,"app/api/social/campaigns/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
-API-1304-UNKNOWN,BATCH-119,P2,"/api/social/connect/[platform]",UNKNOWN,"app/api/social/connect/[platform]/route.ts",19,19,14,14,7,8,5,4,90,,90,PASS
 API-1305-GET,BATCH-119,P2,"/api/social/content",GET,"app/api/social/content/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-1305-POST,BATCH-119,P2,"/api/social/content",POST,"app/api/social/content/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
 API-1306-GET,BATCH-119,P2,"/api/social/content/[id]",GET,"app/api/social/content/[id]/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
@@ -2294,3 +2282,339 @@ API-1382-OPTIONS,BATCH-124,P3,"/api/sync/status",OPTIONS,"app/api/sync/status/ro
 API-1382-GET,BATCH-124,P3,"/api/sync/status",GET,"app/api/sync/status/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-1382-PATCH,BATCH-124,P3,"/api/sync/status",PATCH,"app/api/sync/status/route.ts",19,20,14,14,7,10,5,5,94,,94,PASS
 API-1383-GET,BATCH-124,P3,"/api/usd",GET,"app/api/usd/route.ts",19,19,14,14,7,10,5,4,92,,92,PASS
+API-1384-GET,BATCH-125,P0,"/api/admin/[slug]/blog-categories",GET,"app/api/admin/[slug]/blog-categories/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1384-POST,BATCH-125,P0,"/api/admin/[slug]/blog-categories",POST,"app/api/admin/[slug]/blog-categories/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1384-PATCH,BATCH-125,P0,"/api/admin/[slug]/blog-categories",PATCH,"app/api/admin/[slug]/blog-categories/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1384-DELETE,BATCH-125,P0,"/api/admin/[slug]/blog-categories",DELETE,"app/api/admin/[slug]/blog-categories/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0008-POST,BATCH-001,P0,"/api/admin/[slug]/blog-comments",POST,"app/api/admin/[slug]/blog-comments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1385-GET,BATCH-125,P0,"/api/admin/[slug]/blog-embeddables",GET,"app/api/admin/[slug]/blog-embeddables/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1386-GET,BATCH-125,P0,"/api/admin/automotive/consumer-history",GET,"app/api/admin/automotive/consumer-history/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1387-GET,BATCH-125,P0,"/api/admin/automotive/financing",GET,"app/api/admin/automotive/financing/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1387-POST,BATCH-125,P0,"/api/admin/automotive/financing",POST,"app/api/admin/automotive/financing/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1387-PATCH,BATCH-125,P0,"/api/admin/automotive/financing",PATCH,"app/api/admin/automotive/financing/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1388-GET,BATCH-125,P0,"/api/admin/automotive/leaderboard",GET,"app/api/admin/automotive/leaderboard/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1389-POST,BATCH-125,P0,"/api/admin/automotive/recon",POST,"app/api/admin/automotive/recon/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1390-POST,BATCH-125,P0,"/api/admin/automotive/service-reminder",POST,"app/api/admin/automotive/service-reminder/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1391-GET,BATCH-125,P0,"/api/admin/automotive/trade-ins",GET,"app/api/admin/automotive/trade-ins/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1391-POST,BATCH-125,P0,"/api/admin/automotive/trade-ins",POST,"app/api/admin/automotive/trade-ins/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1391-PATCH,BATCH-125,P0,"/api/admin/automotive/trade-ins",PATCH,"app/api/admin/automotive/trade-ins/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1392-GET,BATCH-125,P0,"/api/admin/automotive/vin-decode",GET,"app/api/admin/automotive/vin-decode/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1393-GET,BATCH-125,P0,"/api/admin/company-portfolio/profile",GET,"app/api/admin/company-portfolio/profile/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1393-PATCH,BATCH-125,P0,"/api/admin/company-portfolio/profile",PATCH,"app/api/admin/company-portfolio/profile/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1394-GET,BATCH-126,P0,"/api/admin/consumers/[consumerId]/timeline",GET,"app/api/admin/consumers/[consumerId]/timeline/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1395-GET,BATCH-126,P0,"/api/admin/dashboard/barbershop/[slug]",GET,"app/api/admin/dashboard/barbershop/[slug]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1396-GET,BATCH-126,P0,"/api/admin/digital-assets",GET,"app/api/admin/digital-assets/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1396-POST,BATCH-126,P0,"/api/admin/digital-assets",POST,"app/api/admin/digital-assets/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1396-DELETE,BATCH-126,P0,"/api/admin/digital-assets",DELETE,"app/api/admin/digital-assets/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1397-GET,BATCH-126,P0,"/api/admin/documents/[id]/download",GET,"app/api/admin/documents/[id]/download/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1398-GET,BATCH-126,P0,"/api/admin/email/accounts",GET,"app/api/admin/email/accounts/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1398-POST,BATCH-126,P0,"/api/admin/email/accounts",POST,"app/api/admin/email/accounts/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1399-DELETE,BATCH-126,P0,"/api/admin/email/accounts/[id]",DELETE,"app/api/admin/email/accounts/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1400-POST,BATCH-126,P0,"/api/admin/email/accounts/[id]/sync",POST,"app/api/admin/email/accounts/[id]/sync/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1401-GET,BATCH-126,P0,"/api/admin/email/analytics",GET,"app/api/admin/email/analytics/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1402-GET,BATCH-126,P0,"/api/admin/email/automations",GET,"app/api/admin/email/automations/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1402-POST,BATCH-126,P0,"/api/admin/email/automations",POST,"app/api/admin/email/automations/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1403-PATCH,BATCH-126,P0,"/api/admin/email/automations/[id]",PATCH,"app/api/admin/email/automations/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1403-DELETE,BATCH-126,P0,"/api/admin/email/automations/[id]",DELETE,"app/api/admin/email/automations/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1404-GET,BATCH-127,P0,"/api/admin/email/billing",GET,"app/api/admin/email/billing/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1404-POST,BATCH-127,P0,"/api/admin/email/billing",POST,"app/api/admin/email/billing/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1405-GET,BATCH-127,P0,"/api/admin/email/billing/export",GET,"app/api/admin/email/billing/export/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1406-POST,BATCH-127,P0,"/api/admin/email/billing/held-jobs",POST,"app/api/admin/email/billing/held-jobs/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1407-GET,BATCH-127,P0,"/api/admin/email/domains",GET,"app/api/admin/email/domains/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1407-POST,BATCH-127,P0,"/api/admin/email/domains",POST,"app/api/admin/email/domains/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1408-DELETE,BATCH-127,P0,"/api/admin/email/domains/[id]",DELETE,"app/api/admin/email/domains/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1409-POST,BATCH-127,P0,"/api/admin/email/domains/[id]/verify",POST,"app/api/admin/email/domains/[id]/verify/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1410-POST,BATCH-127,P0,"/api/admin/email/erp-dispatch",POST,"app/api/admin/email/erp-dispatch/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1411-GET,BATCH-127,P0,"/api/admin/email/identities",GET,"app/api/admin/email/identities/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1411-POST,BATCH-127,P0,"/api/admin/email/identities",POST,"app/api/admin/email/identities/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1412-PATCH,BATCH-127,P0,"/api/admin/email/identities/[id]",PATCH,"app/api/admin/email/identities/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1412-DELETE,BATCH-127,P0,"/api/admin/email/identities/[id]",DELETE,"app/api/admin/email/identities/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1413-POST,BATCH-127,P0,"/api/admin/email/messages/bulk",POST,"app/api/admin/email/messages/bulk/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1414-POST,BATCH-128,P0,"/api/admin/email/messages/send",POST,"app/api/admin/email/messages/send/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1415-GET,BATCH-128,P0,"/api/admin/email/oauth/[provider]/callback",GET,"app/api/admin/email/oauth/[provider]/callback/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1416-GET,BATCH-128,P0,"/api/admin/email/oauth/[provider]/start",GET,"app/api/admin/email/oauth/[provider]/start/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0221-DELETE,BATCH-023,P0,"/api/admin/email/settings",DELETE,"app/api/admin/email/settings/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1417-GET,BATCH-128,P0,"/api/admin/email/signatures",GET,"app/api/admin/email/signatures/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1417-POST,BATCH-128,P0,"/api/admin/email/signatures",POST,"app/api/admin/email/signatures/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1418-DELETE,BATCH-128,P0,"/api/admin/email/signatures/[id]",DELETE,"app/api/admin/email/signatures/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1419-GET,BATCH-128,P0,"/api/admin/email/team",GET,"app/api/admin/email/team/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1420-GET,BATCH-128,P0,"/api/admin/email/templates",GET,"app/api/admin/email/templates/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1420-POST,BATCH-128,P0,"/api/admin/email/templates",POST,"app/api/admin/email/templates/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1421-PATCH,BATCH-128,P0,"/api/admin/email/templates/[id]",PATCH,"app/api/admin/email/templates/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1421-DELETE,BATCH-128,P0,"/api/admin/email/templates/[id]",DELETE,"app/api/admin/email/templates/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1422-GET,BATCH-128,P0,"/api/admin/email/threads",GET,"app/api/admin/email/threads/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1423-GET,BATCH-128,P0,"/api/admin/email/threads/[id]",GET,"app/api/admin/email/threads/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1423-PATCH,BATCH-128,P0,"/api/admin/email/threads/[id]",PATCH,"app/api/admin/email/threads/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1423-DELETE,BATCH-128,P0,"/api/admin/email/threads/[id]",DELETE,"app/api/admin/email/threads/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1424-POST,BATCH-129,P0,"/api/admin/email/threads/[id]/assign",POST,"app/api/admin/email/threads/[id]/assign/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1425-POST,BATCH-129,P0,"/api/admin/email/threads/[id]/notes",POST,"app/api/admin/email/threads/[id]/notes/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1426-GET,BATCH-129,P0,"/api/admin/entitlements/grant",GET,"app/api/admin/entitlements/grant/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1426-POST,BATCH-129,P0,"/api/admin/entitlements/grant",POST,"app/api/admin/entitlements/grant/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1426-DELETE,BATCH-129,P0,"/api/admin/entitlements/grant",DELETE,"app/api/admin/entitlements/grant/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1427-POST,BATCH-129,P0,"/api/admin/event-orders/reconcile-expired",POST,"app/api/admin/event-orders/reconcile-expired/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1428-GET,BATCH-129,P0,"/api/admin/events/[id]/staff",GET,"app/api/admin/events/[id]/staff/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1428-POST,BATCH-129,P0,"/api/admin/events/[id]/staff",POST,"app/api/admin/events/[id]/staff/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1428-PATCH,BATCH-129,P0,"/api/admin/events/[id]/staff",PATCH,"app/api/admin/events/[id]/staff/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1429-GET,BATCH-129,P0,"/api/admin/finance/governance",GET,"app/api/admin/finance/governance/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1429-PUT,BATCH-129,P0,"/api/admin/finance/governance",PUT,"app/api/admin/finance/governance/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1430-GET,BATCH-129,P0,"/api/admin/finance/reconciliation",GET,"app/api/admin/finance/reconciliation/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1430-POST,BATCH-129,P0,"/api/admin/finance/reconciliation",POST,"app/api/admin/finance/reconciliation/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1431-GET,BATCH-129,P0,"/api/admin/finance/retainers",GET,"app/api/admin/finance/retainers/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1431-POST,BATCH-129,P0,"/api/admin/finance/retainers",POST,"app/api/admin/finance/retainers/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1432-GET,BATCH-129,P0,"/api/admin/fitness-class-schedules",GET,"app/api/admin/fitness-class-schedules/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1432-POST,BATCH-129,P0,"/api/admin/fitness-class-schedules",POST,"app/api/admin/fitness-class-schedules/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1433-GET,BATCH-129,P0,"/api/admin/fitness-retention",GET,"app/api/admin/fitness-retention/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1433-POST,BATCH-129,P0,"/api/admin/fitness-retention",POST,"app/api/admin/fitness-retention/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0410-GET,BATCH-041,P0,"/api/admin/leads/[id]",GET,"app/api/admin/leads/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0410-DELETE,BATCH-041,P0,"/api/admin/leads/[id]",DELETE,"app/api/admin/leads/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1434-POST,BATCH-130,P0,"/api/admin/leads/[id]/activities",POST,"app/api/admin/leads/[id]/activities/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1435-POST,BATCH-130,P0,"/api/admin/leads/[id]/ai",POST,"app/api/admin/leads/[id]/ai/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1436-GET,BATCH-130,P0,"/api/admin/leads/[id]/tasks",GET,"app/api/admin/leads/[id]/tasks/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1436-POST,BATCH-130,P0,"/api/admin/leads/[id]/tasks",POST,"app/api/admin/leads/[id]/tasks/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1436-PATCH,BATCH-130,P0,"/api/admin/leads/[id]/tasks",PATCH,"app/api/admin/leads/[id]/tasks/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1437-GET,BATCH-130,P0,"/api/admin/leads/analytics",GET,"app/api/admin/leads/analytics/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1438-POST,BATCH-130,P0,"/api/admin/leads/bulk",POST,"app/api/admin/leads/bulk/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0411-GET,BATCH-042,P0,"/api/admin/leads/convert",GET,"app/api/admin/leads/convert/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1439-GET,BATCH-130,P0,"/api/admin/leads/sent",GET,"app/api/admin/leads/sent/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0470-GET,BATCH-047,P0,"/api/admin/media/jobs",GET,"app/api/admin/media/jobs/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0471-PATCH,BATCH-048,P0,"/api/admin/media/jobs/[jobId]",PATCH,"app/api/admin/media/jobs/[jobId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1440-GET,BATCH-130,P0,"/api/admin/outreach/campaigns/[id]/preflight",GET,"app/api/admin/outreach/campaigns/[id]/preflight/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1441-POST,BATCH-130,P0,"/api/admin/outreach/campaigns/[id]/test-send",POST,"app/api/admin/outreach/campaigns/[id]/test-send/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1442-POST,BATCH-130,P0,"/api/admin/outreach/campaigns/seed-acquisition",POST,"app/api/admin/outreach/campaigns/seed-acquisition/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1443-POST,BATCH-130,P0,"/api/admin/project-milestones",POST,"app/api/admin/project-milestones/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1444-PATCH,BATCH-131,P0,"/api/admin/project-milestones/[id]",PATCH,"app/api/admin/project-milestones/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1444-DELETE,BATCH-131,P0,"/api/admin/project-milestones/[id]",DELETE,"app/api/admin/project-milestones/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1445-POST,BATCH-131,P0,"/api/admin/projects/bulk",POST,"app/api/admin/projects/bulk/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1446-POST,BATCH-131,P0,"/api/admin/properties/sync-vacant-unit",POST,"app/api/admin/properties/sync-vacant-unit/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1447-POST,BATCH-131,P0,"/api/admin/property/fees/[id]/send-payment-link",POST,"app/api/admin/property/fees/[id]/send-payment-link/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1448-GET,BATCH-131,P0,"/api/admin/property/owners/[id]/statement",GET,"app/api/admin/property/owners/[id]/statement/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1449-GET,BATCH-131,P0,"/api/admin/rbac/audit",GET,"app/api/admin/rbac/audit/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1450-GET,BATCH-131,P0,"/api/admin/rbac/simulate",GET,"app/api/admin/rbac/simulate/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1451-GET,BATCH-131,P0,"/api/admin/reviews",GET,"app/api/admin/reviews/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1451-POST,BATCH-131,P0,"/api/admin/reviews",POST,"app/api/admin/reviews/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1451-PATCH,BATCH-131,P0,"/api/admin/reviews",PATCH,"app/api/admin/reviews/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1451-DELETE,BATCH-131,P0,"/api/admin/reviews",DELETE,"app/api/admin/reviews/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1452-GET,BATCH-131,P0,"/api/admin/saas-licenses",GET,"app/api/admin/saas-licenses/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1452-POST,BATCH-131,P0,"/api/admin/saas-licenses",POST,"app/api/admin/saas-licenses/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1452-PATCH,BATCH-131,P0,"/api/admin/saas-licenses",PATCH,"app/api/admin/saas-licenses/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1453-GET,BATCH-131,P0,"/api/admin/staff/invite",GET,"app/api/admin/staff/invite/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1453-POST,BATCH-131,P0,"/api/admin/staff/invite",POST,"app/api/admin/staff/invite/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1453-DELETE,BATCH-131,P0,"/api/admin/staff/invite",DELETE,"app/api/admin/staff/invite/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1454-GET,BATCH-132,P0,"/api/admin/store-packages",GET,"app/api/admin/store-packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1454-POST,BATCH-132,P0,"/api/admin/store-packages",POST,"app/api/admin/store-packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1455-GET,BATCH-132,P0,"/api/admin/store-packages/[id]",GET,"app/api/admin/store-packages/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1455-PUT,BATCH-132,P0,"/api/admin/store-packages/[id]",PUT,"app/api/admin/store-packages/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1455-DELETE,BATCH-132,P0,"/api/admin/store-packages/[id]",DELETE,"app/api/admin/store-packages/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1456-GET,BATCH-132,P0,"/api/admin/store-packages/entitlements",GET,"app/api/admin/store-packages/entitlements/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1456-POST,BATCH-132,P0,"/api/admin/store-packages/entitlements",POST,"app/api/admin/store-packages/entitlements/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1456-PATCH,BATCH-132,P0,"/api/admin/store-packages/entitlements",PATCH,"app/api/admin/store-packages/entitlements/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1457-GET,BATCH-132,P0,"/api/admin/store-packages/renewals",GET,"app/api/admin/store-packages/renewals/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1457-POST,BATCH-132,P0,"/api/admin/store-packages/renewals",POST,"app/api/admin/store-packages/renewals/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1458-GET,BATCH-132,P0,"/api/admin/subscriptions-companies/[id]/360",GET,"app/api/admin/subscriptions-companies/[id]/360/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1459-POST,BATCH-132,P0,"/api/admin/subscriptions-companies/[id]/actions",POST,"app/api/admin/subscriptions-companies/[id]/actions/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1460-GET,BATCH-132,P0,"/api/admin/tasks",GET,"app/api/admin/tasks/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1460-POST,BATCH-132,P0,"/api/admin/tasks",POST,"app/api/admin/tasks/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1460-PATCH,BATCH-132,P0,"/api/admin/tasks",PATCH,"app/api/admin/tasks/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1460-DELETE,BATCH-132,P0,"/api/admin/tasks",DELETE,"app/api/admin/tasks/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1461-GET,BATCH-132,P0,"/api/admin/trainers/payouts",GET,"app/api/admin/trainers/payouts/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1462-GET,BATCH-132,P0,"/api/admin/travel-departures/[departureId]/manifest",GET,"app/api/admin/travel-departures/[departureId]/manifest/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1463-GET,BATCH-132,P0,"/api/auth/accept-invite",GET,"app/api/auth/accept-invite/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1463-POST,BATCH-132,P0,"/api/auth/accept-invite",POST,"app/api/auth/accept-invite/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1464-OPTIONS,BATCH-133,P0,"/api/auth/mobile-login",OPTIONS,"app/api/auth/mobile-login/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1464-POST,BATCH-133,P0,"/api/auth/mobile-login",POST,"app/api/auth/mobile-login/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1465-GET,BATCH-133,P0,"/api/auth/switch-context",GET,"app/api/auth/switch-context/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1465-POST,BATCH-133,P0,"/api/auth/switch-context",POST,"app/api/auth/switch-context/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0832-PUT,BATCH-084,P0,"/api/pos/restaurant/ingredients",PUT,"app/api/pos/restaurant/ingredients/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1466-GET,BATCH-133,P0,"/api/pos/restaurant/orders",GET,"app/api/pos/restaurant/orders/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1466-PATCH,BATCH-133,P0,"/api/pos/restaurant/orders",PATCH,"app/api/pos/restaurant/orders/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1467-GET,BATCH-133,P0,"/api/pos/restaurant/policies",GET,"app/api/pos/restaurant/policies/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1467-PATCH,BATCH-133,P0,"/api/pos/restaurant/policies",PATCH,"app/api/pos/restaurant/policies/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1468-GET,BATCH-133,P0,"/api/stores/[id]/destinations",GET,"app/api/stores/[id]/destinations/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1468-POST,BATCH-133,P0,"/api/stores/[id]/destinations",POST,"app/api/stores/[id]/destinations/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1469-POST,BATCH-133,P0,"/api/stores/[id]/duplicate",POST,"app/api/stores/[id]/duplicate/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1470-GET,BATCH-133,P0,"/api/stores/[id]/hero-promos",GET,"app/api/stores/[id]/hero-promos/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1470-POST,BATCH-133,P0,"/api/stores/[id]/hero-promos",POST,"app/api/stores/[id]/hero-promos/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1470-PATCH,BATCH-133,P0,"/api/stores/[id]/hero-promos",PATCH,"app/api/stores/[id]/hero-promos/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1470-PUT,BATCH-133,P0,"/api/stores/[id]/hero-promos",PUT,"app/api/stores/[id]/hero-promos/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1470-DELETE,BATCH-133,P0,"/api/stores/[id]/hero-promos",DELETE,"app/api/stores/[id]/hero-promos/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1471-GET,BATCH-133,P0,"/api/stores/drafts",GET,"app/api/stores/drafts/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1471-PUT,BATCH-133,P0,"/api/stores/drafts",PUT,"app/api/stores/drafts/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1471-DELETE,BATCH-133,P0,"/api/stores/drafts",DELETE,"app/api/stores/drafts/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1472-POST,BATCH-133,P0,"/api/stores/import-profile",POST,"app/api/stores/import-profile/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1473-POST,BATCH-133,P0,"/api/stores/telemetry",POST,"app/api/stores/telemetry/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1474-GET,BATCH-134,P0,"/api/super-admin/benefits/audit",GET,"app/api/super-admin/benefits/audit/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1475-GET,BATCH-134,P0,"/api/super-admin/benefits/overview",GET,"app/api/super-admin/benefits/overview/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1476-GET,BATCH-134,P0,"/api/super-admin/email-management/adjust",GET,"app/api/super-admin/email-management/adjust/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1476-POST,BATCH-134,P0,"/api/super-admin/email-management/adjust",POST,"app/api/super-admin/email-management/adjust/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1477-GET,BATCH-134,P0,"/api/super-admin/email-management/analytics",GET,"app/api/super-admin/email-management/analytics/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1478-GET,BATCH-134,P0,"/api/super-admin/email-management/packages",GET,"app/api/super-admin/email-management/packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1478-POST,BATCH-134,P0,"/api/super-admin/email-management/packages",POST,"app/api/super-admin/email-management/packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1478-PUT,BATCH-134,P0,"/api/super-admin/email-management/packages",PUT,"app/api/super-admin/email-management/packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1478-DELETE,BATCH-134,P0,"/api/super-admin/email-management/packages",DELETE,"app/api/super-admin/email-management/packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1479-GET,BATCH-134,P0,"/api/super-admin/email-management/policy",GET,"app/api/super-admin/email-management/policy/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1479-PUT,BATCH-134,P0,"/api/super-admin/email-management/policy",PUT,"app/api/super-admin/email-management/policy/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1480-GET,BATCH-134,P0,"/api/super-admin/email/queues",GET,"app/api/super-admin/email/queues/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1480-POST,BATCH-134,P0,"/api/super-admin/email/queues",POST,"app/api/super-admin/email/queues/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1481-GET,BATCH-134,P0,"/api/super-admin/email/suppressions",GET,"app/api/super-admin/email/suppressions/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1481-POST,BATCH-134,P0,"/api/super-admin/email/suppressions",POST,"app/api/super-admin/email/suppressions/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1481-DELETE,BATCH-134,P0,"/api/super-admin/email/suppressions",DELETE,"app/api/super-admin/email/suppressions/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1482-GET,BATCH-134,P0,"/api/super-admin/email/tenants",GET,"app/api/super-admin/email/tenants/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1482-PATCH,BATCH-134,P0,"/api/super-admin/email/tenants",PATCH,"app/api/super-admin/email/tenants/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1483-GET,BATCH-134,P0,"/api/super-admin/packages",GET,"app/api/super-admin/packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1484-GET,BATCH-135,P0,"/api/super-admin/rbac/overview",GET,"app/api/super-admin/rbac/overview/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1484-POST,BATCH-135,P0,"/api/super-admin/rbac/overview",POST,"app/api/super-admin/rbac/overview/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1485-GET,BATCH-135,P0,"/api/super-admin/route-access/audit",GET,"app/api/super-admin/route-access/audit/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1486-GET,BATCH-135,P0,"/api/super-admin/route-access/config",GET,"app/api/super-admin/route-access/config/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1486-PATCH,BATCH-135,P0,"/api/super-admin/route-access/config",PATCH,"app/api/super-admin/route-access/config/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1487-POST,BATCH-135,P0,"/api/super-admin/route-access/emergency-rollback",POST,"app/api/super-admin/route-access/emergency-rollback/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1488-GET,BATCH-135,P0,"/api/super-admin/route-access/flags",GET,"app/api/super-admin/route-access/flags/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1488-POST,BATCH-135,P0,"/api/super-admin/route-access/flags",POST,"app/api/super-admin/route-access/flags/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1489-GET,BATCH-135,P0,"/api/super-admin/route-access/flags/[flagKey]",GET,"app/api/super-admin/route-access/flags/[flagKey]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1489-PATCH,BATCH-135,P0,"/api/super-admin/route-access/flags/[flagKey]",PATCH,"app/api/super-admin/route-access/flags/[flagKey]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1489-DELETE,BATCH-135,P0,"/api/super-admin/route-access/flags/[flagKey]",DELETE,"app/api/super-admin/route-access/flags/[flagKey]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1490-GET,BATCH-135,P0,"/api/super-admin/route-access/overview",GET,"app/api/super-admin/route-access/overview/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1491-GET,BATCH-135,P0,"/api/super-admin/route-access/reconcile",GET,"app/api/super-admin/route-access/reconcile/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1491-POST,BATCH-135,P0,"/api/super-admin/route-access/reconcile",POST,"app/api/super-admin/route-access/reconcile/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1492-GET,BATCH-135,P0,"/api/super-admin/route-access/routes",GET,"app/api/super-admin/route-access/routes/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1493-GET,BATCH-135,P0,"/api/super-admin/route-access/routes/[routeId]",GET,"app/api/super-admin/route-access/routes/[routeId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1493-PATCH,BATCH-135,P0,"/api/super-admin/route-access/routes/[routeId]",PATCH,"app/api/super-admin/route-access/routes/[routeId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1494-POST,BATCH-136,P0,"/api/super-admin/route-access/routes/bulk",POST,"app/api/super-admin/route-access/routes/bulk/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1495-POST,BATCH-136,P0,"/api/super-admin/route-access/simulate",POST,"app/api/super-admin/route-access/simulate/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1496-GET,BATCH-136,P0,"/api/super-admin/route-access/snapshots",GET,"app/api/super-admin/route-access/snapshots/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1496-POST,BATCH-136,P0,"/api/super-admin/route-access/snapshots",POST,"app/api/super-admin/route-access/snapshots/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1497-GET,BATCH-136,P0,"/api/super-admin/route-access/stores",GET,"app/api/super-admin/route-access/stores/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1498-GET,BATCH-136,P0,"/api/super-admin/route-access/whitelists",GET,"app/api/super-admin/route-access/whitelists/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1498-POST,BATCH-136,P0,"/api/super-admin/route-access/whitelists",POST,"app/api/super-admin/route-access/whitelists/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1499-PATCH,BATCH-136,P0,"/api/super-admin/route-access/whitelists/[id]",PATCH,"app/api/super-admin/route-access/whitelists/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1499-DELETE,BATCH-136,P0,"/api/super-admin/route-access/whitelists/[id]",DELETE,"app/api/super-admin/route-access/whitelists/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1500-GET,BATCH-136,P0,"/api/super-admin/store-quality",GET,"app/api/super-admin/store-quality/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1501-GET,BATCH-136,P0,"/api/super-admin/store-quality/[companyId]",GET,"app/api/super-admin/store-quality/[companyId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1502-GET,BATCH-136,P0,"/api/super-admin/store-quality/[companyId]/export",GET,"app/api/super-admin/store-quality/[companyId]/export/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1503-POST,BATCH-136,P0,"/api/super-admin/store-quality/[companyId]/test",POST,"app/api/super-admin/store-quality/[companyId]/test/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1504-POST,BATCH-137,P0,"/api/super-admin/store-quality/audit",POST,"app/api/super-admin/store-quality/audit/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1505-PATCH,BATCH-137,P0,"/api/super-admin/store-quality/issues/[issueId]",PATCH,"app/api/super-admin/store-quality/issues/[issueId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1506-GET,BATCH-137,P0,"/api/super-admin/trials/policy",GET,"app/api/super-admin/trials/policy/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1506-PUT,BATCH-137,P0,"/api/super-admin/trials/policy",PUT,"app/api/super-admin/trials/policy/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1507-GET,BATCH-137,P0,"/api/super-admin/trials/stores",GET,"app/api/super-admin/trials/stores/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1508-POST,BATCH-137,P0,"/api/super-admin/trials/stores/[companyId]",POST,"app/api/super-admin/trials/stores/[companyId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1509-POST,BATCH-137,P0,"/api/webhooks/email/[provider]",POST,"app/api/webhooks/email/[provider]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1510-POST,BATCH-137,P0,"/api/webhooks/email/inbound",POST,"app/api/webhooks/email/inbound/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1511-OPTIONS,BATCH-138,P1,"/api/ghuba/download/latest",OPTIONS,"app/api/ghuba/download/latest/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1511-GET,BATCH-138,P1,"/api/ghuba/download/latest",GET,"app/api/ghuba/download/latest/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1512-OPTIONS,BATCH-138,P1,"/api/ghuba/listings/[id]",OPTIONS,"app/api/ghuba/listings/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1512-GET,BATCH-138,P1,"/api/ghuba/listings/[id]",GET,"app/api/ghuba/listings/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1513-GET,BATCH-138,P1,"/api/ghuba/orders/[orderId]/download",GET,"app/api/ghuba/orders/[orderId]/download/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1514-OPTIONS,BATCH-138,P1,"/api/ghuba/saved",OPTIONS,"app/api/ghuba/saved/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1514-GET,BATCH-138,P1,"/api/ghuba/saved",GET,"app/api/ghuba/saved/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1515-GET,BATCH-138,P1,"/api/ghuba/seller/attributes",GET,"app/api/ghuba/seller/attributes/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1516-GET,BATCH-138,P1,"/api/ghuba/seller/payments",GET,"app/api/ghuba/seller/payments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1517-GET,BATCH-138,P1,"/api/ghuba/seller/withdrawals",GET,"app/api/ghuba/seller/withdrawals/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1517-POST,BATCH-138,P1,"/api/ghuba/seller/withdrawals",POST,"app/api/ghuba/seller/withdrawals/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1518-OPTIONS,BATCH-138,P1,"/api/ghuba/stores",OPTIONS,"app/api/ghuba/stores/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1518-GET,BATCH-138,P1,"/api/ghuba/stores",GET,"app/api/ghuba/stores/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1519-OPTIONS,BATCH-138,P1,"/api/ghuba/stores/[slug]",OPTIONS,"app/api/ghuba/stores/[slug]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1519-GET,BATCH-138,P1,"/api/ghuba/stores/[slug]",GET,"app/api/ghuba/stores/[slug]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0978-PATCH,BATCH-097,P1,"/api/media/assets",PATCH,"app/api/media/assets/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1520-GET,BATCH-138,P1,"/api/school/[slug]/parent-mastery",GET,"app/api/school/[slug]/parent-mastery/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1521-GET,BATCH-138,P1,"/api/school/academic-progression",GET,"app/api/school/academic-progression/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1521-POST,BATCH-138,P1,"/api/school/academic-progression",POST,"app/api/school/academic-progression/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1522-GET,BATCH-138,P1,"/api/school/academic-resources",GET,"app/api/school/academic-resources/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1522-PATCH,BATCH-138,P1,"/api/school/academic-resources",PATCH,"app/api/school/academic-resources/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1523-GET,BATCH-138,P1,"/api/school/competencies",GET,"app/api/school/competencies/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1523-POST,BATCH-138,P1,"/api/school/competencies",POST,"app/api/school/competencies/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1524-POST,BATCH-138,P1,"/api/school/grades/amend",POST,"app/api/school/grades/amend/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1525-GET,BATCH-138,P1,"/api/school/grades/bulk",GET,"app/api/school/grades/bulk/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1525-POST,BATCH-138,P1,"/api/school/grades/bulk",POST,"app/api/school/grades/bulk/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1526-GET,BATCH-139,P1,"/api/school/grading-policy",GET,"app/api/school/grading-policy/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1526-PUT,BATCH-139,P1,"/api/school/grading-policy",PUT,"app/api/school/grading-policy/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1527-GET,BATCH-139,P1,"/api/school/mastery-heatmap",GET,"app/api/school/mastery-heatmap/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1528-GET,BATCH-139,P1,"/api/school/term-closing",GET,"app/api/school/term-closing/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1528-POST,BATCH-139,P1,"/api/school/term-closing",POST,"app/api/school/term-closing/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1529-GET,BATCH-139,P1,"/api/services/quote",GET,"app/api/services/quote/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1530-POST,BATCH-140,P2,"/api/ai/mascot/documents/manipulate",POST,"app/api/ai/mascot/documents/manipulate/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1531-GET,BATCH-140,P2,"/api/ai/mascot/preferences",GET,"app/api/ai/mascot/preferences/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1531-PATCH,BATCH-140,P2,"/api/ai/mascot/preferences",PATCH,"app/api/ai/mascot/preferences/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1532-POST,BATCH-140,P2,"/api/ai/mascot/tts",POST,"app/api/ai/mascot/tts/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1533-GET,BATCH-140,P2,"/api/events/orders",GET,"app/api/events/orders/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1533-POST,BATCH-140,P2,"/api/events/orders",POST,"app/api/events/orders/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1534-POST,BATCH-140,P2,"/api/events/validate-promo",POST,"app/api/events/validate-promo/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1535-POST,BATCH-140,P2,"/api/learning/activity/generate",POST,"app/api/learning/activity/generate/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1153-DELETE,BATCH-109,P2,"/api/lms/certificates",DELETE,"app/api/lms/certificates/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1536-GET,BATCH-140,P2,"/api/lms/checkout",GET,"app/api/lms/checkout/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1536-POST,BATCH-140,P2,"/api/lms/checkout",POST,"app/api/lms/checkout/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1156-DELETE,BATCH-109,P2,"/api/lms/discussions",DELETE,"app/api/lms/discussions/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1537-GET,BATCH-140,P2,"/api/lms/enrollments",GET,"app/api/lms/enrollments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1537-POST,BATCH-140,P2,"/api/lms/enrollments",POST,"app/api/lms/enrollments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1537-PATCH,BATCH-140,P2,"/api/lms/enrollments",PATCH,"app/api/lms/enrollments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1537-DELETE,BATCH-140,P2,"/api/lms/enrollments",DELETE,"app/api/lms/enrollments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1538-GET,BATCH-140,P2,"/api/lms/payouts",GET,"app/api/lms/payouts/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1538-POST,BATCH-140,P2,"/api/lms/payouts",POST,"app/api/lms/payouts/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1161-DELETE,BATCH-110,P2,"/api/lms/sessions-paths",DELETE,"app/api/lms/sessions-paths/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1539-GET,BATCH-140,P2,"/api/shop/restaurant/info",GET,"app/api/shop/restaurant/info/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1540-POST,BATCH-140,P2,"/api/site/[slug]/access/claim",POST,"app/api/site/[slug]/access/claim/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1541-GET,BATCH-140,P2,"/api/site/[slug]/contracts/sign/[token]",GET,"app/api/site/[slug]/contracts/sign/[token]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1541-POST,BATCH-140,P2,"/api/site/[slug]/contracts/sign/[token]",POST,"app/api/site/[slug]/contracts/sign/[token]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1542-GET,BATCH-140,P2,"/api/site/[slug]/downloads",GET,"app/api/site/[slug]/downloads/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1543-GET,BATCH-140,P2,"/api/site/[slug]/downloads/[entitlementId]",GET,"app/api/site/[slug]/downloads/[entitlementId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1544-GET,BATCH-140,P2,"/api/site/[slug]/fitness/schedules",GET,"app/api/site/[slug]/fitness/schedules/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1544-POST,BATCH-140,P2,"/api/site/[slug]/fitness/schedules",POST,"app/api/site/[slug]/fitness/schedules/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1545-GET,BATCH-141,P2,"/api/site/[slug]/me/bookings",GET,"app/api/site/[slug]/me/bookings/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1546-GET,BATCH-141,P2,"/api/site/[slug]/me/packages",GET,"app/api/site/[slug]/me/packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1546-POST,BATCH-141,P2,"/api/site/[slug]/me/packages",POST,"app/api/site/[slug]/me/packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1547-GET,BATCH-141,P2,"/api/site/[slug]/me/packages/check",GET,"app/api/site/[slug]/me/packages/check/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1547-POST,BATCH-141,P2,"/api/site/[slug]/me/packages/check",POST,"app/api/site/[slug]/me/packages/check/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1548-POST,BATCH-141,P2,"/api/site/[slug]/offers/validate",POST,"app/api/site/[slug]/offers/validate/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1549-GET,BATCH-141,P2,"/api/site/[slug]/packages",GET,"app/api/site/[slug]/packages/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1550-GET,BATCH-141,P2,"/api/site/[slug]/packages/[id]",GET,"app/api/site/[slug]/packages/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1551-POST,BATCH-141,P2,"/api/site/[slug]/packages/price",POST,"app/api/site/[slug]/packages/price/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1552-POST,BATCH-141,P2,"/api/site/[slug]/saas/checkout",POST,"app/api/site/[slug]/saas/checkout/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1553-GET,BATCH-141,P2,"/api/site/[slug]/saas/my-subscription",GET,"app/api/site/[slug]/saas/my-subscription/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1553-POST,BATCH-141,P2,"/api/site/[slug]/saas/my-subscription",POST,"app/api/site/[slug]/saas/my-subscription/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1292-PUT,BATCH-118,P2,"/api/site/profile",PUT,"app/api/site/profile/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1554-GET,BATCH-141,P2,"/api/social/connect/[platform]",GET,"app/api/social/connect/[platform]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1555-GET,BATCH-142,P3,"/api/benefits/applications",GET,"app/api/benefits/applications/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1555-POST,BATCH-142,P3,"/api/benefits/applications",POST,"app/api/benefits/applications/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1556-POST,BATCH-142,P3,"/api/benefits/applications/[id]/review",POST,"app/api/benefits/applications/[id]/review/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1557-POST,BATCH-142,P3,"/api/benefits/awards/bulk",POST,"app/api/benefits/awards/bulk/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1558-GET,BATCH-142,P3,"/api/benefits/coupons",GET,"app/api/benefits/coupons/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1558-POST,BATCH-142,P3,"/api/benefits/coupons",POST,"app/api/benefits/coupons/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1559-PATCH,BATCH-142,P3,"/api/benefits/coupons/[id]",PATCH,"app/api/benefits/coupons/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1559-DELETE,BATCH-142,P3,"/api/benefits/coupons/[id]",DELETE,"app/api/benefits/coupons/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1560-POST,BATCH-142,P3,"/api/benefits/evaluate",POST,"app/api/benefits/evaluate/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1561-GET,BATCH-142,P3,"/api/benefits/my-benefits",GET,"app/api/benefits/my-benefits/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1562-GET,BATCH-142,P3,"/api/benefits/opportunities",GET,"app/api/benefits/opportunities/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1563-GET,BATCH-142,P3,"/api/benefits/programmes",GET,"app/api/benefits/programmes/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1563-POST,BATCH-142,P3,"/api/benefits/programmes",POST,"app/api/benefits/programmes/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1564-GET,BATCH-142,P3,"/api/benefits/programmes/[id]",GET,"app/api/benefits/programmes/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1564-PATCH,BATCH-142,P3,"/api/benefits/programmes/[id]",PATCH,"app/api/benefits/programmes/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1564-DELETE,BATCH-142,P3,"/api/benefits/programmes/[id]",DELETE,"app/api/benefits/programmes/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1565-POST,BATCH-142,P3,"/api/benefits/redeem",POST,"app/api/benefits/redeem/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1566-GET,BATCH-142,P3,"/api/benefits/sponsors",GET,"app/api/benefits/sponsors/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1566-POST,BATCH-142,P3,"/api/benefits/sponsors",POST,"app/api/benefits/sponsors/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1567-GET,BATCH-142,P3,"/api/benefits/sponsors/[id]/funding",GET,"app/api/benefits/sponsors/[id]/funding/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1567-POST,BATCH-142,P3,"/api/benefits/sponsors/[id]/funding",POST,"app/api/benefits/sponsors/[id]/funding/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1567-PATCH,BATCH-142,P3,"/api/benefits/sponsors/[id]/funding",PATCH,"app/api/benefits/sponsors/[id]/funding/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1568-POST,BATCH-142,P3,"/api/benefits/sponsors/[id]/funding/initiate",POST,"app/api/benefits/sponsors/[id]/funding/initiate/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1569-GET,BATCH-142,P3,"/api/benefits/sponsors/[id]/report",GET,"app/api/benefits/sponsors/[id]/report/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1570-GET,BATCH-143,P3,"/api/cron/automotive/service-reminders",GET,"app/api/cron/automotive/service-reminders/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1570-POST,BATCH-143,P3,"/api/cron/automotive/service-reminders",POST,"app/api/cron/automotive/service-reminders/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1571-POST,BATCH-143,P3,"/api/cron/events/reconcile-expired",POST,"app/api/cron/events/reconcile-expired/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1571-GET,BATCH-143,P3,"/api/cron/events/reconcile-expired",GET,"app/api/cron/events/reconcile-expired/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1572-GET,BATCH-143,P3,"/api/cron/lms-inactivity-nudge",GET,"app/api/cron/lms-inactivity-nudge/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1572-POST,BATCH-143,P3,"/api/cron/lms-inactivity-nudge",POST,"app/api/cron/lms-inactivity-nudge/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1573-POST,BATCH-143,P3,"/api/cron/package-renewals",POST,"app/api/cron/package-renewals/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1573-GET,BATCH-143,P3,"/api/cron/package-renewals",GET,"app/api/cron/package-renewals/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1574-POST,BATCH-143,P3,"/api/cron/subscriptions/dunning",POST,"app/api/cron/subscriptions/dunning/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1575-GET,BATCH-143,P3,"/api/download-desktop",GET,"app/api/download-desktop/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1576-POST,BATCH-143,P3,"/api/public/concierge/pay",POST,"app/api/public/concierge/pay/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1577-GET,BATCH-143,P3,"/api/public/crm/track/click",GET,"app/api/public/crm/track/click/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1578-GET,BATCH-143,P3,"/api/public/crm/unsubscribe",GET,"app/api/public/crm/unsubscribe/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1578-POST,BATCH-143,P3,"/api/public/crm/unsubscribe",POST,"app/api/public/crm/unsubscribe/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1579-OPTIONS,BATCH-143,P3,"/api/public/licenses/verify",OPTIONS,"app/api/public/licenses/verify/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1579-POST,BATCH-143,P3,"/api/public/licenses/verify",POST,"app/api/public/licenses/verify/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1580-GET,BATCH-143,P3,"/api/route-access/features",GET,"app/api/route-access/features/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1581-GET,BATCH-143,P3,"/api/staff/me/access",GET,"app/api/staff/me/access/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1582-OPTIONS,BATCH-143,P3,"/api/sync/public-key",OPTIONS,"app/api/sync/public-key/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1582-GET,BATCH-143,P3,"/api/sync/public-key",GET,"app/api/sync/public-key/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1583-OPTIONS,BATCH-143,P3,"/api/sync/snapshots",OPTIONS,"app/api/sync/snapshots/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1583-GET,BATCH-143,P3,"/api/sync/snapshots",GET,"app/api/sync/snapshots/route.ts",,,,,,,,,,,,NOT VERIFIED
