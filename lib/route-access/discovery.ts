@@ -395,7 +395,7 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
 
   const tenantProtected =
     (usesWah && !wahDisablesTenant && (pattern.startsWith("/api/admin") || /requireTenant\s*:\s*true/.test(sourceText))) ||
-    /resolveAuthorizedCompany|canAccessCompanyAdmin|resolveAIAuth|resolveSchoolActorContext|resolveAgentContext|assertAgentApiAccess|MascotContextResolver/.test(
+    /resolveAuthorizedCompany|authorizeBlogAdmin|canAccessCompanyAdmin|resolveAIAuth|resolveSchoolActorContext|resolveAgentContext|assertAgentApiAccess|MascotContextResolver/.test(
       sourceText
     );
 

@@ -6,6 +6,8 @@ import { tracker } from "@/lib/analytics/tracker";
 import { getCompanyPaymentConfig } from "@/lib/paymentsv2/index";
 import { initiateMpesaPayment } from "@/lib/paymentsv2/mpesa";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { LIVE_STATUSES } from "@/lib/blog/contentService";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -24,39 +26,42 @@ export async function POST(req: NextRequest) {
     const {
       contentType = "BLOG",
       contentId,
-      companyId,
+      companyId: claimedCompanyId,
       phoneNumber,
       customerId,
       paymentMethod = "MPESA",
     } = body;
 
-    if (!contentId || !companyId) {
+    if (!isValidObjectId(contentId)) {
       return NextResponse.json(
-        { error: "Missing required fields: contentId, companyId" },
+        { error: "A valid contentId is required" },
         { status: 400 }
       );
     }
 
     const session = await getServerSession(authOptions);
-    const userId = session?.user?.id;
+    const userId = (session?.user as any)?.id as string | undefined;
 
     // 1. Resolve content details & price
     let title = "Media Content";
     let price = 0;
     let currency = "KES";
+    // The seller is whoever owns the content. A company id from the browser could point the payment elsewhere.
+    let companyId: string | null = null;
 
     const typeNormalized = contentType.toUpperCase();
 
     if (typeNormalized === "BLOG" || typeNormalized === "ARTICLE") {
       const blog = await prisma.blog.findUnique({
         where: { id: contentId },
-        select: { title: true, price: true, currency: true, isPremium: true },
+        select: { title: true, price: true, currency: true, isPremium: true, companyId: true, status: true, isDeleted: true, visibility: true },
       });
-      if (!blog) {
+      if (!blog || blog.isDeleted || !LIVE_STATUSES.includes(blog.status) || !["PUBLIC", "MEMBERS_ONLY"].includes(blog.visibility)) {
         return NextResponse.json({ error: "Article not found" }, { status: 404 });
       }
+      companyId = blog.companyId;
       title = blog.title;
-      price = blog.price || 0;
+      price = blog.isPremium ? blog.price || 0 : 0;
       currency = blog.currency || "KES";
     } else if (typeNormalized === "VIDEO") {
       const video = await prisma.video.findUnique({
@@ -67,6 +72,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: "Video not found" }, { status: 404 });
       }
       title = video.title || "Video";
+      companyId = video.companyId;
       const parentBlog = await prisma.blog.findFirst({
         where: { videoAlbumId: video.albumId },
         select: { price: true, currency: true },
@@ -80,6 +86,7 @@ export async function POST(req: NextRequest) {
       if (!album) {
         return NextResponse.json({ error: "Video album not found" }, { status: 404 });
       }
+      companyId = album.companyId;
       title = album.title;
       const parentBlog = await prisma.blog.findFirst({
         where: { videoAlbumId: album.id },
@@ -94,6 +101,7 @@ export async function POST(req: NextRequest) {
       if (!album) {
         return NextResponse.json({ error: "Photo album not found" }, { status: 404 });
       }
+      companyId = album.companyId;
       title = album.title;
       const parentBlog = await prisma.blog.findFirst({
         where: { photoAlbumId: album.id },
@@ -104,11 +112,12 @@ export async function POST(req: NextRequest) {
     } else if (typeNormalized === "PODCAST") {
       const podcast = await prisma.podcast.findUnique({
         where: { id: contentId },
-        select: { title: true, price: true, currency: true, isPremium: true },
+        select: { title: true, price: true, currency: true, isPremium: true, companyId: true },
       });
       if (!podcast) {
         return NextResponse.json({ error: "Podcast not found" }, { status: 404 });
       }
+      companyId = podcast.companyId;
       title = podcast.title;
       price = podcast.price || 0;
       currency = podcast.currency || "KES";
@@ -119,17 +128,30 @@ export async function POST(req: NextRequest) {
       if (!content) {
         return NextResponse.json({ error: "Content not found" }, { status: 404 });
       }
+      companyId = content.companyId;
       title = content.title;
     } else if (typeNormalized === "LISTING" || typeNormalized === "PRODUCT") {
       const listing = await prisma.marketplaceListings.findUnique({
         where: { id: contentId },
-        select: { name: true, finalPrice: true, sellingPrice: true },
+        select: { name: true, finalPrice: true, sellingPrice: true, companyId: true },
       });
       if (!listing) {
         return NextResponse.json({ error: "Media item not found" }, { status: 404 });
       }
+      companyId = listing.companyId;
       title = listing.name;
       price = listing.finalPrice ?? listing.sellingPrice ?? 0;
+    }
+
+    if (!companyId || (claimedCompanyId && claimedCompanyId !== companyId)) {
+      return NextResponse.json({ error: "This content does not belong to that store" }, { status: 400 });
+    }
+    // Access is tied to an account. Without one, the buyer would pay and stay locked out.
+    if (price > 0 && !userId) {
+      return NextResponse.json(
+        { error: "Sign in first, so your purchase is saved to your account.", requiresLogin: true },
+        { status: 401 }
+      );
     }
 
     // 2. Link or create consumer record if possible
@@ -238,6 +260,14 @@ export async function POST(req: NextRequest) {
             { error: "Verified payment amount is less than content price." },
             { status: 402 }
           );
+        }
+
+        const alreadyUsed = await prisma.contentAccess.findFirst({
+          where: { orderId: String(reference) },
+          select: { id: true },
+        });
+        if (alreadyUsed) {
+          return NextResponse.json({ error: "This payment has already been used." }, { status: 409 });
         }
 
         orderId = reference;

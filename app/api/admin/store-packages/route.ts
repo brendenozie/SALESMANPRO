@@ -1,7 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { parseJsonBody, peekJsonBody } from "@/lib/api/parseBody";
 import { z } from "zod";
 import {
   createStorePackage,
@@ -181,7 +181,7 @@ async function handlePost(request: Request, context: any) {
     return formatResponse(false, null, "Tenant context required.", 403);
   }
 
-  const rawBody = await request.clone().json().catch(() => null);
+  const rawBody = await peekJsonBody(request);
   if (rawBody?.action === "SYNC_FROM_PRICING_TIERS") {
     const syncResult = await syncCompanyPricingTiersToStorePackages(companyId, undefined, {
       actorUserId,

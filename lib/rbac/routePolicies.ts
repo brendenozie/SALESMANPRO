@@ -231,6 +231,26 @@ export function matchAdminRoutePolicy(pathname: string): RoutePolicy | null {
 }
 
 /**
+ * Admin APIs open to staff, with the permission that opens each. Add one only when its handler checks
+ * the caller's permission and company itself: every other `/api/admin` route stays closed to staff.
+ */
+const STAFF_API_POLICIES: Array<{ path: RegExp; anyOf: PermissionId[] }> = [
+  { path: /^\/api\/admin\/(post-blog|get-all-blogs)$/, anyOf: ["cms.view", "cms.publish"] },
+  { path: /^\/api\/admin\/dashboard\/blog\/[^/]+$/, anyOf: ["cms.view", "cms.publish"] },
+  {
+    path: /^\/api\/admin\/[^/]+\/(blogs(\/[^/]+(\/(ai|distribute))?)?|blog-(analytics|categories|comments|embeddables)|newsletter)$/,
+    anyOf: ["cms.view", "cms.publish"],
+  },
+  { path: /^\/api\/admin\/writers(\/[^/]+)?$/, anyOf: ["cms.view", "cms.publish", "staff.view"] },
+  { path: /^\/api\/admin\/inquiries(\/[^/]+(\/(status|reply))?)?$/, anyOf: ["customers.view"] },
+];
+
+export function staffMayCallAdminApi(pathname: string, permissions: string[]): boolean {
+  const clean = pathname.split("?")[0].replace(/\/+$/, "");
+  return STAFF_API_POLICIES.some((p) => p.path.test(clean) && p.anyOf.some((id) => permissions.includes(id)));
+}
+
+/**
  * Recommends the best landing URL for a staff member based on their effective permissions.
  */
 export function getRecommendedStaffLandingPath(

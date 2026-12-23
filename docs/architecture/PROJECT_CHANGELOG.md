@@ -6,6 +6,14 @@ Format: **Change** → architectural impact. Affected docs.
 
 ## 2026-12-23
 
+- **Staff can call the admin APIs their role opens** → `STAFF_API_POLICIES` in `lib/rbac/routePolicies.ts`; article, writer, newsletter and enquiry APIs are listed. AUTH, ADR-019.
+- **JSON bodies are peeked, not cloned** → `withApiHandler` reads `companyId` through `peekJsonBody`. On Node 22 the old clone could make a valid save fail as "Malformed JSON", in any module. DEVELOPMENT_STANDARDS.
+- **Articles have one save path and one visibility rule** → `lib/blog/lifecycle.ts` (`saveArticle`) and `publicBlogWhere`. Rights now come from `lib/rbac/` through `lib/blog/access.ts` instead of the account role, so staff roles decide who publishes. New field `CompanySettings.blogCommentPolicy`: comments from people who are not signed in wait for approval unless the store changes it. BUSINESS_LOGIC, DATABASE, ADR-018.
+- **Published articles reach the storefront** → the public filter skipped every article without an expiry date, which was all of them. DATABASE (null filters).
+- **Website messages go to the right store** → `/api/conversations/send-to-admin` delivers to that company's owner instead of the first admin in the database, and notifies them. `POST /api/admin/inquiries` notifies too.
+- **Writers API is company-scoped** → `/api/admin/writers` needs `staff.*` permissions to change, accepts only writer roles, and returns named fields. Figures are counted from articles. `Writer.totalArticles` and its siblings are no longer read.
+- **Editorial accounts keep editorial rights** → the legacy fallback in `lib/rbac/roleTemplates.ts` checks them before the default POS role, which had made writers cashiers. AUTH.
+
 - **Service bookings share one engine** → the calendar, checkout, front desk, WhatsApp, desktop sync and job cards all go through `lib/services/serviceLifecycle.ts`. New: `ServiceDayGuard`, booking fields for holds, amounts, messages, customer updates and reviews, `/api/services/quote` and `/api/site/[slug]/me/bookings`. Service APIs now require `services.*` permissions. The cron worker releases unpaid holds and retries customer updates. Run `npx prisma db push` for the new indexes. BUSINESS_LOGIC, DATABASE, ROUTES, ADR-014, ADR-015.
 - **Staff can open the admin pages their role allows** → the route access engine's role list no longer overrides `lib/rbac/routePolicies.ts` for staff on admin pages. A page with no policy there stays closed to staff. AUTH, ADR-016.
 - **Website-only services need no marketplace plan** → `lib/marketplace/websiteOnly.ts` decides which listings are exempt and keeps them out of Ghuba queries. The plan gate for `/api/admin/post-market-list` and `/api/admin/my-market-place/[id]` moved from the route inventory into the handlers. BUSINESS_LOGIC, ADR-017.

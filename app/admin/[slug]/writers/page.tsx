@@ -2,7 +2,7 @@ import React from "react";
 import WritersClient from "./WritersClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import prisma from "@/server/db/prismadb";
+import { listWriters } from "@/lib/blog/writers";
 
 export type UserForWriter = {
   id: string;
@@ -52,39 +52,7 @@ export default async function WritersPage({ params }: PageProps) {
 
   const companyId = company.id;
 
-  const rawWriters = await prisma.writer.findMany({
-    where: { companyId },
-    orderBy: { createdAt: "desc" },
-    include: {
-      user: { select: { id: true, name: true, email: true } },
-      company: { select: { id: true, name: true } },
-    },
-  });
-
-  const writersData: Writer[] = rawWriters.map((writer: any) => ({
-    id: writer.id,
-    userId: writer.userId,
-    companyId: writer.companyId,
-    phone: writer.phone || null,
-    bio: writer.bio || null,
-    address: writer.address || null,
-    profilePicture: writer.profilePicture || null,
-    totalArticles: writer.totalArticles || 0,
-    articlesThisMonth: writer.articlesThisMonth || 0,
-    lastArticleDate: writer.lastArticleDate
-      ? new Date(writer.lastArticleDate).toISOString()
-      : null,
-    status: writer.status || "Active",
-    loginCode: writer.loginCode || "N/A",
-    createdAt: writer.createdAt
-      ? new Date(writer.createdAt).toISOString()
-      : new Date().toISOString(),
-    updatedAt: writer.updatedAt
-      ? new Date(writer.updatedAt).toISOString()
-      : new Date().toISOString(),
-    user: writer.user || { id: "", name: null, email: "N/A" },
-    company: writer.company || { id: companyId, name: company.name || "N/A" },
-  }));
+  const writersData = JSON.parse(JSON.stringify(await listWriters(companyId))) as Writer[];
 
   return <WritersClient writersData={writersData} companyId={companyId} />;
 }

@@ -4,7 +4,7 @@ import prisma from "@/server/db/prismadb";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { parseJsonBody, peekJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 const putModuleLogic = async (
@@ -15,7 +15,7 @@ const putModuleLogic = async (
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || (context as any)?.user?.companyId || (await request.clone().json().catch(() => ({}))).companyId;
+  const companyId = context.companyId || (context as any)?.user?.companyId || (await peekJsonBody(request))?.companyId;
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;

@@ -158,3 +158,21 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: A separate limit for website services, which would bill for something that costs the marketplace nothing.
 - **Affects**: `lib/marketplace/websiteOnly.ts`, the listing write routes, Ghuba feeds and the route inventory.
 - **Migration**: Sync the route access registry where policies are stored in the database, or the old gate still applies.
+
+## ADR-018: Signed-off articles change only through someone who can publish
+
+- **Date**: 2026-12-23
+- **Decision**: Editing an approved, scheduled, live or archived article without the matching right stores a proposed revision and tells the reviewers. The article stays as it was. Autosave follows the same rule for everyone.
+- **Reason**: Autosave wrote to live articles every few seconds, and a contributor could rewrite approved text without review.
+- **Alternatives**: Unpublishing on edit, which takes the page away from readers. A separate draft copy per article, which needs a new model when `BlogRevision` already holds one.
+- **Affects**: `lib/blog/lifecycle.ts`, `lib/blog/contentService.ts`, the article editor.
+- **Migration**: None. A proposal covers title, text and summary; other fields are changed by an editor.
+
+## ADR-019: Staff reach an admin API only when it is listed
+
+- **Date**: 2026-12-23
+- **Decision**: The route access engine lets staff call an `/api/admin` route when `STAFF_API_POLICIES` in `lib/rbac/routePolicies.ts` lists it and their role holds the permission given there. Extends ADR-016, which covered pages only.
+- **Reason**: Every admin API carried the ADMIN, SUPER_ADMIN and MANAGER list, so writers and editors could open the Blogs page but every save was refused.
+- **Alternatives**: Opening every admin API at once, without checking each handler against staff permissions.
+- **Affects**: `lib/route-access/evaluator.ts`. Listed now: article, writer, newsletter and enquiry APIs.
+- **Migration**: Before listing a route, make its handler check permission and company itself.

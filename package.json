@@ -15,6 +15,7 @@
     "arch:stamp": "node scripts/architecture/arch.js stamp",
     "test:payout-eligibility": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/payout-eligibility.test.ts",
     "report:overstated-balances": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json scripts/report-overstated-balances.ts",
+    "test:blog": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/blog-content-certification.test.ts",
     "test:services": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/service-provider-certification.test.ts",
     "test:pos-till": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/pos-till-payment.test.ts",
     "test:double-payout": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/double-payout.test.ts",

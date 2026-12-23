@@ -4,42 +4,8 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { HeroSlide } from '@/types/typings';
+import { useBlogHref } from '@/components/blog/useBlogHref';
 import { useEditableContent, EditableElement } from '@/contexts/EditableContentContext';
-
-const STATIC_SLIDES = [
-  {
-    id: 'static1',
-    type: 'image',
-    url: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?q=80&w=2670&auto=format&fit=crop',
-    badgeText: 'ECONOMY',
-    headline: 'Exploring the Intricacies of Global Economies',
-    subline: 'Dive deep into markets, money, and macroeconomic trends that shape our world.',
-    ctaText: 'Learn More',
-    ctaLink: '#',
-    order: 1,
-  },
-  {
-    id: 'static2',
-    type: 'image',
-    url: 'https://images.unsplash.com/photo-1529333166437-7750a6dd5a70?q=80&w=2670&auto=format&fit=crop',
-    badgeText: 'STYLE',
-    headline: 'A Journey Through Colors, Textures, and Trends',
-    subline: 'Stay ahead of the curve with our comprehensive style guides.',
-    ctaText: 'Explore Style',
-    ctaLink: '#',
-  },
-  {
-    id: 'static3',
-    type: 'video',
-    url: 'https://cdn.pixabay.com/video/2024/02/26/200827-919106201_large.mp4',
-    badgeText: 'ART',
-    headline: 'Inspiring Creativity and Fostering Artistic Expression',
-    subline: 'Discover inspiring art, artist profiles, and creative processes.',
-    ctaText: 'View Art',
-    ctaLink: '#',
-    order: 3,
-  },
-];
 
 interface HeroSectionProps { 
   heroSlides?: HeroSlide[];
@@ -70,7 +36,8 @@ const itemVariants = {
 
 const HeroSection = ({ heroSlides }: HeroSectionProps) => {
   const { storeFormData } = useStoreContext() || {};
-  const { buildUrl, isEditorMode, isPreviewMode } = useEditableContent();
+  const { isEditorMode, isPreviewMode } = useEditableContent();
+  const href = useBlogHref();
   const [current, setCurrent] = useState(0);
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -85,16 +52,28 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
         .map((slide) => ({
           id: slide.id,
           type: 'image',
-          url: slide.productImageUrl || slide.imageUrl || 'https://placehold.co/1200x800/1E90FF/FFFFFF?text=No+Media',
-          badgeText: slide.badgeText || 'UPDATE',
+          url: slide.productImageUrl || slide.imageUrl || '',
+          badgeText: slide.badgeText || '',
           headline: slide.headline || '',
           subline: slide.subline || '',
-          ctaText: slide.ctaText || 'Read More',
-          ctaLink: slide.ctaLink || '#',
+          ctaText: slide.ctaText || 'Read more',
+          ctaLink: slide.ctaLink || '/blog/listings',
         }));
     }
-    return STATIC_SLIDES;
-  }, [heroSlides]);
+    // No slides yet: introduce the business in its own words.
+    return [
+      {
+        id: 'store',
+        type: 'image',
+        url: (storeFormData as any)?.bannerUrl || '',
+        badgeText: '',
+        headline: storeFormData?.name || '',
+        subline: (storeFormData as any)?.tagline || storeFormData?.description || '',
+        ctaText: 'Read our articles',
+        ctaLink: '/blog/listings',
+      },
+    ];
+  }, [heroSlides, storeFormData]);
 
   const advanceSlide = useCallback((direction: "next" | "prev") => {
     setCurrent((prev) =>
@@ -105,13 +84,13 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
   }, [slides.length]);
 
   useEffect(() => {
-    if (isEditorMode && !isPreviewMode) return;
+    if ((isEditorMode && !isPreviewMode) || slides.length < 2) return;
     if (timeoutRef.current) clearTimeout(timeoutRef.current);
     timeoutRef.current = setTimeout(() => advanceSlide("next"), autoAdvanceDelay);
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
     };
-  }, [current, advanceSlide, isEditorMode, isPreviewMode]);
+  }, [current, advanceSlide, isEditorMode, isPreviewMode, slides.length]);
 
   const handleDotClick = (index: number) => {
     setCurrent(index);
@@ -145,7 +124,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
       )}
       
       {/* ===== BACKGROUND MEDIA INTERACTION ===== */}
-      <AnimatePresence initial={false} mode="ignore">
+      <AnimatePresence initial={false} mode="sync">
         <motion.div
           key={currentSlide.id}
           className="absolute inset-0 z-0"
@@ -172,7 +151,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
               type="image"
               defaultValue={currentSlide.url}
             >
-              {(resolvedSrc) => (
+              {(resolvedSrc) => (resolvedSrc || currentSlide.url) && (
                 <img
                   src={resolvedSrc || currentSlide.url}
                   alt={currentSlide.headline}
@@ -189,7 +168,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
 
       {/* ===== MAIN CONTAINER AND TEXT CORE ===== */}
       <div className="relative z-10 w-full h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-center items-start pt-16">
-        <AnimatePresence mode="wait">
+        <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={current}
             variants={contentVariants}
@@ -198,7 +177,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
             exit="initial"
             className="max-w-3xl text-left space-y-5"
           >
-            <motion.div variants={itemVariants} className="inline-block">
+            {(currentSlide.badgeText || isEditorMode) && <motion.div variants={itemVariants} className="inline-block">
               <EditableElement
                 targetId={`home.hero-slider.slides.${current}.badgeText`}
                 componentKey="HeroSlider"
@@ -211,7 +190,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
                   {currentSlide.badgeText}
                 </span>
               </EditableElement>
-            </motion.div>
+            </motion.div>}
             
             <motion.div variants={itemVariants}>
               <EditableElement
@@ -219,7 +198,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
                 componentKey="HeroSlider"
                 elementKey="headline"
                 label="Slide Headline"
-                type="multiline"
+                type="textarea"
                 defaultValue={currentSlide.headline}
               >
                 {(val) => (
@@ -247,7 +226,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
             
             <motion.div variants={itemVariants} className="pt-2">
               <a
-                href={buildUrl(currentSlide.ctaLink)}
+                href={href(currentSlide.ctaLink)}
                 className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg text-xs font-semibold text-white transition-all hover:brightness-110 active:scale-[0.98]"
                 style={{ backgroundColor: primaryColor }}
               >
@@ -269,7 +248,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
       </div>
 
       {/* ===== LOWER NAVIGATION LAYOUT TRAY ===== */}
-      <div className="absolute bottom-8 left-0 right-0 z-20 px-4 sm:px-6 lg:px-8">
+      {slides.length > 1 && <div className="absolute bottom-8 left-0 right-0 z-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto flex items-center justify-between border-t border-slate-800/60 pt-4">
           
           {/* Manual Triggers */}
@@ -306,7 +285,7 @@ const HeroSection = ({ heroSlides }: HeroSectionProps) => {
           </div>
 
         </div>
-      </div>
+      </div>}
 
     </div>
   );

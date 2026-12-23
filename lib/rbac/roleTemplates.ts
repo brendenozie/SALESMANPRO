@@ -381,7 +381,13 @@ export function getFallbackPermissionsForLegacyStaff(opts: {
 
   const out = new Set<PermissionId>(["dashboard.view"]);
 
-  if (posRole === "MANAGER" || role === "MANAGER" || title.includes("MANAGER")) {
+  // Editorial accounts first: every staff profile has a POS role by default, which would make a writer a cashier.
+  if (role === "EDITOR" || role === "WRITER" || role === "SOCIAL_MANAGER" || role === "EDITORIAL_MANAGER") {
+    ROLE_TEMPLATE_MAP.get("marketing_officer")?.permissions.forEach((p) => out.add(p));
+  } else if (role === "CONTRIBUTOR" || role === "MODERATOR" || role === "ANALYST") {
+    // Enough to open the Blogs page. lib/blog/permissions.ts decides what each may do there.
+    out.add("cms.view");
+  } else if (posRole === "MANAGER" || role === "MANAGER" || title.includes("MANAGER")) {
     ROLE_TEMPLATE_MAP.get("store_manager")?.permissions.forEach((p) => out.add(p));
   } else if (posRole === "CASHIER" || role === "CASHIER" || title.includes("CASHIER")) {
     ROLE_TEMPLATE_MAP.get("cashier")?.permissions.forEach((p) => out.add(p));
@@ -403,8 +409,6 @@ export function getFallbackPermissionsForLegacyStaff(opts: {
     ROLE_TEMPLATE_MAP.get("healthcare_professional")?.permissions.forEach((p) => out.add(p));
   } else if (role === "AGENT" || title.includes("SALES")) {
     ROLE_TEMPLATE_MAP.get("sales_representative")?.permissions.forEach((p) => out.add(p));
-  } else if (role === "EDITOR" || role === "WRITER" || role === "SOCIAL_MANAGER" || role === "EDITORIAL_MANAGER") {
-    ROLE_TEMPLATE_MAP.get("marketing_officer")?.permissions.forEach((p) => out.add(p));
   } else if (role === "SERVICE_PROVIDER" || title.includes("TECHNICIAN")) {
     ROLE_TEMPLATE_MAP.get("service_technician")?.permissions.forEach((p) => out.add(p));
   } else {

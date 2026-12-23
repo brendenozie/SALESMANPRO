@@ -157,6 +157,24 @@ AI may propose content or actions. It is never the source of prices, stock or ba
 | Healthcare, nonprofit, automotive | `lib/healthcare/`, `lib/nonprofit/`, `lib/automotive/` | |
 | Documents and PDF | `lib/documents/`, `lib/pdf-editor/` | |
 
+### Blog and content
+
+One set of rules in `lib/blog/`, used by the admin studio, the APIs, the storefront and the cron worker.
+
+| Question | Answer |
+| --- | --- |
+| Who may do what | `lib/blog/access.ts` turns a person's RBAC context into a row of the table in `lib/blog/permissions.ts`. A staff role with `cms.publish` publishes; `cms.view` alone writes and submits |
+| Saving an article | `saveArticle` in `lib/blog/lifecycle.ts`, behind `/api/admin/post-blog` and `/api/admin/[slug]/blogs`. Do not call `upsertBlog` from a route |
+| Moving between statuses | `transitionBlogStatus`. Every target status has a rule in `mayMoveTo`. DRAFT, SUBMITTED, UNDER_REVIEW, REVISION_REQUESTED, APPROVED, SCHEDULED, PUBLISHED, ARCHIVED, REJECTED |
+| Is it public | `publicBlogWhere` in `lib/blog/contentService.ts`. Every public reader uses it |
+| Comments | `lib/blog/comments.ts`. The store chooses which wait for approval; by default those from people who are not signed in |
+| Enquiries | Saved as `Inquiry` through `POST /api/admin/inquiries` and read at `/admin/[slug]/inquiries` |
+
+- Signed-off articles (approved, scheduled, live, archived) are never changed by autosave, or by someone who cannot publish. Their edits are kept as a revision that an editor can apply.
+- Changing an article's address keeps the old one in `redirectFrom`, and the article page redirects from it.
+- Views come from `BlogDailyMetric`, likes from `BlogReaction`, and paid unlocks from completed `ContentAccess` records. A browser cannot report a sale.
+- A paid article belongs to the company on the article, whatever the request says, and needs a signed-in buyer.
+
 ## 12. External services
 
 | Service | Code | Used for |

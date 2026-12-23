@@ -77,6 +77,23 @@ async function getProductMetadata(productId: string) {
   }
 }
 
+const blogOwnerCache = new Map<string, { companyId: string | null; expires: number }>();
+
+/** The company that owns an article. The company id in a browser event is only a claim. */
+async function getBlogOwner(blogId: string): Promise<string | null> {
+  const now = Date.now();
+  const cached = blogOwnerCache.get(blogId);
+  if (cached && cached.expires > now) return cached.companyId;
+  if (blogOwnerCache.size > 5000) blogOwnerCache.clear();
+  try {
+    const blog = await prisma.blog.findUnique({ where: { id: blogId }, select: { companyId: true } });
+    blogOwnerCache.set(blogId, { companyId: blog?.companyId || null, expires: now + 300_000 });
+    return blog?.companyId || null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Processes a batch of telemetry events asynchronously.
  */
@@ -244,7 +261,7 @@ export async function processTelemetryBatch(events: TelemetryEventPayload[]): Pr
     }
 
     // Accumulate BlogDailyMetric
-    if (ev.blogId && companyId) {
+    if (ev.blogId && (companyId = (await getBlogOwner(ev.blogId)) || undefined)) {
       const blogField = mapBlogEventType(ev.eventType);
       if (blogField) {
         const key = `${ev.blogId}_${today}_${channel}`;

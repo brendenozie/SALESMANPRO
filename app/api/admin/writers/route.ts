@@ -1,136 +1,83 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 // app/api/admin/writers/route.ts
-
+import { randomInt } from "crypto";
+import bcrypt from "bcryptjs";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-
-import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { WRITER_SELECT, listWriters, writerInputSchema } from "@/lib/blog/writers";
 
-const portalPayloadSchema = z.object({}).passthrough();
-// GET /api/admin/writers - Get all writers
-export const GET = withApiHandler(async (request: Request) => {
-    
-const { searchParams } = new URL(request.url);
-const companyId = searchParams.get('companyId');
+export const GET = withApiHandler(
+  async (_request, context) => {
+    const writers = await listWriters(context.companyId!);
+    return formatResponse(true, writers, "Writers fetched successfully", 200);
+  },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish", "staff.view"] },
+);
 
+export const POST = withApiHandler(
+  async (request, context) => {
+    const companyId = context.companyId!;
+    const parsed = await parseJsonBody(request, writerInputSchema);
+    if (!parsed.success) return parsed.response;
+    const { name, email, password, role = "WRITER", phone, bio, address, profilePicture, status = "Active" } = parsed.data;
 
-    const cacheKey = buildTenantCacheKey(companyId, "writers", {});
+    const existing = await prisma.user.findUnique({
+      where: { email },
+      select: { id: true, companyId: true, staffProfile: { select: { companyId: true } }, Writer: { select: { id: true }, take: 1 } },
+    });
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-  
-  const writers = await prisma.writer.findMany({
-take: 100,
-where: companyId ? { companyId } : {},
-include: {
-user: true,
-company: true,
-},
-});
-
-  try {
-    if (writers) {
-      await cacheSet(cacheKey, writers, 60);
+    let userId: string;
+    if (existing) {
+      const belongsHere = existing.companyId === companyId || existing.staffProfile?.companyId === companyId;
+      if (!belongsHere) {
+        return formatResponse(false, null, "This email already has an account. Invite them from Staff instead.", 409);
+      }
+      if (existing.Writer.length > 0) {
+        return formatResponse(false, null, "This person is already a writer.", 409);
+      }
+      // Keep the role they already have: they may be an editor or an admin.
+      userId = existing.id;
+    } else {
+      if (!password) {
+        return formatResponse(false, null, "Set a password of at least 8 characters so they can sign in.", 400);
+      }
+      const user = await prisma.user.create({
+        data: {
+          email,
+          name,
+          role,
+          companyId,
+          password: await bcrypt.hash(password, 12),
+          isActive: true,
+          status: "ACTIVE",
+          emailVerified: true,
+          staffProfile: {
+            create: { companyId, jobTitle: "Writer", department: "Content", employmentStatus: "ACTIVE" },
+          },
+        },
+        select: { id: true },
+      });
+      userId = user.id;
     }
-  } catch (e) {}
 
-return formatResponse(true, writers, "Writers fetched successfully", 200);
-});
+    let loginCode = "";
+    while (!loginCode) {
+      const candidate = String(randomInt(100_000, 1_000_000));
+      const taken = await prisma.writer.findUnique({ where: { loginCode: candidate }, select: { id: true } });
+      if (!taken) loginCode = candidate;
+    }
 
-// POST /api/admin/writers - Create a new writer
-export const POST = withApiHandler(async (request: Request, context: any) => {
-  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
-  if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-const {
-name,
-email,
-role = 'WRITER',
-phone,
-bio,
-address,
-profilePicture,
-totalArticles = 0,
-articlesThisMonth = 0,
-lastArticleDate,
-status = "Active"
-} = body;
-
-if (!email || !name || !companyId) {
-return formatResponse(false, null, 'Missing required fields: email, name, companyId', 400);
-}
-
-// Check if user exists
-let user = await prisma.user.findUnique({
-where: { email },
-});
-
-if (user) {
-const existingWriter = await prisma.writer.findUnique({
-where: { userId: user.id },
-});
-if (existingWriter) {
-return formatResponse(false, null, 'User with this email already exists as a writer.', 409);
-}
-} else {
-user = await prisma.user.create({
-data: {
-email,
-name,
-role,
-staffProfile: { create: { 
-            companyId,
-            jobTitle: 'Writer',
-            department: 'Content',
-            employmentStatus: 'ACTIVE',
-           } }
-},
-});
-}
-
-// Generate unique loginCode
-let loginCode: string;
-let isUnique = false;
-do {
-loginCode = Math.floor(100000 + Math.random() * 900000).toString();
-const existingWriterWithCode = await prisma.writer.findUnique({
-where: { loginCode },
-});
-if (!existingWriterWithCode) {
-isUnique = true;
-}
-} while (!isUnique);
-
-// Create writer
-const newWriter = await prisma.writer.create({
-data: {
-userId: user.id,
-companyId,
-phone,
-bio,
-address,
-profilePicture,
-loginCode,
-totalArticles,
-articlesThisMonth,
-lastArticleDate: lastArticleDate ? new Date(lastArticleDate) : undefined,
-status,
-},
-include: {
-user: true,
-company: true,
-},
-});
-
-
-    try {
-      await cacheDel(`tenant:${companyId}:writers:*`);
-      await cacheDel(`admin:writers:*`);
-    } catch (e) {}
-    return formatResponse(true, newWriter, "Writer created successfully", 201);
-});
+    const writer = await prisma.writer.create({
+      data: { userId, companyId, phone, bio, address, profilePicture, loginCode, status },
+      select: WRITER_SELECT,
+    });
+    return formatResponse(
+      true,
+      { ...writer, totalArticles: 0, articlesThisMonth: 0, lastArticleDate: null },
+      "Writer created successfully",
+      201,
+    );
+  },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.create"] },
+);

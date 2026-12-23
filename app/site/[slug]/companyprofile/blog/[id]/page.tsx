@@ -33,7 +33,7 @@ async function getBlogRecord(slug: string, id: string) {
       isDeleted: false,
       visibility: { in: ["PUBLIC", "MEMBERS_ONLY"] },
       AND: [
-        { OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+        { OR: [{ expiresAt: { isSet: false } }, { expiresAt: null }, { expiresAt: { gt: now } }] },
         {
           OR: [
             { slug: id },
@@ -130,7 +130,7 @@ export default async function BlogDetailPage({ params }: PageProps) {
         <script
           key={i}
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }}
         />
       ))}
       <BlogReaderClient blog={serializedBlog} />

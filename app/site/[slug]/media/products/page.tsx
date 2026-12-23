@@ -1,6 +1,7 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
+import { publicBlogWhere } from "@/lib/blog/contentService";
 import Link from "next/link";
 import NewsletterSection from "@/components/site/NewsletterSection/NewsletterSection";
 import { findCompanyCached } from "@/lib/company-fetcher";
@@ -67,9 +68,7 @@ export default async function MediaCatalogPage({ params, searchParams }: PagePro
     typeFilter === "ALL" || typeFilter === "ARTICLE" || typeFilter === "BLOG"
       ? prisma.blog.findMany({
         where: {
-          companyId,
-          status: "PUBLISHED",
-          OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+          ...publicBlogWhere(companyId),
           ...(searchTerm
             ? {
               AND: [

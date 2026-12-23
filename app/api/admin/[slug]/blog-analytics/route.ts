@@ -4,9 +4,7 @@
  */
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { findCompanyCached } from "@/lib/company-fetcher";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
-import { hasEditorialPermission } from "@/lib/blog/permissions";
+import { authorizeBlogAdmin } from "@/lib/blog/access";
 import { fetchWithCache, buildTenantCacheKey } from "@/lib/cache";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
@@ -17,19 +15,11 @@ export const GET = withApiHandler(
       const resolvedParams = await context.params;
       const slug = resolvedParams?.slug;
 
-    const company = await findCompanyCached(slug, "api");
-    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-    const authRes = await resolveAuthorizedCompany(user, company.id);
-    if (!authRes.authorized || !authRes.companyId) {
-      return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-    }
-    if (!hasEditorialPermission(user?.role, "VIEW_ANALYTICS")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const authRes = await authorizeBlogAdmin(user, slug, "VIEW_ANALYTICS");
+    if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
 
     const { searchParams } = new URL(request.url);
-    const days = Math.min(365, Math.max(1, parseInt(searchParams.get("days") || "30", 10)));
+    const days = Math.min(365, Math.max(1, parseInt(searchParams.get("days") || "30", 10) || 30));
     const category = searchParams.get("category");
     const authorId = searchParams.get("authorId");
 
@@ -69,7 +59,8 @@ export const GET = withApiHandler(
     });
 
     const blogIds = blogs.map((b) => b.id);
-    const [dailyMetrics, commentCount, reactionCount, subscriberCount] = await Promise.all([
+    const inPeriod = { gte: startDate };
+    const [dailyMetrics, commentCount, reactionCount, subscriberCount, newSubscribers, newEnquiries, sales] = await Promise.all([
       blogIds.length
         ? prisma.blogDailyMetric.findMany({
           where: { companyId: authRes.companyId, blogId: { in: blogIds }, date: { gte: startStr } },
@@ -80,6 +71,13 @@ export const GET = withApiHandler(
       prisma.comment.count({ where: { blog: { companyId: authRes.companyId }, status: "APPROVED" } }),
       prisma.blogReaction.count({ where: { companyId: authRes.companyId } }),
       prisma.newsletterSubscriber.count({ where: { companyId: authRes.companyId, status: "ACTIVE" } }),
+      prisma.newsletterSubscriber.count({ where: { companyId: authRes.companyId, status: "ACTIVE", createdAt: inPeriod } }),
+      prisma.inquiry.count({ where: { companyId: authRes.companyId, receivedAt: inPeriod } }),
+      prisma.contentAccess.findMany({
+        where: { companyId: authRes.companyId, contentId: { in: blogIds }, paymentStatus: "COMPLETED", createdAt: inPeriod },
+        select: { contentId: true, amount: true },
+        take: 5000,
+      }),
     ]);
 
     const statusCounts: Record<string, number> = {};
@@ -103,14 +101,12 @@ export const GET = withApiHandler(
       totalLikes += m.likes;
       totalShares += m.shares;
       totalBookmarks += m.bookmarks;
-      totalRevenue += m.revenue;
 
       const bAgg = perBlog.get(m.blogId) || { views: 0, reads: 0, likes: 0, shares: 0, revenue: 0 };
       bAgg.views += m.views;
       bAgg.reads += m.reads;
       bAgg.likes += m.likes;
       bAgg.shares += m.shares;
-      bAgg.revenue += m.revenue;
       perBlog.set(m.blogId, bAgg);
 
       const dAgg = timeline.get(m.date) || { date: m.date, views: 0, reads: 0, likes: 0, shares: 0 };
@@ -119,6 +115,15 @@ export const GET = withApiHandler(
       dAgg.likes += m.likes;
       dAgg.shares += m.shares;
       timeline.set(m.date, dAgg);
+    }
+
+    // Confirmed payments only.
+    for (const sale of sales) {
+      const amount = sale.amount || 0;
+      totalRevenue += amount;
+      const agg = perBlog.get(sale.contentId) || { views: 0, reads: 0, likes: 0, shares: 0, revenue: 0 };
+      agg.revenue += amount;
+      perBlog.set(sale.contentId, agg);
     }
 
     const topArticles = blogs
@@ -136,7 +141,7 @@ export const GET = withApiHandler(
             totalArticles: blogs.length,
             published: statusCounts.PUBLISHED || 0,
             drafts: statusCounts.DRAFT || 0,
-            pendingReview: (statusCounts.SUBMITTED || 0) + (statusCounts.UNDER_REVIEW || 0) + (statusCounts.REVISION_REQUESTED || 0),
+            pendingReview: (statusCounts.SUBMITTED || 0) + (statusCounts.UNDER_REVIEW || 0),
             scheduled: statusCounts.SCHEDULED || 0,
             archived: statusCounts.ARCHIVED || 0,
             totalViews,
@@ -148,6 +153,8 @@ export const GET = withApiHandler(
             totalBookmarks,
             approvedComments: commentCount,
             activeSubscribers: subscriberCount,
+            newSubscribers,
+            newEnquiries,
             paywallRevenue: totalRevenue,
           },
           timeline: Array.from(timeline.values()),

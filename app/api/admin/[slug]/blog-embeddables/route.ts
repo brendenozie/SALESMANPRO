@@ -5,8 +5,7 @@
  */
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { findCompanyCached } from "@/lib/company-fetcher";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { authorizeBlogAdmin } from "@/lib/blog/access";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 function extractFirstImage(images: any): string | null {
@@ -21,15 +20,9 @@ export const GET = withApiHandler(
     try {
       const user = context.user as any;
       const { slug } = await context.params;
-      const company = await findCompanyCached(slug, "api");
-      if (!company) {
-        return NextResponse.json({ error: "Store not found" }, { status: 404 });
-      }
-
-      const authRes = await resolveAuthorizedCompany(user, company.id);
-      if (!authRes.authorized || !authRes.companyId) {
-        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-      }
+      const authRes = await authorizeBlogAdmin(user, slug, "CREATE_CONTENT");
+      if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
+      const company = authRes.company;
 
       const companyId = authRes.companyId;
       const defaultCurrency = (company as any)?.currency || "KES";

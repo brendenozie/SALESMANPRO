@@ -27,7 +27,7 @@ async function resolveParamId(context: HandlerContext): Promise<string | null> {
 
         const inquiry = await prisma.inquiry.findFirst({
           where: { id: inquiryId!, companyId },
-          include: { company: true },
+          include: { company: { select: { id: true, name: true, slug: true, logoUrl: true } } },
         });
 
         if(!inquiry) {
@@ -117,7 +117,7 @@ async function handleUpdateInquiry(req: Request, context: HandlerContext) {
             return formatResponse(true, null, "Inquiry deleted successfully", 200);
           }
 
-          const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
+          const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view" as const] };
           export const GET = withApiHandler(handleGetInquiry, handlerOptions);
           export const PATCH = withApiHandler(handleUpdateInquiry, handlerOptions);
           export const PUT = withApiHandler(handleUpdateInquiry, handlerOptions);

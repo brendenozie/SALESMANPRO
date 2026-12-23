@@ -155,5 +155,5 @@ interface RouteParams {
     return formatResponse(false, null, "Failed to process reply", 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view"] }
 );

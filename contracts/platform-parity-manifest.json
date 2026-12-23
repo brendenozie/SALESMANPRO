@@ -278,6 +278,12 @@
       "api": "/api/ghuba/feed, /api/ghuba/listings/similar, /api/ghuba/stores/[slug], /api/shop/products, /api/shop/homepage",
       "change": "SERVICE listings with showOnGhuba false are no longer returned. The response shape is unchanged.",
       "mobileAction": "None required. Cached services may disappear on refresh."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/site/[slug]/blog/[id]/comments, /engage, /api/site/[slug]/newsletter/subscribe, /api/content/checkout",
+      "change": "A posted comment can be held for approval: the reply has status PENDING, a message to show, and comment null. Reactions, bookmarks and votes need a visitorId of at least 8 characters. Subscribe no longer returns subscriberId. Buying paid content without signing in returns 401 with requiresLogin true.",
+      "mobileAction": "Show the returned message when comment is null. Ask the buyer to sign in on requiresLogin."
     }
   ],
   "desktopParityQueue": [
@@ -292,6 +298,12 @@
       "api": "SYNC BOOKING, /api/services/*",
       "change": "Synced bookings now go through the booking lifecycle: optional marketplaceListingId, assignedStaffId, durationMinutes and isWalkIn. A clash is saved as PENDING_APPROVAL. Service APIs need services.view or services.manage, and staff with OWN_RECORDS get only their own bookings and job cards.",
       "desktopAction": "Send the optional fields, show PENDING_APPROVAL bookings as needing a decision, and handle 403 on service screens."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/admin/post-blog, /api/admin/[slug]/blogs, /api/admin/writers",
+      "change": "Rights come from the staff role. A save can return heldForReview true, which means the article did not change. CompanySettings has an optional blogCommentPolicy. Writer figures are counted from articles.",
+      "desktopAction": "Show the returned message after saving. No SQLite change: blogs and settings are read-only snapshots."
     }
   ]
 }

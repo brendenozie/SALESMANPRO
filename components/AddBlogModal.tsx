@@ -83,6 +83,14 @@ function slugify(value: string): string {
     .replace(/^-|-$/g, "");
 }
 
+/** Formats a moment for a datetime-local field, which shows the viewer's own time. */
+function toLocalInput(value: string | Date): string {
+  const d = new Date(value);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+const SIGNED_OFF = ["PUBLISHED", "UPDATED", "APPROVED", "SCHEDULED", "ARCHIVED"];
+
 function computeClientReadingStats(html: string): { words: number; minutes: number } {
   const plain = (html || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
   if (!plain) return { words: 0, minutes: 1 };
@@ -132,7 +140,9 @@ interface AddEditBlogModalProps {
   initialData?: any;
   companyId?: string;
   companySlug?: string;
-  onSuccess?: () => void;
+  /** What this person may do (lib/blog/permissions.ts). Omit for full rights; the API still decides. */
+  can?: string[];
+  onSuccess?: (message?: string) => void;
 }
 
 export default function AddEditBlogModal({
@@ -142,8 +152,10 @@ export default function AddEditBlogModal({
   categoriesData = [],
   companyId,
   companySlug,
+  can,
   onSuccess,
 }: AddEditBlogModalProps) {
+  const allowed = (action: string) => !can || can.includes(action);
   const [activeArea, setActiveArea] = useState<WorkspaceArea>("content");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -236,7 +248,7 @@ export default function AddEditBlogModal({
     author: initialAuthorString || "Editorial Team",
     articleType: initialData?.articleType || "ARTICLE",
     scheduledAt: initialData?.scheduledAt
-      ? new Date(initialData.scheduledAt).toISOString().slice(0, 16)
+      ? toLocalInput(initialData.scheduledAt)
       : "",
     canonicalUrl: initialData?.canonicalUrl || "",
   });
@@ -417,7 +429,7 @@ export default function AddEditBlogModal({
             versionRef.current = data.blog.version;
           }
           setVersionConflict(null);
-          setAutosavedAt(`${new Date().toLocaleTimeString()} (Cloud)`);
+          setAutosavedAt(`${new Date().toLocaleTimeString()}${data?.heldAsCopy ? " (not live until you save)" : " (Cloud)"}`);
         }
       } catch {
         // Non-fatal: localStorage draft remains active
@@ -718,7 +730,11 @@ export default function AddEditBlogModal({
         companyId: formData.companyId || companyId,
         author: formData.author?.trim() || "Editorial Team",
         articleType: formData.articleType || "ARTICLE",
-        scheduledAt: targetStatus === "SCHEDULED" ? formData.scheduledAt || undefined : undefined,
+        scheduledAt:
+          targetStatus === "SCHEDULED" && formData.scheduledAt
+            ? new Date(formData.scheduledAt).toISOString()
+            : undefined,
+        timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         canonicalUrl: formData.canonicalUrl?.trim() || undefined,
         aiAssisted: sellyUsed,
         aiModelUsed: sellyModel || undefined,
@@ -733,12 +749,13 @@ export default function AddEditBlogModal({
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData?.message || errData?.error || "Failed to save blog post");
       }
+      const saved = await res.json().catch(() => ({}));
       if (typeof window !== "undefined") {
         localStorage.removeItem(draftKey);
       }
       setIsDirty(false);
       onClose();
-      onSuccess?.();
+      onSuccess?.(saved?.message);
     } catch (error: any) {
       console.error("Submission failed", error);
       setErrorBanner(error?.message || "Failed to save blog post. Please try again.");
@@ -749,10 +766,21 @@ export default function AddEditBlogModal({
 
   if (!show) return null;
 
-  const primaryCtaLabel =
-    formData.status === "PUBLISHED"
+  // Signed-off text can be revised by a contributor, but only as a proposal an editor applies.
+  const proposesChange =
+    Boolean(formData.id) &&
+    SIGNED_OFF.includes(initialData?.status) &&
+    !allowed(["PUBLISHED", "UPDATED"].includes(initialData?.status) ? "PUBLISH_ARTICLE" : "APPROVE_ARTICLE");
+
+  const primaryCtaLabel = proposesChange
+    ? "Send change for review"
+    : formData.status === "SUBMITTED"
+      ? "Submit for review"
+      : formData.status === "PUBLISHED"
       ? formData.id
-        ? "Update Published"
+        ? initialData?.status === "PUBLISHED"
+          ? "Update Published"
+          : "Publish Now"
         : "Publish Now"
       : formData.status === "SCHEDULED"
         ? "Schedule Post"
@@ -862,7 +890,7 @@ export default function AddEditBlogModal({
               <span className="hidden sm:inline">{showPreview ? "Editor" : "Preview"}</span>
             </button>
 
-            {formData.status !== "DRAFT" && (
+            {formData.status !== "DRAFT" && !proposesChange && !SIGNED_OFF.includes(initialData?.status) && (
               <button
                 type="button"
                 onClick={() => handleSubmit("DRAFT")}
@@ -902,8 +930,14 @@ export default function AddEditBlogModal({
         </div>
 
         {/* ALERTS & RECOVERY BANNERS */}
-        {(errorBanner || successBanner || recoveredDraft || versionConflict) && (
+        {(errorBanner || successBanner || recoveredDraft || versionConflict || proposesChange) && (
           <div className="px-4 sm:px-6 pt-3 space-y-2 shrink-0 bg-white dark:bg-gray-900">
+            {proposesChange && (
+              <div className="rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 px-4 py-2.5 text-xs text-sky-800 dark:text-sky-200">
+                This article is already signed off. Your changes go to an editor, and the current version stays as it is
+                until they apply them.
+              </div>
+            )}
             {errorBanner && (
               <div className="flex items-center justify-between gap-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 px-4 py-2.5 text-xs text-rose-800 dark:text-rose-200">
                 <span className="flex items-center gap-2 font-medium">
@@ -1403,12 +1437,28 @@ export default function AddEditBlogModal({
                             name="status"
                             value={formData.status}
                             onChange={handleChange}
+                            disabled={proposesChange}
                             className={inputClass}
                           >
-                            <option value="DRAFT">Draft (Unpublished)</option>
-                            <option value="SCHEDULED">Scheduled (Auto-Publish)</option>
-                            <option value="PUBLISHED">Published (Live on Storefront)</option>
-                            <option value="ARCHIVED">Archived (Hidden)</option>
+                            {[
+                              ["DRAFT", "Draft (not public)", true],
+                              ["SUBMITTED", "Submit for review", allowed("SUBMIT_REVIEW")],
+                              ["APPROVED", "Approved (ready to publish)", allowed("APPROVE_ARTICLE")],
+                              ["SCHEDULED", "Scheduled (publishes itself)", allowed("SCHEDULE_ARTICLE")],
+                              ["PUBLISHED", "Published (on your website)", allowed("PUBLISH_ARTICLE")],
+                              ["ARCHIVED", "Archived (hidden)", allowed("ARCHIVE_ARTICLE")],
+                            ]
+                              .filter(([value, , show]) => show || value === formData.status)
+                              .map(([value, label]) => (
+                                <option key={String(value)} value={String(value)}>
+                                  {label}
+                                </option>
+                              ))}
+                            {!["DRAFT", "SUBMITTED", "APPROVED", "SCHEDULED", "PUBLISHED", "ARCHIVED"].includes(formData.status) && (
+                              <option value={formData.status}>
+                                {String(formData.status).toLowerCase().replace(/_/g, " ")}
+                              </option>
+                            )}
                           </select>
                         </div>
 
@@ -1422,14 +1472,14 @@ export default function AddEditBlogModal({
                           >
                             <option value="PUBLIC">Public (Anyone)</option>
                             <option value="MEMBERS_ONLY">Members / Logged-in Customers</option>
-                            <option value="PRIVATE">Private (Staff Only)</option>
+                            <option value="PRIVATE">Private (only seen here in the admin)</option>
                           </select>
                         </div>
 
                         {formData.status === "SCHEDULED" && (
                           <div className="md:col-span-2">
                             <label className={labelClass}>
-                              <ClockIcon className="h-3.5 w-3.5 inline mr-1" /> Scheduled Publish Date & Time
+                              <ClockIcon className="h-3.5 w-3.5 inline mr-1" /> Publish at (your local time)
                             </label>
                             <input
                               type="datetime-local"
@@ -2181,7 +2231,7 @@ export default function AddEditBlogModal({
               Leave without saving?
             </h3>
             <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-              You have unsaved changes. You can save this article as a draft now, or discard and close (a local recovery copy is kept automatically).
+              You have unsaved changes. You can save them now, or discard them and close (a local recovery copy is kept automatically).
             </p>
             <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
@@ -2195,11 +2245,12 @@ export default function AddEditBlogModal({
                 type="button"
                 onClick={() => {
                   setShowCloseConfirm(false);
-                  handleSubmit("DRAFT");
+                  // Saving a live article as a draft would take it off the website.
+                  handleSubmit(SIGNED_OFF.includes(initialData?.status) ? initialData.status : "DRAFT");
                 }}
                 className="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white hover:bg-indigo-700"
               >
-                Save Draft & Close
+                {proposesChange ? "Send for review & close" : SIGNED_OFF.includes(initialData?.status) ? "Save & close" : "Save draft & close"}
               </button>
               <button
                 type="button"

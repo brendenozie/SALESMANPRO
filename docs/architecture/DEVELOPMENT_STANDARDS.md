@@ -27,6 +27,7 @@ export const POST = withApiHandler(
 | --- | --- |
 | Wrapper | `lib/hooks/withApiHandler.ts` |
 | Validation | Zod through `lib/api/parseBody.ts` |
+| Look at a body before the handler reads it | `peekJsonBody` in the same file. Never `request.clone()`: on Node 22 the original can become unreadable |
 | Response | `lib/formatResponse.ts`: `success`, `data`, `message`, `error`, `meta`, `requestId` |
 | Cache | `lib/cache.ts` |
 | Locks and idempotency | `lib/idempotency.ts`, `lib/lock/distributed-lock.ts` |
@@ -73,6 +74,7 @@ Tests are ts-node scripts run one at a time by `npm run test:<name>`; there is n
 | Payment confirmation, escrow | `npm run test:payment-bypass` |
 | Seller payouts | `npm run test:payout-eligibility` |
 | Store balances and withdrawals | `npm run test:double-payout` (needs a local MongoDB replica set in `TEST_DATABASE_URL`) |
+| Articles, comments, newsletter, writers | `npm run test:blog` (same database setting) |
 | POS M-Pesa, cash and paybill payments | `npm run test:pos-till` (same database setting) |
 | Sync, POS offline | `npm run test:offline-first` |
 | Hosts and domains | `npm run test:domain` |

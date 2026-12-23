@@ -48,13 +48,12 @@ async function handlePatchInquiryStatus(request: Request, context: HandlerContex
     });
 
     try {
-      await cacheDel(`tenant:${updatedInquiry.companyId}:status:*`);
-      await cacheDel(`admin:status:*`);
+      await cacheDel(`tenant:${updatedInquiry.companyId}:inquiries:*`);
     } catch (e) { }
 
   return formatResponse(true, updatedInquiry, "Inquiry status updated successfully.", 200);
 }
 
-const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
+const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view" as const] };
 export const PATCH = withApiHandler(handlePatchInquiryStatus, handlerOptions);
 export const PUT = withApiHandler(handlePatchInquiryStatus, handlerOptions);

@@ -3,6 +3,8 @@ import prisma from "@/server/db/prismadb";
 import { unstable_cache } from "next/cache";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { getCorsHeaders } from "@/lib/cors";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { PUBLIC_CARD_SELECT, getArticleTotals, publicBlogWhere } from "@/lib/blog/contentService";
 
 const CORS_HEADERS = {
   ...getCorsHeaders(),
@@ -28,43 +30,14 @@ export function OPTIONS() {
 const getCachedPublishedBlogs = (companyId: string) =>
   unstable_cache(
     async () => {
-      const now = new Date();
-      return await prisma.blog.findMany({
-        where: {
-          companyId,
-          status: "PUBLISHED",
-          isDeleted: false,
-          visibility: "PUBLIC",
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
+      const blogs = await prisma.blog.findMany({
+        where: publicBlogWhere(companyId, { membersOnly: false }),
         take: 100,
         orderBy: [{ isFeature: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
-        select: {
-          id: true,
-          companyId: true,
-          title: true,
-          slug: true,
-          excerpt: true,
-          coverImage: true,
-          categories: true,
-          category: true,
-          subCategory: true,
-          tags: true,
-          authorName: true,
-          articleType: true,
-          readingTimeMinutes: true,
-          wordCount: true,
-          isFeature: true,
-          isPremium: true,
-          price: true,
-          currency: true,
-          publishedAt: true,
-          createdAt: true,
-          updatedAt: true,
-          seo: true,
-          author: { select: { id: true, name: true, image: true } },
-        },
+        select: { ...PUBLIC_CARD_SELECT, seo: true },
       });
+      const totals = await getArticleTotals(companyId, blogs.map((b) => b.id));
+      return blogs.map((b) => ({ ...b, ...totals.get(b.id)! }));
     },
     [`public-blogs-${companyId}`],
     {
@@ -81,19 +54,19 @@ export async function GET(req: Request) {
 
   try {
     const { searchParams } = new URL(req.url);
-    const id = searchParams.get("id");
+    const id = searchParams.get("id") || searchParams.get("companyId");
 
-    if (!id) {
-      return withCors({ error: "Missing id parameter" }, 400);
+    if (!isValidObjectId(id)) {
+      return withCors({ error: "Missing or invalid id parameter" }, 400);
     }
 
-    const blogs = await getCachedPublishedBlogs(id);
+    const blogs = await getCachedPublishedBlogs(id!);
 
     return withCors(
       { data: blogs },
       200,
       {
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+        "Cache-Control": "public, max-age=0, s-maxage=30",
       }
     );
   } catch (error) {

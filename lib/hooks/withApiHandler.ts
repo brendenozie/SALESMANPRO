@@ -2,6 +2,7 @@ import { verifyAuth, VerifiedUser } from "@/lib/verifyAuth";
 import { enforceRateLimit } from "@/lib/hooks/enforceRateLimit";
 import { handlePrismaError } from "@/lib/hooks/handlePrismaError";
 import { formatResponse } from "@/lib/formatResponse";
+import { peekJsonBody } from "@/lib/api/parseBody";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import {
   acquireIdempotencyLock,
@@ -271,7 +272,7 @@ export function withApiHandler(
             contentType.includes("application/json")
           ) {
             try {
-              const clonedBody = await request.clone().json();
+              const clonedBody = await peekJsonBody(request);
               const rawBodyCompany =
                 clonedBody?.companyId ?? clonedBody?.storeId;
               if (typeof rawBodyCompany === "string" && rawBodyCompany.trim()) {
@@ -399,7 +400,7 @@ export function withApiHandler(
               contentType.includes("application/json")
             ) {
               try {
-                const cloned = await request.clone().json();
+                const cloned = await peekJsonBody(request);
                 requestedLocationId =
                   cloned?.locationId || cloned?.branchId || cloned?.storeLocationId || undefined;
               } catch { }

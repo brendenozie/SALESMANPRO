@@ -66,11 +66,12 @@ const latestSubscriptionInclude = {
   },
 };
 
-const INCLUDE_MAP: Record<FetchStrategy, any> = {
-  lean: leanShellInclude(),
-  page: pageDataInclude(),
-  api: leanShellInclude(),
-  full: pageDataInclude(),
+// Built per call because the page include filters by the current time.
+const INCLUDE_MAP: Record<FetchStrategy, () => any> = {
+  lean: leanShellInclude,
+  page: pageDataInclude,
+  api: leanShellInclude,
+  full: pageDataInclude,
 };
 
 /**
@@ -78,7 +79,7 @@ const INCLUDE_MAP: Record<FetchStrategy, any> = {
  * Executes a single OR lookup across slug, domain, www.domain, and id
  */
 async function findCompanyFn(cleanIdentifier: string, strategy: FetchStrategy) {
-  const include = INCLUDE_MAP[strategy];
+  const include = INCLUDE_MAP[strategy]();
   const isObjectId = /^[0-9a-fA-F]{24}$/.test(cleanIdentifier);
   const strippedWww = cleanIdentifier.replace(/^www\./i, "");
   const withWww = `www.${strippedWww}`;
@@ -295,7 +296,32 @@ export function pageDataInclude() {
       },
     },
     ...latestSubscriptionInclude,
-    blogs: { orderBy: { publishedAt: "desc" as const }, take: 10 },
+    // Sent to every visitor with the home page: published, public articles only, and never the body.
+    blogs: {
+      where: {
+        status: { in: ["PUBLISHED", "UPDATED"] as any[] },
+        isDeleted: false,
+        visibility: "PUBLIC",
+        OR: [{ expiresAt: { isSet: false } }, { expiresAt: null }, { expiresAt: { gt: new Date() } }],
+      },
+      orderBy: { publishedAt: "desc" as const },
+      take: 10,
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        excerpt: true,
+        coverImage: true,
+        categories: true,
+        tags: true,
+        status: true,
+        isFeature: true,
+        publishedAt: true,
+        createdAt: true,
+        authorName: true,
+        author: { select: { id: true, name: true, image: true } },
+      },
+    },
     faqs: { orderBy: { order: "asc" as const }, take: 50 },
     testimonials: { orderBy: { order: "asc" as const }, take: 20 },
     heroSlides: { orderBy: { order: "asc" as const }, take: 10 },
@@ -342,7 +368,12 @@ export function pageDataInclude() {
         option: true,
       },
     },
-    Writer: { take: 20, where: { user: { isNot: null } }, include: { user: userSelect } },
+    // No loginCode, phone or address: this reaches the browser.
+    Writer: {
+      take: 20,
+      where: { user: { isNot: null }, status: "Active" },
+      select: { id: true, userId: true, bio: true, profilePicture: true, user: userSelect },
+    },
     Expert: { take: 20, where: { user: { isNot: null } }, include: { user: userSelect } },
     Doctor: { take: 20, where: { User: { isNot: null } }, include: { User: userSelect } },
     salesAgents: {

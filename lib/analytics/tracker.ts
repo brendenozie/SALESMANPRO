@@ -135,7 +135,7 @@ class TelemetryTracker {
         event.dedupeKey ||
         buildDedupeKey(
           event.eventType,
-          event.marketplaceListingId || event.productId,
+          event.marketplaceListingId || event.productId || event.blogId || event.podcastId,
           event.sourceSection,
           visitorId
         );

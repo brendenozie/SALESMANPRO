@@ -37,6 +37,7 @@
 
 | Feature | Status | Location | Tests | Notes |
 | --- | --- | --- | --- | --- |
+| Blog and content | Implemented | `lib/blog/`, `app/site/[slug]/blog/` | `npm run test:blog` (passed 2026-12-23) | Report: [blog-content-certification](../blog-content-certification.md) |
 | Services and bookings | Implemented | `lib/services/` | `npm run test:services` (passed 2026-12-23) | Coexists with older booking models |
 | School management | Implemented | `lib/school/`, `app/school/` | | |
 | Online courses | Implemented | `lib/lms/`, `lib/education/` | | |

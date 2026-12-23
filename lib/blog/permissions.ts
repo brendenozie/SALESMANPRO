@@ -28,6 +28,13 @@ export type EditorialAction =
   | "MANAGE_SETTINGS"
   | "USE_AI_ASSIST";
 
+export const EDITORIAL_ACTIONS: EditorialAction[] = [
+  "CREATE_CONTENT", "EDIT_OWN", "EDIT_ASSIGNED", "EDIT_ANY", "SUBMIT_REVIEW", "REVIEW_SUBMISSION",
+  "REQUEST_REVISION", "APPROVE_ARTICLE", "PUBLISH_ARTICLE", "SCHEDULE_ARTICLE", "ARCHIVE_ARTICLE",
+  "DELETE_OWN", "DELETE_ANY", "MANAGE_MEDIA", "MODERATE_COMMENTS", "MANAGE_SUBSCRIBERS",
+  "PUBLISH_SOCIAL", "VIEW_ANALYTICS", "MANAGE_SETTINGS", "USE_AI_ASSIST",
+];
+
 export type EditorialRole =
   | "SUPER_ADMIN"
   | "ADMIN"
@@ -97,6 +104,35 @@ const ROLE_PERMISSIONS: Record<string, Set<EditorialAction>> = {
 
 export function normalizeEditorialRole(role?: string | null): string {
   return (role || "USER").trim().toUpperCase();
+}
+
+/** Accounts whose own role already names an editorial job. */
+const EDITORIAL_ROLES = new Set([
+  "EDITORIAL_MANAGER", "EDITOR", "WRITER", "CONTRIBUTOR", "SOCIAL_MANAGER", "MODERATOR", "ANALYST",
+]);
+
+/**
+ * Maps a person's live RBAC context in one company to a row of the table above.
+ * A staff Role decides first, so an "Editor-in-Chief" can publish and a cashier cannot write.
+ */
+export function resolveEditorialRole(ctx: {
+  authorized: boolean;
+  isSuperAdmin: boolean;
+  isCompanyOwner: boolean;
+  userRole: string;
+  roleId: string | null;
+  permissionSet: Set<string>;
+}): string {
+  if (!ctx.authorized) return "NONE";
+  if (ctx.isSuperAdmin || ctx.isCompanyOwner) return "ADMIN";
+
+  const role = normalizeEditorialRole(ctx.userRole);
+  const publishes = ctx.permissionSet.has("cms.publish");
+  if (!publishes && !ctx.permissionSet.has("cms.view")) return "NONE";
+  if (role === "ADMIN" && !ctx.roleId) return "ADMIN";
+  // Without a staff Role, cms.publish may only come from the shared legacy template for editorial accounts.
+  if (EDITORIAL_ROLES.has(role) && !(ctx.roleId && publishes)) return role;
+  return publishes ? "EDITORIAL_MANAGER" : "STAFF";
 }
 
 export function hasEditorialPermission(

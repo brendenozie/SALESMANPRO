@@ -1,5 +1,6 @@
 "use client";
 
+import { formatArticleDate } from "@/components/blog/formatDate";
 import React, { useMemo } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -17,6 +18,7 @@ import {
   ExclamationTriangleIcon,
   ArchiveBoxIcon,
   ChatBubbleLeftRightIcon,
+  EnvelopeIcon,
   PhotoIcon,
   MagnifyingGlassIcon,
   ArrowTopRightOnSquareIcon,
@@ -61,6 +63,14 @@ export interface DashboardData {
     missingSeoCount: number;
     pendingCommentsCount: number;
     draftsCount: number;
+    newEnquiriesCount?: number;
+  };
+  /** What readers sent back: enquiries, comments and sign-ups. */
+  audience?: {
+    newEnquiries: number;
+    newSubscribers: number;
+    enquiries: Array<{ id: string; name: string; about: string | null; message: string; receivedAt: string }>;
+    comments: Array<{ id: string; name: string; article: string; content: string; pending: boolean; createdAt: string }>;
   };
   performance?: {
     monthlyViews: number;
@@ -235,6 +245,7 @@ export default function BlogDashboardClient({
   metrics,
   health,
   performance,
+  audience,
   scheduledQueue = [],
   recentActivity = [],
   charts,
@@ -320,9 +331,16 @@ export default function BlogDashboardClient({
       tone: "text-amber-600 dark:text-amber-400",
     },
     {
+      label: "New enquiries from your website",
+      count: health?.newEnquiriesCount ?? 0,
+      href: `/admin/${slug}/inquiries`,
+      icon: EnvelopeIcon,
+      tone: "text-emerald-600 dark:text-emerald-400",
+    },
+    {
       label: "Comments awaiting moderation",
       count: health?.pendingCommentsCount ?? metrics?.pendingComments ?? 0,
-      href: `${baseBlogsUrl}?tab=comments`,
+      href: `${baseBlogsUrl}?tab=comments&commentStatus=PENDING`,
       icon: ChatBubbleLeftRightIcon,
       tone: "text-sky-600 dark:text-sky-400",
     },
@@ -502,7 +520,7 @@ export default function BlogDashboardClient({
                       </div>
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 flex items-center gap-1">
                         <ClockIcon className="w-3.5 h-3.5" />
-                        {item.scheduledAt ? new Date(item.scheduledAt).toLocaleString() : "Unscheduled"}{" "}
+                        {item.scheduledAt ? formatArticleDate(item.scheduledAt, true) : "Unscheduled"}{" "}
                         ({item.timezone})
                       </p>
                     </Link>
@@ -518,6 +536,80 @@ export default function BlogDashboardClient({
             </Link>
           </aside>
         </div>
+
+        {/* What readers sent back */}
+        <section aria-labelledby="audience-heading">
+          <h2 id="audience-heading" className="text-lg font-bold text-gray-900 dark:text-white mb-3">
+            From your readers
+          </h2>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-200 dark:border-gray-700/60 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">New enquiries</h3>
+                <Link href={`/admin/${slug}/inquiries`} className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline">
+                  Open all →
+                </Link>
+              </div>
+              {!audience?.enquiries.length ? (
+                <p className="text-sm text-gray-500 dark:text-gray-400">No new enquiries.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {audience.enquiries.map((e) => (
+                    <li key={e.id} className="text-sm">
+                      <p className="font-semibold text-gray-900 dark:text-white">
+                        {e.name}
+                        {e.about ? <span className="font-normal text-gray-500 dark:text-gray-400"> · {e.about}</span> : null}
+                      </p>
+                      <p className="text-gray-600 dark:text-gray-300 line-clamp-2">{e.message}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-200 dark:border-gray-700/60 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">Latest comments</h3>
+                <Link href={`${baseBlogsUrl}?tab=comments`} className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline">
+                  Open all →
+                </Link>
+              </div>
+              {!audience?.comments.length ? (
+                <p className="text-sm text-gray-500 dark:text-gray-400">No comments yet.</p>
+              ) : (
+                <ul className="space-y-3">
+                  {audience.comments.map((c) => (
+                    <li key={c.id} className="text-sm">
+                      <p className="font-semibold text-gray-900 dark:text-white">
+                        {c.name}
+                        <span className="font-normal text-gray-500 dark:text-gray-400"> on {c.article}</span>
+                        {c.pending && (
+                          <span className="ml-2 px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                            Waiting
+                          </span>
+                        )}
+                      </p>
+                      <p className="text-gray-600 dark:text-gray-300 line-clamp-2">{c.content}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl border border-gray-200 dark:border-gray-700/60 shadow-sm">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-base font-bold text-gray-900 dark:text-white">Subscribers</h3>
+                <Link href={`${baseBlogsUrl}?tab=newsletter`} className="text-xs font-semibold text-teal-600 dark:text-teal-400 hover:underline">
+                  Send a newsletter →
+                </Link>
+              </div>
+              <p className="text-3xl font-extrabold text-gray-900 dark:text-white">
+                {(metrics?.subscribers ?? 0).toLocaleString()}
+              </p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {audience?.newSubscribers ?? 0} joined in the last 7 days
+              </p>
+            </div>
+          </div>
+        </section>
 
         {/* Section 3: Content Performance (Strictly Separated from Content Health) */}
         <section aria-labelledby="performance-heading" className="space-y-6">
@@ -702,7 +794,7 @@ export default function BlogDashboardClient({
                         )}
                       </div>
                       <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500">
-                        {new Date(log.createdAt).toLocaleString()}
+                        {formatArticleDate(log.createdAt, true)}
                       </span>
                     </div>
                   ))}

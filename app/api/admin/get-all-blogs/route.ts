@@ -2,6 +2,7 @@ import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { resolveEditorialAccess } from "@/lib/blog/access";
 import { clampLimit } from "@/lib/api/pagination";
 import { formatResponse } from "@/lib/formatResponse";
 
@@ -20,6 +21,11 @@ async function fetchBlogs(req: Request, context: any) {
     return formatResponse(false, null, authRes.error || "Forbidden", authRes.status || 403);
   }
   const companyId = authRes.companyId;
+  const access = await resolveEditorialAccess(context.user, companyId);
+  if (access.role === "NONE") {
+    return formatResponse(false, null, "You do not have permission to view articles", 403);
+  }
+  const where = { companyId, isDeleted: false, AND: [access.visibleArticles] };
 
   if (isNaN(limit) || limit <= 0 || isNaN(page) || page <= 0) {
     return formatResponse(false, null, "'limit' and 'page' must be positive integers.", 400);
@@ -27,19 +33,17 @@ async function fetchBlogs(req: Request, context: any) {
 
   // --- Data Fetching ---
   
-  const cacheKey = buildTenantCacheKey(companyId, "get-all-blogs", { limit, offset, page });
+  const cacheKey = buildTenantCacheKey(companyId, "get-all-blogs", { limit, offset, page, viewer: access.can("EDIT_ANY") ? "all" : access.userId });
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const totalItems = await prisma.blog.count({
-    where: { companyId, isDeleted: false }
-  });
+  const totalItems = await prisma.blog.count({ where });
 
   const results = await prisma.blog.findMany({
-    where: { companyId, isDeleted: false },
+    where,
     orderBy: [
       { publishedAt: "desc" },
       { createdAt: "desc" },

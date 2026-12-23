@@ -5,18 +5,16 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
-import { findCompanyCached } from "@/lib/company-fetcher";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
-import { hasEditorialPermission } from "@/lib/blog/permissions";
-import { sendNewsletterCampaign } from "@/lib/blog/newsletterService";
+import { authorizeBlogAdmin } from "@/lib/blog/access";
+import { NoSubscribersError, sendNewsletterCampaign } from "@/lib/blog/newsletterService";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { objectIdSchema, parseJsonBody } from "@/lib/api/parseBody";
 
 const newsletterPostSchema = z.object({
   subject: z.string().trim().min(1, "subject and htmlContent are required"),
   htmlContent: z.string().min(1, "subject and htmlContent are required"),
   previewText: z.string().optional(),
-  blogId: z.string().optional(),
+  blogId: objectIdSchema.optional(),
   segmentTags: z.array(z.string()).optional(),
 });
 
@@ -27,22 +25,16 @@ export const GET = withApiHandler(
       const resolvedParams = await context.params;
       const slug = resolvedParams?.slug;
 
-      const company = await findCompanyCached(slug, "api");
-      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-      const authRes = await resolveAuthorizedCompany(user, company.id);
-      if (!authRes.authorized || !authRes.companyId) {
-        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-      }
-      if (!hasEditorialPermission(user?.role, "MANAGE_SUBSCRIBERS")) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+      const authRes = await authorizeBlogAdmin(user, slug, "MANAGE_SUBSCRIBERS");
+      if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
 
       const [subscribers, activeCount, unsubscribedCount, campaigns] = await Promise.all([
         prisma.newsletterSubscriber.findMany({
           where: { companyId: authRes.companyId },
           orderBy: { createdAt: "desc" },
           take: 100,
+          // Not the unsubscribe or confirm tokens: they act on the subscriber's behalf.
+          select: { id: true, email: true, name: true, phone: true, status: true, tags: true, consentSource: true, consentRecordedAt: true, createdAt: true },
         }),
         prisma.newsletterSubscriber.count({
           where: { companyId: authRes.companyId, status: "ACTIVE" },
@@ -78,16 +70,8 @@ export const POST = withApiHandler(
       const resolvedParams = await context.params;
       const slug = resolvedParams?.slug;
 
-      const company = await findCompanyCached(slug, "api");
-      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-      const authRes = await resolveAuthorizedCompany(user, company.id);
-      if (!authRes.authorized || !authRes.companyId) {
-        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-      }
-      if (!hasEditorialPermission(user?.role, "MANAGE_SUBSCRIBERS")) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+      const authRes = await authorizeBlogAdmin(user, slug, "MANAGE_SUBSCRIBERS");
+      if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
 
       const parsed = await parseJsonBody(request, newsletterPostSchema);
       if (!parsed.success) {
@@ -108,6 +92,9 @@ export const POST = withApiHandler(
 
       return NextResponse.json({ success: true, campaign }, { status: 201 });
     } catch (error) {
+      if (error instanceof NoSubscribersError) {
+        return NextResponse.json({ error: error.message }, { status: 400 });
+      }
       console.error("[ADMIN_NEWSLETTER_POST]", error);
       return NextResponse.json({ error: "Failed to send campaign" }, { status: 500 });
     }

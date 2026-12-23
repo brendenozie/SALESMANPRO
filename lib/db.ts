@@ -53,15 +53,19 @@ export interface BlogFilters {
 /**
  * Get user's blogs for a specific site
  */
+/** Articles written by one user in one company. */
 export async function getUserBlogs(
   userId: string,
-  slug?: string,
+  companyId: string,
   filters: BlogFilters = {},
 ) {
   const { status, category, tags, limit = 20, cursor, sort = "desc" } = filters;
 
   const blogs = await prisma.blog.findMany({
     where: {
+      companyId,
+      authorId: userId,
+      isDeleted: false,
       ...(status && { status: status as BlogStatus }),
       ...(category && { category }),
       ...(tags && tags.length > 0 && { tags: { hasSome: tags } }),

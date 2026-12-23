@@ -3240,7 +3240,13 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
-        label: "Categories",
+        label: "Article Categories",
+        href: `/admin/${adminSlug}/blogs?tab=categories`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Store Categories",
         href: `/admin/${adminSlug}/categories`,
         icon: ClipboardDocumentListIcon,
         minTier: "Ghuba Basic",
@@ -3373,6 +3379,12 @@ export const getCategoryMenus = (
             minTier: "Ghuba Pro",
           },
         ],
+      },
+      {
+        label: "Enquiries",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: EnvelopeIcon,
+        minTier: "Ghuba Starter",
       },
       {
         label: "Comments",

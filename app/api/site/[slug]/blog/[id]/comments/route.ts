@@ -1,68 +1,64 @@
 /**
  * app/api/site/[slug]/blog/[id]/comments/route.ts
- * Public & Authenticated Blog Comments API with threaded replies,
- * XSS sanitization, rate limiting, and abuse reporting.
+ * Reader comments on a published article: read, post (with moderation) and report.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
+import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { NotificationService } from "@/lib/notifications/notificationService";
-import { EmailService } from "@/lib/email/emailService";
+import { publicBlogWhere } from "@/lib/blog/contentService";
+import { getCommentPolicy, initialCommentStatus, notifyCommentReply } from "@/lib/blog/comments";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
-
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { objectIdSchema, parseJsonBody } from "@/lib/api/parseBody";
 
-const storefrontPayloadSchema = z.object({}).passthrough();
-const commentRateLimit = new Map<string, { count: number; resetAt: number }>();
+type Params = { params: Promise<{ slug: string; id: string }> };
 
-function checkRateLimit(key: string): boolean {
-  const now = Date.now();
-  const entry = commentRateLimit.get(key);
-  if (!entry || now > entry.resetAt) {
-    commentRateLimit.set(key, { count: 1, resetAt: now + 60_000 });
-    return true;
-  }
-  if (entry.count >= 5) return false;
-  entry.count += 1;
-  return true;
+const stripTags = (input: string) => input.replace(/<[^>]*>/g, "").trim();
+
+const commentSchema = z.object({
+  content: z.string().max(5000).transform(stripTags).pipe(z.string().min(2, "Write a comment first").max(2000, "Comments can be up to 2,000 characters")),
+  authorName: z.string().max(200).optional().nullable(),
+  authorEmail: z.union([z.literal(""), z.string().trim().email("Enter a valid email address").max(120)]).optional().nullable(),
+  parentId: objectIdSchema.optional().nullable(),
+  /** Hidden field. People leave it empty; form-filling bots do not. */
+  website: z.string().max(500).optional().nullable(),
+});
+
+const reportSchema = z.object({
+  commentId: objectIdSchema,
+  reason: z.string().max(300).optional(),
+});
+
+const clientIp = (request: NextRequest) =>
+  (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+
+async function openArticle(slug: string, id: string) {
+  if (!isValidObjectId(id)) return null;
+  const company = await findCompanyCached(slug, "lean");
+  if (!company) return null;
+  const blog = await prisma.blog.findFirst({
+    where: { ...publicBlogWhere(company.id), id },
+    select: { id: true, title: true, slug: true, authorId: true },
+  });
+  return blog && { company, blog };
 }
 
-function sanitizeText(input: string): string {
-  return input
-    .replace(/<[^>]*>/g, "")
-    .replace(/javascript:/gi, "")
-    .trim()
-    .slice(0, 2000);
-}
-
-export async function GET(
-  _request: NextRequest,
-  { params }: { params: Promise<{ slug: string; id: string }> }
-) {
-  const _ip = (_request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+export async function GET(request: NextRequest, { params }: Params) {
+  if (!rateLimit(clientIp(request), TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
     return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
   }
-
   try {
     const { slug, id } = await params;
-    if (!isValidObjectId(id)) {
-      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
-    }
-    const company = await findCompanyCached(slug, "lean");
-    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
+    const found = await openArticle(slug, id);
+    if (!found) return NextResponse.json({ error: "Article not found" }, { status: 404 });
 
     const comments = await prisma.comment.findMany({
       take: 500,
-      where: {
-        blogId: id,
-        blog: { companyId: company.id, status: "PUBLISHED", isDeleted: false },
-        status: "APPROVED",
-      },
+      where: { blogId: found.blog.id, status: "APPROVED" },
       orderBy: { createdAt: "asc" },
       select: {
         id: true,
@@ -72,7 +68,7 @@ export async function GET(
         content: true,
         likes: true,
         createdAt: true,
-        user: { select: { id: true, name: true, image: true } },
+        user: { select: { name: true, image: true } },
       },
     });
 
@@ -95,47 +91,38 @@ export async function GET(
   }
 }
 
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string; id: string }> }
-) {
-  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export async function POST(request: NextRequest, { params }: Params) {
   try {
     const { slug, id } = await params;
-    if (!isValidObjectId(id)) {
-      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    if (!rateLimit(`blog-comment:${clientIp(request)}`, 5, 60_000)) {
+      return NextResponse.json({ error: "You are commenting too quickly. Please wait a minute." }, { status: 429 });
     }
-    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    if (!checkRateLimit(`${ip}:${id}`)) {
-      return NextResponse.json({ error: "Rate limit exceeded. Please wait a minute." }, { status: 429 });
+    const found = await openArticle(slug, id);
+    if (!found) return NextResponse.json({ error: "Article not found" }, { status: 404 });
+    const { company, blog } = found;
+
+    const parsed = await parseJsonBody(request, commentSchema);
+    if (!parsed.success) return parsed.response;
+    const body = parsed.data;
+
+    // A reply must answer a visible comment on this same article.
+    if (body.parentId) {
+      const parent = await prisma.comment.findFirst({
+        where: { id: body.parentId, blogId: blog.id, status: "APPROVED" },
+        select: { id: true },
+      });
+      if (!parent) return NextResponse.json({ error: "That comment is no longer available" }, { status: 400 });
     }
-
-    const company = await findCompanyCached(slug, "lean");
-    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-    const blog = await prisma.blog.findFirst({
-      where: { id, companyId: company.id, status: "PUBLISHED", isDeleted: false },
-      select: { id: true, companyId: true, title: true, slug: true, authorId: true },
-    });
-    if (!blog) return NextResponse.json({ error: "Article not found" }, { status: 404 });
 
     const session = await getServerSession(authOptions);
     const user = session?.user as any;
-    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
-    if (!parsedBody.success) return parsedBody.response;
-    const body = parsedBody.data as any;
-
-    const cleanContent = sanitizeText(String(body.content || ""));
-    if (cleanContent.length < 2) {
-      return NextResponse.json({ error: "Comment cannot be empty" }, { status: 400 });
-    }
-
-    const authorName = user?.name || sanitizeText(String(body.authorName || "Guest Reader")).slice(0, 80);
-    const authorEmail = user?.email || (body.authorEmail ? String(body.authorEmail).trim().slice(0, 120) : null);
+    const authorName = user?.name || stripTags(body.authorName || "").slice(0, 80) || "Guest Reader";
+    const status = initialCommentStatus({
+      policy: await getCommentPolicy(company.id),
+      signedIn: Boolean(user?.id),
+      content: body.content,
+      trapFilled: Boolean(body.website),
+    });
 
     const comment = await prisma.comment.create({
       data: {
@@ -144,97 +131,54 @@ export async function POST(
         parentId: body.parentId || null,
         userId: user?.id || null,
         authorName,
-        authorEmail,
-        content: cleanContent,
-        status: "APPROVED",
+        authorEmail: user?.email || body.authorEmail || null,
+        content: body.content,
+        status,
       },
     });
 
-    // Fire-and-forget unified notifications for moderators/authors and parent comment replies
-    void (async () => {
-      try {
-        await NotificationService.publishEvent({
-          eventType: "BLOG_COMMENT_CREATED",
-          severity: "INFO",
-          scope: "STORE",
-          companyId: company.id,
-          title: `New comment on "${blog.title}"`,
-          message: `${authorName}: ${cleanContent.slice(0, 140)}`,
-          actionUrl: `/admin/${slug}/blogs?tab=comments`,
-          resourceType: "comment",
-          resourceId: comment.id,
-          actorId: user?.id,
-          recipientPolicy: {
-            type: "COMPANY_ADMINS",
-            ...(user?.id ? { excludeUserIds: [user.id] } : {}),
-          },
-          channels: ["IN_APP"],
-          idempotencyKey: `blog-comment:${comment.id}`,
-        });
+    if (status !== "SPAM") {
+      void NotificationService.publishEvent({
+        eventType: "BLOG_COMMENT_CREATED",
+        severity: "INFO",
+        scope: "STORE",
+        companyId: company.id,
+        title: status === "PENDING" ? `Comment waiting for approval on "${blog.title}"` : `New comment on "${blog.title}"`,
+        message: `${authorName}: ${body.content.slice(0, 140)}`,
+        actionUrl: `/admin/${company.slug}/blogs?tab=comments`,
+        resourceType: "comment",
+        resourceId: comment.id,
+        actorId: user?.id,
+        recipientPolicy: {
+          type: "COMPANY_ADMINS",
+          ...(blog.authorId ? { userIds: [blog.authorId] } : {}),
+          ...(user?.id ? { excludeUserIds: [user.id] } : {}),
+        },
+        channels: ["IN_APP"],
+        idempotencyKey: `blog-comment:${comment.id}`,
+      }).catch((err) => console.warn("[BLOG_COMMENT_NOTIFY_WARN]", err));
+      if (body.parentId) void notifyCommentReply(comment.id);
+    }
 
-        if (body.parentId) {
-          const parent = await prisma.comment.findUnique({
-            where: { id: String(body.parentId) },
-            select: { userId: true, authorEmail: true, authorName: true },
-          });
-          if (parent?.userId && parent.userId !== user?.id) {
-            await NotificationService.publishEvent({
-              eventType: "BLOG_COMMENT_REPLY",
-              severity: "INFO",
-              scope: "STORE",
-              companyId: company.id,
-              title: `New reply on "${blog.title}"`,
-              message: `${authorName} replied: ${cleanContent.slice(0, 140)}`,
-              actionUrl: `/site/${slug}/blog/listings/${blog.slug || blog.id}`,
-              resourceType: "comment",
-              resourceId: comment.id,
-              actorId: user?.id,
-              recipientPolicy: {
-                type: "SPECIFIC_USERS",
-                userIds: [parent.userId],
-              },
-              channels: ["IN_APP", "EMAIL"],
-              idempotencyKey: `blog-reply:${comment.id}`,
-            });
-          } else if (parent?.authorEmail && parent.authorEmail !== authorEmail) {
-            const esc = (s: string) =>
-              String(s || "")
-                .replace(/&/g, "&amp;")
-                .replace(/</g, "&lt;")
-                .replace(/>/g, "&gt;")
-                .replace(/"/g, "&quot;")
-                .replace(/'/g, "&#39;");
-            await EmailService.sendEmail({
-              tenantType: "STORE",
-              companyId: company.id,
-              template: "CUSTOM_NEWSLETTER",
-              recipient: parent.authorEmail,
-              data: {
-                subject: `New reply to your comment on "${blog.title}"`,
-                htmlContent: `<p>Hi ${esc(parent.authorName || "Reader")},</p><p><strong>${esc(authorName)}</strong> replied to your comment on <em>${esc(blog.title)}</em>:</p><blockquote>${esc(cleanContent)}</blockquote>`,
-              },
-              idempotencyKey: `blog-reply-email:${comment.id}`,
-            });
-          }
-        }
-      } catch (notifyErr) {
-        console.warn("[BLOG_COMMENT_NOTIFY_WARN]", notifyErr);
-      }
-    })();
-
+    const visible = status === "APPROVED";
     return NextResponse.json(
       {
         success: true,
-        comment: {
-          id: comment.id,
-          blogId: comment.blogId,
-          parentId: comment.parentId,
-          authorName,
-          authorImage: user?.image || null,
-          content: comment.content,
-          likes: 0,
-          createdAt: comment.createdAt.toISOString(),
-        },
+        // Spam gets the same answer as a held comment, so a bot learns nothing.
+        status: visible ? "APPROVED" : "PENDING",
+        message: visible ? "Your comment is live." : "Thanks. Your comment will appear once it has been approved.",
+        comment: visible
+          ? {
+              id: comment.id,
+              blogId: comment.blogId,
+              parentId: comment.parentId,
+              authorName,
+              authorImage: user?.image || null,
+              content: comment.content,
+              likes: 0,
+              createdAt: comment.createdAt.toISOString(),
+            }
+          : null,
       },
       { status: 201 }
     );
@@ -244,55 +188,43 @@ export async function POST(
   }
 }
 
-export async function PATCH(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string; id: string }> }
-) {
-  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export async function PATCH(request: NextRequest, { params }: Params) {
   try {
     const { slug, id } = await params;
-    if (!isValidObjectId(id)) {
-      return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
+    const ip = clientIp(request);
+    if (!rateLimit(`blog-report:${ip}`, 10, 60_000)) {
+      return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
     }
-    const company = await findCompanyCached(slug, "lean");
-    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
+    const found = await openArticle(slug, id);
+    if (!found) return NextResponse.json({ error: "Article not found" }, { status: 404 });
 
-    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
-    if (!parsedBody.success) return parsedBody.response;
-    const { commentId, reason, visitorId } = parsedBody.data as any;
-    if (!commentId) return NextResponse.json({ error: "commentId is required" }, { status: 400 });
+    const parsed = await parseJsonBody(request, reportSchema);
+    if (!parsed.success) return parsed.response;
+    const { commentId, reason } = parsed.data;
 
     const existing = await prisma.comment.findFirst({
-      where: { id: commentId, blogId: id, blog: { companyId: company.id } },
+      where: { id: commentId, blogId: found.blog.id, status: "APPROVED" },
     });
     if (!existing) return NextResponse.json({ error: "Comment not found" }, { status: 404 });
 
-    const ip =
-      request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
-      request.headers.get("x-real-ip") ||
-      "unknown";
-    const reporterKey = String(visitorId || ip);
+    // Counted per account or address. An id sent by the browser would let one person hide any comment.
+    const session = await getServerSession(authOptions);
+    const reporterKey = (session?.user as any)?.id || `ip:${ip}`;
     const prevReports = Array.isArray(existing.reports) ? (existing.reports as any[]) : [];
-    const alreadyReported = prevReports.some((r) => r?.reporterKey === reporterKey);
-    if (alreadyReported) {
-      return NextResponse.json({ success: true, message: "Report already recorded." });
+    if (prevReports.some((r) => r?.reporterKey === reporterKey)) {
+      return NextResponse.json({ success: true, reported: true });
     }
 
-    const nextReportCount = (existing.reportCount || 0) + 1;
-
+    const reports = [
+      ...prevReports,
+      { reporterKey, reason: reason || "Inappropriate", at: new Date().toISOString() },
+    ];
     await prisma.comment.update({
       where: { id: commentId },
       data: {
-        reportCount: nextReportCount,
-        reports: [
-          ...prevReports,
-          { reporterKey, reason: String(reason || "Inappropriate"), at: new Date().toISOString() },
-        ],
-        ...(nextReportCount >= 3 ? { status: "PENDING" } : {}),
+        reportCount: reports.length,
+        reports,
+        ...(reports.length >= 3 ? { status: "PENDING" } : {}),
       },
     });
 
@@ -302,4 +234,3 @@ export async function PATCH(
     return NextResponse.json({ error: "Failed to report comment" }, { status: 500 });
   }
 }
-

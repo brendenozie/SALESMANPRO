@@ -10636,6 +10636,9 @@ model CompanySettings {
   monthlyMembershipGoal  Int     @default(50)
   monthlyRevenueGoal     Float   @default(0)
 
+  // Blog comments that wait for a moderator: NONE | GUESTS | ALL. Unset means GUESTS (lib/blog/comments.ts)
+  blogCommentPolicy String?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 }

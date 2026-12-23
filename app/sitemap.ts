@@ -1,6 +1,7 @@
 import { MetadataRoute } from "next";
 import { headers } from "next/headers";
 import prisma from "@/server/db/prismadb";
+import { listPublicCategories, publicBlogWhere } from "@/lib/blog/contentService";
 import siteMetadata from "@/data/siteMetadata";
 import { cleanHost } from "@/lib/seo/canonical-builder";
 import { getListingPublicUrl } from "@/lib/ghuba-slug";
@@ -209,12 +210,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
       // Published Blog Articles belonging to this tenant (excluding noIndex articles)
       const blogs = await prisma.blog.findMany({
-        where: {
-          companyId: company.id,
-          status: "PUBLISHED",
-          isDeleted: false,
-          visibility: "PUBLIC",
-        },
+        where: publicBlogWhere(company.id, { membersOnly: false }),
         select: {
           id: true,
           slug: true,
@@ -234,7 +230,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
           priority: 0.75,
         }));
 
-      return [...storeRoutes, ...customPageRoutes, ...productRoutes, ...blogRoutes];
+      const topicRoutes: MetadataRoute.Sitemap =
+        blogs.length > 0
+          ? (await listPublicCategories(company.id))
+              .filter((c) => c.count > 0)
+              .map((c) => ({
+                url: `${canonicalBase}/blog/category/${c.slug}`,
+                changeFrequency: "weekly" as const,
+                priority: 0.6,
+              }))
+          : [];
+
+      return [...storeRoutes, ...customPageRoutes, ...productRoutes, ...blogRoutes, ...topicRoutes];
     } catch {
       return [{ url: baseUrl, lastModified: new Date(), changeFrequency: "daily", priority: 1.0 }];
     }

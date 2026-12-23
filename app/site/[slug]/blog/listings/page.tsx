@@ -2,8 +2,7 @@ import React from "react";
 import BlogsClient from "./BlogsClient";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { notFound } from "next/navigation";
-import { queryPublicBlogs } from "@/lib/blog/contentService";
-import prisma from "@/server/db/prismadb";
+import { getArticleTotals, listPublicCategories, queryPublicBlogs } from "@/lib/blog/contentService";
 import { SEOService } from "@/lib/seo/seo-service";
 import { headers } from "next/headers";
 import type { Metadata } from "next";
@@ -81,7 +80,8 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
   const page = typeof resolvedSearchParams.page === "string" ? parseInt(resolvedSearchParams.page, 10) || 1 : 1;
   const category = typeof resolvedSearchParams.category === "string" ? resolvedSearchParams.category : null;
   const tag = typeof resolvedSearchParams.tag === "string" ? resolvedSearchParams.tag : null;
-  const search = typeof resolvedSearchParams.q === "string" ? resolvedSearchParams.q : null;
+  const author = typeof resolvedSearchParams.author === "string" ? resolvedSearchParams.author.slice(0, 120) : null;
+  const search = typeof resolvedSearchParams.q === "string" ? resolvedSearchParams.q.slice(0, 200) : null;
   const limit = 10;
 
   const { blogs, meta } = await queryPublicBlogs({
@@ -90,38 +90,14 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
     limit,
     category,
     tag,
+    author,
     search,
   });
 
-  const blogIds = blogs.map((b: any) => b.id);
-  const [metricRows, categoryRows] = await Promise.all([
-    blogIds.length > 0
-      ? prisma.blogDailyMetric
-          .groupBy({
-            by: ["blogId"],
-            where: { companyId: baseCompany.id, blogId: { in: blogIds } },
-            _sum: { views: true },
-          })
-          .catch(() => [])
-      : Promise.resolve([]),
-    prisma.blog
-      .findMany({
-        where: { companyId: baseCompany.id, status: "PUBLISHED", isDeleted: false },
-        select: { categories: true },
-        take: 200,
-      })
-      .catch(() => []),
+  const [totals, categories] = await Promise.all([
+    getArticleTotals(baseCompany.id, blogs.map((b) => b.id)),
+    listPublicCategories(baseCompany.id),
   ]);
-
-  const viewsMap = new Map<string, number>();
-  for (const row of metricRows as any[]) {
-    viewsMap.set(row.blogId, row._sum?.views || 0);
-  }
-  const distinctCategories = Array.from(
-    new Set(
-      (categoryRows as any[]).flatMap((r) => (Array.isArray(r.categories) ? r.categories : [])).filter(Boolean)
-    )
-  ).slice(0, 20);
 
   const blogsData: BlogItem[] = blogs.map((b: any) => ({
     id: b.id,
@@ -134,28 +110,25 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
     category: b.category,
     subCategory: b.subCategory,
     tags: b.tags || [],
-    author: b.author
-      ? { name: b.author.name || b.authorName || "Editorial Team", profileImage: b.author.image || undefined }
-      : b.authorName
-      ? { name: b.authorName }
-      : null,
+    author: { name: b.authorName || b.author?.name || "Editorial Team", profileImage: b.author?.image || undefined },
     status: b.status,
     publishedAt: b.publishedAt ? new Date(b.publishedAt).toISOString() : null,
-    views: viewsMap.get(b.id) || 0,
-    likes: b._count?.reactions || 0,
+    views: totals.get(b.id)?.views || 0,
+    likes: totals.get(b.id)?.likes || 0,
     createdAt: b.createdAt ? new Date(b.createdAt).toISOString() : new Date().toISOString(),
     updatedAt: b.updatedAt ? new Date(b.updatedAt).toISOString() : new Date().toISOString(),
-    seo: b.seo || undefined,
   }));
 
   return (
     <BlogsClient
       companyId={baseCompany.id}
       blogs={blogsData}
-      categoriesData={distinctCategories}
+      storeName={baseCompany.name}
+      categoriesData={categories.filter((c) => c.count > 0).slice(0, 20).map((c) => c.name)}
       initialSearch={search || ""}
       initialCategory={category || ""}
       initialTag={tag || ""}
+      initialAuthor={author || ""}
       totalItems={meta.totalItems}
       totalPages={meta.totalPages}
       currentPage={meta.currentPage}

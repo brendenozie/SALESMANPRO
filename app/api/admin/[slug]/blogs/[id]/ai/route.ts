@@ -5,9 +5,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
-import { findCompanyCached } from "@/lib/company-fetcher";
-import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
-import { hasEditorialPermission } from "@/lib/blog/permissions";
+import { authorizeBlogAdmin } from "@/lib/blog/access";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { runEditorialAIAssist, EditorialAITask } from "@/lib/blog/aiEditorialService";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -30,20 +29,8 @@ export const POST = withApiHandler(
       const slug = resolvedParams?.slug;
       const id = resolvedParams?.id;
 
-      const company = await findCompanyCached(slug, "api");
-      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-      const authRes = await resolveAuthorizedCompany(user, company.id);
-      if (!authRes.authorized || !authRes.companyId) {
-        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-      }
-
-      if (!hasEditorialPermission(user?.role, "USE_AI_ASSIST")) {
-        return NextResponse.json(
-          { error: "Forbidden: AI editorial assist not permitted for role" },
-          { status: 403 }
-        );
-      }
+      const authRes = await authorizeBlogAdmin(user, slug, "USE_AI_ASSIST");
+      if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
 
       const parsed = await parseJsonBody(request, aiAssistSchema);
       if (!parsed.success) {

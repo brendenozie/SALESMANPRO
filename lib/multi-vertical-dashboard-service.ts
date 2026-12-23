@@ -93,6 +93,10 @@ export async function getBlogDashboardData(companyId: string) {
     recentActivityRaw,
     last7DaysRows,
     openTasks,
+    newEnquiries,
+    recentEnquiries,
+    newSubscribers,
+    recentComments,
   ] = await Promise.all([
     prisma.blog.count({ where: { companyId, isDeleted: false } }).catch(() => 0),
     prisma.blog.count({ where: { companyId, isDeleted: false, status: "PUBLISHED" } }).catch(() => 0),
@@ -102,7 +106,7 @@ export async function getBlogDashboardData(companyId: string) {
         where: {
           companyId,
           isDeleted: false,
-          status: { in: ["SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED"] },
+          status: { in: ["SUBMITTED", "UNDER_REVIEW"] },
         },
       })
       .catch(() => 0),
@@ -177,8 +181,8 @@ export async function getBlogDashboardData(companyId: string) {
       .catch(() => []),
     prisma.blog
       .findMany({
-        where: { companyId, isDeleted: false, status: "PUBLISHED" },
-        take: 10,
+        where: { companyId, isDeleted: false, status: { in: ["PUBLISHED", "UPDATED"] } },
+        take: 500,
         orderBy: { publishedAt: "desc" },
         select: {
           id: true,
@@ -226,6 +230,26 @@ export async function getBlogDashboardData(companyId: string) {
         take: 4,
         orderBy: { createdAt: "desc" },
         select: { id: true, taskName: true, dueDate: true, dueTime: true },
+      })
+      .catch(() => []),
+    prisma.inquiry.count({ where: { companyId, status: "New" } }).catch(() => 0),
+    prisma.inquiry
+      .findMany({
+        where: { companyId, status: "New" },
+        take: 4,
+        orderBy: { receivedAt: "desc" },
+        select: { id: true, clientName: true, message: true, propertyName: true, receivedAt: true },
+      })
+      .catch(() => []),
+    prisma.newsletterSubscriber
+      .count({ where: { companyId, status: "ACTIVE", createdAt: { gte: sevenDaysStart } } })
+      .catch(() => 0),
+    prisma.comment
+      .findMany({
+        where: { blog: { companyId, isDeleted: false }, status: { in: ["PENDING", "APPROVED"] } },
+        take: 4,
+        orderBy: { createdAt: "desc" },
+        select: { id: true, authorName: true, content: true, status: true, createdAt: true, blog: { select: { title: true } } },
       })
       .catch(() => []),
   ]);
@@ -284,18 +308,15 @@ export async function getBlogDashboardData(companyId: string) {
   const shares = labels.map((d) => byDate.get(d)!.shares);
 
   const needsAttentionCount =
-    pendingReviewPosts + overdueScheduledCount + missingCoverImageCount + missingSeoCount + pendingComments;
+    pendingReviewPosts + overdueScheduledCount + missingCoverImageCount + missingSeoCount + pendingComments + newEnquiries;
 
-  const topBlogIds = (topArticlesRaw as any[]).map((a) => a.id).filter(Boolean);
-  const blogMetricsRows =
-    topBlogIds.length > 0
-      ? await prisma.blogMetrics
-          .findMany({ where: { blogId: { in: topBlogIds } } })
-          .catch(() => [])
-      : [];
+  // Same 30 days as the rest of the performance section.
   const blogMetricsMap = new Map<string, { views: number; likes: number }>();
-  for (const bm of blogMetricsRows) {
-    blogMetricsMap.set(bm.blogId, { views: bm.views || 0, likes: bm.likes || 0 });
+  for (const m of dailyMetrics as Array<{ blogId: string; views: number; likes: number }>) {
+    const cur = blogMetricsMap.get(m.blogId) || { views: 0, likes: 0 };
+    cur.views += m.views || 0;
+    cur.likes += m.likes || 0;
+    blogMetricsMap.set(m.blogId, cur);
   }
 
   return {
@@ -325,6 +346,26 @@ export async function getBlogDashboardData(companyId: string) {
       missingSeoCount,
       pendingCommentsCount: pendingComments,
       draftsCount: draftPosts,
+      newEnquiriesCount: newEnquiries,
+    },
+    audience: {
+      newEnquiries,
+      newSubscribers,
+      enquiries: recentEnquiries.map((e) => ({
+        id: e.id,
+        name: e.clientName,
+        about: e.propertyName,
+        message: e.message.slice(0, 140),
+        receivedAt: e.receivedAt.toISOString(),
+      })),
+      comments: recentComments.map((c) => ({
+        id: c.id,
+        name: c.authorName || "Reader",
+        article: c.blog.title,
+        content: c.content.slice(0, 140),
+        pending: c.status === "PENDING",
+        createdAt: c.createdAt.toISOString(),
+      })),
     },
     performance: {
       monthlyViews,
