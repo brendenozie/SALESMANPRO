@@ -15,6 +15,8 @@ import {
   runBalanceTransaction,
 } from "./ledgerService";
 import { getRefundedShare } from "@/lib/orders/payoutEligibility";
+import { applyOrderPaymentToBookings } from "@/lib/services/bookingPayment";
+import { sendCustomerUpdates } from "@/lib/services/bookingNotifier";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { processTelemetryBatch } from "@/lib/analytics/aggregationService";
 import { InteractionEventType, InteractionChannel, TelemetryEventPayload } from "@/lib/analytics/types";
@@ -271,23 +273,10 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       data: orderUpdateData,
     });
 
-    if (normStatus === PaymentStatus.COMPLETED && !isRefundedCharge) {
-      await tx.serviceBooking.updateMany({
-        where: { orderId: order.id, status: "AWAITING_DEPOSIT" },
-        data: {
-          depositPaid: true,
-          paymentStatus: PaymentStatus.COMPLETED,
-          status: "CONFIRMED",
-        },
-      });
-      await tx.serviceBooking.updateMany({
-        where: { orderId: order.id, status: { not: "AWAITING_DEPOSIT" } },
-        data: {
-          depositPaid: true,
-          paymentStatus: PaymentStatus.COMPLETED,
-        },
-      });
-    }
+    const paidBookings =
+      (normStatus === PaymentStatus.COMPLETED && !isRefundedCharge) || normStatus === PaymentStatus.REFUNDED
+        ? await applyOrderPaymentToBookings(tx, order)
+        : [];
 
     if (normStatus === PaymentStatus.COMPLETED) {
       await creditStoreSettlementOnPaymentSuccess(tx, {
@@ -317,8 +306,30 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       financialSummary,
       isFullRefund,
       isRefundedCharge,
+      paidBookings,
     };
   });
+
+  for (const booking of result.paidBookings) {
+    sendCustomerUpdates(booking.id).catch((err) =>
+      console.warn("[syncPayment] Booking update warning:", err?.message || err)
+    );
+    if (booking.needsAttention) {
+      NotificationService.publishEvent({
+        title: "Booking payment needs a decision",
+        message: booking.needsAttention,
+        eventType: "PAYMENT_COMPLETED",
+        severity: "WARNING",
+        companyId: booking.companyId,
+        actionUrl: `/admin/appointments?bookingId=${booking.id}`,
+        resourceType: "order",
+        resourceId: booking.id,
+        recipientPolicy: { type: "COMPANY_ADMINS" },
+        channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
+        idempotencyKey: `booking-payment-attention-${booking.id}-${transactionId}`,
+      }).catch(() => {});
+    }
+  }
 
   // Emit real-time payment notification across Web, Android, and Desktop
   if (normStatus === PaymentStatus.COMPLETED && !result.isRefundedCharge && targetCompanyId) {

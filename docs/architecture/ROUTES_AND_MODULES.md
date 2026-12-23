@@ -36,7 +36,8 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | POS and devices | `app/api/pos/`, `app/api/devices/`, `app/api/access/` | Per handler |
 | Staff and agents | `app/api/agent/`, `app/api/staff/`, `app/api/attendance/` | Per handler |
 | School | `app/api/school/`, `app/api/teacher/`, `app/api/student/`, `app/api/parent/`, `app/api/lms/`, `app/api/learning/` | `resolveSchoolActorContext` or per handler |
-| Services and healthcare | `app/api/services/`, `app/api/doctor/`, `app/api/patient/`, `app/api/fitness/` | Per handler |
+| Services | `app/api/services/`, `app/api/site/[slug]/me/bookings/` | `services.view` or `services.manage`; staff with `OWN_RECORDS` get only their own work. Public: `availability`, `quote`, `bookings` (POST), `bookings/public`, `queue/public` |
+| Healthcare and fitness | `app/api/doctor/`, `app/api/patient/`, `app/api/fitness/` | Per handler |
 | Delivery | `app/api/rider/`, `app/api/driver/`, `app/api/logistics/` | Per handler |
 | Customer benefits | `app/api/benefits/`, `app/api/loyalty/`, `app/api/member/` | Per handler |
 | AI | `app/api/ai/` | `resolveAIAuth` |
@@ -58,6 +59,7 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | Finance | `app/admin/[slug]/finance/` | `app/api/admin/finance/` | `lib/finance/`, `lib/etims/` |
 | School | academic, class, exam and fee pages in admin | `app/api/school/`, `app/api/admin/cbc/` | `lib/school/`, `lib/learning-engine/` |
 | Courses | `app/admin/[slug]/courses/`, `app/admin/[slug]/course-builder/` | `app/api/lms/` | `lib/lms/`, `lib/education/` |
+| Services | `app/admin/[slug]/appointments/`, `job-cards/`, `staff-schedules/`, `services/`; storefront `app/site/[slug]/service-provider/` with shared parts in `components/site/services/` | `app/api/services/` | `lib/services/` |
 | Fitness | `app/admin/[slug]/fitness-dashboard/` | `app/api/fitness/` | `server/services/fitnessService.ts` |
 | Events | `app/admin/[slug]/company-events/` | `app/api/events/`, `app/api/admin/events/` | `lib/events/` |
 | Delivery | `app/admin/[slug]/deliveries/`, `app/admin/[slug]/deliveries-dispatch/` | `app/api/rider/`, `app/api/logistics/` | `lib/dispatch/`, `lib/logistics/` |

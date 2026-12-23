@@ -4,6 +4,7 @@ import React, { useState, useMemo, useCallback, useEffect } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import BookingDetailPanel from "@/components/admin/services/BookingDetailPanel";
 import ScheduleSessionModal, { ServiceOption, StaffOption } from "./ScheduleSessionModal";
 
 const AppointmentsCalendarView = dynamic(() => import("./AppointmentsCalendarView"), {
@@ -68,6 +69,7 @@ export interface AppointmentItem {
   client: Client;
   status: "Scheduled" | "Completed" | "Cancelled";
   rawStatus?: string;
+  amount?: number;
   staffName?: string;
   paymentStatus?: string;
   notes?: string;
@@ -76,6 +78,8 @@ export interface AppointmentItem {
 export interface OrderItem {
   id: string;
   type: "Order";
+  /** Its booking is already in the list. */
+  hasBooking?: boolean;
   price?: number;
   quantity?: number;
   totalFinalPrice?: number;
@@ -121,6 +125,8 @@ interface AdminAppointmentsClientProps {
   totalItems?: number;
   limit?: number;
   defaultVertical?: string;
+  /** For staff limited to their own work: the statuses they may set. */
+  allowedStatuses?: string[];
 }
 
 export default function AdminAppointmentsClient({
@@ -133,8 +139,10 @@ export default function AdminAppointmentsClient({
   totalItems = 0,
   limit = 10,
   defaultVertical = "GENERAL_SERVICE",
+  allowedStatuses,
 }: AdminAppointmentsClientProps) {
   const { storeFormData } = useStoreContext();
+  const companyId = propCompanyId || storeFormData?.id || "";
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#6366f1';
 
   const router = useRouter();
@@ -174,7 +182,7 @@ export default function AdminAppointmentsClient({
       { label: "Complete", status: "COMPLETED", className: "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700" },
       { label: "No-Show", status: "NO_SHOW", className: "bg-slate-100 text-slate-700 border-slate-300 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700" },
       { label: "Cancel", status: "CANCELLED", className: "bg-rose-50 text-rose-700 border-rose-200 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800/60" },
-    ];
+    ].filter((a) => !allowedStatuses || allowedStatuses.includes(a.status));
     if (["REQUESTED", "PENDING_APPROVAL", "RESCHEDULED", "AWAITING_DEPOSIT", "DEPOSIT_PAID", "AWAITING_CUSTOMER_ACCEPTANCE"].includes(status)) {
       return allActions.filter((a) => ["CONFIRMED", "CANCELLED"].includes(a.status));
     }
@@ -191,7 +199,7 @@ export default function AdminAppointmentsClient({
       return [];
     }
     return allActions;
-  }, []);
+  }, [allowedStatuses]);
 
   const handleBookingTransition = useCallback(async (bookingId: string, nextStatus: string) => {
     setTransitioningId(bookingId);
@@ -200,7 +208,7 @@ export default function AdminAppointmentsClient({
       const res = await fetch("/api/services/bookings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id: bookingId, status: nextStatus }),
+        body: JSON.stringify({ companyId, id: bookingId, status: nextStatus }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || json.success === false) {
@@ -219,11 +227,17 @@ export default function AdminAppointmentsClient({
     } finally {
       setTransitioningId(null);
     }
-  }, [mapRawBookingStatus, router]);
+  }, [companyId, mapRawBookingStatus, router]);
 
   useEffect(() => {
     if (initialData) setItems(initialData);
   }, [initialData]);
+
+  // Notifications link straight to a booking.
+  const linkedId = searchParams.get("bookingId");
+  useEffect(() => {
+    if (linkedId) setSelectedId(linkedId);
+  }, [linkedId]);
 
   const selectedItem = useMemo(() => items.find(i => i && String(i.id) === selectedId) || null, [items, selectedId]);
 
@@ -236,13 +250,14 @@ export default function AdminAppointmentsClient({
 
   const stats = useMemo(() => {
     return items.reduce((acc, curr) => {
-      if (!curr) return acc;
+      if (!curr || (curr.type === "Order" && curr.hasBooking)) return acc;
       if (curr.type === "Order") {
         const o = curr as OrderItem;
         const price = o?.totalFinalPrice ?? ((o?.price || 0) * (o?.quantity || 1));
         acc.totalVolume += price;
         acc.orderCount += 1;
       } else {
+        if (curr.status !== "Cancelled") acc.totalVolume += curr.amount || 0;
         acc.appointmentCount += 1;
       }
       if (["PENDING", "SCHEDULED", "PROCESSING"].includes((curr.status || "").toUpperCase())) {
@@ -369,7 +384,7 @@ export default function AdminAppointmentsClient({
     return items.filter(item => {
       if (!item) return false;
       const itemType = (item.type || "").toUpperCase();
-      const matchesType = filterType === "ALL" || itemType === filterType;
+      const matchesType = filterType === "ALL" ? !(item.type === "Order" && item.hasBooking) : itemType === filterType;
       if (!matchesType) return false;
 
       const isOrder = item.type === "Order";
@@ -400,7 +415,8 @@ export default function AdminAppointmentsClient({
         title.toLowerCase().includes(query) ||
         clientName.toLowerCase().includes(query) ||
         String(clientPhone).includes(query) ||
-        itemIdStr.includes(query);
+        itemIdStr.includes(query) ||
+        String((isOrder ? orderItem?.trackingNumber : aptItem?.notes) || "").toLowerCase().includes(query);
     });
   }, [items, searchTerm, filterType, dateFilter, staffFilter, serviceFilter, paymentFilter]);
 
@@ -503,7 +519,7 @@ export default function AdminAppointmentsClient({
           </div>
 
           {/* Clean Metric Tickers */}
-          <div className="hidden xl:flex items-center gap-8 border-l border-slate-200/60 dark:border-slate-800/60 pl-8">
+          <div className="hidden 2xl:flex items-center gap-8 border-l border-slate-200/60 dark:border-slate-800/60 pl-8">
             <div className="flex flex-col">
               <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500 uppercase tracking-wider">Gross Volume</span>
               <span className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
@@ -520,7 +536,7 @@ export default function AdminAppointmentsClient({
             </div>
           </div>
 
-          <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto shrink-0">
             {effectiveCompanyId && (
               <button
                 onClick={() => {
@@ -697,7 +713,7 @@ export default function AdminAppointmentsClient({
                   }
                 />
               ) : viewMode === "GRID" ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+                <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,250px),1fr))] gap-4">
                   <LayoutGroup id="grid-layout">
                     {filteredItems.map((item) => {
                       const isSelected = item && String(item.id) === selectedId;
@@ -969,7 +985,7 @@ export default function AdminAppointmentsClient({
                     <div>
                       <div className="flex items-center justify-between mb-2.5">
                         <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-                          Pipeline Management State
+                          Status
                         </h4>
                         {selectedItem.type === "Appointment" && (selectedItem as AppointmentItem).rawStatus && (
                           <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-800/60">
@@ -1029,6 +1045,25 @@ export default function AdminAppointmentsClient({
                         </div>
                       )}
                     </div>
+
+                    {selectedItem.type === "Appointment" && (
+                      <BookingDetailPanel
+                        key={selectedItem.id}
+                        bookingId={selectedItem.id}
+                        companyId={companyId}
+                        staffList={staffList || []}
+                        onChanged={(b) => {
+                          setItems((prev) =>
+                            prev.map((item) =>
+                              item && item.id === selectedItem.id
+                                ? ({ ...item, rawStatus: b.status, status: mapRawBookingStatus(b.status), date: String(b.bookingDate).slice(0, 10), timeSlot: b.startTime } as any)
+                                : item
+                            )
+                          );
+                          router.refresh();
+                        }}
+                      />
+                    )}
 
                     {/* Meta Timeline Cells */}
                     <div className="grid grid-cols-2 gap-3 bg-slate-50 dark:bg-slate-950/20 p-4 rounded-xl border border-slate-100 dark:border-slate-800/40">

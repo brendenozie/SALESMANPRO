@@ -10,10 +10,14 @@
  * - Approved Staff Leave (StaffLeave)
  * - Existing Confirmed/In-Progress Bookings & Legacy Appointments
  * - Service Duration + Buffer Times
- * - Minimum Notice & Today Past-Slot Filtering
+ * - Minimum Notice, Past Dates and Closed Days
+ *
+ * The public calendar and the booking writer both decide through `evaluateSlot`, so a slot that is
+ * shown as free is judged by the same rules when it is booked.
  */
 
 import prisma from "../../server/db/prismadb";
+import { businessNow, normalizeBookingPolicies, type ServiceBookingPolicies } from "./bookingPolicies";
 
 export interface TimeSlot {
   startTime: string; // "09:00"
@@ -32,6 +36,7 @@ export interface AvailabilityRequest {
   date: string;                 // "YYYY-MM-DD"
   durationMinutes?: number;     // e.g. 45
   bufferTimeMinutes?: number;   // e.g. 15
+  excludeBookingId?: string;    // When moving a booking, ignore the time it holds now
 }
 
 export function timeStringToMinutes(timeStr: string): number {
@@ -54,6 +59,10 @@ export function parseDurationStringToMinutes(duration?: string | null): number |
   let total = 0;
   const hrMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)/);
   const minMatch = lower.match(/(\d+)\s*(?:m|min|mins|minute|minutes)/);
+  const dayMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:d|day|days)\b/);
+  const weekMatch = lower.match(/(\d+(?:\.\d+)?)\s*(?:w|wk|wks|week|weeks)\b/);
+  if (dayMatch) total += Math.round(parseFloat(dayMatch[1]) * 1440);
+  if (weekMatch) total += Math.round(parseFloat(weekMatch[1]) * 7 * 1440);
   if (hrMatch) total += Math.round(parseFloat(hrMatch[1]) * 60);
   if (minMatch) total += parseInt(minMatch[1], 10);
   if (total > 0) return total;
@@ -105,328 +114,353 @@ export function parseDateBoundsUTC(dateStr: string): {
   };
 }
 
+const isObjectId = (value?: string | null): value is string =>
+  typeof value === "string" && /^[0-9a-fA-F]{24}$/.test(value);
+
+/** Statuses that never occupy time. */
+export const NON_BLOCKING_STATUSES = ["CANCELLED", "REJECTED", "EXPIRED", "NO_SHOW"];
+
+interface BusyBooking {
+  id: string;
+  assignedStaffId?: string | null;
+  resourceId?: string | null;
+  startTime: string;
+  endTime: string;
+  bufferTimeMinutes?: number | null;
+  status?: string;
+  holdExpiresAt?: Date | null;
+}
+
+export interface DayContext {
+  date: string;
+  dayStart: Date;
+  dayEnd: Date;
+  dayOfWeek: number;
+  policies: ServiceBookingPolicies;
+  listing: {
+    id: string;
+    duration: string | null;
+    totalCapacity: number | null;
+    isAvailable: boolean | null;
+    minNoticePeriod: string | null;
+    maxBookingAhead?: string | null;
+    availabilityStart?: Date | null;
+    availabilityEnd?: Date | null;
+    status?: string | null;
+  } | null;
+  /** Whether the company has any bookable staff at all. */
+  hasStaff: boolean;
+  /** Active, qualified and not on leave that day. */
+  staff: Array<{ id: string; name: string; jobTitle: string }>;
+  schedules: Map<string, any>;
+  bookings: BusyBooking[];
+  legacyAppointments: Array<{ date: Date }>;
+  resourceCapacity: number;
+}
+
+type Client = any;
+
+/** Loads everything needed to judge a day. Pass the transaction client when booking. */
+export async function loadDayContext(
+  input: { companyId: string; serviceId?: string | null; resourceId?: string | null; date: string; excludeBookingId?: string },
+  client: Client = prisma
+): Promise<DayContext | null> {
+  const { companyId, serviceId, resourceId, excludeBookingId } = input;
+  const { valid, dayStart, dayEnd, dayOfWeek, normalizedDate } = parseDateBoundsUTC(input.date);
+  if (!valid) return null;
+
+  // A failed lookup must fail the request. Treating it as "no leave" or "no shift" would offer
+  // time that does not exist.
+  const [company, listing, staffMembers, staffSchedules, approvedLeaves, approvedLeaveRequests, bookings, legacyAppointments, resource] =
+    await Promise.all([
+      client.company.findUnique({ where: { id: companyId }, select: { id: true, serviceBookingPolicies: true } }),
+      isObjectId(serviceId)
+        ? client.marketplaceListings.findFirst({
+            where: { id: serviceId, companyId },
+            select: { id: true, duration: true, totalCapacity: true, isAvailable: true, minNoticePeriod: true, maxBookingAhead: true, availabilityStart: true, availabilityEnd: true, status: true },
+          })
+        : null,
+      client.staffProfile.findMany({
+        where: { companyId, employmentStatus: "ACTIVE", isPosActive: true },
+        select: {
+          id: true,
+          userId: true,
+          jobTitle: true,
+          permissions: true,
+          user: { select: { name: true } }, // Never select PII like email/phone here
+        },
+      }),
+      client.staffSchedule.findMany({ where: { companyId, dayOfWeek } }),
+      client.staffLeave.findMany({
+        where: { companyId, status: "APPROVED", startDate: { lte: dayEnd }, endDate: { gte: dayStart } },
+        select: { userId: true },
+      }),
+      client.leaveRequest.findMany({
+        where: { companyId, status: "APPROVED", startDate: { lte: dayEnd }, endDate: { gte: dayStart } },
+        select: { userId: true },
+      }),
+      client.serviceBooking.findMany({
+        where: {
+          companyId,
+          bookingDate: { gte: dayStart, lte: dayEnd },
+          status: { notIn: NON_BLOCKING_STATUSES },
+          ...(excludeBookingId ? { id: { not: excludeBookingId } } : {}),
+        },
+        select: {
+          id: true,
+          assignedStaffId: true,
+          resourceId: true,
+          startTime: true,
+          endTime: true,
+          bufferTimeMinutes: true,
+          status: true,
+          holdExpiresAt: true,
+        },
+      }),
+      client.appointment.findMany({
+        where: { companyId, date: { gte: dayStart, lte: dayEnd }, status: { not: "CANCELED" } },
+        select: { id: true, doctorId: true, date: true },
+      }),
+      isObjectId(resourceId)
+        ? client.serviceResource.findFirst({ where: { id: resourceId, companyId, isActive: true }, select: { capacity: true } })
+        : null,
+    ]);
+
+  if (!company) return null;
+
+  const schedules = new Map<string, any>();
+  for (const sched of staffSchedules) {
+    if (!schedules.has(sched.staffId)) schedules.set(sched.staffId, sched);
+  }
+  const onLeave = new Set([...approvedLeaves, ...approvedLeaveRequests].map((l: any) => l.userId));
+  const staff = staffMembers.filter((s: any) => {
+    if (s.userId && onLeave.has(s.userId)) return false;
+    const qualified = s.permissions && typeof s.permissions === "object" ? s.permissions.qualifiedServiceIds : null;
+    return !(serviceId && Array.isArray(qualified) && qualified.length > 0 && !qualified.includes(serviceId));
+  });
+
+  const now = Date.now();
+  return {
+    date: normalizedDate,
+    dayStart,
+    dayEnd,
+    dayOfWeek,
+    policies: normalizeBookingPolicies({ minNoticeMinutes: 0, ...((company.serviceBookingPolicies as any) || {}) }),
+    listing,
+    hasStaff: staffMembers.length > 0,
+    staff: staff.map((s: any) => ({
+      id: s.id,
+      name: s.user?.name || s.jobTitle || "Service Specialist",
+      jobTitle: s.jobTitle,
+    })),
+    schedules,
+    // An unpaid online hold stops blocking the slot once it runs out.
+    bookings: bookings.filter(
+      (b: any) =>
+        b.id !== excludeBookingId &&
+        !(b.status === "AWAITING_DEPOSIT" && b.holdExpiresAt && new Date(b.holdExpiresAt).getTime() <= now)
+    ),
+    legacyAppointments,
+    resourceCapacity: Math.max(1, Number(resource?.capacity) || 1),
+  };
+}
+
+/** Service length: the listing's own duration is the minimum; a longer request (add-ons) is respected. */
+export function resolveDuration(ctx: DayContext, requested?: number | null): number {
+  const listed = parseDurationStringToMinutes(ctx.listing?.duration) || 0;
+  const asked = Number(requested) || 0;
+  // Durations of a day or more describe turnaround ("2 days"), not time in a chair.
+  const base = listed > 0 && listed < 24 * 60 ? listed : 0;
+  return Math.max(10, Math.max(base, asked) || 30);
+}
+
+export function resolveBuffer(ctx: DayContext, requested?: number | null): number {
+  return Math.max(0, Number(requested) || 0, ctx.policies.defaultBufferMinutes);
+}
+
+export interface SlotQuery {
+  startMinute: number;
+  durationMinutes: number;
+  bufferMinutes: number;
+  staffId?: string | null;
+  resourceId?: string | null;
+  /** Opening hours, closed days, notice and past times. Staff may book outside these. */
+  enforceHours?: boolean;
+}
+
+export interface SlotDecision {
+  available: boolean;
+  remainingCapacity: number;
+  staffId?: string;
+  staffName?: string;
+  reason?: string;
+}
+
+const no = (reason: string): SlotDecision => ({ available: false, remainingCapacity: 0, reason });
+
+function closedReason(ctx: DayContext): string | null {
+  const day = (d?: Date | null) => (d ? new Date(d).toISOString().slice(0, 10) : null);
+  const from = day(ctx.listing?.availabilityStart);
+  const to = day(ctx.listing?.availabilityEnd);
+  if (from && ctx.date < from) return `This service starts on ${from}.`;
+  if (to && ctx.date > to) return "This service is no longer offered on this date.";
+  if (ctx.policies.closedDays.includes(ctx.dayOfWeek)) return "The business is closed on this day.";
+  if (ctx.policies.closedDates.includes(ctx.date)) return "The business is closed on this date.";
+  return null;
+}
+
+function noticeReason(ctx: DayContext, startMinute: number): string | null {
+  const now = businessNow(ctx.policies);
+  const dayDiff = Math.round((Date.parse(ctx.date) - Date.parse(now.date)) / 86_400_000);
+  const minutesAway = dayDiff * 1440 + startMinute - now.minutes;
+  if (minutesAway < 0) return "This time has already passed.";
+  const notice = parseDurationStringToMinutes(ctx.listing?.minNoticePeriod) || ctx.policies.minNoticeMinutes;
+  if (minutesAway < notice) return "This time is too soon. Please pick a later slot.";
+  const ahead = parseDurationStringToMinutes(ctx.listing?.maxBookingAhead);
+  // A bare number here means days. Anything under a day would leave nothing to book.
+  const limit = ahead && ahead < 1440 && /^\s*\d+\s*$/.test(String(ctx.listing?.maxBookingAhead)) ? ahead * 1440 : ahead;
+  if (limit && limit >= 1440 && minutesAway > limit) return "This date is too far ahead to book yet.";
+  return null;
+}
+
+/** The single decision on whether a slot can be booked. */
+export function evaluateSlot(ctx: DayContext, q: SlotQuery): SlotDecision {
+  const start = q.startMinute;
+  const end = start + q.durationMinutes;
+  const blockedUntil = end + q.bufferMinutes;
+
+  if (q.enforceHours) {
+    if (ctx.listing?.isAvailable === false) return no("This service is not taking bookings right now.");
+    const blocked = closedReason(ctx) || noticeReason(ctx, start);
+    if (blocked) return no(blocked);
+    if (start < timeStringToMinutes(ctx.policies.openTime) || end > timeStringToMinutes(ctx.policies.closeTime)) {
+      return no(`Outside opening hours (${ctx.policies.openTime} to ${ctx.policies.closeTime}).`);
+    }
+  }
+
+  const overlapping = ctx.bookings.filter((b) => {
+    const bStart = timeStringToMinutes(b.startTime);
+    const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
+    return start < bEnd && blockedUntil > bStart;
+  });
+
+  if (q.resourceId && overlapping.filter((b) => b.resourceId === q.resourceId).length >= ctx.resourceCapacity) {
+    return no("The selected room or station is already in use at this time.");
+  }
+
+  if (!ctx.hasStaff) {
+    // No staff profiles configured yet: use general business capacity
+    const legacy = ctx.legacyAppointments.filter((a) => {
+      const d = new Date(a.date);
+      return Math.abs(d.getUTCHours() * 60 + d.getUTCMinutes() - start) < 30;
+    }).length;
+    const remaining = Math.max(0, Math.max(1, ctx.listing?.totalCapacity || 1) - overlapping.length - legacy);
+    return remaining > 0
+      ? { available: true, remainingCapacity: remaining }
+      : no("No capacity remaining for this time window.");
+  }
+
+  const whyNot = (id: string): string | null => {
+    const shift = ctx.schedules.get(id);
+    if (shift) {
+      if (!shift.isWorking) return "is not scheduled to work on this day";
+      if (start < timeStringToMinutes(shift.startTime) || end > timeStringToMinutes(shift.endTime)) {
+        return `works ${shift.startTime} to ${shift.endTime} on this day`;
+      }
+      if (
+        shift.breakStart &&
+        shift.breakEnd &&
+        start < timeStringToMinutes(shift.breakEnd) &&
+        end > timeStringToMinutes(shift.breakStart)
+      ) {
+        return `is on a break from ${shift.breakStart} to ${shift.breakEnd}`;
+      }
+    }
+    return overlapping.some((b) => b.assignedStaffId === id) ? "is already booked for this time window" : null;
+  };
+
+  const free = ctx.staff.filter((s) => !whyNot(s.id));
+  // Bookings nobody is assigned to yet will each need one of the free people.
+  const unassigned = overlapping.filter((b) => !b.assignedStaffId).length;
+  const remaining = Math.max(0, free.length - unassigned);
+
+  if (q.staffId) {
+    const chosen = ctx.staff.find((s) => s.id === q.staffId);
+    if (!chosen) return no("The selected staff member is not available for this service on this date.");
+    const reason = whyNot(chosen.id);
+    if (reason) return no(`The selected staff member ${reason}.`);
+    return remaining > 0
+      ? { available: true, remainingCapacity: 1, staffId: chosen.id, staffName: chosen.name }
+      : no("No capacity remaining for this time window.");
+  }
+
+  return remaining > 0
+    ? { available: true, remainingCapacity: remaining, staffId: free[0].id, staffName: free[0].name }
+    : no("No capacity remaining for this time window.");
+}
+
 export async function calculateServiceAvailability({
   companyId,
   serviceId,
   staffId,
   resourceId,
   date,
-  durationMinutes = 30,
-  bufferTimeMinutes = 0,
+  durationMinutes,
+  bufferTimeMinutes,
+  excludeBookingId,
 }: AvailabilityRequest): Promise<{
   success: boolean;
   date: string;
   slots: TimeSlot[];
   staffMembers: Array<{ id: string; name: string; jobTitle: string }>;
+  closedReason?: string;
   policy?: {
     durationMinutes: number;
     bufferTimeMinutes: number;
     totalCapacity: number;
   };
 }> {
-  const { valid, dayStart, dayEnd, dayOfWeek, normalizedDate } = parseDateBoundsUTC(date);
-  if (!valid) {
-    return { success: false, date, slots: [], staffMembers: [] };
-  }
+  const ctx = await loadDayContext({ companyId, serviceId, resourceId, date, excludeBookingId });
+  if (!ctx) return { success: false, date, slots: [], staffMembers: [] };
 
-  // 0. Resolve service metadata & company policies
-  let effectiveDuration = Math.max(10, Number(durationMinutes) || 30);
-  let effectiveBuffer = Math.max(0, Number(bufferTimeMinutes) || 0);
-  let parallelCapacity = 1;
-  let minNoticeMinutes = 0;
-
-  const [company, listing] = await Promise.all([
-    (prisma.company.findUnique as any)({
-      where: { id: companyId },
-      select: { id: true, serviceBookingPolicies: true },
-    }),
-    serviceId && /^[0-9a-fA-F]{24}$/.test(serviceId)
-      ? prisma.marketplaceListings.findFirst({
-        where: { id: serviceId, companyId },
-        select: {
-          id: true,
-          duration: true,
-          totalCapacity: true,
-          isAvailable: true,
-          minNoticePeriod: true,
-        },
-      })
-      : Promise.resolve(null),
-  ]);
-
-  if (!company) {
-    return { success: false, date: normalizedDate, slots: [], staffMembers: [] };
-  }
-
-  if (listing) {
-    if (listing.isAvailable === false) {
-      return { success: true, date: normalizedDate, slots: [], staffMembers: [] };
-    }
-    const parsedDur = parseDurationStringToMinutes(listing.duration);
-    if (parsedDur && durationMinutes === 30) {
-      effectiveDuration = parsedDur;
-    }
-    if (listing.totalCapacity && listing.totalCapacity > 1) {
-      parallelCapacity = listing.totalCapacity;
-    }
-    const parsedNotice = parseDurationStringToMinutes(listing.minNoticePeriod);
-    if (parsedNotice) {
-      minNoticeMinutes = parsedNotice;
-    }
-  }
-
-  const policies = (company.serviceBookingPolicies as any) || {};
-  if (policies.minNoticeHours && minNoticeMinutes === 0) {
-    minNoticeMinutes = Number(policies.minNoticeHours) * 60;
-  }
-
-  // 1. Fetch active staff members, their schedule for dayOfWeek, and approved leave
-  const staffQuery: any = {
-    companyId,
-    employmentStatus: "ACTIVE",
-    isPosActive: true,
+  const duration = resolveDuration(ctx, durationMinutes);
+  const buffer = resolveBuffer(ctx, bufferTimeMinutes);
+  const policy = {
+    durationMinutes: duration,
+    bufferTimeMinutes: buffer,
+    totalCapacity: Math.max(1, ctx.listing?.totalCapacity || 1),
   };
-  if (staffId && /^[0-9a-fA-F]{24}$/.test(staffId)) {
-    staffQuery.id = staffId;
+  const requestedStaff = isObjectId(staffId) ? staffId : null;
+  const closed =
+    closedReason(ctx) ||
+    (ctx.date < businessNow(ctx.policies).date ? "This date has passed." : null) ||
+    (ctx.listing?.isAvailable === false ? "This service is not taking bookings right now." : null);
+  if (closed) {
+    return { success: true, date: ctx.date, slots: [], staffMembers: ctx.staff, closedReason: closed, policy };
   }
 
-  const [staffMembers, staffSchedules, approvedLeaves, approvedLeaveRequests, existingBookings, legacyAppointments] = await Promise.all([
-    prisma.staffProfile.findMany({
-      where: staffQuery,
-      select: {
-        id: true,
-        userId: true,
-        jobTitle: true,
-        permissions: true,
-        user: { select: { name: true } }, // Never select PII like email/phone here
-      },
-    }),
-    prisma.staffSchedule.findMany({
-      where: {
-        companyId,
-        dayOfWeek,
-        ...(staffId && /^[0-9a-fA-F]{24}$/.test(staffId) ? { staffId } : {}),
-      },
-    }).catch(() => [] as any[]),
-    prisma.staffLeave.findMany({
-      where: {
-        companyId,
-        status: "APPROVED",
-        startDate: { lte: dayEnd },
-        endDate: { gte: dayStart },
-      },
-      select: { userId: true },
-    }).catch(() => [] as Array<{ userId: string }>),
-    prisma.leaveRequest.findMany({
-      where: {
-        companyId,
-        status: "APPROVED",
-        startDate: { lte: dayEnd },
-        endDate: { gte: dayStart },
-      },
-      select: { userId: true },
-    }).catch(() => [] as Array<{ userId: string }>),
-    prisma.serviceBooking.findMany({
-      where: {
-        companyId,
-        bookingDate: { gte: dayStart, lte: dayEnd },
-        status: { notIn: ["CANCELLED", "REJECTED", "EXPIRED"] },
-      },
-      select: {
-        id: true,
-        assignedStaffId: true,
-        resourceId: true,
-        startTime: true,
-        endTime: true,
-        bufferTimeMinutes: true,
-      },
-    }),
-    prisma.appointment.findMany({
-      where: {
-        companyId,
-        date: { gte: dayStart, lte: dayEnd },
-        status: { not: "CANCELED" },
-      },
-      select: {
-        id: true,
-        doctorId: true,
-        date: true,
-      },
-    }),
-  ]);
-
-  const scheduleByStaffId = new Map<string, any>();
-  for (const sched of staffSchedules) {
-    if (!scheduleByStaffId.has(sched.staffId)) {
-      scheduleByStaffId.set(sched.staffId, sched);
-    }
-  }
-
-  const leaveUserIds = new Set([
-    ...approvedLeaves.map((l) => l.userId),
-    ...approvedLeaveRequests.map((l) => l.userId),
-  ]);
-  const activeBookableStaff = staffMembers.filter((s: any) => {
-    if (s.userId && leaveUserIds.has(s.userId)) return false;
-    if (serviceId && s.permissions && typeof s.permissions === "object") {
-      const qualified = (s.permissions as any).qualifiedServiceIds;
-      if (Array.isArray(qualified) && qualified.length > 0 && !qualified.includes(serviceId)) {
-        return false;
-      }
-    }
-    return true;
-  });
-
-  const staffList = activeBookableStaff.map((s) => ({
-    id: s.id,
-    name: s.user?.name || s.jobTitle || "Service Specialist",
-    jobTitle: s.jobTitle,
-  }));
-
-  const defaultBusinessStart = timeStringToMinutes(policies.openTime || "09:00");
-  const defaultBusinessEnd = timeStringToMinutes(policies.closeTime || "18:00");
-  const slotInterval = Number(policies.slotIntervalMinutes) || 30;
-  const totalBlockMinutes = effectiveDuration + effectiveBuffer;
-
-  // Determine today cutoff for past slots + minNotice using tenant local timezone (default Africa/Nairobi UTC+3)
-  const tzOffsetMinutes = Number(policies.timezoneOffsetMinutes ?? 180);
-  const nowLocal = new Date(Date.now() + tzOffsetMinutes * 60_000);
-  const todayLocalStr = nowLocal.toISOString().split("T")[0];
-  const isToday = normalizedDate === todayLocalStr;
-  const nowMinutesLocal = nowLocal.getUTCHours() * 60 + nowLocal.getUTCMinutes();
-
-  const generatedSlots: TimeSlot[] = [];
-
-  for (
-    let currentMin = defaultBusinessStart;
-    currentMin + effectiveDuration <= defaultBusinessEnd;
-    currentMin += slotInterval
-  ) {
-    const slotStartStr = minutesToTimeString(currentMin);
-    const slotEndMin = currentMin + effectiveDuration;
-    const slotBlockedUntilMin = currentMin + totalBlockMinutes;
-    const slotEndStr = minutesToTimeString(slotEndMin);
-
-    if (isToday && currentMin < nowMinutesLocal + minNoticeMinutes) {
-      continue;
-    }
-
-    if (resourceId) {
-      const resourceBusy = existingBookings.some((b: any) => {
-        if (b.resourceId !== resourceId) return false;
-        const bStart = timeStringToMinutes(b.startTime);
-        const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
-        return currentMin < bEnd && slotBlockedUntilMin > bStart;
-      });
-      if (resourceBusy) {
-        generatedSlots.push({
-          startTime: slotStartStr,
-          endTime: slotEndStr,
-          available: false,
-          remainingCapacity: 0,
-        });
-        continue;
-      }
-    }
-
-    let isSlotAvailable = false;
-    let remainingCapacity = 0;
-    let eligibleStaffId: string | undefined = undefined;
-    let eligibleStaffName: string | undefined = undefined;
-
-    if (activeBookableStaff.length > 0) {
-      let freeStaffCount = 0;
-      let unassignedOverlapCount = 0;
-
-      if (!staffId) {
-        unassignedOverlapCount = existingBookings.filter((b: any) => {
-          if (b.assignedStaffId) return false;
-          const bStart = timeStringToMinutes(b.startTime);
-          const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
-          return currentMin < bEnd && slotBlockedUntilMin > bStart;
-        }).length;
-      }
-
-      for (const staff of activeBookableStaff) {
-        const schedule = scheduleByStaffId.get(staff.id);
-        if (schedule) {
-          // If explicitly marked not working on this day of week, skip
-          if (!schedule.isWorking) {
-            continue;
-          }
-          const shiftStartMin = timeStringToMinutes(schedule.startTime);
-          const shiftEndMin = timeStringToMinutes(schedule.endTime);
-          if (currentMin < shiftStartMin || slotEndMin > shiftEndMin) {
-            continue;
-          }
-          if (schedule.breakStart && schedule.breakEnd) {
-            const bStart = timeStringToMinutes(schedule.breakStart);
-            const bEnd = timeStringToMinutes(schedule.breakEnd);
-            if (currentMin < bEnd && slotBlockedUntilMin > bStart) {
-              continue;
-            }
-          }
-        }
-
-        const hasStaffBookingConflict = existingBookings.some((b: any) => {
-          if (b.assignedStaffId !== staff.id) return false;
-          const bStart = timeStringToMinutes(b.startTime);
-          const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
-          return currentMin < bEnd && slotBlockedUntilMin > bStart;
-        });
-
-        if (!hasStaffBookingConflict) {
-          freeStaffCount++;
-          if (!eligibleStaffId) {
-            eligibleStaffId = staff.id;
-            eligibleStaffName = staff.user?.name || staff.jobTitle;
-          }
-        }
-      }
-
-      const netFreeStaff = Math.max(0, freeStaffCount - unassignedOverlapCount);
-      if (netFreeStaff > 0) {
-        isSlotAvailable = true;
-        remainingCapacity = netFreeStaff;
-      }
-    } else if (staffMembers.length === 0) {
-      // No staff profiles configured yet: use general business capacity
-      const overlappingBookings = existingBookings.filter((b: any) => {
-        const bStart = timeStringToMinutes(b.startTime);
-        const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
-        return currentMin < bEnd && slotBlockedUntilMin > bStart;
-      }).length;
-
-      const overlappingLegacy = legacyAppointments.filter((a) => {
-        const appDate = new Date(a.date);
-        const appMin = appDate.getUTCHours() * 60 + appDate.getUTCMinutes();
-        return Math.abs(appMin - currentMin) < 30;
-      }).length;
-
-      const used = overlappingBookings + overlappingLegacy;
-      remainingCapacity = Math.max(0, parallelCapacity - used);
-      isSlotAvailable = remainingCapacity > 0;
-    }
-
-    generatedSlots.push({
-      startTime: slotStartStr,
-      endTime: slotEndStr,
-      available: isSlotAvailable,
-      remainingCapacity,
-      staffId: eligibleStaffId,
-      staffName: eligibleStaffName,
+  const open = timeStringToMinutes(ctx.policies.openTime);
+  const close = timeStringToMinutes(ctx.policies.closeTime);
+  const slots: TimeSlot[] = [];
+  for (let minute = open; minute + duration <= close; minute += ctx.policies.slotIntervalMinutes) {
+    if (noticeReason(ctx, minute)) continue;
+    const decision = evaluateSlot(ctx, {
+      startMinute: minute,
+      durationMinutes: duration,
+      bufferMinutes: buffer,
+      staffId: requestedStaff,
+      resourceId,
+      enforceHours: true,
+    });
+    slots.push({
+      startTime: minutesToTimeString(minute),
+      endTime: minutesToTimeString(minute + duration),
+      available: decision.available,
+      remainingCapacity: decision.remainingCapacity,
+      staffId: decision.staffId,
+      staffName: decision.staffName,
     });
   }
 
-  return {
-    success: true,
-    date: normalizedDate,
-    slots: generatedSlots,
-    staffMembers: staffList,
-    policy: {
-      durationMinutes: effectiveDuration,
-      bufferTimeMinutes: effectiveBuffer,
-      totalCapacity: parallelCapacity,
-    },
-  };
+  return { success: true, date: ctx.date, slots, staffMembers: ctx.staff, policy };
 }

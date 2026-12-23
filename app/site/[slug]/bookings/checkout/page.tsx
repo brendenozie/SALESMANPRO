@@ -1,6 +1,7 @@
+import React, { Suspense } from 'react';
 import { loadStore } from '@/lib/loadStore';
 import { getEnabledPaymentMethods } from '@/utils/payment-utils';
-import CheckoutClient from './CheckoutClient'; // Import the new client component
+import CheckoutClient from './CheckoutClient';
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -8,18 +9,16 @@ interface PageProps {
 
 export default async function CheckoutRoute({ params }: PageProps) {
   const { slug } = await params;
-
-  // 1. Load the store data (Server-side Only)
   const { raw } = await loadStore(slug);
 
-  // 2. Filter the payment methods securely (Server-side Only)
-  // This prevents sending secret keys to the client
-  const enabledPaymentMethods = getEnabledPaymentMethods(raw.PaymentSettings);
+  // Names only. Keys and account details stay on the server.
+  const paymentMethods = getEnabledPaymentMethods(raw.PaymentSettings).map(({ id, label }) => ({ id, label }));
 
-  // 3. Render the Client Component with the data
   return (
-    <main className="bg-gray-50 dark:bg-gray-900 min-h-screen w-full">
-      <CheckoutClient paymentMethods={enabledPaymentMethods} />
+    <main className="min-h-screen w-full bg-gray-50 dark:bg-gray-950">
+      <Suspense fallback={<div className="mx-auto h-96 max-w-6xl animate-pulse px-4 py-10" />}>
+        <CheckoutClient paymentMethods={paymentMethods} />
+      </Suspense>
     </main>
   );
 }

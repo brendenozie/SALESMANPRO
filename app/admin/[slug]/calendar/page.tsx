@@ -5,6 +5,8 @@ import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 import { fetchUnifiedBookingsForCompany } from "@/lib/services/unifiedBookingsReader";
+import { bookingScope, isOwnRecordsOnly } from "@/lib/services/serviceAccess";
+import { resolveAuthorizationContext } from "@/lib/rbac";
 
 export const dynamic = "force-dynamic";
 
@@ -29,6 +31,9 @@ export default async function AppointmentsPage({ params }: Props) {
   }
 
   const companyId = company.id;
+  // Staff limited to their own work see their own diary only.
+  const authCtx = await resolveAuthorizationContext(session?.user as any, companyId);
+  const ownOnly = isOwnRecordsOnly(authCtx);
 
   // 2. Fetch live ServiceBooking records, staff, services, and customer order items that have service scheduling
   let liveOrderItems: OrderItem[] = [];
@@ -37,9 +42,9 @@ export default async function AppointmentsPage({ params }: Props) {
   let serviceList: { id: string; name: string; price: number; durationMinutes: number }[] = [];
   try {
     const [bookings, ordersWithItems, staffRows, listingRows] = await Promise.all([
-      fetchUnifiedBookingsForCompany(companyId, { limit: 150 }),
+      fetchUnifiedBookingsForCompany(companyId, { limit: 150, bookingWhere: bookingScope(authCtx), serviceBookingsOnly: ownOnly }),
       prisma.customerOrder.findMany({
-        where: { companyId },
+        where: { companyId: ownOnly ? { in: [] } : companyId },
         include: {
           items: {
             include: {
@@ -57,7 +62,7 @@ export default async function AppointmentsPage({ params }: Props) {
         take: 100,
       }).catch(() => []),
       prisma.staffProfile.findMany({
-        where: { companyId, employmentStatus: "ACTIVE" },
+        where: { companyId, employmentStatus: "ACTIVE", ...(ownOnly ? { id: authCtx.staffProfileId || undefined } : {}) },
         select: { id: true, jobTitle: true, user: { select: { name: true } } },
       }).catch(() => []),
       prisma.marketplaceListings.findMany({

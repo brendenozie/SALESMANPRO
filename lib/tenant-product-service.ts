@@ -6,6 +6,9 @@ import type { Metadata } from "next";
 import { MarketListingForm, ListingMarketStatus } from "@/types/typings";
 import { extractListingId } from "@/lib/ghuba-slug";
 
+/** Taken down, unfinished or refused. PENDING concerns Ghuba only: the store's own site still shows it. */
+export const HIDDEN_LISTING_STATUSES = ["INACTIVE", "DRAFT", "Draft", "REJECTED"] as any[];
+
 const normalizeImages = (images: any): string[] => {
   if (!images) return [];
   if (Array.isArray(images)) {
@@ -91,7 +94,7 @@ export async function getTenantProductDetail(
     productKey,
     () =>
       prisma.marketplaceListings.findFirst({
-        where: { id: realId, companyId: company.id },
+        where: { id: realId, companyId: company.id, status: { notIn: HIDDEN_LISTING_STATUSES } },
         include: {
           productCategory: true,
         },
@@ -115,6 +118,8 @@ export async function getTenantProductDetail(
           companyId: company.id,
           productCategoryId: rawProduct.productCategoryId,
           NOT: { id: rawProduct.id },
+          status: { notIn: HIDDEN_LISTING_STATUSES },
+          isAvailable: true,
         },
         take: 8,
         include: { productCategory: true },

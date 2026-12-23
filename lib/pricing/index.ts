@@ -30,6 +30,8 @@ export * from "./errors";
 
 type ListingRecord = {
   id: string;
+  itemType?: string | null;
+  productId?: string | null;
   companyId: string | null;
 
   name: string;
@@ -123,7 +125,18 @@ function normalizeOptions(options?: PricingOption[]): PricingOption[] {
   }));
 }
 
-function derivePricingMode(listing: ListingRecord): PricingMode {
+function derivePricingMode(
+  listing: ListingRecord,
+  item?: Pick<PricingItemInput, "date" | "timeSlot">,
+  isServiceOrder?: boolean,
+): PricingMode {
+  // A service has no stock. Pricing one as a product sold it out after the first booking.
+  if (String(listing.itemType ?? "").toUpperCase() === "SERVICE") return "SERVICE";
+  // Services saved before itemType was recorded: booked for a time, with no product behind them.
+  if (isServiceOrder && !listing.productId && (item?.date || item?.timeSlot || listing.quantity <= 0)) {
+    return "SERVICE";
+  }
+
   const transactionType = String(
     listing.listingTransactionType ?? "",
   ).toUpperCase();
@@ -207,6 +220,34 @@ function calculateBaseUnitPrice(
   }
 
   return positiveNumber(listing.sellingPrice);
+}
+
+/** A named package on a service ("Basic", "Premium"). Its price replaces the service's own price. */
+function resolveServiceTier(listing: ListingRecord, tierId?: string | null) {
+  const wanted = String(tierId ?? "").trim().toLowerCase();
+  if (!wanted) return null;
+  const tiers = (Array.isArray(listing.pricingTiers) ? listing.pricingTiers : []) as Record<string, any>[];
+  const tier = tiers.find((t) => t && [t.id, t.name].some((v) => v != null && String(v).trim().toLowerCase() === wanted));
+  if (!tier || !Number.isFinite(Number(tier.price))) {
+    throw new InvalidOptionError(`That package is no longer available for "${listing.name}".`);
+  }
+  return { name: String(tier.name || tierId), price: positiveNumber(tier.price) };
+}
+
+/** The price shown to customers for a service: the final price while its deal runs, else the full price. */
+export function serviceListPrice(listing: {
+  sellingPrice?: number | null;
+  finalPrice?: number | null;
+  startDealDate?: Date | string | null;
+  endDealDate?: Date | string | null;
+}): number {
+  const full = positiveNumber(listing.sellingPrice);
+  const final = positiveNumber(listing.finalPrice);
+  const now = Date.now();
+  const outsideDeal =
+    (listing.startDealDate && now < new Date(listing.startDealDate).getTime()) ||
+    (listing.endDealDate && now > new Date(listing.endDealDate).getTime());
+  return outsideDeal && full > 0 ? full : final || full;
 }
 
 function calculatePercentageDiscount(
@@ -338,6 +379,11 @@ function calculateTierPrice(
 
     const max = Number(tier.maxQuantity ?? tier.max ?? Infinity);
 
+    // Named packages carry no quantity range. They apply only when chosen, never by quantity.
+    if (tier.minQuantity == null && tier.min == null && tier.maxQuantity == null && tier.max == null) {
+      continue;
+    }
+
     const price = Number(tier.price ?? tier.unitPrice ?? tier.sellingPrice);
 
     if (
@@ -372,6 +418,7 @@ async function getListings(
 
     select: {
       id: true,
+      itemType: true,
       productId: true,
       companyId: true,
 
@@ -452,6 +499,29 @@ async function getListings(
 
     return listing;
   });
+}
+
+/** Add-ons are priced from the store's own records. Unknown or switched-off ones are refused. */
+export async function getServiceAddons(
+  companyId: string,
+  listingId: string,
+  selected?: PricingItemInput["selectedAddons"],
+) {
+  const wanted = new Map((selected ?? []).map((a) => [String(a.addonId), Math.max(1, Math.round(Number(a.quantity) || 1))]));
+  if (wanted.size === 0) return { total: 0, minutes: 0, addons: [] as any[] };
+  const ids = [...wanted.keys()].filter((id) => /^[0-9a-fA-F]{24}$/.test(id));
+  const rows = await prisma.serviceAddon.findMany({
+    where: { companyId, isActive: true, id: { in: ids } },
+    select: { id: true, name: true, price: true, durationMinutes: true, marketplaceListingId: true },
+  });
+  const usable = rows.filter((r) => !r.marketplaceListingId || r.marketplaceListingId === listingId);
+  if (usable.length !== wanted.size) throw new InvalidOptionError("One of the selected extras is no longer available.");
+  const addons = usable.map((r) => ({ ...r, quantity: wanted.get(r.id)! }));
+  return {
+    addons,
+    total: roundMoney(addons.reduce((sum, a) => sum + positiveNumber(a.price) * a.quantity, 0)),
+    minutes: addons.reduce((sum, a) => sum + positiveNumber(a.durationMinutes) * a.quantity, 0),
+  };
 }
 
 function validateListingAvailability(
@@ -698,7 +768,7 @@ export async function calculateOrderPricing(
       throw new ListingNotFoundError(item.marketplaceListingId);
     }
 
-    const mode = derivePricingMode(listing);
+    const mode = derivePricingMode(listing, item, request.isServiceOrder);
 
     if (mode === "PRODUCT" || mode === "VEHICLE" || mode === "DIGITAL") {
       validateListingAvailability(listing, item.quantity, mode, request.isMarketplace);
@@ -785,24 +855,37 @@ export async function calculateOrderPricing(
     const optionsTotal = calculateOptionsTotal(item.selectedOptions ?? []);
 
     let baseUnitPrice = calculateBaseUnitPrice(listing, mode);
+    let itemName = listing.name;
+    let addonsTotal = 0;
 
-    if (mode === "SERVICE" || mode === "RENTAL") {
-      const duration = calculateServiceDuration(listing, item);
-
-      baseUnitPrice = baseUnitPrice * duration;
-
+    if (mode === "SERVICE") {
+      const tier = resolveServiceTier(listing, item.tierId);
+      const addons = await getServiceAddons(request.companyId, listing.id, item.selectedAddons);
+      // Only an hourly rate is multiplied by time. A fixed price is the price of the visit.
+      baseUnitPrice = tier
+        ? tier.price
+        : positiveNumber(listing.hourlyRate) > 0
+          ? positiveNumber(listing.hourlyRate) * calculateServiceDuration(listing, item)
+          : serviceListPrice(listing);
+      addonsTotal = addons.total;
+      if (tier) itemName = `${listing.name} (${tier.name})`;
       requiresBooking = true;
+    } else {
+      if (mode === "RENTAL") {
+        baseUnitPrice = baseUnitPrice * calculateServiceDuration(listing, item);
+        requiresBooking = true;
+      }
+      baseUnitPrice = calculateTierPrice(listing, item.quantity, baseUnitPrice);
     }
 
-    baseUnitPrice = calculateTierPrice(listing, item.quantity, baseUnitPrice);
-
-    const unitPriceWithOptions = roundMoney(baseUnitPrice + optionsTotal);
+    const unitPriceWithOptions = roundMoney(baseUnitPrice + optionsTotal + addonsTotal);
 
     const lineSubtotal = roundMoney(unitPriceWithOptions * item.quantity);
 
     let lineDiscount = 0;
 
-    if (isDealActive(listing) && listing.discount && listing.discount > 0) {
+    // A service's final price already includes its discount.
+    if (mode !== "SERVICE" && isDealActive(listing) && listing.discount && listing.discount > 0) {
       lineDiscount = calculatePercentageDiscount(
         lineSubtotal,
         listing.discount,
@@ -829,7 +912,8 @@ export async function calculateOrderPricing(
     resultItems.push({
       marketplaceListingId: listing.id,
 
-      name: listing.name,
+      name: itemName,
+      ...(mode === "SERVICE" ? { itemType: "SERVICE" } : {}),
 
       quantity: item.quantity,
 

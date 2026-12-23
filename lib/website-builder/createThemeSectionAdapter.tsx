@@ -67,7 +67,7 @@ export function ThemeSectionContainer({
           headline: c.headline || c.title,
           subline: c.subline || c.eyebrow || c.description || '',
           badgeText: c.badgeText || '',
-          ctaText: c.ctaText || c.primaryButtonText || 'Shop Now',
+          ctaText: c.ctaText || c.primaryButtonText || c.buttonText || 'Shop Now',
           ctaLink: c.ctaLink || c.primaryButtonUrl || '/products',
           imageUrl: c.imageUrl,
         },
@@ -363,8 +363,17 @@ export function ThemeSectionContainer({
           const normType = normalizeStr(secType);
           const normName = normalizeStr(secName);
 
+          // The section's own id wins, then the longest specific key it starts with. Otherwise
+          // "services-pricing" would match a plain "services" key and repeat the services section.
+          let matchedKey = Object.keys(sectionMap)
+            .filter((k) => {
+              const lk = k.toLowerCase();
+              return lk === secId || (lk.includes('-') && secId.startsWith(`${lk}-`));
+            })
+            .sort((a, b) => b.length - a.length)[0] as string | undefined;
+
           // Stage 1: Direct case-insensitive match
-          let matchedKey = Object.keys(sectionMap).find((k) => {
+          if (!matchedKey) matchedKey = Object.keys(sectionMap).find((k) => {
             const lk = k.toLowerCase();
             return (
               lk === secId ||

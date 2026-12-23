@@ -9,10 +9,11 @@ import { EditableElement } from '@/contexts/EditableContentContext';
 export default function FAQSection() {
   const { storeFormData } = useStoreContext();
 
+  // True for every business on this platform. The owner's own questions replace them.
   const fallbackFaqs = [
-    { question: "What is included in the standard service?", answer: "Our standard service covers all fundamental maintenance tasks, sanitization, and meticulous care tailored to your space." },
-    { question: "How do I schedule or reschedule an appointment?", answer: "You can book directly through our online calendar or reach out to our concierge support team anytime." },
-    { question: "Are your team members certified and insured?", answer: "Yes, every professional on our team is thoroughly vetted, verified, and backed by comprehensive insurance." },
+    { question: "How do I book?", answer: "Choose a service, pick a time that is free, and send your details. You get a reference and a link to follow your booking." },
+    { question: "Can I change or cancel my booking?", answer: "Yes. Open the link in your booking message to ask for another time or to cancel. How late you can do this depends on our booking rules." },
+    { question: "How much will it cost?", answer: "You see the price, with any extras you choose, before you confirm." },
   ];
 
   const faqs = storeFormData?.faqs?.length ? storeFormData.faqs : fallbackFaqs;

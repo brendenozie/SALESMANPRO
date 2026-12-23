@@ -21,6 +21,8 @@ import {
   scanAndSendUpcomingBookingReminders,
   scanAndSendOverdueRebookingNudges,
 } from "../lib/services/bookingReminderNotifier";
+import { expireUnpaidHolds } from "../lib/services/serviceLifecycle";
+import { retryCustomerUpdates } from "../lib/services/bookingNotifier";
 import { scanAndSendTravelReminders } from "../lib/travel/travelReminderNotifier";
 import { scanAndSendDueServiceReminders } from "../lib/automotive/serviceRetentionNotifier";
 import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
@@ -40,6 +42,7 @@ const BLOG_PUBLISH_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
 const BENEFIT_EXPIRY_INTERVAL_MS = 5 * 60_000; // Every 5 minutes
 const EVENT_PENDING_EXPIRY_INTERVAL_MS = 15 * 60_000; // Every 15 minutes
 const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
+const BOOKING_UPKEEP_INTERVAL_MS = 2 * 60_000; // Unpaid holds and unsent customer updates
 const TRAVEL_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
@@ -61,6 +64,7 @@ let lastBlogPublishAt = 0;
 let lastBenefitExpiryAt = 0;
 let lastEventPendingExpiryAt = 0;
 let lastBookingReminderAt = 0;
+let lastBookingUpkeepAt = 0;
 let lastTravelReminderAt = 0;
 let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
@@ -141,6 +145,21 @@ async function runTick(): Promise<void> {
 
   if (!isRunning) return;
 
+  if (now - lastBookingUpkeepAt >= BOOKING_UPKEEP_INTERVAL_MS) {
+    lastBookingUpkeepAt = now;
+    await runWithLock("cron:booking_upkeep", 240, "BookingUpkeep", async () => {
+      const { expired } = await expireUnpaidHolds();
+      const updates = await retryCustomerUpdates();
+      if (expired > 0 || updates.scanned > 0) {
+        console.log(
+          `[CronWorker] BookingUpkeep: expiredHolds=${expired}, updatesDue=${updates.scanned}, sent=${updates.sent}, failed=${updates.failed}`
+        );
+      }
+    });
+  }
+
+  if (!isRunning) return;
+
   if (now - lastBookingReminderAt >= BOOKING_REMINDER_INTERVAL_MS) {
     lastBookingReminderAt = now;
     await runWithLock(
@@ -148,10 +167,9 @@ async function runTick(): Promise<void> {
       1500,
       "BookingReminders",
       async () => {
-        const [report24h, report2h] = await Promise.all([
-          scanAndSendUpcomingBookingReminders(BOOKING_REMINDER_HOURS_AHEAD),
-          scanAndSendUpcomingBookingReminders(2),
-        ]);
+        // One after the other: both record on the same bookings.
+        const report24h = await scanAndSendUpcomingBookingReminders(BOOKING_REMINDER_HOURS_AHEAD);
+        const report2h = await scanAndSendUpcomingBookingReminders(2);
         for (const report of [report24h, report2h]) {
           if (report.scanned > 0 || report.sent > 0 || report.failed > 0) {
             console.log(

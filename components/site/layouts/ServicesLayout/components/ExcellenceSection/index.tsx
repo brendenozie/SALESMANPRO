@@ -13,7 +13,7 @@ import {
   ChartBarIcon
 } from "@heroicons/react/24/outline";
 import { IPromotion } from "@/types/typings";
-import { EditableElement } from "@/contexts/EditableContentContext";
+import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => 
   `${src}?w=${width}&q=${quality || 85}`;
@@ -35,28 +35,28 @@ const defaultPerks = [
     title: "Premium Quality", 
     icon: 'SparklesIcon', 
     image: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80",
-    description: "Every single pixel and interaction matters. We enforce uncompromising standards to ensure your digital experience resonates with absolute clarity." 
+    description: "We take care over every job and check our work before we leave." 
   },
   { 
     id: "2", 
-    title: "Strategic Roadmap", 
+    title: "Planned Around You", 
     icon: 'PuzzlePieceIcon', 
     image: "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1200&q=80",
-    description: "We do not rely on guesswork; we engineer. Your unique operations require a custom structural blueprint designed for measurable scale." 
+    description: "Tell us what you need when you book, so we arrive prepared." 
   },
   { 
     id: "3", 
     title: "Reliable Execution", 
     icon: 'CheckCircleIcon', 
     image: "https://images.unsplash.com/photo-1507679799987-c73779587ccf?auto=format&fit=crop&w=1200&q=80",
-    description: "Time is your most critical competitive advantage. We respect it by executing flawlessly on deadlines and project scope, every single time." 
+    description: "You choose the time. You can follow, move or cancel your booking online." 
   },
   { 
     id: "4", 
-    title: "Continuous Innovation", 
+    title: "Always Improving", 
     icon: 'RocketLaunchIcon', 
     image: "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1200&q=80",
-    description: "Stagnation is market failure. We deploy iterative development cycles to keep your operational systems far ahead of the competition." 
+    description: "Rate each visit. We use what you tell us to do better next time." 
   },
 ];
 
@@ -69,6 +69,7 @@ interface ExcellenceSectionProps {
 }
 
 export default function ExcellenceHorizonLight({ slug, themeSettings, promotions }: ExcellenceSectionProps) {
+  const { buildUrl } = useEditableContent();
   const [activeId, setActiveId] = useState<string>("1"); 
   const promotion = promotions && promotions.length > 0 ? promotions[0] : null;
   const primaryColor = themeSettings?.primaryColor || "#6366f1"; 
@@ -100,7 +101,7 @@ export default function ExcellenceHorizonLight({ slug, themeSettings, promotions
               componentKey="ExcellenceSection"
               elementKey="badgeText"
               label="Badge Text"
-              defaultValue="Core Framework"
+              defaultValue="How we work"
               inline
             >
               {(val) => (
@@ -115,7 +116,7 @@ export default function ExcellenceHorizonLight({ slug, themeSettings, promotions
               componentKey="ExcellenceSection"
               elementKey="title"
               label="Section Title"
-              defaultValue={promotion?.title || "The Pillars of Excellence"}
+              defaultValue={promotion?.title || "What you can expect"}
             >
               {(val) => (
                 <h2 className="text-4xl md:text-6xl font-black tracking-tight text-slate-900">
@@ -130,7 +131,7 @@ export default function ExcellenceHorizonLight({ slug, themeSettings, promotions
             componentKey="ExcellenceSection"
             elementKey="description"
             label="Section Narrative"
-            defaultValue={promotion?.description || "True quality does not shout; it is engineered directly into execution. Here is how we uphold our elite operational standards."}
+            defaultValue={promotion?.description || "The same care on every visit, from booking to finish."}
           >
             {(val) => (
               <motion.p 
@@ -151,7 +152,6 @@ export default function ExcellenceHorizonLight({ slug, themeSettings, promotions
             const Icon = resolveIcon(perk.icon);
             const isActive = activeId === perk.id;
             const formattedIndex = String(index + 1).padStart(2, '0');
-            const showDiagram = isActive && (perk.title.toLowerCase().includes('innovation') || perk.title.toLowerCase().includes('process'));
 
             return (
               <motion.div
@@ -213,33 +213,26 @@ export default function ExcellenceHorizonLight({ slug, themeSettings, promotions
                           </div>
                           
                           <h3 className="text-2xl md:text-4xl font-black text-slate-900 tracking-tight mb-4">
-                            {perk.title}
+                            <EditableElement targetId={`services.home.excellence.point${index + 1}.title`} componentKey="ExcellenceSection" elementKey={`point${index + 1}Title`} label={`Point ${index + 1} Title`} defaultValue={perk.title} inline>
+                              {(val) => <>{val}</>}
+                            </EditableElement>
                           </h3>
                           <p className="text-slate-600 text-sm md:text-base leading-relaxed mb-6 font-medium">
-                            {perk.description}
+                            <EditableElement targetId={`services.home.excellence.point${index + 1}.text`} componentKey="ExcellenceSection" elementKey={`point${index + 1}Text`} label={`Point ${index + 1} Text`} defaultValue={perk.description} inline>
+                              {(val) => <>{val}</>}
+                            </EditableElement>
                           </p>
                         </div>
 
-                        {/* Visualization Sub-component if flagged */}
-                        {showDiagram && (
-                          <div className="mb-6 p-3 rounded-xl bg-slate-50 border border-slate-200 flex items-center gap-3">
-                            <div className="w-8 h-8 rounded-lg bg-white border flex items-center justify-center text-slate-400">
-                              <ChartBarIcon className="w-4 h-4" />
-                            </div>
-                            <div className="text-xs">
-                              <p className="font-bold text-slate-700">Analytical Workflow Active</p>
-                              <p className="text-slate-400">Cyclical quality auditing layer applied</p>
-                            </div>
-                          </div>
-                        )}
-
                         <div>
                           <Link 
-                            href={promotion?.ctaLink || `#contact`}
+                            href={promotion?.ctaLink || buildUrl("/service-provider/products")}
                             className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-widest group border-b-2 pb-1 transition-all duration-200"
                             style={{ borderBottomColor: primaryColor, color: '#0F172A' }}
                           >
-                            Explore Parameters
+                            <EditableElement targetId="services.home.excellence.ctaText" componentKey="ExcellenceSection" elementKey="ctaText" label="Link Text" defaultValue="See our services" inline>
+                              {(val) => <>{val}</>}
+                            </EditableElement>
                             <ArrowRightIcon className="w-3.5 h-3.5 transition-transform duration-200 group-hover:translate-x-1" />
                           </Link>
                         </div>

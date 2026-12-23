@@ -412,7 +412,7 @@ export async function getBarbershopDashboardData(
         id: true,
         totalFinalPrice: true,
         totalPrice: true,
-        discountAmount: true,
+        totalDiscount: true,
         paymentMethod: true,
         createdAt: true,
       },
@@ -619,7 +619,7 @@ export async function getBarbershopDashboardData(
   const discountsPeriod = Math.round(
     paidOrdersRaw
       .filter((o: any) => o.createdAt && o.createdAt >= periodStart && o.createdAt <= todayEnd)
-      .reduce((sum: number, o: any) => sum + Number(o.discountAmount || 0), 0),
+      .reduce((sum: number, o: any) => sum + Number(o.totalDiscount || 0), 0),
   );
 
   const paidPeriodBookings = periodBookings.filter(isRealizedPaidBooking);

@@ -1,7 +1,8 @@
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { isFullyRefundedCharge } from "@/lib/payments/syncPayment";
+import { isFullyRefundedCharge, syncAuthoritativePayment } from "@/lib/payments/syncPayment";
+import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 import { getAuthSession } from "@/lib/auth";
 import { getCorsHeaders } from "@/lib/cors";
@@ -253,38 +254,36 @@ export async function GET(req: Request) {
       if (await isFullyRefundedCharge(order, { transactionId: String(transactionId), reference })) {
         // The money went back to the customer, so this old confirmation must not reopen the order.
       } else if (paymentStatus === "success") {
-        await prisma.$transaction(async (tx) => {
-          await tx.customerOrder.update({
-            where: { id: order.id },
-            data: {
-              paymentStatus: "COMPLETED",
-              paymentMethod: "PAYSTACK",
-              transactionId: transactionId.toString(),
-              transactionReference: reference,
-              status: "PAID",
-              deliveryStatus: "Payment Verified",
-            },
-          });
-
-          await tx.payment.upsert({
-            where: { transactionId: transactionId.toString() },
-            update: {
-              status: "COMPLETED",
-              amount,
-            },
-            create: {
-              userId: order.consumerId ?? order.Company?.id ?? "unknown",
-              orderId: order.id,
-              amount,
-              status: "COMPLETED",
-              transactionId: transactionId.toString(),
-            },
-          });
+        const due = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
+        if (amount + 0.01 < due) {
+          console.error(`[PAYMENT_VERIFY] ${reference}: ${amount} received for an order of ${due}`);
+          return wantsJson
+            ? withCors({ success: false, message: "The amount paid is less than the order total." }, 400)
+            : NextResponse.redirect(
+                new URL(`${resolvedBaseUrl}/subscription/failed?message=${encodeURIComponent("The amount paid is less than the order total.")}`)
+              );
+        }
+        // Same identifiers as the webhook, so whichever arrives second changes nothing. This path also
+        // confirms bookings and credits the store, which writing the order directly did not.
+        await syncAuthoritativePayment({
+          orderId: order.id,
+          transactionId: String(transactionId),
+          providerTransactionId: String(transactionId),
+          internalReference: reference,
+          amount,
+          feeAmount: Number(data.data.fees || 0) / 100,
+          currency: data.data.currency || "KES",
+          provider: "PAYSTACK",
+          channel: order.channel || "WEBSITE",
+          status: "COMPLETED",
+          companyId: order.companyId,
+          metadata: data.data,
+          paidAt: data.data.paid_at ? new Date(data.data.paid_at) : new Date(),
         });
-      } else {
+      } else if (order.paymentStatus !== "COMPLETED" && ["failed", "abandoned", "reversed"].includes(String(paymentStatus))) {
         await prisma.customerOrder.update({
           where: { id: order.id },
-          data: { paymentStatus: "FAILED", status: "FAILED" },
+          data: { paymentStatus: "FAILED", deliveryStatus: "Payment Incomplete / Failed" },
         });
       }
 
@@ -411,6 +410,17 @@ export async function GET(req: Request) {
     if (result.orderTracking) {
       const isSuccess = result.status === "success" || result.status === "COMPLETED" || result.orderStatus === "PAID";
       const statusParam = isSuccess ? "success" : "cancel";
+
+      // A booking has its own page, which shows its true state and lets the customer try again.
+      const booking = await prisma.serviceBooking.findFirst({
+        where: { order: { is: { trackingNumber: result.orderTracking } }, bookingReference: { not: null } },
+        select: { companyId: true, bookingReference: true },
+      });
+      if (booking && result.companySlug) {
+        const bookingUrl = new URL(`${resolvedBaseUrl}/site/${result.companySlug}/service-provider/trackorder`);
+        bookingUrl.searchParams.set("token", buildSignedTrackingToken(booking.companyId, booking.bookingReference!));
+        return NextResponse.redirect(bookingUrl);
+      }
 
       if (result.companySlug) {
         const storeUrl = new URL(

@@ -18,6 +18,7 @@
  * 12. Permit or Deny (with safe zero-leakage error response + full step trace)
  */
 
+import { matchAdminRoutePolicy } from "../rbac/routePolicies";
 import crypto from "node:crypto";
 import { canAccessDashboard, isAccountActive, isEmailVerifiedForAccess, normalizeRole } from "@/lib/auth/authorization";
 import { isEntitled } from "@/lib/subscriptions/subscription-plans";
@@ -977,6 +978,15 @@ export async function evaluateRouteAccess(
     userPerms.length > 0 &&
     !["USER", "CONSUMER", "STUDENT", "PARENT", "PATIENT"].includes(userRole);
 
+  // Staff may open an admin page when their role holds that page's permission (lib/rbac/routePolicies.ts).
+  // A page with no policy there stays closed to them.
+  const pagePolicy = matchAdminRoutePolicy(context.pathname);
+  const holdsPagePermission =
+    hasExplicitStaffRbacAccess &&
+    (pagePolicy
+      ? !pagePolicy.ownerOnly && pagePolicy.anyOf.some((p) => userPerms.includes(p))
+      : /^\/admin\/[^/]+\/?$/.test(context.pathname));
+
   // Education portal & teaching roles share the canonical /admin/[slug] tenant namespace
   // where app/admin/[slug]/layout.tsx enforces membership + canAccessEducationRoute(role, pathname).
   const EDUCATION_PORTAL_ROLES = new Set([
@@ -1057,7 +1067,8 @@ export async function evaluateRouteAccess(
     !isSuperAdmin &&
     !isEducationPortalTenantRoute &&
     route.accessScope !== "PUBLIC" &&
-    route.accessScope !== "AUTHENTICATED"
+    route.accessScope !== "AUTHENTICATED" &&
+    !(route.accessScope === "ADMIN_ONLY" && route.routeType === "PAGE" && holdsPagePermission)
   ) {
     const allowedRolesUpper = route.requiredRoles.map((r) => r.toUpperCase());
     if (!allowedRolesUpper.includes(userRole)) {

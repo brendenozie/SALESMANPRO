@@ -18,7 +18,7 @@ const defaultTips : any = [
     id: 1, // Add unique IDs for better keying
     title: '55 Best Cleaning Tips for Every Room in Your Home',
     description: 'Unlock professional secrets to maintain a spotless living space, from quick tidies to deep cleans.',
-    image: 'https://images.unsplash.com/photo-1581579181918-9b1c8e5f0c9b?auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=800&q=80',
     date: 'March 17, 2024',
     link: '/service-provider/blog/55-best-cleaning-tips', // Example link, ideally dynamic
   },
@@ -34,7 +34,7 @@ const defaultTips : any = [
     id: 3,
     title: '6 Cleaning Tips For When You Have Allergies',
     description: 'Discover hypoallergenic cleaning methods and products to create a healthier, allergen-free environment.',
-    image: 'https://images.unsplash.com/photo-1581579181918-9b1c8e5f0c9b?auto=format&fit=crop&w=800&q=80',
+    image: 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=800&q=80',
     date: 'August 28, 2024',
     link: '/service-provider/blog/allergy-cleaning-tips',
   },
@@ -46,11 +46,22 @@ interface CleaningTipsSectionProps {
 }
 
 export default function CleaningTipsSection({ blogs, themeSettings }: CleaningTipsSectionProps) {
-  const { buildUrl } = useEditableContent();
+  const { buildUrl, isEditorMode, isPreviewMode } = useEditableContent();
   // const { storeFormData } = useStoreContext(); // Access storeFormData for theme settings
 
-  // Use dynamic tips from storeFormData if available, otherwise fallback to default
-  const tips = blogs || defaultTips;
+  // The business's own published posts. Samples are only for filling in the section in the builder.
+  const posts = (blogs || [])
+    .filter((b) => b?.status === "PUBLISHED" && b.slug)
+    .slice(0, 3)
+    .map((b) => ({
+      id: b.id,
+      title: b.title,
+      description: b.excerpt || "",
+      image: b.coverImage || "",
+      date: b.publishedAt ? new Date(b.publishedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }) : "",
+      link: buildUrl(`/blog/listings/${b.slug}`),
+    }));
+  const tips: any[] = posts.length ? posts : defaultTips;
 
   const primaryColor = themeSettings?.primaryColor || '#0d9488'; // teal-600 fallback
   const secondaryColor = themeSettings?.secondaryColor || '#f97316'; // orange-500 fallback
@@ -81,6 +92,8 @@ export default function CleaningTipsSection({ blogs, themeSettings }: CleaningTi
     visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } },
   };
 
+  if (!posts.length && !(isEditorMode || isPreviewMode)) return null;
+
   return (
     <section id="blog" className="bg-gray-50 dark:bg-gray-950 py-16 lg:py-24 px-4 sm:px-6 lg:px-8 relative overflow-hidden">
       {/* Background blobs for visual interest */}
@@ -105,20 +118,13 @@ export default function CleaningTipsSection({ blogs, themeSettings }: CleaningTi
           componentKey="CleaningTipsSection"
           elementKey="title"
           label="Title"
-          defaultValue="Insights & Cleaning Wisdom"
+          defaultValue="Tips & Advice"
         >
           {(val) => {
-            const text = typeof val === "string" ? val : "Insights & Cleaning Wisdom";
+            const text = typeof val === "string" ? val : "Tips & Advice";
             return (
               <motion.h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold mb-4 text-gray-900 dark:text-gray-100" variants={titleVariants}>
-                {text.includes("Cleaning Wisdom") ? (
-                  <>
-                    {text.replace("Cleaning Wisdom", "").trim()}{" "}
-                    <span className="bg-clip-text text-transparent" style={{ backgroundColor: primaryColor }}>Cleaning Wisdom</span>
-                  </>
-                ) : (
-                  text
-                )}
+                {text}
               </motion.h2>
             );
           }}
@@ -128,7 +134,7 @@ export default function CleaningTipsSection({ blogs, themeSettings }: CleaningTi
           componentKey="CleaningTipsSection"
           elementKey="subtitle"
           label="Subtitle"
-          defaultValue="Stay informed with our latest cleaning tips, industry news, and expert advice to keep your space sparkling."
+          defaultValue="The latest from our team."
         >
           {(val) => (
             <motion.p className="text-xl text-gray-600 dark:text-gray-400 max-w-2xl mx-auto" variants={titleVariants}>
@@ -148,13 +154,13 @@ export default function CleaningTipsSection({ blogs, themeSettings }: CleaningTi
             onClick={() => window.location.href = tip.link} // Navigate on card click
           >
             <div className="relative w-full h-60 overflow-hidden">
-              <Image decoding="async"
+              {tip.image && <Image decoding="async"
                 src={tip.image}
                 alt={tip.title}
-                layout="fill"
-                objectFit="cover"
-                className="transition-transform duration-500 hover:scale-110 rounded-t-2xl" // Zoom effect on hover
-              />
+                fill
+                sizes="(max-width: 768px) 100vw, 33vw"
+                className="object-cover transition-transform duration-500 hover:scale-110 rounded-t-2xl"
+              />}
               <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" /> {/* Overlay for text readability */}
             </div>
 

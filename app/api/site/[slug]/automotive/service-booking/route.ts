@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { BookingInputError, createAuthoritativeServiceBooking, SlotConflictError } from "@/lib/services/serviceLifecycle";
+import { generateJobNumber } from "@/lib/services/jobCardSync";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -57,58 +59,43 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Invalid bookingDate" }, { status: 400 });
     }
 
-    const refCode = `SRV-${Date.now().toString().slice(-6)}`;
-    const jobCode = `JOB-${Date.now().toString().slice(-6)}`;
-
-    const booking = await prisma.serviceBooking.create({
-      data: {
-        companyId: company.id,
-        customerName,
-        customerPhone,
-        customerEmail: customerEmail || null,
-        vertical: "AUTOMOTIVE_REPAIR",
-        bookingDate: parsedDate,
-        startTime,
-        endTime: startTime,
-        durationMinutes: 60,
-        status: "CONFIRMED",
-        bookingReference: refCode,
-        notes: `[${serviceType}] ${vehicleMake || ""} ${vehicleModel || ""} (${vehiclePlate || "No Plate"}) ${notes || ""}`.trim(),
-        propertyDetails: {
-          serviceType,
-          vehicle: {
-            make: vehicleMake || null,
-            model: vehicleModel || null,
-            year: vehicleYear ? Number(vehicleYear) : null,
-            plate: vehiclePlate || null,
-            mileage: mileage ? Number(mileage) : null,
-          },
-        },
-      },
+    const vehicle = {
+      make: vehicleMake || null,
+      model: vehicleModel || null,
+      year: vehicleYear ? Number(vehicleYear) : null,
+      plate: vehiclePlate || null,
+      mileage: mileage ? Number(mileage) : null,
+    };
+    const { booking } = await createAuthoritativeServiceBooking({
+      companyId: company.id,
+      customerName,
+      customerPhone,
+      customerEmail: customerEmail || null,
+      vertical: "AUTOMOTIVE_REPAIR",
+      bookingDate: String(bookingDate),
+      startTime,
+      durationMinutes: 60,
+      notes: `[${serviceType}] ${vehicleMake || ""} ${vehicleModel || ""} (${vehiclePlate || "No Plate"})`.trim(),
+      customerInstructions: notes || null,
+      propertyDetails: { serviceType, vehicle },
+      channel: "WEBSITE",
     });
+    const refCode = booking.bookingReference;
 
     const jobCard = await prisma.serviceJobCard.create({
       data: {
         companyId: company.id,
         bookingId: booking.id,
-        jobNumber: jobCode,
+        jobNumber: generateJobNumber("AUTOMOTIVE_REPAIR"),
         vertical: "AUTOMOTIVE_REPAIR",
         stage: "INTAKE",
         customerName,
         customerPhone,
         diagnosticFindings: notes || serviceType,
-        servicePayload: {
-          serviceType,
-          vehicle: {
-            plate: vehiclePlate || "",
-            make: vehicleMake || "",
-            model: vehicleModel || "",
-            year: vehicleYear ? Number(vehicleYear) : null,
-            mileage: mileage ? Number(mileage) : 0,
-          },
-        },
+        servicePayload: { serviceType, vehicle: { ...vehicle, plate: vehiclePlate || "", make: vehicleMake || "", model: vehicleModel || "", mileage: vehicle.mileage || 0 } },
       },
     });
+    const jobCode = jobCard.jobNumber;
 
     return NextResponse.json(
       {
@@ -124,9 +111,12 @@ export async function POST(
       { status: 201 }
     );
   } catch (error: any) {
+    if (error instanceof SlotConflictError || error instanceof BookingInputError) {
+      return NextResponse.json({ success: false, message: error.message.replace(/^Slot conflict: /, "") }, { status: error.statusCode });
+    }
     console.error("Error creating automotive service booking:", error);
     return NextResponse.json(
-      { success: false, message: error?.message || "Failed to book service" },
+      { success: false, message: "Failed to book service" },
       { status: 500 }
     );
   }

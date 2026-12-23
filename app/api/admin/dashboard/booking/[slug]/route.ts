@@ -1,6 +1,8 @@
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
+import { isOwnRecordsOnly } from "@/lib/services/serviceAccess";
 import { formatResponse } from "@/lib/formatResponse";
 import { getBookingDashboardData } from "@/lib/multi-vertical-dashboard-service";
 
@@ -39,6 +41,12 @@ export const GET = withApiHandler(
           "Forbidden: Cross-tenant dashboard access denied",
           403
         );
+      }
+
+      // Revenue and every customer: not for staff limited to their own work.
+      const authCtx = await resolveAuthorizationContext(context.user as any, company.id);
+      if (!hasAnyPermission(authCtx, ["services.manage", "finance.view", "reports.sales"]) || isOwnRecordsOnly(authCtx)) {
+        return formatResponse(false, null, "You do not have access to business-wide figures.", 403);
       }
 
       const { searchParams } = new URL(request.url);

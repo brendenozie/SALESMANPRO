@@ -1,3 +1,5 @@
+import { createAuthoritativeServiceBooking, SlotConflictError } from "@/lib/services/serviceLifecycle";
+import { businessNow, normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
 import prisma from "@/server/db/prismadb";
 import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
@@ -1001,20 +1003,39 @@ export async function processSyncOperationsBatch(params: {
         results.push(resObj);
       } else if (normalizedType === "BOOKING" || normalizedType === "SERVICE_BOOKING") {
         const p = op.payload || {};
-        const booking = await runWithoutSyncHook(() =>
-          (prisma as any).serviceBooking.create({
-            data: {
-              companyId,
-              customerName: p.customerName || "Walk-in Client",
-              customerPhone: p.customerPhone || "",
-              serviceName: p.serviceName || "Service",
-              scheduledAt: p.scheduledAt ? new Date(p.scheduledAt) : new Date(),
-              status: p.status || "CONFIRMED",
-              notes: p.notes || "",
-              price: Number(p.price || 0),
-            },
-          })
+        // Desktop sends one instant. The diary stores the business's own day and time.
+        const store = await prisma.company.findUnique({ where: { id: companyId }, select: { serviceBookingPolicies: true } });
+        const at = businessNow(
+          normalizeBookingPolicies(store?.serviceBookingPolicies),
+          p.scheduledAt ? new Date(p.scheduledAt).getTime() || Date.now() : Date.now()
         );
+        const record = (held: boolean) =>
+          runWithoutSyncHook(() =>
+          createAuthoritativeServiceBooking({
+            companyId,
+            customerName: p.customerName || "Walk-in Client",
+            customerPhone: p.customerPhone || "N/A",
+            notes: [p.serviceName, p.notes].filter(Boolean).join(" - ") || "Service",
+            marketplaceListingId: p.marketplaceListingId || null,
+            assignedStaffId: p.assignedStaffId || null,
+            bookingDate: at.date,
+            startTime: at.time,
+            durationMinutes: Number(p.durationMinutes) || undefined,
+            totalAmount: Number(p.price || 0),
+            isWalkIn: Boolean(p.isWalkIn),
+            // SLOT_COLLISION_HOLD: a booking taken offline is never lost. If the time went to someone
+            // else meanwhile, it waits for a person to settle it.
+            ...(held ? { allowOverlap: true, initialStatus: "PENDING_APPROVAL" } : {}),
+            channel: "POS",
+            actorId: effectiveActorId || "DESKTOP",
+            actorRole: "STAFF",
+            idempotencyKey: `desktop-${idempotencyKey}`,
+          })
+          );
+        const { booking } = await record(false).catch((err) => {
+          if (err instanceof SlotConflictError) return record(true);
+          throw err;
+        });
         if (localEntityId) remappings.set(localEntityId, booking.id);
         const changeEntry = await appendSyncChange({
           companyId,

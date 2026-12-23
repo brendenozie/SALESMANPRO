@@ -1,3 +1,6 @@
+import { randomInt } from "crypto";
+import { evaluateSlot, loadDayContext, minutesToTimeString, resolveBuffer, resolveDuration, timeStringToMinutes } from "@/lib/services/availabilityEngine";
+import { touchDayGuards } from "@/lib/services/dayGuard";
 import prisma from "@/server/db/prismadb";
 import crypto from "crypto";
 import { PackageComponentType, StorePackageType } from "@prisma/client";
@@ -388,6 +391,24 @@ export async function activateCustomerPackagesForOrder(orderId: string, companyI
           );
           const primaryEnt = serviceEntitlements[0];
           if (primaryEnt) {
+            const listingId =
+              primaryEnt.targetId && /^[0-9a-fA-F]{24}$/.test(primaryEnt.targetId)
+                ? primaryEnt.targetId
+                : snapshot.marketplaceListingId || null;
+            const day = parsedDate.toISOString().slice(0, 10);
+            const startTime = String(snapshot.timeSlot || "10:00").split(/\s*-\s*/)[0].trim();
+            await touchDayGuards(tx, targetCompanyId, [day]);
+            const ctx = await loadDayContext({ companyId: targetCompanyId, serviceId: listingId, date: day }, tx);
+            const minutes = ctx ? resolveDuration(ctx) : 60;
+            const free = Boolean(
+              ctx &&
+                evaluateSlot(ctx, {
+                  startMinute: timeStringToMinutes(startTime),
+                  durationMinutes: minutes,
+                  bufferMinutes: resolveBuffer(ctx),
+                  enforceHours: true,
+                }).available
+            );
             await tx.serviceBooking.create({
               data: {
                 companyId: targetCompanyId,
@@ -402,14 +423,16 @@ export async function activateCustomerPackagesForOrder(orderId: string, companyI
                 customerPhone: cp.customerPhone || "N/A",
                 customerEmail: cp.customerEmail || null,
                 pricingModel: "PACKAGE",
-                bookingDate: parsedDate,
-                startTime: snapshot.timeSlot || "10:00",
-                endTime: snapshot.timeSlot || "11:00",
-                durationMinutes: 60,
+                bookingReference: `BK-${randomInt(10_000_000, 100_000_000)}`,
+                bookingDate: new Date(`${day}T00:00:00.000Z`),
+                startTime,
+                endTime: minutesToTimeString(timeStringToMinutes(startTime) + minutes),
+                durationMinutes: minutes,
                 basePrice: 0,
                 totalAmount: 0,
                 paymentStatus: "COMPLETED",
-                status: "CONFIRMED",
+                // The package is already paid for, so a taken slot is settled by the business, not refused.
+                status: free ? "CONFIRMED" : "PENDING_APPROVAL",
                 channel: order.channel || "WEBSITE",
                 notes: `Package ${cp.voucherCode} (${cp.packageName}): ${serviceEntitlements.map((e) => `${e.totalUnits}x ${e.title}`).join(", ")}`,
               },
@@ -643,4 +666,36 @@ export async function revokeCustomerPackagesForOrder(
   }
 
   return { revoked: packages.length, proportionalRefundTotal: Number(proportionalRefundTotal.toFixed(2)) };
+}
+
+/** Gives the visit back when a booking made from a package is cancelled before it happened. Safe to repeat. */
+export async function returnPackageVisit(tx: any, companyId: string, serviceBookingId: string, actorUserId?: string | null) {
+  const used = await tx.packageRedemption.findFirst({
+    where: { companyId, serviceBookingId, status: "COMPLETED" },
+    include: { customerPackage: true, entitlement: true },
+  });
+  if (!used || ["REFUNDED", "CANCELLED"].includes(used.customerPackage.status)) return;
+  await tx.packageRedemption.update({ where: { id: used.id }, data: { status: "REVERSED" } });
+  const expired = used.customerPackage.expiresAt && used.customerPackage.expiresAt < new Date();
+  await tx.packageEntitlement.update({
+    where: { id: used.entitlementId },
+    data: {
+      usedUnits: Math.max(0, used.entitlement.usedUnits - used.unitsUsed),
+      remainingUnits: used.entitlement.remainingUnits + used.unitsUsed,
+      ...(used.entitlement.status === "EXHAUSTED" ? { status: expired ? "EXPIRED" : "ACTIVE" } : {}),
+    },
+  });
+  if (used.customerPackage.status === "COMPLETED") {
+    await tx.customerPackage.update({ where: { id: used.customerPackageId }, data: { status: expired ? "EXPIRED" : "PARTIALLY_REDEEMED" } });
+  }
+  await tx.packageAuditLog.create({
+    data: {
+      companyId,
+      storePackageId: used.customerPackage.storePackageId,
+      customerPackageId: used.customerPackageId,
+      actorUserId: actorUserId && /^[0-9a-fA-F]{24}$/.test(actorUserId) ? actorUserId : null,
+      action: "REVERSED",
+      metadata: { redemptionId: used.id, serviceBookingId, unitsReturned: used.unitsUsed },
+    },
+  });
 }

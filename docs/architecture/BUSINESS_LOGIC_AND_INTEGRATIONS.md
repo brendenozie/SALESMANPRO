@@ -79,7 +79,28 @@ Payouts need money that Ghuba received: a completed payment record into Ghuba's 
 
 ## 5. Services and bookings
 
-`lib/services/serviceLifecycle.ts` owns booking status changes, `lib/services/availabilityEngine.ts` slots and conflicts, `lib/services/bookingReminderNotifier.ts` reminders. Bookings can create an order, and a completed payment updates the booking.
+Every booking is created, moved and closed by `lib/services/serviceLifecycle.ts`, whichever screen it came from.
+
+| Concern | Code |
+| --- | --- |
+| Create a booking, change its status, time or person | `createAuthoritativeServiceBooking`, `transitionServiceBookingStatus` in `lib/services/serviceLifecycle.ts` |
+| Is a slot free? One rule for the public calendar and the writer | `evaluateSlot` in `lib/services/availabilityEngine.ts` |
+| Saved booking rules, business time | `lib/services/bookingPolicies.ts` |
+| Two bookings at once | `lib/services/dayGuard.ts`: writes for a company's day conflict in the database, across processes |
+| Booking and job card stay in step | `lib/services/jobCardSync.ts` (booking to card), `lib/services/jobCardLifecycle.ts` (card to booking) |
+| Total, received, still owed | `getBookingBalance` in `lib/services/bookingBalance.ts` |
+| Money reaching a booking | `lib/services/bookingPayment.ts`, called by `syncAuthoritativePayment` |
+| Telling customers and staff, with retries | `lib/services/bookingNotifier.ts` |
+| Who sees which bookings | `lib/services/serviceAccess.ts` |
+
+How it works:
+
+- **Online checkout** (`app/api/shop/serviceOrders/route.ts`): price the order, reserve the slot, then start the payment. The booking is `AWAITING_DEPOSIT` with `holdExpiresAt` until the gateway confirms. An expired hold stops blocking at once and the cron worker closes it. Money that arrives after the slot was taken puts the booking in `PENDING_APPROVAL` for a person to settle.
+- **Package visits** (`app/api/site/[slug]/me/packages/route.ts`) are booked through the same lifecycle. Cancelling or rejecting the booking gives the visit back (`returnPackageVisit`).
+- **Prices** for services come from `calculateOrderPricing`. A listing with `itemType: "SERVICE"` has no stock. Named packages (`pricingTiers`) apply only when chosen. `app/api/services/quote/route.ts` gives customers the same figure.
+- **Customer updates** are stored on the booking in the same transaction as the change, then sent by WhatsApp, email or SMS. They are marked sent only when a channel accepted them.
+- **Self-service** (`app/api/services/bookings/public/route.ts`): signed link, or reference and phone. Moving a booking never approves it or waives its payment.
+- Walk-ins skip the slot check. Staff may book outside opening hours, but not over other work.
 
 ## 6. School and learning
 

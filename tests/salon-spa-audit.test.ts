@@ -278,7 +278,7 @@ function runTests() {
   assert(
     advTabSrc.includes("backbarConsumables") &&
       advTabSrc.includes("Backbar / Consumables Auto-Deduction") &&
-      svcFormSrc.includes("setMarketListingForm={setMarketListingForm}"),
+      svcFormSrc.includes("setMarketListingForm={setFormData}"),
     "ServiceAdvancedOptionsTab and ServiceListingForm must expose Backbar Consumables Picker",
   );
 

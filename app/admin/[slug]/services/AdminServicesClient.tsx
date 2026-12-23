@@ -184,10 +184,11 @@ export default function AdminServicesClient({
   const handleDelete = async (id: string) => {
     if (!confirm("Are you sure you want to permanently delete this listing service?")) return;
     try {
-      await fetch(`/api/admin/post-market-list/${id}`, { method: "DELETE" });
+      const res = await fetch(`/api/admin/post-market-list?id=${encodeURIComponent(id)}`, { method: "DELETE" });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message || "The service could not be deleted.");
       setServices(prev => prev.filter(s => s.id !== id));
       setMeta(p => ({ ...p, total: p.total - 1 }));
-    } catch (e) { console.error(e); }
+    } catch (e: any) { alert(e?.message || "The service could not be deleted."); }
   };
 
   const handleSubmit = async (data: MarketListingForm) => {
@@ -196,14 +197,19 @@ export default function AdminServicesClient({
       const res = await fetch(`/api/admin/post-market-list`, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...data, companyId })
+        // The server works out the final price. Sending the loaded one back would undo a price change.
+        // The form shows "Show on Ghuba" as off until it is ticked, so that is what is saved.
+        body: JSON.stringify({ ...data, finalPrice: undefined, itemType: "SERVICE", showOnGhuba: data.showOnGhuba === true, companyId })
       });
       if (res.ok) {
         // Simple reload to let server compute true state adjustments
         fetchServices(currentPage);
         setIsFormModalOpen(false);
+      } else {
+        const problem = await res.json().catch(() => null);
+        alert(problem?.message || problem?.error || "The service could not be saved.");
       }
-    } catch (err) { console.error(err); }
+    } catch (err) { console.error(err); alert("The service could not be saved. Check your connection and try again."); }
   };
 
   return (

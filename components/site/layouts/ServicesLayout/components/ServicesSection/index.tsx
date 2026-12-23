@@ -11,9 +11,10 @@ import {
   CheckCircleIcon,
   CalendarDaysIcon,
   Squares2X2Icon,
-  ShieldCheckIcon,
 } from "@heroicons/react/24/outline";
-import { StarIcon as StarIconSolid } from "@heroicons/react/24/solid";
+import Link from "next/link";
+import { useStoreUrl } from "@/components/site/services/useServiceBooking";
+import { useStoreContext } from "@/contexts/StoreContext";
 import BookingFormModal from "../BookingFormModal";
 import { MarketListingForm } from "@/types/typings";
 import { EditableElement } from "@/contexts/EditableContentContext";
@@ -38,7 +39,9 @@ export default function ServicesSpotlightDeck({
   const [mobileTab, setMobileTab] = useState<"book" | "details">("book");
 
   const primaryColor = themeSettings?.primaryColor ?? "#10b981";
-  const currency = themeSettings?.currency ?? "$";
+  const storeUrl = useStoreUrl();
+  const { storeFormData } = useStoreContext();
+  const currency = `${storeFormData?.currency || "KES"} `;
 
   // Extract unique categories for interactive filter bar
   const categories = useMemo(() => {
@@ -94,7 +97,7 @@ export default function ServicesSpotlightDeck({
       : [FALLBACK_IMAGE];
 
   return (
-    <section className="relative w-full py-20 sm:py-28 bg-white dark:bg-gray-950 text-gray-950 dark:text-white">
+    <section id="services" className="relative w-full py-20 sm:py-28 bg-white dark:bg-gray-950 text-gray-950 dark:text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         {/* Editorial Header & Interactive Category Filter */}
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 mb-12 sm:mb-16">
@@ -188,7 +191,7 @@ export default function ServicesSpotlightDeck({
           {filteredListings.map((service, index) => {
             const isFeatured = index % 3 === 0 && filteredListings.length > 2;
             const colSpan = isFeatured ? "md:col-span-7 lg:col-span-8" : "md:col-span-5 lg:col-span-4";
-            const price = service.finalPrice ?? service.sellingPrice ?? 0;
+            const price = service.finalPrice || service.sellingPrice || 0;
 
             return (
               <motion.article
@@ -219,29 +222,21 @@ export default function ServicesSpotlightDeck({
                   {/* Top Badges */}
                   <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2 z-10">
                     <span className="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-white/95 dark:bg-gray-950/90 text-gray-900 dark:text-white border border-gray-200/50 dark:border-gray-800 shadow-sm">
-                      {service.category || "Signature Service"}
+                      {service.category || "Service"}
                     </span>
 
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-gray-950/85 text-white backdrop-blur-md">
-                      <StarIconSolid className="w-3.5 h-3.5 text-amber-400" />
-                      4.9
-                    </span>
                   </div>
                 </div>
 
                 {/* Bottom Structured Card Body */}
                 <div className="flex-1 p-6 sm:p-8 flex flex-col justify-between gap-6 bg-white dark:bg-gray-900">
                   <div className="space-y-2.5">
-                    <div className="flex items-center gap-3 text-xs font-medium text-gray-500 dark:text-gray-400">
-                      <span className="inline-flex items-center gap-1">
+                    {(service as any).duration && (
+                      <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-600 dark:text-gray-400">
                         <ClockIcon className="w-3.5 h-3.5" style={{ color: primaryColor }} />
-                        {(service as any).duration || "2–3 hrs"}
+                        {(service as any).duration}
                       </span>
-                      <span>•</span>
-                      <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-                        Instant Booking
-                      </span>
-                    </div>
+                    )}
 
                     <h3
                       className={`font-extrabold tracking-tight text-gray-900 dark:text-white leading-snug group-hover:opacity-80 transition-opacity ${
@@ -251,18 +246,19 @@ export default function ServicesSpotlightDeck({
                       {service.name}
                     </h3>
 
-                    <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 leading-relaxed">
-                      {service.description ||
-                        "Tailored end-to-end service execution designed around precision, speed, and measurable quality."}
-                    </p>
+                    {service.description && (
+                      <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 leading-relaxed">
+                        {service.description}
+                      </p>
+                    )}
                   </div>
 
                   {/* Card Footer: Price + Dual Action */}
                   <div className="pt-4 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-4">
                     <div>
-                      <span className="block text-[10px] font-bold uppercase tracking-widest text-gray-400">
-                        Starting at
-                      </span>
+                      {(service.pricingTiers?.length ?? 0) > 0 && (
+                        <span className="block text-xs text-gray-600 dark:text-gray-400">From</span>
+                      )}
                       <span className="text-2xl font-black text-gray-900 dark:text-white">
                         {currency}
                         {Number(price).toLocaleString()}
@@ -301,6 +297,24 @@ export default function ServicesSpotlightDeck({
             );
           })}
         </motion.div>
+
+        <div className="mt-10 text-center">
+          <Link
+            href={storeUrl("/service-provider/products")}
+            className="inline-block rounded-xl border border-gray-300 dark:border-gray-700 px-6 py-3 text-sm font-semibold text-gray-900 dark:text-white"
+          >
+            <EditableElement
+              targetId="services.home.services.viewAllText"
+              componentKey="ServicesSection"
+              elementKey="viewAllText"
+              label="View All Button"
+              defaultValue="See all services"
+              inline
+            >
+              {(val) => <span>{val}</span>}
+            </EditableElement>
+          </Link>
+        </div>
       </div>
 
       {/* Responsive Modal / Drawer: Bottom Sheet on Mobile, Split Drawer on Desktop */}
@@ -389,7 +403,7 @@ export default function ServicesSpotlightDeck({
                         className="text-[11px] font-bold uppercase tracking-widest"
                         style={{ color: primaryColor }}
                       >
-                        {selectedService.category || "Signature Package"}
+                        {selectedService.category || "Service"}
                       </span>
                       <h3 className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white leading-tight mt-1">
                         {selectedService.name}
@@ -403,7 +417,7 @@ export default function ServicesSpotlightDeck({
                       <span className="text-xl sm:text-2xl font-black text-gray-900 dark:text-white">
                         {currency}
                         {Number(
-                          selectedService.finalPrice ?? selectedService.sellingPrice ?? 0
+                          selectedService.finalPrice || selectedService.sellingPrice || 0
                         ).toLocaleString()}
                       </span>
                     </div>
@@ -441,36 +455,30 @@ export default function ServicesSpotlightDeck({
                       mobileTab === "details" ? "block" : "hidden md:block"
                     }`}
                   >
-                    <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">
-                      {selectedService.description ||
-                        "An optimized service package tailored to deliver reliable, high-precision outcomes with full transparency at every stage."}
-                    </p>
+                    {selectedService.description && (
+                      <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed">{selectedService.description}</p>
+                    )}
+                    <Link
+                      href={storeUrl(`/service-provider/products/${selectedService.id}`)}
+                      className="inline-block text-sm font-semibold underline text-gray-900 dark:text-white"
+                    >
+                      Full details and reviews
+                    </Link>
 
-                    {/* Key Deliverables */}
-                    <div className="space-y-2.5">
-                      <h4 className="text-[11px] font-bold uppercase tracking-widest text-gray-400">
-                        Included in Package
-                      </h4>
-                      <div className="grid grid-cols-1 gap-2">
-                        {[
-                          "All standard materials & setup included",
-                          "Dedicated specialist assignment",
-                          "Quality inspection & completion report",
-                          "Flexible rescheduling up to 24h prior",
-                        ].map((item, i) => (
-                          <div
-                            key={i}
-                            className="flex items-center gap-2.5 text-xs font-medium text-gray-700 dark:text-gray-300"
-                          >
-                            <CheckCircleIcon
-                              className="w-4 h-4 shrink-0"
-                              style={{ color: primaryColor }}
-                            />
-                            <span>{item}</span>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
+                    {/* What each package includes, from the service itself */}
+                    {((selectedService.pricingTiers || []) as any[]).map((tier) =>
+                      tier?.features?.length ? (
+                        <div key={tier.name} className="space-y-2">
+                          <h4 className="text-sm font-bold text-gray-900 dark:text-white">{tier.name}</h4>
+                          {tier.features.filter(Boolean).map((item: string) => (
+                            <div key={item} className="flex items-center gap-2.5 text-sm text-gray-700 dark:text-gray-300">
+                              <CheckCircleIcon className="w-4 h-4 shrink-0" style={{ color: primaryColor }} />
+                              <span>{item}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null
+                    )}
 
                     {/* 4-Step Process Strip */}
                     <div className="p-4 rounded-2xl bg-white dark:bg-gray-900 border border-gray-200/80 dark:border-gray-800">
@@ -512,10 +520,6 @@ export default function ServicesSpotlightDeck({
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
                         Choose a date and time slot that fits your schedule.
                       </p>
-                    </div>
-                    <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-gray-100 dark:bg-gray-800 text-xs font-semibold text-gray-700 dark:text-gray-300">
-                      <ShieldCheckIcon className="w-4 h-4" style={{ color: primaryColor }} />
-                      <span>Instant Hold</span>
                     </div>
                   </div>
 

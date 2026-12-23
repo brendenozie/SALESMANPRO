@@ -2,7 +2,6 @@
 
 import React from 'react';
 import Image from 'next/image';
-import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { LightBulbIcon, SparklesIcon, ChevronRightIcon } from '@heroicons/react/24/solid';
 import { useStoreContext } from '@/contexts/StoreContext';
@@ -60,7 +59,7 @@ export default function GetStartedSection() {
   };
 
   return (
-    <section className="relative z-25 -mb-24 lg:-mb-32 bg-slate-50 dark:bg-slate-950 py-12">
+    <section className="relative bg-slate-50 dark:bg-slate-950 py-12">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         
         <motion.div
@@ -91,7 +90,7 @@ export default function GetStartedSection() {
                   componentKey="GetStartedSection"
                   elementKey="badgeText"
                   label="Badge Text"
-                  defaultValue="Exclusive Invitation"
+                  defaultValue="Get started"
                   inline
                 >
                   {(val) => (
@@ -108,10 +107,10 @@ export default function GetStartedSection() {
                 componentKey="GetStartedSection"
                 elementKey="title"
                 label="Heading"
-                defaultValue="Ready for a Sparkling New Beginning?"
+                defaultValue="Ready when you are"
               >
                 {(val) => {
-                  const t = typeof val === "string" ? val : "Ready for a Sparkling New Beginning?";
+                  const t = typeof val === "string" ? val : "Ready when you are";
                   return (
                     <motion.h2 
                       variants={structuralVariants}
@@ -129,7 +128,7 @@ export default function GetStartedSection() {
                 componentKey="GetStartedSection"
                 elementKey="subtitle"
                 label="Subtitle"
-                defaultValue="Unlock the comfort and confidence of a professionally cleaned environment. Our seamless digital process makes mapping out your service simple and execution flawless."
+                defaultValue="Pick a service and a time that suits you. We confirm your booking and keep you posted."
               >
                 {(val) => (
                   <motion.p 
@@ -148,13 +147,17 @@ export default function GetStartedSection() {
                     <div className="mt-1 w-5 h-5 rounded flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                       <LightBulbIcon className="w-3.5 h-3.5" style={{ color: primaryColor }} />
                     </div>
-                    <span>Transparent Pricing, No Surprises.</span>
+                    <EditableElement targetId="services.home.getStarted.point1" componentKey="GetStartedSection" elementKey="point1" label="Point 1" defaultValue="See the price before you book" inline>
+                      {(val) => <span>{val}</span>}
+                    </EditableElement>
                   </li>
                   <li className="flex items-start gap-3 text-slate-700 dark:text-slate-200 font-bold text-base sm:text-lg">
                     <div className="mt-1 w-5 h-5 rounded flex items-center justify-center flex-shrink-0 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
                       <SparklesIcon className="w-3.5 h-3.5" style={{ color: secondaryColor }} />
                     </div>
-                    <span>Expert Cleaners, Impeccable Results.</span>
+                    <EditableElement targetId="services.home.getStarted.point2" componentKey="GetStartedSection" elementKey="point2" label="Point 2" defaultValue="Follow or change your booking online" inline>
+                      {(val) => <span>{val}</span>}
+                    </EditableElement>
                   </li>
                 </ul>
               </motion.div>
@@ -162,8 +165,8 @@ export default function GetStartedSection() {
 
             {/* Premium Button Container */}
             <motion.div variants={elementVariants} className="w-full sm:w-auto">
-              <Link href="#booking" passHref legacyBehavior>
                 <motion.a
+                  href="#booking"
                   className="inline-flex items-center justify-center w-full sm:w-auto px-8 py-4 rounded-xl font-black text-sm uppercase tracking-widest text-white shadow-sm transition-all duration-300 ease-out gap-3 group relative overflow-hidden cursor-pointer"
                   style={{ backgroundColor: primaryColor }}
                   whileTap={{ scale: 0.98 }}
@@ -173,7 +176,7 @@ export default function GetStartedSection() {
                     componentKey="GetStartedSection"
                     elementKey="buttonText"
                     label="Button Text"
-                    defaultValue="Get Your Free Quote"
+                    defaultValue="Book now"
                     inline
                   >
                     {(val) => (
@@ -185,7 +188,6 @@ export default function GetStartedSection() {
                   {/* Subtle clean absolute layer swap on hover instead of heavy shadows */}
                   <span className="absolute inset-0 bg-black opacity-0 group-hover:opacity-10 transition-opacity duration-200" />
                 </motion.a>
-              </Link>
             </motion.div>
           </div>
 
@@ -201,17 +203,12 @@ export default function GetStartedSection() {
             >
               <Image decoding="async"
                 src={bannerUrl || 'https://images.unsplash.com/photo-1581578731548-c64695cc6952?auto=format&fit=crop&w=1200&q=80'}
-                alt="Aspirational representation of clear organized results"
+                alt=""
                 fill
                 className="object-cover grayscale contrast-[1.05] group-hover:grayscale-0 transition-all duration-700 ease-out"
                 sizes="(max-width: 1024px) 100vw, 40vw"
                 priority
               />
-              
-              {/* Minimal geometric corner badge over the image */}
-              <div className="absolute bottom-4 right-4 bg-slate-900 text-white text-[10px] font-black tracking-widest uppercase px-3 py-1.5 rounded-md border border-slate-800 shadow-md">
-                Verified Standard
-              </div>
             </motion.div>
           </div>
 

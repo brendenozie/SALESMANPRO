@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { isFullyRefundedCharge } from "@/lib/payments/syncPayment";
+import { isFullyRefundedCharge, syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import * as crypto from "crypto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
@@ -53,28 +53,25 @@ export async function POST(req: Request) {
           reference,
         });
         if (order.paymentStatus !== "COMPLETED" && !isRefunded) {
-          await prisma.$transaction(async (tx) => {
-            await tx.customerOrder.update({
-              where: { id: order.id },
-              data: {
-                paymentStatus: "COMPLETED",
-                paymentMethod: (order.paymentMethod ?? "Paystack") as any,
-                status: "PAID",
-                transactionId: String(data.id || reference),
-                transactionReference: reference,
-                deliveryStatus: "Payment Received",
-              },
-            });
-
-            await tx.payment.create({
-              data: {
-                userId: order.consumerId ?? order.companyId ?? "unknown",
-                orderId: order.id,
-                amount,
-                status: "COMPLETED",
-                transactionId: String(data.id || reference),
-              },
-            });
+          const due = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
+          if (amount + 0.01 < due) {
+            console.error(`[PAYSTACK_WEBHOOK] ${reference}: ${amount} received for an order of ${due}`);
+            return NextResponse.json({ error: "Underpayment detected" }, { status: 400 });
+          }
+          await syncAuthoritativePayment({
+            orderId: order.id,
+            transactionId: String(data.id || reference),
+            providerTransactionId: String(data.id || reference),
+            internalReference: reference,
+            amount,
+            feeAmount: Number(data.fees || 0) / 100,
+            currency: data.currency || "KES",
+            provider: "PAYSTACK",
+            channel: order.channel || "WEBSITE",
+            status: "COMPLETED",
+            companyId: order.companyId,
+            metadata: data,
+            paidAt: data.paid_at ? new Date(data.paid_at) : new Date(),
           });
 
           console.log(`✅ [PAYSTACK_WEBHOOK] Order ${order.trackingNumber || order.id} marked as PAID.`);

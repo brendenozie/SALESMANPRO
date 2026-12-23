@@ -7,7 +7,7 @@ import { motion } from 'framer-motion';
 import { StarIcon } from '@heroicons/react/20/solid';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/solid';
-import { EditableElement } from '@/contexts/EditableContentContext';
+import { EditableElement, useEditableContent } from '@/contexts/EditableContentContext';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?src=${src}&w=${width}&q=${quality || 75}`;
@@ -21,7 +21,13 @@ export default function TestimonialSection() {
     { id: '3', quote: "Outstanding customer service and immaculate results. Highly recommend their services to everyone.", authorName: "Elena Rostova", rating: 5 },
   ];
 
-  const testimonials = storeFormData?.testimonials?.length ? storeFormData.testimonials : fallbackTestimonials;
+  const { isEditorMode, isPreviewMode, componentOverrides, buildUrl } = useEditableContent();
+  const hasOwn = Boolean(storeFormData?.testimonials?.length);
+  // Text the owner typed over a sample in the website builder counts as their own.
+  const edited = Object.keys(componentOverrides || {}).some((k) => /^services\.home\.testimonials\.(items|item|testimonial)/.test(k));
+  const testimonials = hasOwn
+    ? (storeFormData!.testimonials as any[]).map((t) => ({ ...t, authorName: t.authorName || t.author }))
+    : fallbackTestimonials;
   const themeSettings = storeFormData?.themeSettings;
 
   const primaryColor = themeSettings?.primaryColor || '#4CAF50';
@@ -56,6 +62,9 @@ export default function TestimonialSection() {
     hidden: { opacity: 0, y: 20 },
     visible: { opacity: 1, y: 0, transition: { duration: 0.6, ease: "easeOut" } },
   };
+
+  // Visitors never see invented reviews. The builder shows samples so the section can be filled in.
+  if (!hasOwn && !edited && !(isEditorMode || isPreviewMode)) return null;
 
   return (
     <section id="testimonials" className="bg-white dark:bg-gray-950 py-16 lg:py-24 px-4 relative overflow-hidden">
@@ -203,7 +212,7 @@ export default function TestimonialSection() {
 
         {/* Optional: Call to action for more reviews */}
         <motion.div className="mt-16" variants={textVariants}>
-          <Link href="/reviews" passHref>
+          <Link href={buildUrl("/service-provider/products")} passHref>
             <motion.button
               className="inline-flex items-center px-10 py-4 rounded-full font-bold text-lg shadow-md transition-all duration-300 ease-in-out hover:scale-105"
               style={{ backgroundColor: primaryColor, color: 'white' }}
@@ -217,7 +226,7 @@ export default function TestimonialSection() {
                 componentKey="TestimonialSection"
                 elementKey="ctaText"
                 label="Button Text"
-                defaultValue="Read More Testimonials"
+                defaultValue="See our services"
                 inline
               >
                 {(val) => <span>{val}</span>}

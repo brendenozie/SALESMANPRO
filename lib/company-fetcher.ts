@@ -322,8 +322,12 @@ export function pageDataInclude() {
     Collection: { ...orderedAsc, take: 24 },
     appPromos: { take: 10 },
     marketplaceListings: {
+      // Same rule as HIDDEN_LISTING_STATUSES in lib/tenant-product-service.ts
+      where: { status: { notIn: ["INACTIVE", "DRAFT", "Draft", "REJECTED"] as any[] } },
       take: 12,
       select: {
+        duration: true,
+        itemType: true,
         id: true,
         name: true,
         description: true,

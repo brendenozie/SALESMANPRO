@@ -28,13 +28,16 @@ async function handleReminderTrigger(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const cronSecret = req.headers.get("x-cron-secret") || searchParams.get("secret");
-    const configuredSecret = process.env.CRON_SECRET || "salesmanpro-cron-secret-key-2026";
+    const configuredSecret = process.env.CRON_SECRET;
+
+    // Without a configured secret, only a signed-in manager can run this.
+    const hasCronSecret = Boolean(configuredSecret) && cronSecret === configuredSecret;
 
     const session = await getAuthSession();
     const role = String(session?.user?.role || "").toUpperCase();
     const isAuthorizedRole = ["SUPER_ADMIN", "ADMIN", "OWNER", "MANAGER"].includes(role);
 
-    if (cronSecret !== configuredSecret && !isAuthorizedRole) {
+    if (!hasCronSecret && !isAuthorizedRole) {
       return NextResponse.json(
         { success: false, error: "Unauthorized: Invalid cron secret or session" },
         { status: 401 }
@@ -44,9 +47,12 @@ async function handleReminderTrigger(req: Request) {
     const requestedCompanyId = searchParams.get("companyId") || undefined;
     const sessionCompanyId = (session?.user as any)?.companyId as string | undefined;
     const targetCompanyId =
-      role === "SUPER_ADMIN" || cronSecret === configuredSecret
+      role === "SUPER_ADMIN" || hasCronSecret
         ? requestedCompanyId
-        : sessionCompanyId || requestedCompanyId;
+        : sessionCompanyId;
+    if (!hasCronSecret && role !== "SUPER_ADMIN" && !targetCompanyId) {
+      return NextResponse.json({ success: false, error: "No business is linked to this account" }, { status: 403 });
+    }
 
     const hoursAhead = Math.max(1, Math.min(168, parseInt(searchParams.get("hours") || "24", 10) || 24));
     const rackDays = Math.max(1, Math.min(30, parseInt(searchParams.get("rackDays") || "3", 10) || 3));
@@ -64,7 +70,7 @@ async function handleReminderTrigger(req: Request) {
   } catch (err: any) {
     console.error("[CRON_SERVICE_BOOKING_REMINDERS_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Failed to process booking reminders" },
+      { success: false, error: "Failed to process booking reminders" },
       { status: 500 }
     );
   }

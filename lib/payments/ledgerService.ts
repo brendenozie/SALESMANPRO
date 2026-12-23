@@ -9,6 +9,7 @@
  * 4. Reconciliation exception tracking and zero-floating-point arithmetic precision.
  */
 
+import { isWriteConflict } from "@/lib/services/dayGuard";
 import prisma from "@/server/db/prismadb";
 import {
   WithdrawalStatus,
@@ -36,7 +37,7 @@ export async function runBalanceTransaction<T>(
     try {
       return await prisma.$transaction(work, { maxWait: 10_000, timeout: 20_000 });
     } catch (error: any) {
-      if (error?.code !== "P2034" || attempt === 8) throw error;
+      if (!isWriteConflict(error) || attempt === 8) throw error;
       await new Promise((resolve) => setTimeout(resolve, attempt * 50 + Math.random() * 100));
     }
   }

@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import Section from '@/components/site/Section/Section';
-import { useStore } from '@/contexts/StoreContext';
+import { useStoreContext } from '@/contexts/StoreContext';
 import {
   EnvelopeIcon,
   MapPinIcon,
@@ -13,7 +13,8 @@ import {
 } from '@heroicons/react/24/outline';
 
 export default function TenantContactForm() {
-  const store = useStore();
+  // The context wraps the store. Reading the wrapper left the form with no store to send to.
+  const store = useStoreContext().storeFormData;
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
@@ -25,7 +26,11 @@ export default function TenantContactForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!store?.id && !store?.slug) return;
+    if (!store?.id && !store?.slug) {
+      setStatus('error');
+      setFeedback('The page is still loading. Please try again in a moment.');
+      return;
+    }
     setIsSubmitting(true);
     setStatus('idle');
     setFeedback('');

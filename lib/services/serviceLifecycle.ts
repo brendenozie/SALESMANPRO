@@ -1,70 +1,42 @@
 /**
  * lib/services/serviceLifecycle.ts
  *
- * Authoritative Service Booking & Job Card Lifecycle Engine.
- * - Enforces atomic slot reservation with distributed lock + Prisma transaction
- * - Enforces idempotent booking creation (prevents duplicate WhatsApp/checkout retries)
- * - Enforces strict state machine transitions and audit history logging
- * - Dispatches non-blocking tenant-isolated notifications via NotificationService
+ * Authoritative Service Booking Lifecycle Engine. Every booking is created, moved and closed here.
+ * - One transaction per change, alone in writing that company's day (see dayGuard.ts)
+ * - Slots are judged by the same `evaluateSlot` the public calendar uses
+ * - Strict status transitions with an audit trail
+ * - Job cards, the unpaid order and customer/staff updates follow the booking
  */
 
+import { randomInt } from "crypto";
 import prisma from "../../server/db/prismadb";
 import {
-  parseDateBoundsUTC,
-  timeStringToMinutes,
+  evaluateSlot,
+  loadDayContext,
   minutesToTimeString,
+  parseDateBoundsUTC,
+  resolveBuffer,
+  resolveDuration,
+  timeStringToMinutes,
+  type DayContext,
 } from "./availabilityEngine";
-import {
-  acquireIdempotencyLock,
-  releaseIdempotencyLock,
-} from "../idempotency";
+import { normalizeBookingPolicies } from "./bookingPolicies";
+import { withBookingDays } from "./dayGuard";
+import { syncJobCardsFromBooking } from "./jobCardSync";
+import { returnPackageVisit } from "../packages/packageFulfilment";
+import { notifyAssignedStaff, queueUpdate, sendCustomerUpdates, type BookingEvent } from "./bookingNotifier";
 import { NotificationService } from "../notifications/notificationService";
 import { buildTenantCacheKey, cacheDel } from "../cache";
 
-async function invalidateBookingDashboardCache(companyId: string) {
+export async function invalidateBookingDashboardCache(companyId: string) {
   await Promise.allSettled([
-    cacheDel(buildTenantCacheKey(companyId, "booking", {})),
-    cacheDel(buildTenantCacheKey(companyId, "booking", { range: "7d" })),
-    cacheDel(buildTenantCacheKey(companyId, "booking", { range: "30d" })),
-    cacheDel(buildTenantCacheKey(companyId, "booking", { range: "90d" })),
+    ...[{}, { range: "7d" }, { range: "30d" }, { range: "90d" }].map((k) =>
+      cacheDel(buildTenantCacheKey(companyId, "booking", k))
+    ),
+    ...["7d", "30d", "90d", "month"].map((period) =>
+      cacheDel(buildTenantCacheKey(companyId, "serviceprovider", { period }))
+    ),
   ]);
-}
-
-// In-process fallback mutex in case Redis is offline during local/single-node runs
-const localSlotLocks = new Map<string, Promise<void>>();
-
-async function withSlotLock<T>(lockKey: string, fn: () => Promise<T>): Promise<T> {
-  // Wait for any in-process lock on the same key
-  while (localSlotLocks.has(lockKey)) {
-    await localSlotLocks.get(lockKey);
-  }
-
-  let releaseLocal!: () => void;
-  const localPromise = new Promise<void>((resolve) => {
-    releaseLocal = resolve;
-  });
-  localSlotLocks.set(lockKey, localPromise);
-
-  // Also acquire distributed Redis lock if available
-  const distLock = await acquireIdempotencyLock(lockKey, "slot-lock").catch(() => ({
-    state: "PROCEED" as const,
-  }));
-
-  if (distLock.state === "IN_FLIGHT") {
-    localSlotLocks.delete(lockKey);
-    releaseLocal();
-    throw new SlotConflictError(
-      "This time slot is currently being reserved by another request. Please try again."
-    );
-  }
-
-  try {
-    return await fn();
-  } finally {
-    await releaseIdempotencyLock(lockKey, "slot-lock").catch(() => { });
-    localSlotLocks.delete(lockKey);
-    releaseLocal();
-  }
 }
 
 export class SlotConflictError extends Error {
@@ -83,10 +55,20 @@ export class StateTransitionError extends Error {
   }
 }
 
+/** The request itself is wrong. The message is safe to show. */
+export class BookingInputError extends Error {
+  statusCode = 400;
+  constructor(message: string, statusCode = 400) {
+    super(message);
+    this.name = "BookingInputError";
+    this.statusCode = statusCode;
+  }
+}
+
 export const ALLOWED_BOOKING_TRANSITIONS: Record<string, string[]> = {
   DRAFT: ["REQUESTED", "PENDING_APPROVAL", "AWAITING_DEPOSIT", "CONFIRMED", "CANCELLED"],
-  REQUESTED: ["PENDING_APPROVAL", "AWAITING_QUOTE", "AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED"],
-  PENDING_APPROVAL: ["AWAITING_QUOTE", "AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED"],
+  REQUESTED: ["PENDING_APPROVAL", "AWAITING_QUOTE", "AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED", "EXPIRED"],
+  PENDING_APPROVAL: ["AWAITING_QUOTE", "AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED", "EXPIRED"],
   AWAITING_QUOTE: ["QUOTE_SENT", "CANCELLED"],
   QUOTE_SENT: ["AWAITING_CUSTOMER_ACCEPTANCE", "AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED"],
   AWAITING_CUSTOMER_ACCEPTANCE: ["AWAITING_DEPOSIT", "CONFIRMED", "REJECTED", "CANCELLED"],
@@ -136,6 +118,14 @@ export interface CreateBookingInput {
   actorId?: string;
   actorRole?: string;
   resourceId?: string | null;
+  /** Apply opening hours, closed days and notice. Defaults to true for customers. */
+  enforceHours?: boolean;
+  /** For AWAITING_DEPOSIT: when an unpaid online hold stops blocking the slot. */
+  holdExpiresAt?: Date | null;
+  /** totalAmount came from the pricing engine, so add-on lines only describe it. */
+  totalIsFinal?: boolean;
+  /** Record it even though the time is taken, for bookings already promised offline. Pair with PENDING_APPROVAL. */
+  allowOverlap?: boolean;
   items?: Array<{
     marketplaceListingId?: string | null;
     addonId?: string | null;
@@ -146,10 +136,10 @@ export interface CreateBookingInput {
   }>;
 }
 
-function generateBookingReference(): string {
-  const rand = Math.floor(100000 + Math.random() * 900000);
-  return `BK-${rand}`;
-}
+const generateBookingReference = () => `BK-${randomInt(10_000_000, 100_000_000)}`;
+const isObjectId = (v?: string | null): v is string => typeof v === "string" && /^[0-9a-fA-F]{24}$/.test(v);
+const CUSTOMER_ROLES = new Set(["CUSTOMER", "CONSUMER", "CLIENT", "USER", "GUEST"]);
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
 const VALID_ORDER_CHANNELS = new Set([
   "WEBSITE",
@@ -166,30 +156,60 @@ const VALID_ORDER_CHANNELS = new Set([
 function normalizeOrderChannel(channel?: string): string {
   const upper = String(channel || "WEBSITE").trim().toUpperCase();
   if (VALID_ORDER_CHANNELS.has(upper)) return upper;
-  if (upper === "WALK_IN" || upper === "WALKIN" || upper === "COUNTER") return "POS";
+  if (["WALK_IN", "WALKIN", "COUNTER", "ADMIN"].includes(upper)) return "POS";
   return "WEBSITE";
+}
+
+const BOOKING_INCLUDE = {
+  marketplaceListing: { select: { id: true, name: true, finalPrice: true, images: true, categoryAttributes: true } },
+  assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
+};
+
+const auditEntry = (actorId: string, actorRole: string, fromStatus: string | null, toStatus: string, reason: string) => ({
+  actorId,
+  actorRole,
+  fromStatus,
+  toStatus,
+  reason,
+  timestamp: new Date().toISOString(),
+});
+
+/** Sends queued customer updates without holding up or failing the change that caused them. */
+function deliverInBackground(booking: { id: string; companyId: string }) {
+  sendCustomerUpdates(booking.id).catch((err) =>
+    console.warn("[BOOKING_CUSTOMER_UPDATE]", booking.id, err?.message || err)
+  );
+  invalidateBookingDashboardCache(booking.companyId).catch(() => {});
+}
+
+function notifyAdmins(booking: any, input: { eventType: string; severity?: string; title: string; message: string; key: string }) {
+  NotificationService.publishEvent({
+    companyId: booking.companyId,
+    eventType: input.eventType,
+    scope: "STORE",
+    severity: input.severity || "INFO",
+    title: input.title,
+    message: input.message,
+    resourceType: "order",
+    resourceId: booking.id,
+    actionUrl: `/admin/appointments?bookingId=${booking.id}`,
+    recipientPolicy: { type: "COMPANY_ADMINS" },
+    idempotencyKey: input.key,
+    metadata: { bookingId: booking.id, bookingReference: booking.bookingReference, status: booking.status },
+  } as any).catch(() => {});
 }
 
 export async function createAuthoritativeServiceBooking(input: CreateBookingInput) {
   const {
     companyId,
-    marketplaceListingId,
     orderId,
     consumerId,
-    customerName,
-    customerPhone,
     customerEmail,
-    assignedStaffId,
     vertical = "GENERAL_SERVICE",
     pricingModel = "FIXED",
     bookingDate,
     startTime,
-    endTime,
-    durationMinutes = 30,
-    bufferTimeMinutes = 0,
-    basePrice = 0,
     depositRequired = false,
-    depositAmount = 0,
     depositPaid = false,
     totalAmount,
     channel = "WEBSITE",
@@ -205,540 +225,444 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
     actorId = "SYSTEM",
     actorRole = "CUSTOMER",
   } = input;
+  const customerName = String(input.customerName || "").trim();
+  const customerPhone = String(input.customerPhone || "").trim();
+  const byCustomer = CUSTOMER_ROLES.has(String(actorRole).toUpperCase());
+  const enforceHours = input.enforceHours ?? (byCustomer && !isWalkIn);
 
-  // 1. Idempotency check before acquiring slot lock
-  if (idempotencyKey) {
-    const existing = await prisma.serviceBooking.findFirst({
-      where: { companyId, idempotencyKey },
-      include: {
-        marketplaceListing: { select: { id: true, name: true, finalPrice: true, images: true } },
-        assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
-      },
-    });
-    if (existing) {
-      return { booking: existing, alreadyExists: true };
-    }
+  if (!customerName || !customerPhone) throw new BookingInputError("Customer name and phone are required.");
+  if (!/^([01]?\d|2[0-3]):[0-5]\d$/.test(String(startTime || ""))) {
+    throw new BookingInputError("Please choose a valid start time (HH:MM).");
   }
+  const dateStr = bookingDate instanceof Date ? bookingDate.toISOString().slice(0, 10) : String(bookingDate || "");
+  const { valid, dayStart, normalizedDate } = parseDateBoundsUTC(dateStr);
+  if (!valid) throw new BookingInputError("Invalid bookingDate format");
 
-  const dateStr =
-    bookingDate instanceof Date
-      ? bookingDate.toISOString().split("T")[0]
-      : String(bookingDate);
-  const { valid, dayStart, dayEnd, normalizedDate } = parseDateBoundsUTC(dateStr);
-  if (!valid) {
-    throw new Error("Invalid bookingDate format");
-  }
+  const listingId = input.marketplaceListingId || null;
+  if (listingId && !isObjectId(listingId)) throw new BookingInputError("Unknown service.");
+  const staffId = input.assignedStaffId || null;
+  if (staffId && !isObjectId(staffId)) throw new BookingInputError("Unknown staff member.");
+  const resourceId = input.resourceId || null;
+  if (resourceId && !isObjectId(resourceId)) throw new BookingInputError("Unknown room or station.");
 
-  const startMins = timeStringToMinutes(startTime);
-  const computedEndTime =
-    endTime || minutesToTimeString(startMins + Number(durationMinutes));
-  const newStart = startMins;
-  const newEndWithBuffer =
-    timeStringToMinutes(computedEndTime) + Number(bufferTimeMinutes || 0);
+  const findDuplicate = (client: any) =>
+    idempotencyKey
+      ? client.serviceBooking.findFirst({ where: { companyId, idempotencyKey }, include: BOOKING_INCLUDE })
+      : null;
+  const existing = await findDuplicate(prisma);
+  if (existing) return { booking: existing, alreadyExists: true };
 
-  // Validate marketplaceListingId belongs to company if provided (Ghuba attribution integrity)
-  let resolvedPrice = Number(basePrice) || 0;
-  let resolvedCapacity = 1;
-  if (marketplaceListingId && /^[0-9a-fA-F]{24}$/.test(marketplaceListingId)) {
-    const listing = await prisma.marketplaceListings.findFirst({
-      where: { id: marketplaceListingId, companyId },
-      select: { id: true, finalPrice: true, sellingPrice: true, totalCapacity: true },
-    });
-    if (!listing) {
-      throw new Error("Referenced marketplace listing does not belong to this company");
+  const outcome = await withBookingDays(companyId, [normalizedDate], async (tx: any) => {
+    const dup = await findDuplicate(tx);
+    if (dup) return { booking: dup, alreadyExists: true };
+
+    const [company, listing, staff, resource] = await Promise.all([
+      tx.company.findUnique({ where: { id: companyId }, select: { id: true, name: true, serviceBookingPolicies: true } }),
+      listingId
+        ? tx.marketplaceListings.findFirst({
+            where: { id: listingId, companyId },
+            select: { id: true, finalPrice: true, sellingPrice: true, status: true },
+          })
+        : null,
+      staffId
+        ? tx.staffProfile.findFirst({
+            where: { id: staffId, companyId, employmentStatus: "ACTIVE" },
+            select: { id: true, permissions: true },
+          })
+        : null,
+      resourceId ? tx.serviceResource.findFirst({ where: { id: resourceId, companyId, isActive: true }, select: { id: true } }) : null,
+    ]);
+    if (!company) throw new BookingInputError("Business not found.", 404);
+    if (listingId && !listing) {
+      throw new BookingInputError("Referenced marketplace listing does not belong to this company");
     }
-    if (resolvedPrice === 0) {
-      resolvedPrice = listing.finalPrice ?? listing.sellingPrice ?? 0;
+    if (byCustomer && listing?.status && ["INACTIVE", "DRAFT", "Draft", "REJECTED"].includes(listing.status)) {
+      throw new BookingInputError("This service is no longer offered.", 409);
     }
-    if (listing.totalCapacity && listing.totalCapacity > 1) {
-      resolvedCapacity = listing.totalCapacity;
+    if (staffId && !staff) throw new BookingInputError("Assigned staff member is not active in this company");
+    const qualified = (staff?.permissions as any)?.qualifiedServiceIds;
+    if (listingId && Array.isArray(qualified) && qualified.length > 0 && !qualified.includes(listingId)) {
+      throw new SlotConflictError("Selected staff member is not qualified for this service.");
     }
-  }
+    if (resourceId && !resource) throw new BookingInputError("The selected room or station is not available.");
 
-  // Validate assignedStaffId belongs to company & is qualified for the requested service
-  if (assignedStaffId && /^[0-9a-fA-F]{24}$/.test(assignedStaffId)) {
-    const staff = await prisma.staffProfile.findFirst({
-      where: { id: assignedStaffId, companyId, employmentStatus: "ACTIVE" },
-      select: { id: true, permissions: true },
-    });
-    if (!staff) {
-      throw new Error("Assigned staff member is not active in this company");
-    }
-    if (marketplaceListingId && staff.permissions && typeof staff.permissions === "object") {
-      const qualified = (staff.permissions as any).qualifiedServiceIds;
-      if (Array.isArray(qualified) && qualified.length > 0 && !qualified.includes(marketplaceListingId)) {
-        throw new SlotConflictError("Selected staff member is not qualified for this service.");
-      }
-    }
-  }
+    const policies = normalizeBookingPolicies(company.serviceBookingPolicies);
+    const ctx = (await loadDayContext({ companyId, serviceId: listingId, resourceId, date: normalizedDate }, tx)) as DayContext;
 
-  // Enforce no-show deposit protection for repeat no-show storefront clients
-  let effectiveDepositRequired = Boolean(depositRequired);
-  if (!effectiveDepositRequired && !isWalkIn && !depositPaid && customerPhone && channel !== "ADMIN" && channel !== "POS") {
-    const priorNoShows = await prisma.serviceBooking
-      .count({
-        where: { companyId, customerPhone, status: "NO_SHOW" },
-      })
-      .catch(() => 0);
-    if (priorNoShows >= 1) {
-      effectiveDepositRequired = true;
-    }
-  }
+    const items = Array.isArray(input.items) ? input.items : [];
+    const qty = (it: any) => Math.max(1, Number(it.quantity || 1));
+    const itemsMinutes = items.reduce((sum, it) => sum + Math.max(0, Number(it.durationMinutes || 0)) * qty(it), 0);
+    const itemsTotal = items.reduce((sum, it) => sum + Number(it.unitPrice || 0) * qty(it), 0);
 
-  // Determine initial status from company policies if not explicitly set
-  let targetStatus = initialStatus;
-  if (!targetStatus) {
-    const company = await (prisma.company.findUnique as any)({
-      where: { id: companyId },
-      select: { serviceBookingPolicies: true },
-    });
-    const policies = (company?.serviceBookingPolicies as any) || {};
-    if (policies.confirmationMode === "MANUAL" && !isWalkIn) {
-      targetStatus = "PENDING_APPROVAL";
-    } else if (effectiveDepositRequired && !depositPaid) {
-      targetStatus = "AWAITING_DEPOSIT";
-    } else {
-      targetStatus = "CONFIRMED";
-    }
-  }
+    const startMinute = timeStringToMinutes(startTime);
+    const askedMinutes =
+      itemsMinutes || Number(input.durationMinutes) || (input.endTime ? timeStringToMinutes(input.endTime) - startMinute : 0);
+    // Customers get at least the service's own length; staff may shorten a visit.
+    const duration = byCustomer || !(askedMinutes > 0) ? resolveDuration(ctx, askedMinutes) : askedMinutes;
+    const buffer = resolveBuffer(ctx, input.bufferTimeMinutes);
+    if (startMinute + duration > 24 * 60) throw new BookingInputError("The appointment would run past midnight.");
 
-  const lockKey = `slot:${companyId}:${assignedStaffId || "general"}:${normalizedDate}:${startTime}`;
-
-  const createdBooking = await withSlotLock(lockKey, async () => {
-    return await prisma.$transaction(async (tx) => {
-      // Re-check idempotency inside transaction
-      if (idempotencyKey) {
-        const dup = await tx.serviceBooking.findFirst({
-          where: { companyId, idempotencyKey },
-        });
-        if (dup) return dup;
-      }
-
-      // Fetch all active bookings on this day for overlap inspection
-      const sameDayBookings = await tx.serviceBooking.findMany({
-        where: {
-          companyId,
-          bookingDate: { gte: dayStart, lte: dayEnd },
-          status: { notIn: ["CANCELLED", "REJECTED", "EXPIRED"] },
-          ...(assignedStaffId ? { assignedStaffId } : {}),
-        },
-        select: {
-          id: true,
-          assignedStaffId: true,
-          startTime: true,
-          endTime: true,
-          bufferTimeMinutes: true,
-        },
+    // A walk-in is already in the building, so it is recorded even when the diary is full.
+    if (!isWalkIn && !input.allowOverlap) {
+      const decision = evaluateSlot(ctx, {
+        startMinute,
+        durationMinutes: duration,
+        bufferMinutes: buffer,
+        staffId,
+        resourceId,
+        enforceHours,
       });
+      if (!decision.available) throw new SlotConflictError(`Slot conflict: ${decision.reason}`);
+    }
 
-      const overlapping = sameDayBookings.filter((b: any) => {
-        const bStart = timeStringToMinutes(b.startTime);
-        const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
-        return newStart < bEnd && newEndWithBuffer > bStart;
-      });
+    const listPrice = listing?.finalPrice || listing?.sellingPrice || 0;
+    const price = Number(input.basePrice) || listPrice;
+    const total = round2(itemsTotal > 0 && !input.totalIsFinal ? itemsTotal : totalAmount !== undefined ? Number(totalAmount) || 0 : price);
 
-      if (assignedStaffId && overlapping.length > 0) {
-        throw new SlotConflictError(
-          "Slot conflict: The selected staff member is already booked for this time window."
-        );
-      }
+    // Enforce no-show deposit protection for repeat no-show storefront clients
+    let needsDeposit = Boolean(depositRequired);
+    if (!needsDeposit && byCustomer && !isWalkIn && !depositPaid && total > 0) {
+      const priorNoShows = await tx.serviceBooking.count({ where: { companyId, customerPhone, status: "NO_SHOW" } });
+      needsDeposit = priorNoShows >= 1;
+    }
+    const deposit = needsDeposit
+      ? Math.min(total, Number(input.depositAmount) || round2((total * policies.depositPercent) / 100))
+      : Number(input.depositAmount) || 0;
 
-      if (!assignedStaffId && overlapping.length >= resolvedCapacity) {
-        throw new SlotConflictError(
-          "Slot conflict: No capacity remaining for this time window."
-        );
-      }
+    const status =
+      initialStatus ||
+      (needsDeposit && !depositPaid
+        ? "AWAITING_DEPOSIT"
+        : policies.confirmationMode === "MANUAL" && !isWalkIn && byCustomer
+          ? "PENDING_APPROVAL"
+          : "CONFIRMED");
+    const paid = depositPaid ? deposit || total : 0;
 
-      const finalTotal =
-        totalAmount !== undefined ? Number(totalAmount) : resolvedPrice;
+    const base = {
+      companyId,
+      customerName,
+      customerPhone,
+      bookingReference: generateBookingReference(),
+      bookingDate: dayStart,
+      startTime: minutesToTimeString(startMinute),
+      marketplaceListing: null as any,
+    };
+    const named = listingId
+      ? await tx.marketplaceListings.findFirst({ where: { id: listingId, companyId }, select: { name: true } })
+      : null;
+    const event: BookingEvent | null =
+      isWalkIn || status === "AWAITING_DEPOSIT" ? null : status === "CONFIRMED" ? "CONFIRMED" : "RECEIVED";
 
-      const bookingRef = generateBookingReference();
-      const initialAudit = [
-        {
-          actorId,
-          actorRole,
-          fromStatus: null,
-          toStatus: targetStatus,
-          reason: isWalkIn ? "Walk-in booking created" : `Booking created via ${channel}`,
-          timestamp: new Date().toISOString(),
-        },
-      ];
-
-      const bookingItemsInput = Array.isArray(input.items) ? input.items : [];
-      const itemsDurationSum = bookingItemsInput.reduce(
-        (sum, it) => sum + Math.max(0, Number(it.durationMinutes || 0)) * Math.max(1, Number(it.quantity || 1)),
-        0
-      );
-      const itemsPriceSum = bookingItemsInput.reduce(
-        (sum, it) => sum + Number(it.unitPrice || 0) * Math.max(1, Number(it.quantity || 1)),
-        0
-      );
-      const effectiveDurationMin = itemsDurationSum > 0 ? itemsDurationSum : Number(durationMinutes);
-      const effectiveTotal = itemsPriceSum > 0 ? itemsPriceSum : finalTotal;
-      const effectiveEndTime = endTime || minutesToTimeString(timeStringToMinutes(startTime) + effectiveDurationMin);
-
-      return await tx.serviceBooking.create({
-        data: {
-          companyId,
-          marketplaceListingId: marketplaceListingId || null,
-          orderId: orderId || null,
-          consumerId: consumerId || null,
-          assignedStaffId: assignedStaffId || null,
-          resourceId: input.resourceId || null,
-          customerName,
-          customerPhone,
-          customerEmail: customerEmail || null,
-          vertical: vertical as any,
-          pricingModel: pricingModel as any,
-          bookingDate: dayStart,
-          startTime,
-          endTime: effectiveEndTime,
-          durationMinutes: effectiveDurationMin,
-          bufferTimeMinutes: Number(bufferTimeMinutes),
-          basePrice: resolvedPrice,
-          depositRequired: Boolean(depositRequired),
-          depositAmount: Number(depositAmount),
-          depositPaid: Boolean(depositPaid),
-          totalAmount: effectiveTotal,
-          paymentStatus:
-            depositPaid && Number(depositAmount) >= effectiveTotal && effectiveTotal > 0
-              ? "COMPLETED"
-              : "PENDING",
-          status: targetStatus as any,
-          channel: normalizeOrderChannel(channel) as any,
-          isWalkIn: Boolean(isWalkIn),
-          serviceLocationType,
-          serviceAddress: serviceAddress || null,
-          propertyDetails: propertyDetails || null,
-          notes: notes || null,
-          customerInstructions: customerInstructions || null,
-          bookingReference: bookingRef,
-          idempotencyKey: idempotencyKey || null,
-          conversationId: conversationId || null,
-          auditHistory: initialAudit,
-          ...(bookingItemsInput.length > 0
-            ? {
-                items: {
-                  create: bookingItemsInput.map((it) => {
-                    const qty = Math.max(1, Number(it.quantity || 1));
-                    const unit = Number(it.unitPrice || 0);
-                    return {
-                      marketplaceListingId: it.marketplaceListingId || null,
-                      addonId: it.addonId || null,
-                      title: it.title,
-                      quantity: qty,
-                      unitPrice: unit,
-                      durationMinutes: Number(it.durationMinutes || 30),
-                      totalPrice: Math.round((qty * unit + Number.EPSILON) * 100) / 100,
-                    };
-                  }),
-                },
-              }
-            : {}),
-        } as any,
-        include: {
-          marketplaceListing: {
-            select: { id: true, name: true, finalPrice: true, images: true },
-          },
-          assignedStaff: {
-            select: { id: true, jobTitle: true, user: { select: { name: true } } },
-          },
-        },
-      });
-    }, { timeout: 15000, maxWait: 10000 });
+    const booking = await tx.serviceBooking.create({
+      data: {
+        ...base,
+        marketplaceListing: undefined,
+        marketplaceListingId: listingId,
+        orderId: orderId || null,
+        consumerId: consumerId || null,
+        assignedStaffId: staffId,
+        resourceId,
+        customerEmail: customerEmail || null,
+        vertical: vertical as any,
+        pricingModel: pricingModel as any,
+        endTime: minutesToTimeString(startMinute + duration),
+        durationMinutes: duration,
+        bufferTimeMinutes: buffer,
+        basePrice: price,
+        depositRequired: needsDeposit,
+        depositAmount: deposit,
+        depositPaid: Boolean(depositPaid),
+        totalAmount: total,
+        amountPaid: paid,
+        paymentStatus: paid > 0 && paid >= total ? "COMPLETED" : "PENDING",
+        status: status as any,
+        holdExpiresAt: status === "AWAITING_DEPOSIT" ? input.holdExpiresAt || null : null,
+        channel: normalizeOrderChannel(channel) as any,
+        isWalkIn: Boolean(isWalkIn),
+        serviceLocationType,
+        serviceAddress: serviceAddress || null,
+        propertyDetails: propertyDetails || null,
+        notes: notes || null,
+        customerInstructions: customerInstructions || null,
+        idempotencyKey: idempotencyKey || null,
+        conversationId: conversationId || null,
+        auditHistory: [
+          auditEntry(actorId, actorRole, null, status, isWalkIn ? "Walk-in booking created" : `Booking created via ${channel}`),
+        ],
+        ...(event ? queueUpdate({ ...base, marketplaceListing: named }, event, company.name) : {}),
+        ...(items.length > 0
+          ? {
+              items: {
+                create: items.map((it) => ({
+                  marketplaceListingId: it.marketplaceListingId || null,
+                  addonId: it.addonId || null,
+                  title: it.title,
+                  quantity: qty(it),
+                  unitPrice: Number(it.unitPrice || 0),
+                  durationMinutes: Number(it.durationMinutes || 30),
+                  totalPrice: round2(qty(it) * Number(it.unitPrice || 0)),
+                })),
+              },
+            }
+          : {}),
+      } as any,
+      include: BOOKING_INCLUDE,
+    });
+    return { booking, alreadyExists: false };
   });
 
-  // Non-blocking notification dispatch
-  NotificationService.publishEvent({
-    companyId,
-    eventType: "ORDER_CREATED",
-    scope: "STORE",
-    severity: "INFO",
-    title: `New Service Booking (${createdBooking.bookingReference || createdBooking.id.slice(-6)})`,
-    message: `${customerName} booked for ${normalizedDate} at ${startTime} (${vertical})`,
-    resourceType: "order",
-    resourceId: createdBooking.id,
-    recipientPolicy: { type: "COMPANY_ADMINS" },
-    idempotencyKey: `notif-booking-created-${createdBooking.id}`,
-    metadata: {
-      bookingId: createdBooking.id,
-      bookingReference: createdBooking.bookingReference,
-      vertical,
-      channel,
-    },
-  }).catch(() => { });
-
-  invalidateBookingDashboardCache(companyId).catch(() => {});
-
-  return { booking: createdBooking, alreadyExists: false };
+  if (!outcome.alreadyExists) {
+    const b: any = outcome.booking;
+    const when = `${normalizedDate} at ${b.startTime}`;
+    notifyAdmins(b, {
+      eventType: "ORDER_CREATED",
+      title: `New Service Booking (${b.bookingReference})`,
+      message: `${customerName} booked ${b.marketplaceListing?.name || "a service"} for ${when}${b.status === "PENDING_APPROVAL" ? ". Approval needed" : ""}.`,
+      key: `notif-booking-created-${b.id}`,
+    });
+    if (b.assignedStaffId && b.status !== "AWAITING_DEPOSIT") {
+      notifyAssignedStaff(b, `New appointment: ${when}`, `${customerName} - ${b.marketplaceListing?.name || "Service"}`, "created").catch(() => {});
+    }
+    deliverInBackground(b);
+  }
+  return outcome;
 }
 
-export async function transitionServiceBookingStatus(params: {
+export interface TransitionInput {
   bookingId: string;
   companyId: string;
   toStatus: string;
   actorId: string;
   actorRole: string;
   reason?: string;
-  assignedStaffId?: string;
+  /** undefined keeps the current person, null or "" clears it. */
+  assignedStaffId?: string | null;
   newDate?: string;
   newStartTime?: string;
-}) {
-  const {
-    bookingId,
-    companyId,
-    toStatus,
-    actorId,
-    actorRole,
-    reason,
-    assignedStaffId,
-    newDate,
-    newStartTime,
-  } = params;
+  /** Apply opening hours and notice, as for a customer. Staff may move bookings outside them. */
+  enforceHours?: boolean;
+}
 
-  const existing = await prisma.serviceBooking.findFirst({
+export async function transitionServiceBookingStatus(params: TransitionInput) {
+  const { bookingId, companyId, newDate } = params;
+  const current = await prisma.serviceBooking.findFirst({ where: { id: bookingId, companyId } });
+  if (!current) throw new BookingInputError("Booking not found for this tenant", 404);
+  if (newDate && !parseDateBoundsUTC(newDate).valid) throw new BookingInputError("Invalid newDate");
+
+  const day = (d: Date) => new Date(d).toISOString().slice(0, 10);
+  const days = [day(current.bookingDate), ...(newDate ? [parseDateBoundsUTC(newDate).normalizedDate] : [])];
+  const change = await withBookingDays(companyId, days, (tx) => applyTransition(tx, params));
+  await afterTransition(change, params);
+  return change.updated;
+}
+
+export interface TransitionChange {
+  before: any;
+  updated: any;
+  moved: boolean;
+  staffChanged: boolean;
+}
+
+/** The transition itself. The caller's transaction must already hold the booking's days. */
+export async function applyTransition(tx: any, params: TransitionInput & { skipJobCards?: boolean }): Promise<TransitionChange> {
+  const { bookingId, companyId, toStatus, actorId, actorRole, reason, assignedStaffId, newDate, newStartTime } = params;
+
+  const existing = await tx.serviceBooking.findFirst({
     where: { id: bookingId, companyId },
+    include: { company: { select: { name: true } }, marketplaceListing: { select: { name: true } } },
   });
-
-  if (!existing) {
-    throw new Error("Booking not found for this tenant");
-  }
+  if (!existing) throw new BookingInputError("Booking not found for this tenant", 404);
 
   const allowed = ALLOWED_BOOKING_TRANSITIONS[existing.status] || [];
   if (toStatus !== existing.status && !allowed.includes(toStatus)) {
-    throw new StateTransitionError(
-      `Invalid status transition from ${existing.status} to ${toStatus}`
-    );
+    throw new StateTransitionError(`Invalid status transition from ${existing.status} to ${toStatus}`);
   }
 
-  const auditEntry = {
-    actorId,
-    actorRole,
-    fromStatus: existing.status,
-    toStatus,
-    reason: reason || `Status updated to ${toStatus}`,
-    timestamp: new Date().toISOString(),
-  };
+  const history = Array.isArray(existing.auditHistory) ? (existing.auditHistory as any[]) : [];
+  const existingDate = new Date(existing.bookingDate).toISOString().slice(0, 10);
+  const targetDate = newDate ? parseDateBoundsUTC(newDate).normalizedDate : existingDate;
+  const targetStart = newStartTime || existing.startTime;
+  const targetStaff = assignedStaffId !== undefined ? assignedStaffId || null : existing.assignedStaffId || null;
+  const moved = targetDate !== existingDate || targetStart !== existing.startTime;
+  const staffChanged = targetStaff !== (existing.assignedStaffId || null);
 
-  const prevHistory = Array.isArray(existing.auditHistory)
-    ? (existing.auditHistory as any[])
-    : [];
+  if ((moved || staffChanged) && allowed.length === 0) {
+    throw new StateTransitionError(`A ${existing.status.toLowerCase().replace(/_/g, " ")} booking cannot be changed.`);
+  }
+  if (newStartTime && !/^([01]?\d|2[0-3]):[0-5]\d$/.test(newStartTime)) {
+    throw new BookingInputError("Please choose a valid start time (HH:MM).");
+  }
+  if (targetStaff && !isObjectId(targetStaff)) throw new BookingInputError("Unknown staff member.");
 
-  const updateData: any = {
+  const data: any = {
     status: toStatus as any,
-    auditHistory: [...prevHistory, auditEntry],
+    auditHistory: [...history, auditEntry(actorId, actorRole, existing.status, toStatus, reason || `Status updated to ${toStatus}`)],
   };
+  if (toStatus === "CANCELLED" || toStatus === "REJECTED") data.cancellationReason = reason || toStatus;
+  if (toStatus !== "AWAITING_DEPOSIT") data.holdExpiresAt = null;
+  if (staffChanged) data.assignedStaffId = targetStaff;
 
-  if (toStatus === "CANCELLED" || toStatus === "REJECTED") {
-    updateData.cancellationReason = reason || toStatus;
-  }
-  if (assignedStaffId !== undefined) {
-    updateData.assignedStaffId = assignedStaffId || null;
-  }
-
-  const isRescheduling = Boolean(newDate || newStartTime || (assignedStaffId && assignedStaffId !== existing.assignedStaffId));
-
-  if (isRescheduling) {
-    const targetDateStr = newDate || existing.bookingDate.toISOString().split("T")[0];
-    const targetStartTime = newStartTime || existing.startTime;
-    const targetStaffId = assignedStaffId !== undefined ? assignedStaffId : existing.assignedStaffId;
-
-    const { valid, dayStart, dayEnd, dayOfWeek, normalizedDate } = parseDateBoundsUTC(targetDateStr);
-    if (!valid) throw new Error("Invalid newDate");
-
-    const newStart = timeStringToMinutes(targetStartTime);
+  if (moved || (staffChanged && targetStaff)) {
+    const ctx = await loadDayContext(
+      { companyId, serviceId: existing.marketplaceListingId, resourceId: existing.resourceId, date: targetDate, excludeBookingId: existing.id },
+      tx
+    );
+    if (!ctx) throw new BookingInputError("Invalid newDate");
+    const startMinute = timeStringToMinutes(targetStart);
     const duration = existing.durationMinutes || 30;
-    const buffer = existing.bufferTimeMinutes || 0;
-    const newEndTimeStr = minutesToTimeString(newStart + duration);
-    const newEndWithBuffer = newStart + duration + buffer;
-
-    const lockKey = `slot:${companyId}:${targetStaffId || "general"}:${normalizedDate}:${targetStartTime}`;
-
-    await withSlotLock(lockKey, async () => {
-      // 1. Check staff schedule & approved leave if staff is assigned
-      if (targetStaffId && /^[0-9a-fA-F]{24}$/.test(targetStaffId)) {
-        const staffProfile = await prisma.staffProfile.findFirst({
-          where: { id: targetStaffId, companyId },
-          select: { userId: true },
-        }).catch(() => null);
-
-        const [leave, schedule] = await Promise.all([
-          staffProfile?.userId
-            ? prisma.staffLeave.findFirst({
-                where: {
-                  companyId,
-                  userId: staffProfile.userId,
-                  status: "APPROVED",
-                  startDate: { lte: dayEnd },
-                  endDate: { gte: dayStart },
-                },
-                select: { id: true },
-              }).catch(() => null)
-            : Promise.resolve(null),
-          prisma.staffSchedule.findFirst({
-            where: { companyId, staffId: targetStaffId, dayOfWeek },
-          }).catch(() => null),
-        ]);
-
-        if (leave) {
-          throw new SlotConflictError("Slot conflict: Assigned staff member is on approved leave for this date.");
-        }
-
-        if (schedule) {
-          if (!schedule.isWorking) {
-            throw new SlotConflictError("Slot conflict: Assigned staff member is not scheduled to work on this day.");
-          }
-          const shiftStart = timeStringToMinutes(schedule.startTime);
-          const shiftEnd = timeStringToMinutes(schedule.endTime);
-          if (newStart < shiftStart || newStart + duration > shiftEnd) {
-            throw new SlotConflictError(
-              `Slot conflict: Outside staff working hours (${schedule.startTime}–${schedule.endTime}).`
-            );
-          }
-          if (schedule.breakStart && schedule.breakEnd) {
-            const brkStart = timeStringToMinutes(schedule.breakStart);
-            const brkEnd = timeStringToMinutes(schedule.breakEnd);
-            if (newStart < brkEnd && newStart + duration > brkStart) {
-              throw new SlotConflictError(
-                `Slot conflict: Overlaps staff break (${schedule.breakStart}–${schedule.breakEnd}).`
-              );
-            }
-          }
-        }
-      }
-
-      // 2. Check overlapping bookings (excluding this booking)
-      let resolvedCapacity = 1;
-      if (!targetStaffId && existing.marketplaceListingId) {
-        const listing = await prisma.marketplaceListings.findFirst({
-          where: { id: existing.marketplaceListingId, companyId },
-          select: { totalCapacity: true },
-        }).catch(() => null);
-        if (listing?.totalCapacity && listing.totalCapacity > 1) {
-          resolvedCapacity = listing.totalCapacity;
-        }
-      }
-
-      const sameDayBookings = await prisma.serviceBooking.findMany({
-        where: {
-          companyId,
-          id: { not: existing.id },
-          bookingDate: { gte: dayStart, lte: dayEnd },
-          status: { notIn: ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"] },
-          ...(targetStaffId ? { assignedStaffId: targetStaffId } : {}),
-        },
-        select: {
-          id: true,
-          startTime: true,
-          endTime: true,
-          bufferTimeMinutes: true,
-        },
-      });
-
-      const overlapping = sameDayBookings.filter((b: any) => {
-        const bStart = timeStringToMinutes(b.startTime);
-        const bEnd = timeStringToMinutes(b.endTime) + (b.bufferTimeMinutes || 0);
-        return newStart < bEnd && newEndWithBuffer > bStart;
-      });
-
-      if (targetStaffId && overlapping.length > 0) {
-        throw new SlotConflictError(
-          "Slot conflict: The selected staff member is already booked for this time window."
-        );
-      }
-      if (!targetStaffId && overlapping.length >= resolvedCapacity) {
-        throw new SlotConflictError(
-          "Slot conflict: No capacity remaining for this time window."
-        );
-      }
+    const decision = evaluateSlot(ctx, {
+      startMinute,
+      durationMinutes: duration,
+      bufferMinutes: existing.bufferTimeMinutes || 0,
+      staffId: targetStaff,
+      resourceId: existing.resourceId,
+      enforceHours: params.enforceHours,
     });
-
-    updateData.bookingDate = dayStart;
-    updateData.startTime = targetStartTime;
-    updateData.endTime = newEndTimeStr;
+    if (!decision.available) throw new SlotConflictError(`Slot conflict: ${decision.reason}`);
+    if (moved) {
+      data.bookingDate = ctx.dayStart;
+      data.startTime = minutesToTimeString(startMinute);
+      data.endTime = minutesToTimeString(startMinute + duration);
+      const props = existing.propertyDetails && typeof existing.propertyDetails === "object" ? existing.propertyDetails : {};
+      if (toStatus === "RESCHEDULE_REQUESTED") {
+        // Kept so the business can decline the new time without losing the booking.
+        data.propertyDetails = {
+          ...props,
+          previousSlot: (props as any).previousSlot || { date: existingDate, startTime: existing.startTime },
+        };
+      }
+    }
+  }
+  if (existing.status === "RESCHEDULE_REQUESTED" && toStatus !== "RESCHEDULE_REQUESTED") {
+    const { previousSlot: _settled, ...rest } = (existing.propertyDetails as any) || {};
+    data.propertyDetails = rest;
   }
 
-  const updated = await prisma.serviceBooking.update({
-    where: { id: existing.id },
-    data: updateData,
-    include: {
-      marketplaceListing: { select: { id: true, name: true, categoryAttributes: true } },
-      assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
-    },
-  });
+  const event: BookingEvent | null =
+    toStatus === "RESCHEDULE_REQUESTED" && moved
+      ? "RESCHEDULE_RECEIVED"
+      : toStatus === existing.status || toStatus === "CONFIRMED"
+        ? moved
+          ? "RESCHEDULED"
+          : toStatus === "CONFIRMED" && toStatus !== existing.status
+            ? "CONFIRMED"
+            : null
+        : ["CANCELLED", "REJECTED", "COMPLETED"].includes(toStatus)
+          ? (toStatus as BookingEvent)
+          : null;
+  if (event) {
+    const told = reason && ["CANCELLED", "REJECTED"].includes(event) && !CUSTOMER_ROLES.has(String(actorRole).toUpperCase());
+    Object.assign(data, queueUpdate({ ...existing, ...data }, event, existing.company?.name || "", told ? `Reason: ${reason}` : undefined));
+  }
 
-  // Backbar / consumable auto-deduction when treatment is completed (idempotent)
-  if (
-    toStatus === "COMPLETED" &&
-    !prevHistory.some((h: any) => h?.reason === "BACKBAR_DEDUCTED")
-  ) {
-    try {
-      const props =
-        existing.propertyDetails && typeof existing.propertyDetails === "object"
-          ? (existing.propertyDetails as Record<string, any>)
-          : {};
-      const listingAttrs =
-        updated.marketplaceListing?.categoryAttributes &&
-        typeof updated.marketplaceListing.categoryAttributes === "object"
-          ? (updated.marketplaceListing.categoryAttributes as Record<string, any>)
-          : {};
-      const consumables: Array<{ productId: string; quantity: number }> = [
-        ...(Array.isArray(props.backbarConsumables) ? props.backbarConsumables : []),
-        ...(Array.isArray(listingAttrs.backbarConsumables) ? listingAttrs.backbarConsumables : []),
-      ].filter((c) => c?.productId && Number(c.quantity) > 0);
+  let updated = await tx.serviceBooking.update({ where: { id: existing.id }, data, include: BOOKING_INCLUDE });
 
-      if (consumables.length > 0) {
-        for (const item of consumables) {
-          await prisma.inventoryItem.updateMany({
-            where: { companyId, productId: item.productId, quantity: { gte: Number(item.quantity) } },
-            data: { quantity: { decrement: Number(item.quantity) } },
-          });
-        }
-        await prisma.serviceBooking.update({
-          where: { id: existing.id },
-          data: {
-            auditHistory: [
-              ...((updated.auditHistory as any[]) || []),
-              {
-                actorId: "SYSTEM",
-                actorRole: "SYSTEM",
-                fromStatus: toStatus,
-                toStatus,
-                reason: "BACKBAR_DEDUCTED",
-                consumablesCount: consumables.length,
-                timestamp: new Date().toISOString(),
-              },
-            ],
-          },
-        });
-      }
-    } catch (backbarErr) {
-      console.warn("[BACKBAR_AUTO_DEDUCT_WARN]", backbarErr);
+  if (!params.skipJobCards) await syncJobCardsFromBooking(tx, updated, { id: actorId, role: actorRole });
+
+  if (["CANCELLED", "REJECTED"].includes(toStatus) && existing.status !== toStatus && existing.customerPackageId) {
+    await returnPackageVisit(tx, companyId, existing.id, actorId);
+  }
+
+  // An order nobody paid for goes with its booking. A paid one is kept for the refund decision.
+  if (["CANCELLED", "REJECTED"].includes(toStatus) && existing.status !== toStatus && existing.orderId) {
+    const order = await tx.customerOrder.findUnique({ where: { id: existing.orderId }, select: { id: true, paymentStatus: true, status: true } });
+    if (order && !["COMPLETED", "PARTIALLY_REFUNDED", "REFUNDED"].includes(String(order.paymentStatus)) && order.status !== "CANCELLED") {
+      await tx.customerOrder.update({ where: { id: order.id }, data: { status: "CANCELLED", deliveryStatus: "Booking cancelled" } });
     }
   }
 
-  // Notify staff / consumer
-  NotificationService.publishEvent({
-    companyId,
-    eventType:
-      toStatus === "CANCELLED" || toStatus === "REJECTED"
-        ? "ORDER_CANCELLED"
-        : toStatus === "COMPLETED"
-          ? "ORDER_FULFILLED"
-          : "ORDER_UPDATED",
-    scope: "STORE",
-    severity: toStatus === "CANCELLED" || toStatus === "REJECTED" ? "WARNING" : "INFO",
-    title: `Booking ${toStatus.replace(/_/g, " ")}`,
-    message: `Booking ${existing.bookingReference || existing.id.slice(-6)} for ${existing.customerName} is now ${toStatus}.`,
-    resourceType: "order",
-    resourceId: existing.id,
-    recipientPolicy: { type: "COMPANY_ADMINS" },
-    idempotencyKey: `notif-booking-${existing.id}-${toStatus}-${prevHistory.length}`,
-    metadata: { bookingId: existing.id, toStatus },
-  }).catch(() => { });
+  // Backbar / consumable auto-deduction when treatment is completed (idempotent)
+  if (toStatus === "COMPLETED" && !history.some((h: any) => h?.reason === "BACKBAR_DEDUCTED")) {
+    const props = existing.propertyDetails && typeof existing.propertyDetails === "object" ? (existing.propertyDetails as any) : {};
+    const attrs =
+      updated.marketplaceListing?.categoryAttributes && typeof updated.marketplaceListing.categoryAttributes === "object"
+        ? (updated.marketplaceListing.categoryAttributes as any)
+        : {};
+    const consumables: Array<{ productId: string; quantity: number }> = [
+      ...(Array.isArray(props.backbarConsumables) ? props.backbarConsumables : []),
+      ...(Array.isArray(attrs.backbarConsumables) ? attrs.backbarConsumables : []),
+    ].filter((c) => isObjectId(c?.productId) && Number(c.quantity) > 0);
+    for (const item of consumables) {
+      await tx.inventoryItem.updateMany({
+        where: { companyId, productId: item.productId, quantity: { gte: Number(item.quantity) } },
+        data: { quantity: { decrement: Number(item.quantity) } },
+      });
+    }
+    if (consumables.length > 0) {
+      updated = await tx.serviceBooking.update({
+        where: { id: existing.id },
+        data: {
+          auditHistory: [
+            ...((updated.auditHistory as any[]) || []),
+            { ...auditEntry("SYSTEM", "SYSTEM", toStatus, toStatus, "BACKBAR_DEDUCTED"), consumablesCount: consumables.length },
+          ],
+        },
+        include: BOOKING_INCLUDE,
+      });
+    }
+  }
 
-  invalidateBookingDashboardCache(companyId).catch(() => {});
-
-  return updated;
+  return { before: existing, updated, moved, staffChanged };
 }
 
+/** Notices for a committed transition. Never fails the change. */
+export async function afterTransition(change: TransitionChange, params: Pick<TransitionInput, "actorRole" | "reason">) {
+  const { before, updated, moved, staffChanged } = change;
+  const version = Array.isArray(updated.auditHistory) ? updated.auditHistory.length : 0;
+  const status = updated.status as string;
+  const label = status.replace(/_/g, " ").toLowerCase();
+  const when = `${new Date(updated.bookingDate).toISOString().slice(0, 10)} at ${updated.startTime}`;
+  const ended = status === "CANCELLED" || status === "REJECTED";
+  const statusChanged = before.status !== status;
+
+  if (statusChanged || moved) {
+    const paid = Number(updated.amountPaid) > 0 || updated.paymentStatus === "COMPLETED";
+    notifyAdmins(updated, {
+      eventType: ended ? "ORDER_CANCELLED" : status === "COMPLETED" ? "ORDER_FULFILLED" : "ORDER_UPDATED",
+      severity: ended ? "WARNING" : "INFO",
+      title: statusChanged ? `Booking ${label}` : "Booking moved",
+      message: `${updated.bookingReference || "Booking"} for ${updated.customerName}, ${when}, is now ${label}.${ended && statusChanged && paid ? " It was paid: please decide on a refund." : ""}`,
+      key: `notif-booking-${updated.id}-${status}-${version}`,
+    });
+  }
+
+  const tell = (b: any, title: string, key: string) =>
+    notifyAssignedStaff(b, title, `${updated.customerName} - ${updated.marketplaceListing?.name || "Service"}, ${when}`, `${key}-${version}`).catch(() => {});
+  if (staffChanged && before.assignedStaffId) tell(before, "Appointment reassigned to someone else", "unassigned");
+  if (staffChanged) tell(updated, `You have been assigned an appointment: ${when}`, "assigned");
+  else if (moved) tell(updated, `Appointment moved to ${when}`, "moved");
+  else if (statusChanged && ended) tell(updated, `Appointment cancelled: ${when}`, "cancelled");
+  else if (statusChanged && status === "CONFIRMED") tell(updated, `Appointment confirmed: ${when}`, "confirmed");
+
+  deliverInBackground(updated);
+}
+
+/** Cron: releases slots whose online payment never arrived, and tidies old day guards. */
+export async function expireUnpaidHolds(limit = 200): Promise<{ expired: number }> {
+  const stale = await prisma.serviceBooking.findMany({
+    where: { status: "AWAITING_DEPOSIT", holdExpiresAt: { lte: new Date() } },
+    select: { id: true, companyId: true },
+    take: limit,
+  });
+  let expired = 0;
+  for (const b of stale) {
+    try {
+      await transitionServiceBookingStatus({
+        bookingId: b.id,
+        companyId: b.companyId,
+        toStatus: "EXPIRED",
+        actorId: "SYSTEM",
+        actorRole: "SYSTEM",
+        reason: "Online payment was not completed in time",
+      });
+      expired++;
+    } catch (err: any) {
+      // Paid or cancelled in the meantime.
+      if (!(err instanceof StateTransitionError)) console.warn("[BOOKING_HOLD_EXPIRY]", b.id, err?.message || err);
+    }
+  }
+  await prisma.serviceDayGuard
+    .deleteMany({ where: { updatedAt: { lt: new Date(Date.now() - 400 * 86_400_000) } } })
+    .catch(() => {});
+  return { expired };
+}
