@@ -17,6 +17,10 @@ import { LAUNCH_PACKAGES, launchBillingCycle } from "@/lib/subscriptions/subscri
 import { resolveLaunchIncludedPlan } from "@/lib/subscriptions/launch-packages.server";
 import { z } from "zod";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { startPlatformPurchase } from "@/lib/subscriptions/platformPurchase";
+import { isPlatformPlan } from "@/lib/subscriptions/approval";
+import { settleMpesaPayment } from "@/lib/subscriptions/settleMpesaPayment";
+import { cacheGet, cacheSet } from "@/lib/cache";
 
 const subMpesaSchema = z.object({
   companyId: objectIdSchema,
@@ -90,6 +94,9 @@ export async function POST(req: Request) {
       if (!plan) {
         return NextResponse.json({ success: false, error: "Subscription plan not found" }, { status: 404 });
       }
+      if (plan.companyId === companyId && !isPlatformPlan(plan)) {
+        return NextResponse.json({ success: false, error: "Choose one of the platform's plans" }, { status: 400 });
+      }
       price = plan.priceMonthly ?? plan.price ?? 0;
       if (cycle === "ANNUALLY" && plan.priceAnnually) {
         price = plan.priceAnnually;
@@ -141,49 +148,16 @@ export async function POST(req: Request) {
 
     const checkoutRequestId = stkResponse.CheckoutRequestID;
 
-    // 7. Upsert pending SubscriptionCompany & create SubscriptionPayment
-    let subCompany = await prisma.subscriptionCompany.findFirst({
-      where: { companyId, status: { in: ["PENDING", "ACTIVE", "AWAITING_CONFIRMATION", "GRACE_PERIOD"] } },
-    });
-
-    if (!subCompany) {
-      subCompany = await prisma.subscriptionCompany.create({
-        data: {
-          companyId,
-          userId,
-          planId: actualPlanId,
-          billingCycle: cycle,
-          amountPaid: price,
-          currency: "KES",
-          gateway: "MPESA",
-          startedAt: new Date(),
-          status: "PENDING",
-        },
-      });
-    } else {
-      subCompany = await prisma.subscriptionCompany.update({
-        where: { id: subCompany.id },
-        data: {
-          planId: actualPlanId,
-          billingCycle: cycle,
-          amountPaid: price,
-          gateway: "MPESA",
-        },
-      });
-    }
-
-    // Create pending subscription payment record
-    const payment = await prisma.subscriptionPayment.create({
-      data: {
-        subscription: { connect: { id: subCompany.id } },
-        amount: price,
-        currency: "KES",
-        gateway: "MPESA",
-        gatewayRef: checkoutRequestId,
-        gatewayMessage: `M-Pesa STK Push initiated to ${normalizedPhone}`,
-        status: "PENDING",
-        type: "INITIAL",
-      },
+    // 7. Record the payment. The plan changes when the money is confirmed.
+    const { subscription: subCompany, payment } = await startPlatformPurchase({
+      companyId,
+      userId,
+      planId: actualPlanId!,
+      billingCycle: cycle,
+      price,
+      gateway: "MPESA",
+      gatewayRef: checkoutRequestId,
+      gatewayMessage: `M-Pesa STK Push initiated to ${normalizedPhone}`,
     });
 
     return NextResponse.json({
@@ -220,7 +194,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ success: false, error: "Missing query parameter" }, { status: 400 });
     }
 
-    const payment = await prisma.subscriptionPayment.findFirst({
+    const find = () => prisma.subscriptionPayment.findFirst({
       where: {
         OR: [
           ...(checkoutRequestId ? [{ gatewayRef: checkoutRequestId }] : []),
@@ -241,6 +215,17 @@ export async function GET(req: Request) {
         },
       },
     });
+
+    let payment = await find();
+    // The callback normally answers first. If it has not, ask Safaricom, at most every 15 seconds.
+    if (payment?.status === "PENDING" && Date.now() - payment.createdAt.getTime() > 45_000) {
+      const key = `subscription:mpesa:check:${payment.id}`;
+      if (!(await cacheGet(key).catch(() => null))) {
+        await cacheSet(key, 1, 15).catch(() => {});
+        await settleMpesaPayment(payment.id);
+        payment = await prisma.subscriptionPayment.findUnique({ where: { id: payment.id }, include: { subscription: true } });
+      }
+    }
 
     if (!payment) {
       return NextResponse.json({ success: false, error: "Subscription payment not found" }, { status: 404 });

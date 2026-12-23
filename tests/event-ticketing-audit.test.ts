@@ -125,7 +125,7 @@ function run() {
 
   check("event-attendees enforces tenant on GET and PATCH", () => {
     const src = read("app/api/admin/event-attendees/route.ts");
-    assert(src.includes("context.companyId || searchParams.get(\"companyId\")"), "GET must prioritize context.companyId");
+    assert(src.includes("companyId = context.companyId;") && !src.includes("searchParams.get(\"companyId\")"), "GET must take the company from the context only");
     assert(src.includes("const existing = await prisma.eventTicketAttendee.findFirst"), "PATCH must verify tenant ownership");
   });
 

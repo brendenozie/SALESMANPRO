@@ -2,27 +2,30 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { calculateDistance } from "@/lib/geofencing";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { canAccessDashboard } from "@/lib/auth/authorization";
 
 const requestPayloadSchema = z.object({}).passthrough();
-export async function POST(req: Request) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
 
+/** People clock themselves in and out, at the company they work for. */
+export const POST = withApiHandler(async (req, context) => {
   try {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const { userId, companyId, type, imageUrl, coords } = body;
+    const { type, imageUrl, coords } = body;
+    const userId = context.user!.id;
+    const companyId = context.companyId;
 
     // 1. Validation
-    if (!userId || !companyId || !type) {
+    if (!companyId || (type !== "IN" && type !== "OUT")) {
       return formatResponse(false, null, "Missing required fields", 400);
+    }
+    if (!canAccessDashboard(context.user as any)) {
+      return formatResponse(false, null, "Only staff can clock in", 403);
     }
 
     const now = new Date();
@@ -97,4 +100,4 @@ export async function POST(req: Request) {
     console.error("Attendance Error:", error);
     return formatResponse(false, null, "Internal Server Error", 500);
   }
-}
+}, { requireAuth: true, requireTenant: true });

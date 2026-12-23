@@ -2,16 +2,12 @@
  * app/api/subscriptions/mpesa/callback/route.ts
  *
  * Dedicated Safaricom Daraja STK Push Callback Webhook for SalesmanPro SaaS Subscriptions.
- * Reconciles customer M-Pesa PIN authorization, activates tenant subscriptions in real-time,
+ * Treats the message as a hint, confirms the payment with Safaricom, activates tenant subscriptions in real-time,
  * updates payment ledger records, revalidates store cache, and triggers an automated WhatsApp receipt.
  */
 
 import { NextResponse } from "next/server";
-import crypto from "crypto";
 import prisma from "@/server/db/prismadb";
-import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
-import { applyLicenseStatusSync } from "@/lib/saas/licenseSync";
-import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { sendWhatsApp } from "@/lib/whatsapp";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
@@ -19,6 +15,7 @@ import { getCorsHeaders } from "@/lib/cors";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { settleMpesaPayment } from "@/lib/subscriptions/settleMpesaPayment";
 
 const requestPayloadSchema = z.object({}).passthrough();
 const CORS_HEADERS = {
@@ -45,15 +42,6 @@ export async function POST(req: Request) {
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
 
-    const callbackSecret = process.env.MPESA_CALLBACK_SECRET;
-    if (callbackSecret) {
-      const signature = req.headers.get("x-callback-signature") || "";
-      const expected = crypto.createHmac("sha256", callbackSecret).update(JSON.stringify(body)).digest("hex");
-      if (signature && signature !== expected) {
-        console.warn("[SUBSCRIPTION_MPESA_CALLBACK_WARN] Signature mismatch");
-      }
-    }
-
     console.log("[SUBSCRIPTION_MPESA_CALLBACK_RECEIVED]", JSON.stringify(body));
 
     const stk = body?.Body?.stkCallback;
@@ -64,12 +52,10 @@ export async function POST(req: Request) {
       );
     }
 
-    const { CheckoutRequestID, MerchantRequestID, ResultCode, ResultDesc } = stk;
-    const isSuccess = ResultCode === 0;
+    const { CheckoutRequestID, MerchantRequestID } = stk;
 
     const metaItems: Array<{ Name: string; Value?: string | number }> =
       stk.CallbackMetadata?.Item || [];
-    const amountPaid = Number(metaItems.find((x) => x.Name === "Amount")?.Value ?? 0);
     const mpesaReceipt = String(
       metaItems.find((x) => x.Name === "MpesaReceiptNumber")?.Value ?? CheckoutRequestID
     );
@@ -95,55 +81,17 @@ export async function POST(req: Request) {
     if (matchingPayment) {
       const sub = matchingPayment.subscription;
 
-      if (isSuccess) {
-        // Prevent duplicate processing
-        if (matchingPayment.status === "SUCCESS") {
-          return new NextResponse(
-            JSON.stringify({ ResultCode: 0, ResultDesc: "Already processed" }),
-            { status: 200, headers: { "Content-Type": "application/json", ...CORS_HEADERS } }
-          );
-        }
+      // The message is a hint. Safaricom's own answer decides.
+      const outcome = await settleMpesaPayment(matchingPayment.id, {
+        receipt: mpesaReceipt === CheckoutRequestID ? undefined : mpesaReceipt,
+        attempts: 3,
+      });
 
-        const effectiveCycle = sub.billingCycle || "MONTHLY";
-        const renewalDate = computeRenewalDate(effectiveCycle);
-
-        // Atomic Transaction: update payment, update subscription, upgrade company status
-        await prisma.$transaction(async (tx) => {
-          await tx.subscriptionPayment.update({
-            where: { id: matchingPayment.id },
-            data: {
-              status: "SUCCESS",
-              paidAt: new Date(),
-              amount: amountPaid > 0 ? amountPaid : matchingPayment.amount,
-              gatewayRef: mpesaReceipt,
-              gatewayMessage: `M-Pesa STK Push Confirmed. Receipt: ${mpesaReceipt}`,
-            },
-          });
-
-          await tx.subscriptionCompany.update({
-            where: { id: sub.id },
-            data: {
-              status: "ACTIVE",
-              gateway: "MPESA",
-              amountPaid: amountPaid > 0 ? amountPaid : sub.amountPaid,
-              renewalDate,
-              gracePeriodEndsAt: null,
-              meta: applyLicenseStatusSync(sub.meta, "RESTORE_ACTIVE"),
-            },
-          });
-
-          await tx.company.update({
-            where: { id: sub.companyId },
-            data: { hasWebsite: true },
-          });
+      if (outcome === "PAID") {
+        const settled = await prisma.subscriptionCompany.findUniqueOrThrow({
+          where: { id: sub.id },
+          select: { renewalDate: true, plan: { select: { name: true } } },
         });
-
-        // Instant Cache Invalidation
-        try {
-          await revalidateCompanyCache(sub.companyId);
-        } catch (e) {
-          console.error("[MPESA_CACHE_REVALIDATE_WARN]", e);
-        }
 
         // Send Instant WhatsApp Payment Receipt to customer
         const recipientPhone =
@@ -153,8 +101,8 @@ export async function POST(req: Request) {
         if (recipientPhone) {
           try {
             const storeName = sub.company?.name || "Merchant";
-            const planName = sub.plan?.name || "SaaS Plan";
-            const formattedRenewal = renewalDate.toLocaleDateString("en-KE", {
+            const planName = settled.plan?.name || "SaaS Plan";
+            const formattedRenewal = (settled.renewalDate || new Date()).toLocaleDateString("en-KE", {
               day: "numeric",
               month: "short",
               year: "numeric",
@@ -164,7 +112,7 @@ export async function POST(req: Request) {
               `✅ *Payment Confirmed — ${storeName}*\n\n` +
               `Your Safaricom M-Pesa payment for *${planName}* has been received!\n\n` +
               `💳 *Receipt*: ${mpesaReceipt}\n` +
-              `💰 *Amount*: KES ${amountPaid || matchingPayment.amount}\n` +
+              `💰 *Amount*: KES ${matchingPayment.amount}\n` +
               `📅 *Active Until*: ${formattedRenewal}\n\n` +
               `Your store workspace, point-of-sale registers, and AI mascot tools are now fully operational:\n` +
               `👉 https://salesmanpro.store/admin/${sub.company?.slug || "store"}/dashboard\n\n` +
@@ -178,15 +126,7 @@ export async function POST(req: Request) {
 
         console.log(`[SUBSCRIPTION_ACTIVATED_MPESA] Sub: ${sub.id}, Receipt: ${mpesaReceipt}`);
       } else {
-        // Mark payment as failed with reason
-        await prisma.subscriptionPayment.update({
-          where: { id: matchingPayment.id },
-          data: {
-            status: "FAILED",
-            gatewayMessage: `M-Pesa failed: ${ResultDesc || "Transaction cancelled by user"}`,
-          },
-        });
-        console.warn(`[SUBSCRIPTION_MPESA_REJECTED] Sub: ${sub.id}, Reason: ${ResultDesc}`);
+        console.log(`[SUBSCRIPTION_MPESA_${outcome}] Sub: ${sub.id}`);
       }
     } else {
       console.warn(

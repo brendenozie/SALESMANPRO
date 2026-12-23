@@ -33,7 +33,7 @@ export const GET = withApiHandler(
       where: { id: companyId },
       include: {
         PaymentSettings: true,
-        shippingSettings: true,
+        ShippingSettings: true,
       },
     });
 
@@ -45,7 +45,7 @@ export const GET = withApiHandler(
     }
 
     const s = company.PaymentSettings;
-    const ship = company.shippingSettings;
+    const ship = company.ShippingSettings;
 
     // Return safe configuration with secrets masked
     const maskedSettings = {
@@ -93,4 +93,4 @@ export const GET = withApiHandler(
       { status: 500, headers: CORS_HEADERS },
     );
   }
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company", "settings.store", "finance.view"] });

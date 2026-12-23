@@ -159,5 +159,5 @@ export const POST = withApiHandler(
       return withCors({ success: false, error: "Failed to save payment settings." }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company", "settings.store"] },
 );

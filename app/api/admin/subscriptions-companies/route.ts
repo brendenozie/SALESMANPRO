@@ -6,6 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { clampLimit } from "@/lib/api/pagination";
 import { z } from "zod";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { mayDecideSubscription, PLATFORM_APPROVAL_ONLY } from "@/lib/subscriptions/approval";
 
 const createSubscriptionSchema = z.object({
   userId: objectIdSchema,
@@ -128,10 +129,13 @@ async function handlePOST(request: Request, context: any) {
 
     const plan = await prisma.plan.findUnique({
       where: { id: data.planId },
-      select: { id: true, companyId: true, currency: true },
+      select: { id: true, name: true, companyId: true, currency: true },
     });
     if (!plan) {
       return formatResponse(false, null, "Plan not found", 404);
+    }
+    if (!mayDecideSubscription({ role, companyId: context.companyId }, plan)) {
+      return formatResponse(false, null, PLATFORM_APPROVAL_ONLY, 403);
     }
 
     const initialStatus = data.status || SubscriptionStatus.ACTIVE;

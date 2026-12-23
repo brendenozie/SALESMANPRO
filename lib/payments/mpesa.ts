@@ -169,6 +169,9 @@ export async function executeStkPush(options: InitiateStkPushOptions) {
     clearTimeout(timer);
 
     const result = await res.json();
+    // Loaded here because mpesaPrompt uses the status query below.
+    const { recordMpesaPrompt } = await import("@/lib/payments/mpesaPrompt");
+    await recordMpesaPrompt(result, { shortcode, amount: payload.Amount });
 
     if (result.ResponseCode === "0" && orderId) {
       await prisma.customerOrder.update({

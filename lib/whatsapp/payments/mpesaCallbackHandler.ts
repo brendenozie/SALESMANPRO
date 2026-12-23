@@ -12,14 +12,15 @@
 
 import prisma from "@/server/db/prismadb";
 import { getPlatformMpesaCredentials } from "@/lib/payments/resolver";
-import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
-import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import { completeCapacityPurchase } from "@/lib/marketplace/listingCapacityService";
 import { MetaWhatsAppClient } from "../metaClient";
 import { decrypt } from "@/lib/crypto";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation";
+import { settleMpesaPayment } from "@/lib/subscriptions/settleMpesaPayment";
+import { closeMpesaPrompt, settleMpesaPrompt } from "@/lib/payments/mpesaPrompt";
+import { handleDarajaWebhookCallback as handlePosMpesaCallback } from "@/lib/pos/mpesaService";
 
 export interface MpesaStkCallbackPayload {
   Body?: {
@@ -38,14 +39,118 @@ export interface MpesaStkCallbackPayload {
   };
 }
 
-export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Promise<{
+export interface MpesaCallbackResult {
   success: boolean;
   message: string;
   orderId?: string;
   aiCreditTransactionId?: string;
   subscriptionId?: string;
   studentFeeRecordId?: string;
-}> {
+  emailCreditTransactionId?: string;
+  /** False when no payment of ours carries the prompt's id. */
+  matched?: boolean;
+}
+
+/**
+ * Entry point for Safaricom's STK callbacks. The body is a hint: the ids, amount and result that
+ * reach `applyMpesaResult` come from our record of the prompt and from asking Safaricom.
+ */
+export async function processMpesaCallback(
+  payload: MpesaStkCallbackPayload,
+  { attempts = 3 }: { attempts?: number } = {},
+): Promise<MpesaCallbackResult> {
+  const stk = payload?.Body?.stkCallback;
+  if (!stk) {
+    return { success: false, message: "Invalid M-Pesa callback body" };
+  }
+  const checkoutRequestId = stk.CheckoutRequestID;
+  const claimed = (name: string) => {
+    const value = stk.CallbackMetadata?.Item?.find((x) => x.Name === name)?.Value;
+    return value === undefined || value === null || value === "" ? undefined : String(value);
+  };
+  const receipt = claimed("MpesaReceiptNumber");
+
+  // Subscriptions keep their own payment record.
+  const subPayment = checkoutRequestId
+    ? await prisma.subscriptionPayment.findFirst({ where: { gatewayRef: checkoutRequestId }, select: { id: true, subscriptionId: true } })
+    : null;
+  if (subPayment) {
+    const outcome = await settleMpesaPayment(subPayment.id, { receipt, attempts });
+    const paid = outcome === "PAID" || outcome === "ALREADY_PAID";
+    return {
+      success: paid,
+      message: paid ? "Subscription activated after confirming the payment with Safaricom" : `Subscription M-Pesa payment ${outcome.toLowerCase()}`,
+      subscriptionId: subPayment.subscriptionId,
+    };
+  }
+
+  let result: MpesaCallbackResult | undefined;
+  const outcome = await settleMpesaPrompt(
+    checkoutRequestId,
+    { receipt, phone: claimed("PhoneNumber") },
+    async (prompt) => {
+      result = await applyMpesaResult({
+        Body: {
+          stkCallback: {
+            CheckoutRequestID: prompt.checkoutRequestId,
+            MerchantRequestID: prompt.merchantRequestId || undefined,
+            ResultCode: prompt.paid ? 0 : prompt.code || 1,
+            ResultDesc: prompt.reason,
+            CallbackMetadata: {
+              Item: [
+                { Name: "Amount", Value: prompt.amount },
+                ...(prompt.receipt ? [{ Name: "MpesaReceiptNumber", Value: prompt.receipt }] : []),
+                ...(prompt.phone ? [{ Name: "PhoneNumber", Value: prompt.phone }] : []),
+              ],
+            },
+          },
+        },
+      });
+      return result.matched !== false;
+    },
+    { attempts },
+  );
+  if (result) return result;
+  if (outcome.status === "ALREADY_SETTLED") return { success: true, message: "Payment already processed" };
+  if (outcome.status === "PENDING") {
+    return { success: false, message: "Safaricom has not confirmed this payment yet. It will be checked again." };
+  }
+  console.warn("[MPESA_CALLBACK_UNKNOWN_PROMPT]", checkoutRequestId);
+  return { success: false, message: "This M-Pesa prompt was not sent by us.", matched: false };
+}
+
+/** Asks again about recent prompts that have no answer yet. */
+export async function recheckOpenMpesaPrompts(limit = 100) {
+  const open = await prisma.mpesaPrompt.findMany({
+    where: {
+      settledAt: null,
+      createdAt: { gte: new Date(Date.now() - 48 * 3600_000), lte: new Date(Date.now() - 60_000) },
+    },
+    select: { checkoutRequestId: true, createdAt: true },
+    orderBy: { createdAt: "desc" },
+    take: limit,
+  });
+  let settled = 0;
+  for (const { checkoutRequestId, createdAt } of open) {
+    try {
+      const hint = { Body: { stkCallback: { CheckoutRequestID: checkoutRequestId } } };
+      const pos = await handlePosMpesaCallback(hint, { attempts: 1 });
+      if (pos.success) {
+        settled++;
+        continue;
+      }
+      const result = await processMpesaCallback(hint, { attempts: 1 });
+      if (result.success) settled++;
+      // Answered, but no payment of ours points at it: some flows confirm their own prompts.
+      else if (result.matched === false && Date.now() - createdAt.getTime() > 3600_000) await closeMpesaPrompt(checkoutRequestId, "UNMATCHED");
+    } catch (err) {
+      console.error("[MPESA_RECHECK_ERROR]", checkoutRequestId, err);
+    }
+  }
+  return { checked: open.length, settled };
+}
+
+async function applyMpesaResult(payload: MpesaStkCallbackPayload): Promise<MpesaCallbackResult> {
   const stk = payload?.Body?.stkCallback;
   if (!stk) {
     return { success: false, message: "Invalid M-Pesa callback body" };
@@ -456,74 +561,6 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
   }
 
   // =========================================================================
-  // 3. MATCH SUBSCRIPTION PAYMENT
-  // =========================================================================
-  const subPayment = await prisma.subscriptionPayment.findFirst({
-    where: {
-      gatewayRef: { in: [CheckoutRequestID, MerchantRequestID].filter(Boolean) as string[] },
-      status: "PENDING",
-    },
-    include: { subscription: true },
-  });
-
-  if (subPayment) {
-    if (isSuccess) {
-      const sub = subPayment.subscription;
-      // Handles MONTHLY, ANNUALLY and LAUNCH:<pkg> (multi-month launch packages)
-      const renewalDate = computeRenewalDate(sub.billingCycle);
-
-      await prisma.$transaction(async (tx) => {
-        await tx.subscriptionPayment.update({
-          where: { id: subPayment.id },
-          data: {
-            status: "SUCCESS",
-            paidAt: new Date(),
-            gatewayRef: mpesaReceipt,
-            gatewayMessage: `M-Pesa STK confirmed. Receipt: ${mpesaReceipt}`,
-          },
-        });
-
-        await tx.subscriptionCompany.update({
-          where: { id: sub.id },
-          data: {
-            status: "ACTIVE",
-            gateway: "MPESA",
-            renewalDate,
-          },
-        });
-
-        await tx.company.update({
-          where: { id: sub.companyId },
-          data: { hasWebsite: true },
-        });
-
-        // Purge tenant cache immediately so plan upgrade reflects
-        await revalidateCompanyCache(sub.companyId);
-      });
-
-      return {
-        success: true,
-        message: "Subscription activated upon verified M-Pesa STK callback",
-        subscriptionId: sub.id,
-      };
-    } else {
-      await prisma.subscriptionPayment.update({
-        where: { id: subPayment.id },
-        data: {
-          status: "FAILED",
-          gatewayMessage: `M-Pesa failed: ${ResultDesc}`,
-        },
-      });
-
-      return {
-        success: false,
-        message: `Subscription M-Pesa payment failed: ${ResultDesc}`,
-        subscriptionId: subPayment.subscriptionId,
-      };
-    }
-  }
-
-  // =========================================================================
   // =========================================================================
   // 3b. MATCH GHUBA LISTING CAPACITY PURCHASE
   // =========================================================================
@@ -801,6 +838,7 @@ export async function processMpesaCallback(payload: MpesaStkCallbackPayload): Pr
 
   return {
     success: false,
+    matched: false,
     message: "No matching CustomerOrder, AICreditTransaction, or SubscriptionPayment found for M-Pesa callback.",
   };
 }

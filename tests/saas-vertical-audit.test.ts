@@ -151,8 +151,10 @@ function run() {
     assert.ok(licenseSync.includes("SUSPEND_EXPIRED"), "Missing SUSPEND_EXPIRED sync");
 
     const mpesaCb = readRel("app/api/subscriptions/mpesa/callback/route.ts");
-    assert.ok(mpesaCb.includes("applyLicenseStatusSync"), "M-Pesa callback missing license sync");
-    assert.ok(mpesaCb.includes("gracePeriodEndsAt: null"), "M-Pesa callback missing gracePeriodEndsAt clear");
+    assert.ok(mpesaCb.includes("settleMpesaPayment"), "M-Pesa callback must confirm with Safaricom");
+    const settle = readRel("lib/subscriptions/settleMpesaPayment.ts");
+    assert.ok(settle.includes("applyLicenseStatusSync"), "M-Pesa callback missing license sync");
+    assert.ok(settle.includes("gracePeriodEndsAt: null"), "M-Pesa callback missing gracePeriodEndsAt clear");
 
     const approveApi = readRel("app/api/admin/subscriptions-payments/[id]/approve/route.ts");
     assert.ok(approveApi.includes("applyLicenseStatusSync"), "Approve API missing license sync");

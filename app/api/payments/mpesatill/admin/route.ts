@@ -4,6 +4,7 @@ import { getAuthSession } from "@/lib/auth";
 import { TillPaymentService } from "@/lib/payments/tillService";
 import { z } from "zod";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { PLATFORM_APPROVAL_ONLY } from "@/lib/subscriptions/approval";
 
 const mpesaTillAdminSchema = z
   .object({
@@ -71,6 +72,9 @@ export async function POST(req: Request) {
       return NextResponse.json(result);
     }
   } catch (err: any) {
+    if (String(err?.message || "").includes("FORBIDDEN_PLATFORM_SUBSCRIPTION")) {
+      return NextResponse.json({ success: false, message: PLATFORM_APPROVAL_ONLY }, { status: 403 });
+    }
     if (String(err?.message || "").includes("FORBIDDEN_CROSS_TENANT_ORDER")) {
       return NextResponse.json(
         { success: false, message: "Forbidden: Order does not belong to your store" },

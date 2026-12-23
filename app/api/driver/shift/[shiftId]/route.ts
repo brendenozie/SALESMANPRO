@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
-import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 const requestPayloadSchema = z
   .object({
@@ -47,7 +48,7 @@ export async function PATCH(
 
     const isAssignedDriver = existingShift.driver?.userId === session.user.id;
     const companyScope = existingShift.companyId
-      ? await resolveAuthorizedCompany(session.user as any, existingShift.companyId)
+      ? await resolveStaffCompany(session.user as any, existingShift.companyId)
       : { authorized: false };
 
     if (!isAssignedDriver && !companyScope.authorized) {

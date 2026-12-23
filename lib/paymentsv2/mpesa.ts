@@ -61,11 +61,13 @@ export async function initiateMpesaPayment(order: any, phoneNumber: string, cred
   if (!res.ok) {
     throw new Error(`Mpesa STK push failed: ${res.status} ${JSON.stringify(json)}`);
   }
+  await recordMpesaPrompt(json, { shortcode, amount: payload.Amount });
   return json;
 }
 
 
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
+import { recordMpesaPrompt } from "@/lib/payments/mpesaPrompt";
 
 function formatPhone(phone: string): string {
   const normalized = normalizePhoneNumber(phone);

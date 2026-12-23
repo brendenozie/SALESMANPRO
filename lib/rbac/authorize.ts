@@ -27,6 +27,7 @@ import {
   matchAdminRoutePolicy,
 } from "./routePolicies";
 import { isUnset } from "@/lib/isUnset";
+import { CUSTOMER_ROLES } from "@/lib/auth/authorization";
 
 export interface AuthPrincipalInput {
   id?: string | null;
@@ -49,6 +50,8 @@ export interface AuthorizationContext {
   isSuperAdmin: boolean;
   isCompanyOwner: boolean;
   isStaff: boolean;
+  /** Linked to the company as a customer, student or patient, with no role there. */
+  isCustomer: boolean;
   staffProfileId: string | null;
   roleId: string | null;
   roleName: string | null;
@@ -108,6 +111,7 @@ function deny(
     isSuperAdmin: false,
     isCompanyOwner: false,
     isStaff: false,
+    isCustomer: false,
     staffProfileId: null,
     roleId: null,
     roleName: null,
@@ -297,6 +301,7 @@ export async function resolveAuthorizationContext(
   let roleName: string | null = null;
   let accessScope: StaffAccessScopeValue = "COMPANY";
   let assignedLocationIds: string[] = [];
+  let isCustomer = false;
 
   if (isSuperAdmin || isCompanyOwner) {
     permissions = [...ALL_PERMISSION_IDS];
@@ -352,7 +357,8 @@ export async function resolveAuthorizationContext(
     }
 
     // Backward-compatible least-privilege fallback if no explicit Role is assigned yet
-    if (!hasExplicitRole) {
+    isCustomer = !hasExplicitRole && !isStaffForCompany && CUSTOMER_ROLES.has(dbRole);
+    if (!hasExplicitRole && !isCustomer) {
       const fallback = getFallbackPermissionsForLegacyStaff({
         userRole: dbRole,
         posRole: isStaffForCompany ? staff?.posRole : null,
@@ -392,6 +398,7 @@ export async function resolveAuthorizationContext(
     isSuperAdmin,
     isCompanyOwner,
     isStaff: isStaffForCompany,
+    isCustomer,
     staffProfileId: isStaffForCompany ? staff.id : null,
     roleId,
     roleName,

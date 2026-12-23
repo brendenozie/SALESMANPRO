@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { awaitsPayment, getOrderStage, isDeliveryOrder, isPaid as isOrderPaid } from "@/lib/restaurant/orderLifecycle";
 import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
+import { maskAddress, maskEmail, maskName, maskPhone, maySeeOrder, ordersOf, type OrderViewer } from "@/lib/orders/orderViewer";
 
 const clock = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
 
@@ -99,6 +100,8 @@ export interface TrackingResultData {
   estimatedDelivery?: string | null;
   deliveredAt?: string | null;
   handoverOtp?: string | null;
+  /** False for a visitor who only has the tracking number: contact details and the handover code are left out. */
+  isOwner?: boolean;
   /** Set for restaurant orders, which show kitchen progress instead of parcel steps. */
   restaurant?: { stage: string; paid: boolean } | null;
   customer?: {
@@ -147,6 +150,7 @@ export interface CustomerOrderSummary {
 export async function resolveOrderTracking(
   query: string,
   storeSlug?: string | null,
+  viewer?: OrderViewer | null,
 ): Promise<{
   success: boolean;
   data?: TrackingResultData;
@@ -183,6 +187,10 @@ export async function resolveOrderTracking(
   // PATH A: Customer Email or Phone Search
   // --------------------------------------------------------------------------
   if (isEmail || (isPhone && cleanDigits.length >= 9)) {
+    // A phone number or email proves nothing about who is asking.
+    if (!viewer) {
+      return { success: false, error: "Enter your tracking number, or sign in to find your orders by phone or email." };
+    }
     const matchingOrders = await prisma.customerOrder.findMany({
       where: {
         OR: [
@@ -196,6 +204,7 @@ export async function resolveOrderTracking(
               }
             : undefined,
         ].filter(Boolean) as any,
+        ...(viewer.isPlatformStaff ? {} : { AND: [ordersOf(viewer)] }),
         ...(storeCompanyId ? { companyId: storeCompanyId } : {}),
       },
       orderBy: { createdAt: "desc" },
@@ -209,13 +218,13 @@ export async function resolveOrderTracking(
     if (matchingOrders.length === 0) {
       return {
         success: false,
-        error: `No orders found matching ${isEmail ? "email" : "phone"} "${clean}".`,
+        error: `You have no orders matching ${isEmail ? "email" : "phone"} "${clean}".`,
       };
     }
 
     if (matchingOrders.length === 1) {
       // If single order, return its full tracking view directly
-      return fetchFullOrderTracking(matchingOrders[0].id);
+      return fetchFullOrderTracking(matchingOrders[0].id, null, viewer);
     }
 
     // Multiple orders found - return list of summaries so user can select
@@ -238,12 +247,29 @@ export async function resolveOrderTracking(
   // --------------------------------------------------------------------------
   // PATH B: Exact Tracking / Order Identifier Search
   // --------------------------------------------------------------------------
-  return fetchFullOrderTracking(clean, storeCompanyId);
+  return fetchFullOrderTracking(clean, storeCompanyId, viewer);
+}
+
+/** The tracking number is on the parcel, so it shows progress and not the buyer's details. */
+function forViewer(data: TrackingResultData, isOwner: boolean): TrackingResultData {
+  if (isOwner) return { ...data, isOwner };
+  const address = data.shippingAddress;
+  const area = maskAddress(typeof address === "string" ? address : address?.display_name || address?.address || address?.street);
+  return {
+    ...data,
+    isOwner,
+    customer: { name: maskName(data.customer?.name), phone: maskPhone(data.customer?.phone), email: maskEmail(data.customer?.email) },
+    shippingAddress: area ? { display_name: area } : null,
+    deliveryInstructions: null,
+    handoverOtp: null,
+    coordinates: data.coordinates ? { pickup: data.coordinates.pickup, rider: data.coordinates.rider } : data.coordinates,
+  };
 }
 
 async function fetchFullOrderTracking(
   cleanQuery: string,
   storeCompanyId?: string | null,
+  viewer?: OrderViewer | null,
 ): Promise<{
   success: boolean;
   data?: TrackingResultData;
@@ -412,7 +438,7 @@ async function fetchFullOrderTracking(
     // Build tracking view directly from DeliveryRequest
     return {
       success: true,
-      data: formatDeliveryRequestTracking(delReq),
+      data: forViewer(formatDeliveryRequestTracking(delReq), maySeeOrder(delReq.order, viewer)),
     };
   }
 
@@ -615,7 +641,7 @@ async function fetchFullOrderTracking(
 
   return {
     success: true,
-    data: {
+    data: forViewer({
       orderId: order.id,
       trackingNumber: primaryTrackingNumber,
       orderNumber: order.id.slice(-6).toUpperCase(),
@@ -667,7 +693,7 @@ async function fetchFullOrderTracking(
       rider: riderInfo,
       escrow: escrowInfo,
       coordinates: coordinatesInfo,
-    },
+    }, maySeeOrder(order, viewer)),
   };
 }
 

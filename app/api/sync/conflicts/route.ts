@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { getCorsHeaders } from "@/lib/cors";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +31,7 @@ export const GET = withApiHandler(async (req, context) => {
     const statusFilter = searchParams.get("status") || undefined;
     const deviceIdFilter = searchParams.get("deviceId") || undefined;
 
-    const tenantScope = await resolveAuthorizedCompany(
+    const tenantScope = await resolveStaffCompany(
       context.user,
       requestedCompanyId
     );

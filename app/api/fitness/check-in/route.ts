@@ -3,7 +3,8 @@ import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { resolveCompany, performGymCheckIn } from "@/server/services/fitnessService";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
-import { canAccessDashboard, isConsumerOnlyAccount } from "@/lib/auth/authorization";
+import { canAccessDashboard } from "@/lib/auth/authorization";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 import { CheckInMethod } from "@prisma/client";
 
 import { z } from "zod";
@@ -28,7 +29,7 @@ const requestPayloadSchema = z.object({}).passthrough();
         return formatResponse(false, null, "Company not found", 404);
       }
 
-      const isStaff = canAccessDashboard(user) && !isConsumerOnlyAccount(user);
+      const isStaff = canAccessDashboard(user) && (await resolveStaffCompany(user, company.id)).authorized;
       let authorizedCompanyId: string | undefined;
 
               if(isStaff) {
@@ -104,7 +105,7 @@ return formatResponse(true, checkIns, "Check-in logs fetched successfully", 200)
         return formatResponse(false, null, "Company not found", 404);
       }
 
-      const isStaff = canAccessDashboard(user) && !isConsumerOnlyAccount(user);
+      const isStaff = canAccessDashboard(user) && (await resolveStaffCompany(user, company.id)).authorized;
       if (isStaff) {
         const tenant = await resolveAuthorizedCompany(user, company.id);
         if (!tenant.authorized) {

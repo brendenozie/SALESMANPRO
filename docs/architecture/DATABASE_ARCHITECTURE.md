@@ -60,6 +60,7 @@ Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quanti
 | `ServiceBooking` | Booking for a service listing. Use this for new service work |
 | `ServiceJobCard` | Work performed against a booking |
 | `ServiceDayGuard` | One row per company and day, written with every booking change so simultaneous bookings conflict. Holds no business data |
+| `MpesaPrompt` | One row per M-Pesa prompt sent: ids, amount, shortcode and outcome. Payments are settled from it (ADR-025). Filter open ones with `settledAt: null`, which is written on create |
 | `Appointment` | Older appointment model, still used |
 | `Booking` | Property and accommodation booking |
 | `FinanceAppointment` | Legal and finance appointments |

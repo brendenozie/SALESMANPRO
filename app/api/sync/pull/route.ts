@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { verifyRegisteredDeviceAccess } from "@/lib/sync/offlineGrantService";
 import { pullSyncChanges } from "@/lib/sync/changeLogService";
 import { getCorsHeaders } from "@/lib/cors";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {
@@ -42,7 +42,7 @@ export const GET = withApiHandler(async (req, context) => {
     const cursor = Number(searchParams.get("cursor") || 0);
     const limit = clampLimit(searchParams.get("limit"), 200, 500);
 
-    const tenantScope = await resolveAuthorizedCompany(
+    const tenantScope = await resolveStaffCompany(
       context.user,
       requestedCompanyId
     );

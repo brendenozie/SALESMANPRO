@@ -5,6 +5,8 @@ import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
 import { applyLicenseStatusSync } from "@/lib/saas/licenseSync";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { mayDecideSubscription, PLATFORM_APPROVAL_ONLY } from "@/lib/subscriptions/approval";
+import { purchasedPlan } from "@/lib/subscriptions/platformPurchase";
 
 export const POST = withApiHandler(
   async (_request, context) => {
@@ -21,6 +23,7 @@ export const POST = withApiHandler(
         const sub = await tx.subscriptionCompany.findUnique({
           where: { id: subscriptionId },
           include: {
+            plan: { select: { name: true, companyId: true } },
             payments: {
               where: { status: { in: ["PENDING", "AWAITING_CONFIRMATION"] } },
               orderBy: { createdAt: "desc" },
@@ -29,17 +32,19 @@ export const POST = withApiHandler(
         });
 
         if (!sub) throw new Error("NOT_FOUND");
-        if (role !== "SUPER_ADMIN" && sub.companyId !== context.companyId) {
+        if (!mayDecideSubscription({ role, companyId: context.companyId }, sub.plan)) {
           throw new Error("FORBIDDEN");
         }
         if (sub.status === "ACTIVE") throw new Error("ALREADY_ACTIVE");
 
         const now = new Date();
-        const renewalDate = computeRenewalDate(sub.billingCycle, now);
+        const purchase = purchasedPlan(sub.payments[0]);
+        const renewalDate = computeRenewalDate(purchase.billingCycle || sub.billingCycle, now);
 
         const updatedSub = await tx.subscriptionCompany.update({
           where: { id: subscriptionId },
           data: {
+            ...purchase,
             status: "ACTIVE",
             startedAt: now,
             renewalDate,
@@ -73,7 +78,7 @@ export const POST = withApiHandler(
         return NextResponse.json({ success: false, error: "Subscription not found" }, { status: 404 });
       }
       if (error?.message === "FORBIDDEN") {
-        return NextResponse.json({ success: false, error: "Forbidden: Tenant access denied" }, { status: 403 });
+        return NextResponse.json({ success: false, error: PLATFORM_APPROVAL_ONLY }, { status: 403 });
       }
       if (error?.message === "ALREADY_ACTIVE") {
         return NextResponse.json({ success: false, error: "Subscription is already active" }, { status: 400 });

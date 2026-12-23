@@ -2,7 +2,6 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { evaluateTenantStoreSEO } from "@/lib/seo/seo-validation";
 import { buildCanonicalUrl } from "@/lib/seo/canonical-builder";
 import { invalidateAllStoreAndWebsiteCaches } from "@/lib/website-builder/store-website-cache";
@@ -11,6 +10,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -34,7 +34,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "companyId parameter is required" }, { status: 400 });
     }
 
-    const authRes = await resolveAuthorizedCompany(session.user, companyId);
+    const authRes = await resolveStaffCompany(session.user, companyId);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json({ error: authRes.error || "Forbidden" }, { status: authRes.status || 403 });
     }
@@ -113,7 +113,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const authRes = await resolveAuthorizedCompany(session.user, companyId);
+    const authRes = await resolveStaffCompany(session.user, companyId);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json({ error: authRes.error || "Forbidden" }, { status: authRes.status || 403 });
     }

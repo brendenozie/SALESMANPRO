@@ -1,21 +1,12 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: Request) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+/** The signed-in person's own attendance today. */
+export const GET = withApiHandler(async (_req, context) => {
   try {
-    const { searchParams } = new URL(req.url);
-    const userId = searchParams.get("userId");
-
-    if (!userId) {
-      return formatResponse(false, null, "User ID is required", 400);
-    }
+    const userId = context.user!.id;
 
     // Normalize today's date to midnight
     const today = new Date();
@@ -51,4 +42,4 @@ export async function GET(req: Request) {
   } catch (error: any) {
     return formatResponse(false, null, "Failed to fetch attendance status", 500);
   }
-}
+}, { requireAuth: true });

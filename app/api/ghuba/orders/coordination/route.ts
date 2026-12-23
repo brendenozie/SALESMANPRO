@@ -12,7 +12,8 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { requireStaffOf } from "@/lib/rbac/requireStaffOf";
 import {
   getGhubaOrderPackages,
   confirmProductAvailability,
@@ -31,6 +32,7 @@ import { clampLimit } from "@/lib/api/pagination";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { PayoutBlockedError } from "@/lib/orders/payoutEligibility";
+import prisma from "@/server/db/prismadb";
 
 const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -60,16 +62,8 @@ export async function GET(req: NextRequest) {
 
     let targetCompanyId: string | undefined = companyId;
     if (!isPlatformAdmin) {
-      const scope = await resolveAuthorizedCompany(
-        session.user as any,
-        companyId || (session.user as any)?.companyId
-      );
-      if (!scope.authorized || !scope.companyId) {
-        return NextResponse.json(
-          { success: false, error: scope.error || "Access denied: Not authorized for this store" },
-          { status: scope.status || 403 }
-        );
-      }
+      const scope = await requireStaffOf(session.user, companyId || (session.user as any)?.companyId, ["orders.view", "orders.process"]);
+      if (!scope.ok) return NextResponse.json({ success: false, error: scope.error }, { status: scope.status });
       targetCompanyId = scope.companyId;
     }
 
@@ -126,14 +120,27 @@ export async function POST(req: NextRequest) {
 
     let scopedCompanyId = companyId || user.companyId;
     if (!isPlatformAdmin && action !== "set_responsibility" && action !== "approve_settlement") {
-      const scope = await resolveAuthorizedCompany(user, companyId || user.companyId);
-      if (!scope.authorized || !scope.companyId) {
-        return NextResponse.json(
-          { success: false, error: scope.error || "Access denied: Not authorized for this store" },
-          { status: scope.status || 403 }
-        );
-      }
+      const scope = await requireStaffOf(
+        user,
+        companyId || user.companyId,
+        action === "request_settlement" ? ["finance.transactions", "orders.process"] : ["orders.process"],
+      );
+      if (!scope.ok) return NextResponse.json({ success: false, error: scope.error }, { status: scope.status });
       scopedCompanyId = scope.companyId;
+
+      // A shared order holds several stores' items. The store must have some of them.
+      const ours = isValidObjectId(String(orderId))
+        ? await prisma.customerOrder.count({
+            where: {
+              id: String(orderId),
+              OR: [
+                { companyId: scopedCompanyId },
+                { items: { some: { OR: [{ marketplaceListing: { companyId: scopedCompanyId } }, { product: { companyId: scopedCompanyId } }] } } },
+              ],
+            },
+          })
+        : 0;
+      if (!ours) return NextResponse.json({ success: false, error: "Order not found in your store" }, { status: 404 });
     }
 
     const actor = {
@@ -238,6 +245,7 @@ export async function POST(req: NextRequest) {
       case "confirm_delivery": {
         const res = await confirmOrderDelivery({
           orderId,
+          companyId: isPlatformAdmin ? undefined : scopedCompanyId,
           proofDetails: data.proofDetails,
           actor,
         });

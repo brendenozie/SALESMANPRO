@@ -212,3 +212,30 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Keeping these APIs for owners and admins, which leaves the Staff pages unusable for the roles meant to run them.
 - **Affects**: `lib/rbac/delegation.ts` and the staff, role, invitation, login code, salary and leave APIs. Company admins hold every permission, so only the owner's own account is newly out of their reach.
 - **Migration**: None. A new API that changes someone's rights or sign-in must call the same helpers.
+
+## ADR-024: Only a super admin approves a store's platform subscription
+
+- **Date**: 2026-12-23
+- **Decision**: Approving, rejecting, reactivating, extending or re-pricing a subscription on a platform plan needs SUPER_ADMIN. A store may still pause or cancel its own, and its admin runs subscriptions its customers hold on the store's own plans. A plan is a platform plan when it belongs to the platform company or carries a platform plan name; a subscription without a plan counts as one.
+- **Reason**: `SubscriptionCompany` holds both store activation and a software store's customers, so matching `companyId` alone cannot tell them apart.
+- **Alternatives**: Closing the routes to every store admin, which would stop software stores from serving their customers.
+- **Affects**: `lib/subscriptions/approval.ts`, the subscription approval, action, create and update APIs, till review and the self-service plan switch.
+- **Migration**: None. An M-Pesa callback activates a subscription only after `settleMpesaPayment` has confirmed it with Safaricom.
+
+## ADR-025: M-Pesa payments are settled on Safaricom's answer, not the callback
+
+- **Date**: 2026-12-23
+- **Decision**: Each prompt is recorded in `MpesaPrompt` with its ids, amount and shortcode. A callback triggers a status query, and the payment is settled once from the record and that answer. Nothing in the callback decides which payment, how much or whether it was paid. The receipt number is kept for reference.
+- **Reason**: Safaricom does not sign its callbacks. Its status query gives the result but no amount, so the amount has to come from our own record.
+- **Alternatives**: A shared secret in the callback address, which leaks into logs and cannot be set for stores that registered their own address.
+- **Affects**: Orders, event tickets, AI and email credits, listing capacity, donations, school fees, paid content, register prompts and subscriptions.
+- **Migration**: Run `npx prisma db push` once for the `MpesaPrompt` indexes. Prompts sent before the release have no record and need confirming by hand.
+
+## ADR-026: Customers are not staff of the store they are linked to
+
+- **Date**: 2026-12-23
+- **Decision**: An account with a customer, student or patient role gets no default permissions, and routes that act for a store refuse it, unless it has a staff profile or role there. `resolveAuthorizationContext` marks it as `isCustomer`. Order tracking by number shows progress only; contact details, the address and the handover code are shown to the buyer.
+- **Reason**: `User.companyId` links customers to a store as well as staff, so it cannot stand for working there. A tracking number is on the parcel and known to the rider.
+- **Alternatives**: Clearing `companyId` on customer accounts, which customer lists and portals rely on.
+- **Affects**: `lib/rbac/authorize.ts`, `lib/hooks/withApiHandler.ts` (`requireTenant`), `lib/rbac/requireStaffOf.ts`, `lib/orders/orderViewer.ts`, and the device, attendance, loyalty, sync, media and tracking APIs.
+- **Migration**: Clients that search orders by phone or email must send the person's sign-in. Device and attendance calls need a sign-in.

@@ -262,7 +262,9 @@ const handleTriggerAllReminders = async () => {
                 </td>
                 {/* // 2. Update the Action Column in your Table */}
                 <td className="px-8 py-6 text-right">
-                  {sub.status === "AWAITING_CONFIRMATION" || sub.status === "PENDING" ? (
+                  {(sub.status === "AWAITING_CONFIRMATION" || sub.status === "PENDING") && !sub.canDecide ? (
+                    <span className="text-xs font-bold text-slate-400">Awaiting platform approval</span>
+                  ) : sub.status === "AWAITING_CONFIRMATION" || sub.status === "PENDING" ? (
                     <div className="flex justify-end gap-2">
                       <button 
                         onClick={() => handleApprove(sub.id)}

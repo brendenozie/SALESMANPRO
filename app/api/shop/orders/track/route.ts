@@ -2,6 +2,8 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveOrderTracking } from "@/lib/tracking/orderTrackingService";
 import { getCorsHeaders } from "@/lib/cors";
+import { getOrderViewer } from "@/lib/orders/orderViewer";
+import { verifyAuth } from "@/lib/verifyAuth";
 
 function withCors(data: any, status = 200) {
   return NextResponse.json(data, {
@@ -49,7 +51,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const result = await resolveOrderTracking(query, storeSlug);
+    const result = await resolveOrderTracking(query, storeSlug, await getOrderViewer((await verifyAuth(req)).user));
 
     if (!result.success) {
       return withCors(

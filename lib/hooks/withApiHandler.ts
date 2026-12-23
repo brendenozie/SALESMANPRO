@@ -45,7 +45,7 @@ export type HandlerFn = (
 
 export interface ApiHandlerOptions {
   requireAuth?: boolean;
-  requireTenant?: boolean; // When true, validates tenant ownership and injects context.companyId
+  requireTenant?: boolean; // When true, validates tenant ownership, refuses the store's customers and injects context.companyId
   requireRateLimit?: boolean;
   requireIdempotency?: boolean; // When true, mandates Idempotency-Key header on mutations
   allowedRoles?: string[]; // Optional: Restrict access to specific roles
@@ -58,7 +58,7 @@ export interface ApiHandlerOptions {
    */
   companyRecords?: Record<string, string | string[]>;
   /**
-   * Take the company from the `slug` in the path or query (a slug or an id) instead of the caller's default one.
+   * Take the company from the `slug` in the path, query or body (a slug or an id) instead of the caller's default one.
    * The caller must be allowed into that company, and their permissions are the ones they hold there.
    */
   companyFromSlug?: boolean;
@@ -275,6 +275,7 @@ export function withApiHandler(
             request.headers.get("x-company-id");
 
           let bodyCompanyId: string | undefined;
+          let bodySlug: string | undefined;
           const contentType = request.headers.get("content-type") || "";
           if (
             (request.method === "POST" ||
@@ -285,8 +286,10 @@ export function withApiHandler(
           ) {
             try {
               const clonedBody = await peekJsonBody(request);
+              if (options.companyFromSlug && typeof clonedBody?.slug === "string") bodySlug = clonedBody.slug;
+              // With companyFromSlug, storeId names a branch.
               const rawBodyCompany =
-                clonedBody?.companyId ?? clonedBody?.storeId;
+                clonedBody?.companyId ?? (options.companyFromSlug ? undefined : clonedBody?.storeId);
               if (typeof rawBodyCompany === "string" && rawBodyCompany.trim()) {
                 bodyCompanyId = rawBodyCompany.trim();
               }
@@ -313,7 +316,7 @@ export function withApiHandler(
           let slugCompanyId: string | undefined;
           if (options.companyFromSlug) {
             const params = await context.params;
-            const slug = String(params?.slug || url.searchParams.get("slug") || "").trim();
+            const slug = String(params?.slug || url.searchParams.get("slug") || bodySlug || "").trim();
             if (slug) {
               const company = await prisma.company.findFirst({
                 where: isValidObjectId(slug) ? { OR: [{ id: slug }, { slug }] } : { slug },
@@ -372,6 +375,15 @@ export function withApiHandler(
                 undefined,
                 requestId,
               ),
+              Date.now() - startTime,
+              requestId,
+            );
+          }
+
+          // Customers are linked to their store too. The admin API and routes that act for a store are for the people who run it.
+          if (authCtx.isCustomer && (shouldRequireTenant || requestPath.startsWith("/api/admin"))) {
+            return sendResponse(
+              formatResponse(false, null, "Forbidden: Insufficient role permissions for administrative access", 403, undefined, requestId),
               Date.now() - startTime,
               requestId,
             );

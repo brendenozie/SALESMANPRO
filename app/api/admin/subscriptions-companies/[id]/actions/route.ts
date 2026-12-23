@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { mayDecideSubscription, PLATFORM_APPROVAL_ONLY } from "@/lib/subscriptions/approval";
 
 const actionSchema = z.object({
   action: z.enum([
@@ -56,6 +57,12 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Forbidden: Tenant access denied", 403);
     }
 
+    // A store may pause or cancel its own platform subscription. Everything that restores or extends it is decided by the platform.
+    const who = { role, companyId: context.companyId };
+    if (!["PAUSE", "CANCEL"].includes(action) && !mayDecideSubscription(who, sub.plan)) {
+      return formatResponse(false, null, PLATFORM_APPROVAL_ONLY, 403);
+    }
+
     const now = new Date();
     const meta = { ...((sub.meta as Record<string, any>) || {}) };
     let updateData: any = {};
@@ -82,6 +89,9 @@ export const POST = withApiHandler(
         const targetPlan = await prisma.plan.findUnique({ where: { id: targetPlanId } });
         if (!targetPlan) {
           return formatResponse(false, null, "Target plan not found", 404);
+        }
+        if (!mayDecideSubscription(who, targetPlan)) {
+          return formatResponse(false, null, PLATFORM_APPROVAL_ONLY, 403);
         }
 
         const nextCycle = billingCycle || (sub.billingCycle as "MONTHLY" | "ANNUALLY") || "MONTHLY";

@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { applyAuthoritativeStockMovement } from "@/lib/inventory/stockMovementLedger";
 import { getCorsHeaders } from "@/lib/cors";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -50,7 +50,7 @@ export const POST = withApiHandler(async (req, context) => {
       );
     }
 
-    const tenantScope = await resolveAuthorizedCompany(
+    const tenantScope = await resolveStaffCompany(
       context.user,
       requestedCompanyId || req.headers.get("x-pos-company-id")
     );

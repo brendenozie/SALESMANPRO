@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { z } from "zod";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { mayDecideSubscription, PLATFORM_APPROVAL_ONLY } from "@/lib/subscriptions/approval";
 const updateSubscriptionSchema = z.object({
   status: z.string().optional(),
   planId: z.string().optional().nullable(),
@@ -126,6 +127,18 @@ async function handlePUT(request: Request, context: any) {
       gatewaySubscriptionId,
       amountPaid,
     } = parseResult.data;
+
+    // Without the right to decide, a subscriber may only stop the subscription or its renewal.
+    const { status: _s, cancelAtPeriodEnd: _c, ...rest } = parseResult.data;
+    const onlyStopping = Object.values(rest).every((v) => v === undefined) && (status === undefined || status === "CANCELLED");
+    const mayDecide = mayDecideSubscription({ role: context.user?.role, companyId: context.companyId }, subscription!.plan);
+    const mayDecideNext = !planId || mayDecideSubscription(
+      { role: context.user?.role, companyId: context.companyId },
+      await prisma.plan.findUnique({ where: { id: planId }, select: { name: true, companyId: true } }),
+    );
+    if (!onlyStopping && !(mayDecide && mayDecideNext)) {
+      return formatResponse(false, null, PLATFORM_APPROVAL_ONLY, 403);
+    }
 
     const updated = await prisma.subscriptionCompany.update({
       where: { id },

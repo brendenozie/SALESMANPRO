@@ -12,6 +12,7 @@ import {
   checkEscrowRelease,
   isEscrowFunded,
 } from "@/lib/orders/escrowRelease";
+import { getOrderViewer, maskAddress, maskName, maskPhone, maySeeOrder, ordersOf } from "@/lib/orders/orderViewer";
 
 const storefrontPayloadSchema = z.object({}).passthrough();
 
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
 
   try {
     const session = await getAuthSession();
-    const isAuthenticated = Boolean(session?.user?.id);
+    const viewer = await getOrderViewer(session?.user as any);
 
     const { searchParams } = new URL(req.url);
     const orderId = searchParams.get("orderId")?.trim();
@@ -40,7 +41,7 @@ export async function GET(req: NextRequest) {
     const isOid = isValidObjectId(clean);
 
     // Attempt to locate order by ID, trackingNumber, or transactionReference
-    // Phone lookup is restricted to authenticated callers to prevent PII enumeration
+    // A phone number finds the signed-in buyer's own orders only
     let order = await prisma.customerOrder.findFirst({
       where: {
         OR: [
@@ -49,7 +50,7 @@ export async function GET(req: NextRequest) {
           { transactionReference: { equals: clean, mode: "insensitive" } },
           { externalReference: { equals: clean, mode: "insensitive" } },
           { transactionId: { equals: clean, mode: "insensitive" } },
-          ...(isAuthenticated ? [{ phone: clean }, { mpesaPhone: clean }] : []),
+          ...(viewer ? [{ AND: [{ OR: [{ phone: clean }, { mpesaPhone: clean }] }, viewer.isPlatformStaff ? {} : ordersOf(viewer)] }] : []),
         ].filter(Boolean) as any,
       },
       include: {
@@ -153,20 +154,10 @@ export async function GET(req: NextRequest) {
       ordStatus === "PAID" ||
       ordStatus === "PROCESSING";
 
-    const maskPhone = (p?: string | null) => {
-      if (!p) return "N/A";
-      const s = p.trim();
-      return s.length > 4 ? `***${s.slice(-4)}` : "****";
-    };
-    const maskAddress = (addr: string) => {
-      const parts = addr.split(",").map((p) => p.trim()).filter(Boolean);
-      return parts.length >= 2 ? parts.slice(-2).join(", ") : "Masked Address";
-    };
-    const maskName = (n?: string | null) => {
-      if (!n) return "Customer";
-      const parts = n.trim().split(/\s+/);
-      return parts.length > 1 ? `${parts[0]} ${parts[1][0]}.` : `${parts[0][0]}***`;
-    };
+    const isOwner = maySeeOrder(order, viewer);
+    // Whoever typed the tracking number may download with it. An order id alone is not enough.
+    const downloadRef = isOwner ? "" : `&ref=${encodeURIComponent(clean)}`;
+    const mayDownload = isOwner || order.trackingNumber?.toLowerCase() === clean.toLowerCase();
 
     const formattedOrder = {
       id: order.id,
@@ -178,9 +169,9 @@ export async function GET(req: NextRequest) {
       escrowStatus: !isFunded ? "NOT_FUNDED" : isCompleted ? "RELEASED" : "HELD",
       escrowGuaranteed: true,
       customer: {
-        name: isAuthenticated ? order.name : maskName(order.name),
-        phone: isAuthenticated ? (order.phone || order.mpesaPhone || "N/A") : maskPhone(order.phone || order.mpesaPhone),
-        shippingAddress: isAuthenticated ? shippingAddrStr : maskAddress(shippingAddrStr),
+        name: isOwner ? order.name : maskName(order.name) || "Customer",
+        phone: (isOwner ? order.phone || order.mpesaPhone : maskPhone(order.phone || order.mpesaPhone)) || "N/A",
+        shippingAddress: isOwner ? shippingAddrStr : maskAddress(shippingAddrStr) || "Shown to the buyer when signed in",
         shippingMethod: order.shippingMethod || "Express Motorbike Rider",
       },
       merchant: {
@@ -223,8 +214,8 @@ export async function GET(req: NextRequest) {
             format,
             locked: !isPaidOrder,
             downloadUrl:
-              isPaidOrder && it.marketplaceListingId
-                ? `/api/ghuba/orders/${order.id}/download?listingId=${it.marketplaceListingId}&fileIndex=${idx}`
+              isPaidOrder && mayDownload && it.marketplaceListingId
+                ? `/api/ghuba/orders/${order.id}/download?listingId=${it.marketplaceListingId}&fileIndex=${idx}${downloadRef}`
                 : null,
           };
         });

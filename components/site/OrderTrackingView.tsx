@@ -91,6 +91,7 @@ export interface TrackingResultData {
   estimatedDelivery?: string | null;
   deliveredAt?: string | null;
   handoverOtp?: string | null;
+  isOwner?: boolean;
   restaurant?: { stage: string; paid: boolean } | null;
   pricing: {
     subtotal: number;
@@ -438,7 +439,7 @@ export default function OrderTrackingView({
 
             <input
               type="text"
-              placeholder="Enter Tracking #, Order #, Phone..."
+              placeholder="Enter your tracking or order number"
               value={inputQuery}
               onChange={(e) => {
                 setInputQuery(e.target.value);
@@ -828,6 +829,12 @@ export default function OrderTrackingView({
                   </div>
                 </div>
               </div>
+            )}
+
+            {trackingData.isOwner === false && (
+              <p className="px-1 text-xs text-slate-500 dark:text-slate-400">
+                Contact details, the full address and the handover code are hidden. Sign in with the account that placed the order to see them. The code is also in the message sent when your order left the store.
+              </p>
             )}
 
             {/* Delivery Stepper Roadmap */}

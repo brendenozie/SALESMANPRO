@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { requireStaffOf } from "@/lib/rbac/requireStaffOf";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 // GET /api/loyalty/consumer?companyId=...&consumerId=...
 // Returns a consumer's loyalty balance, tier, and recent transactions
@@ -16,9 +19,13 @@ export async function GET(req: NextRequest) {
 
   if (!companyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
 
+  const auth = await verifyAuth(req);
+  if (!auth.success || !auth.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const staff = await requireStaffOf(auth.user, companyId, ["customers.view", "marketing.view", "pos.access", "pos.create_sale"]);
+
   try {
     let consumer;
-    if (consumerId) {
+    if (consumerId && isValidObjectId(consumerId)) {
       consumer = await prisma.consumer.findUnique({ where: { id: consumerId }, include: { user: { select: { name: true, email: true, phone: true } } } });
     } else if (phone) {
       // Look up by user phone
@@ -28,7 +35,15 @@ export async function GET(req: NextRequest) {
       });
     }
 
-    if (!consumer) return NextResponse.json({ error: "Consumer not found" }, { status: 404 });
+    // Customers may see their own balance. Staff see people who deal with their store.
+    const isSelf = consumer?.userId === auth.user.id;
+    if (!isSelf && !staff.ok) return NextResponse.json({ error: staff.error }, { status: staff.status });
+    const isOurs =
+      consumer &&
+      (consumer.companyId === companyId ||
+        (await prisma.loyaltyTransaction.count({ where: { companyId, consumerId: consumer.id } })) > 0 ||
+        (await prisma.customerOrder.count({ where: { companyId, consumerId: consumer.id } })) > 0);
+    if (!consumer || (!isSelf && !isOurs)) return NextResponse.json({ error: "Consumer not found" }, { status: 404 });
 
     const transactions = await prisma.loyaltyTransaction.findMany({
       where: { companyId, consumerId: consumer.id },

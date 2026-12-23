@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { verifyRegisteredDeviceAccess } from "@/lib/sync/offlineGrantService";
 import { fetchCompanyDomainSnapshots } from "@/lib/sync/verticalSnapshotService";
 import { getCorsHeaders } from "@/lib/cors";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 export const dynamic = "force-dynamic";
 
@@ -38,7 +38,7 @@ export const GET = withApiHandler(async (req, context) => {
       `DEV_${context.user?.id?.slice(-6) || "POS"}`
     ).trim();
 
-    const tenantScope = await resolveAuthorizedCompany(
+    const tenantScope = await resolveStaffCompany(
       context.user,
       requestedCompanyId
     );

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { getOrderViewer, maySeeOrder } from "@/lib/orders/orderViewer";
+import { verifyAuth } from "@/lib/verifyAuth";
 
 function resolveEbookUrl(entry: any): { url: string | null; title: string } {
   if (typeof entry === "string") {
@@ -57,6 +59,16 @@ export async function GET(
 
     if (!order) {
       return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
+    }
+
+    // The buyer, or someone holding the order's tracking number. The order id appears in links and lists.
+    const ref = searchParams.get("ref")?.trim().toLowerCase();
+    const hasReference = Boolean(ref && order.trackingNumber && order.trackingNumber.toLowerCase() === ref);
+    if (!hasReference && !maySeeOrder(order, await getOrderViewer((await verifyAuth(req)).user))) {
+      return NextResponse.json(
+        { success: false, error: "Sign in with the account that placed this order, or open the download from its tracking page" },
+        { status: 403 }
+      );
     }
 
     const hasListingInOrder = (order.items || []).some(

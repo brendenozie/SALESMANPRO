@@ -55,6 +55,10 @@ A request passes each in order.
 | Save a request body as it comes | `writableFields` in `lib/auth/tenantRecords.ts` |
 | Route that finds the company by `[slug]` | `companyFromSlug: true` on `withApiHandler`: it authorizes that company and uses the caller's permissions there |
 | Changing a product, service or property listing | `mayManageListing` in `lib/marketplace/listingAccess.ts` |
+| Approving or changing a subscription | `mayDecideSubscription` in `lib/subscriptions/approval.ts` (ADR-024) |
+| Route outside `withApiHandler` that acts for a store | `requireStaffOf` (with permissions) or `resolveStaffCompany` in `lib/rbac/requireStaffOf.ts`. `resolveAuthorizedCompany` also accepts customers (ADR-026) |
+| Showing an order to someone | `getOrderViewer` and `maySeeOrder` in `lib/orders/orderViewer.ts` |
+| Contacting a printer or terminal | `isDeviceAddress` in `lib/devices/access.ts` |
 | Admitting a ticket holder | `checkInProblem` in `lib/events/checkIn.ts` |
 | Deliveries shown to a rider | `visibleDeliveries` in `lib/logistics/staffAccess.ts`, for the OWN_RECORDS scope |
 | One staff member changing another's role, access, pay, email or PIN | `lib/rbac/delegation.ts` (ADR-023) |

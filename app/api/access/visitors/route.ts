@@ -6,11 +6,12 @@ import {
 } from "@/lib/access/credentialService";
 import prisma from "@/server/db/prismadb";
 import { verifyAuth } from "@/lib/verifyAuth";
-import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -87,7 +88,7 @@ export async function POST(req: NextRequest) {
           { status: 404 },
         );
       }
-      const tenantCheck = await resolveAuthorizedCompany(auth.user, pass.companyId);
+      const tenantCheck = await resolveStaffCompany(auth.user, pass.companyId);
       if (!tenantCheck.authorized) {
         return NextResponse.json({ success: false, error: tenantCheck.error || "Forbidden" }, { status: tenantCheck.status });
       }
@@ -112,7 +113,7 @@ export async function POST(req: NextRequest) {
       maxUses,
     } = body;
 
-    const tenantCheck = await resolveAuthorizedCompany(auth.user, companyId);
+    const tenantCheck = await resolveStaffCompany(auth.user, companyId);
     if (!tenantCheck.authorized || !tenantCheck.companyId) {
       return NextResponse.json(
         { success: false, error: tenantCheck.error || "Forbidden" },

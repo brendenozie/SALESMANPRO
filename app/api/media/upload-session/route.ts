@@ -8,12 +8,12 @@
 
 import { NextResponse, NextRequest } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { createUploadSession, MediaCategory } from "@/lib/media/centralMediaService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export async function POST(req: NextRequest) {
@@ -53,7 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Tenant resolution & authorization guard
-    const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
+    const authRes = await resolveStaffCompany(auth.user as any, explicitCompanyId);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json(
         { success: false, error: authRes.error || "Forbidden" },
@@ -124,7 +124,7 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
+    const authRes = await resolveStaffCompany(auth.user as any, explicitCompanyId);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json(
         { success: false, error: authRes.error || "Forbidden" },

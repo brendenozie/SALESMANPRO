@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { getAuthSession } from "@/lib/auth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 function getOrderRevenue(o: { totalFinalPrice?: number | null; totalPrice?: number | null }): number {
   if (typeof o.totalFinalPrice === "number" && o.totalFinalPrice > 0) {
@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   const period = parseInt(req.nextUrl.searchParams.get("period") ?? "30");
   if (!requestedCompanyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
 
-  const scope = await resolveAuthorizedCompany(session.user as any, requestedCompanyId);
+  const scope = await resolveStaffCompany(session.user as any, requestedCompanyId);
   if (!scope.authorized || !scope.companyId) {
     return NextResponse.json({ success: false, error: scope.error || "Access denied for this company" }, { status: scope.status || 403 });
   }

@@ -142,7 +142,7 @@ export function writableFields(model: string, body: unknown, links: string[] = [
   return Object.fromEntries(fields.filter((f) => input[f.name] !== undefined).map((f) => [f.name, input[f.name]]));
 }
 
-const MEMBER_ROLES = new Set(["USER", "CONSUMER", "CLIENT", "STUDENT", "PARENT", "PATIENT"]);
+const MEMBER_ROLES = new Set(["USER", "CONSUMER", "CLIENT", "STUDENT", "PARENT", "PATIENT"]); // whose login staff may manage
 
 /**
  * Whether a customer, student or trainer form may change this account's sign-in email. Such a form must
