@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -41,6 +42,9 @@ export const PATCH = withApiHandler(
     }
 
     const { name, email, phone, bio, address, profilePicture } = body;
+    if (email && existing.user && email !== existing.user.email && !(await mayEditLogin(companyId, existing.user))) {
+      return formatResponse(false, null, "This person signs in with another account type. Their email is managed there.", 403);
+    }
 
     const updated = await prisma.$transaction(async (tx) => {
       if (existing.userId && (name || email)) {
@@ -90,7 +94,7 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, responseData, "Parent updated successfully", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "parent", parentId: "parent" } }
 );
 
 export const DELETE = withApiHandler(
@@ -135,5 +139,5 @@ export const DELETE = withApiHandler(
 
     return formatResponse(true, { id: parentId }, "Parent deleted successfully", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "parent", parentId: "parent" } }
 );

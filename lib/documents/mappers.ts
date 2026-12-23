@@ -27,6 +27,7 @@ import {
   bulkGenerateReportCards,
   scoreToLetterGrade,
 } from "@/lib/school/schoolService";
+import { isUnset } from "@/lib/isUnset";
 
 /**
  * Extracts normalized company branding from Company and settings
@@ -1433,7 +1434,7 @@ export async function mapCertificateToDocumentData(
   // Check Online Course Certificate first
   const courseCert = await prisma.courseCertificate
     .findFirst({
-      where: { id: studentId, companyId, revokedAt: null },
+      where: { id: studentId, companyId, AND: isUnset("revokedAt") },
     })
     .catch(() => null);
 

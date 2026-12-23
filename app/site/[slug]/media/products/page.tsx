@@ -138,7 +138,7 @@ export default async function MediaCatalogPage({ params, searchParams }: PagePro
           companyId,
           AND: [
             { OR: [{ published: true }, { status: "Published" }] },
-            { OR: [{ publishDate: null }, { publishDate: { lte: now } }] },
+            { OR: [{ publishDate: { isSet: false } }, { publishDate: null }, { publishDate: { lte: now } }] },
           ],
           ...(searchTerm ? { title: { contains: searchTerm, mode: "insensitive" } } : {}),
         },

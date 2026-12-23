@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -18,21 +19,21 @@ type RouteContext = {
 
 const getProgramDetailsLogic = async (
   request: Request,
-  { params }: RouteContext,
+  context: RouteContext & { companyId?: string },
 ) => {
-  const { programId } = params;
+  const { programId } = context.params;
     if (!isValidObjectId(programId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const cacheKey = `admin:program-details:${programId}`;
+  const cacheKey = `tenant:${context.companyId}:program-details:${programId}`;
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const course = await prisma.course.findUnique({
-    where: { id: programId },
+  const course = await prisma.course.findFirst({
+    where: { id: programId, companyId: context.companyId! },
     include: {
       modules: {
         orderBy: { order: "asc" },
@@ -57,7 +58,7 @@ const getProgramDetailsLogic = async (
   return formatResponse(true, course, "Program details retrieved", 200);
 };
 
-export const GET = withApiHandler(getProgramDetailsLogic, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(getProgramDetailsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] });
 
 // --- PUT Handler Logic (Update Existing Program/Class) ---
 const putProgramsLogic = async (request: Request, context: RouteContext) => {
@@ -112,12 +113,16 @@ const putProgramsLogic = async (request: Request, context: RouteContext) => {
     );
   }
 
+  if (instructorId && !(await ownsRecords(companyId, "educator", instructorId))) {
+    return formatResponse(false, null, "Trainer not found for this company.", 404);
+  }
+
   // 2. Map frontend state values cleanly to corresponding Prisma data fields
   const updatedCourse = await prisma.$transaction(async (tx) => {
     // Optional: Re-link an instructor if instructorId changed dynamically
     if (instructorId) {
-      const educator = await tx.educator.findUnique({
-        where: { id: instructorId },
+      const educator = await tx.educator.findFirst({
+        where: { id: instructorId, companyId },
         select: { id: true, userId: true },
       });
 
@@ -273,5 +278,5 @@ const deleteProgramsLogic = async (request: Request, context: RouteContext) => {
 };
 
 // Wrapped exports linking operational middleware lifecycle layers hooks
-export const PUT = withApiHandler(putProgramsLogic, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(deleteProgramsLogic, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(putProgramsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });
+export const DELETE = withApiHandler(deleteProgramsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });

@@ -106,5 +106,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Analytics failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] },
 );

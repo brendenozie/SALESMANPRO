@@ -169,5 +169,5 @@ async function createExamQuestion(request: Request) {
 }
 
 // Export the handlers wrapped in the `withApiHandler` utility.
-export const GET = withApiHandler(getExamQuestions);
-export const POST = withApiHandler(createExamQuestion);
+export const GET = withApiHandler(getExamQuestions, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { examId: "exam", courseId: "course" } });
+export const POST = withApiHandler(createExamQuestion, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { examId: "exam", courseId: "course" } });

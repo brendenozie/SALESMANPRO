@@ -9,6 +9,7 @@
 
 import prisma from "@/server/db/prismadb";
 import { AgentMemoryScope, WorkforceExecutionContext, AgentWorkforceLevel } from "./types";
+import { isUnset } from "@/lib/isUnset";
 
 export class WorkforceMemoryManager {
   /**
@@ -53,7 +54,7 @@ export class WorkforceMemoryManager {
     // Upsert or create memory record
     const existing = await prisma.aIAgentMemory.findFirst({
       where: {
-        companyId: context.level === AgentWorkforceLevel.STORE ? context.companyId : null,
+        ...(context.level === AgentWorkforceLevel.STORE ? { companyId: context.companyId } : { AND: isUnset("companyId") }),
         scope,
         key: effectiveKey,
       },
@@ -109,7 +110,7 @@ export class WorkforceMemoryManager {
 
     return prisma.aIAgentMemory.findMany({
       where: {
-        companyId: context.level === AgentWorkforceLevel.STORE ? context.companyId : null,
+        ...(context.level === AgentWorkforceLevel.STORE ? { companyId: context.companyId } : { AND: isUnset("companyId") }),
         ...(scope ? { scope } : {}),
         ...(effectiveKeys ? { key: { in: effectiveKeys } } : actorPrefix ? { key: { startsWith: actorPrefix } } : {}),
         OR: [

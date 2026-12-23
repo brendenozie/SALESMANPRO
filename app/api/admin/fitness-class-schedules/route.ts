@@ -27,7 +27,7 @@ export const GET = withApiHandler(
     const schedules = await listClassSchedules(companyId, { upcomingOnly });
     return formatResponse(true, schedules, "Class schedules retrieved", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
 );
 
 export const POST = withApiHandler(
@@ -46,5 +46,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, err?.message || "Failed to create class schedule", 400);
     }
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

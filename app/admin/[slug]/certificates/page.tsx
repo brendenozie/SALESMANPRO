@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import CertificatesClient from "./CertificatesClient";
+import { isUnset } from "@/lib/isUnset";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -35,7 +36,7 @@ export default async function CertificatesPage({ params }: PageProps) {
     prisma.courseCertificate.findMany({
       where: {
         companyId: company.id,
-        revokedAt: null,
+        AND: isUnset("revokedAt"),
         ...(isAdminOrInstructor ? {} : { userId: session.user.id }),
       },
       orderBy: { issuedAt: "desc" },

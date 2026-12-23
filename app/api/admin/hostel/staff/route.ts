@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import bcrypt from "bcryptjs";
@@ -54,7 +55,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch staff", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] },
 );
 
 export const POST = withApiHandler(
@@ -70,6 +71,8 @@ export const POST = withApiHandler(
 
       const { staffId, name, email, password, phoneNumber, role, shiftLabel, isOnDuty, userId } =
         parsed.data;
+      const foreign = await findForeignLink(companyId, { user: userId });
+      if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
 
       const result = await prisma.$transaction(async (tx) => {
         let finalUserId = userId;
@@ -147,5 +150,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to set up staff profile", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create"] },
 );

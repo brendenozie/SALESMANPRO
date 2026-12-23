@@ -20,6 +20,7 @@ import { lockProgrammeFunding, releaseProgrammeFunding, utilizeProgrammeFunding,
 import { notifyBenefitEvent } from "./notificationBridge";
 import { CartBenefitsRequest, evaluateCartBenefits, EvaluateBenefitsRequest, toCartRequest } from "./pricingEngine";
 import { BenefitPricingBreakdown, isObjectId, normalizeEmail, ProgrammeAllocation, roundMoney } from "./types";
+import { isUnset } from "@/lib/isUnset";
 
 const DEFAULT_RESERVATION_TTL_MINUTES = 30;
 
@@ -220,7 +221,7 @@ async function findReservation(params: { reservationId?: string | null; orderId?
 export async function attachReservationToOrder(reservationId: string, orderId: string) {
   if (!isObjectId(reservationId) || !isObjectId(orderId)) return;
   await prisma.benefitReservation.updateMany({
-    where: { id: reservationId, orderId: null },
+    where: { id: reservationId, AND: isUnset("orderId") },
     data: { orderId },
   });
 }

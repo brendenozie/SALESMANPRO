@@ -29,6 +29,7 @@ import {
   ReserveEmailCreditResult,
   resolveEmailBillingCategory,
 } from "./types";
+import { isUnset } from "@/lib/isUnset";
 
 const TX_OPTIONS = { maxWait: 20000, timeout: 60000 };
 
@@ -189,8 +190,8 @@ export class EmailUsageEngine {
       where: {
         isActive: true,
         OR: companyId
-          ? [{ targetCompanyId: null }, { targetCompanyId: companyId }]
-          : [{ targetCompanyId: null }],
+          ? [isUnset("targetCompanyId"), { targetCompanyId: companyId }]
+          : [isUnset("targetCompanyId")],
       },
       orderBy: [{ sortOrder: "asc" }, { price: "asc" }],
     });

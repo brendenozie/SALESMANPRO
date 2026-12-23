@@ -101,5 +101,5 @@ return NextResponse.json(
 export const POST = withApiHandler(processPayment, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.manage"],
 });

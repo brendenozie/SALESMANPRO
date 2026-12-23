@@ -3,6 +3,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isUnset } from "@/lib/isUnset";
 
 // ======================================================
 // GET /api/admin/deliveries/orders
@@ -26,9 +27,9 @@ export const GET = withApiHandler(
 
       const where: any = {
         companyId,
-        deletedAt: null,
+        AND: isUnset("deletedAt"),
         status: status || "COMPLETED",
-        OR: [{ deliveryId: null }, { deliveryId: undefined }],
+        OR: [{ deliveryId: { isSet: false } }, { deliveryId: null }, { deliveryId: undefined }],
       };
 
       const orders = await prisma.customerOrder.findMany({

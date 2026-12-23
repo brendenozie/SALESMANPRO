@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -60,6 +61,8 @@ async function createInspection(req: Request, context: HandlerContext) {
   });
   if (!room) return formatResponse(false, null, "Unit not found for this tenant", 404);
 
+  const foreign = await findForeignLink(companyId, { propertyLease: leaseId });
+  if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
   const inspection = await prisma.propertyInspection.create({
     data: {
       companyId,
@@ -109,6 +112,6 @@ async function updateInspection(req: Request, context: HandlerContext) {
 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getInspections, handlerOptions);
-export const POST = withApiHandler(createInspection, handlerOptions);
-export const PATCH = withApiHandler(updateInspection, handlerOptions);
+export const GET = withApiHandler(getInspections, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const POST = withApiHandler(createInspection, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+export const PATCH = withApiHandler(updateInspection, { ...handlerOptions, requiredPermissions: ["property.manage"] });

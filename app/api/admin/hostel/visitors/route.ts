@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -51,7 +52,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch visitors", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] },
 );
 
 export const POST = withApiHandler(
@@ -64,6 +65,8 @@ export const POST = withApiHandler(
       if (!parsed.success) return parsed.response;
 
       const { name, relation, studentId, educatorId, idType, idNumber } = parsed.data;
+      const foreign = await findForeignLink(companyId, { student: studentId, educator: educatorId });
+      if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
 
       const visitor = await prisma.hostelVisitor.create({
         data: {
@@ -96,7 +99,7 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to register visitor", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] },
 );
 
 export const PATCH = withApiHandler(
@@ -138,7 +141,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Check-out failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] },
 );
 
 export const DELETE = withApiHandler(
@@ -177,5 +180,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete visitor log", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] },
 );

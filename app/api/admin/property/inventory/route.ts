@@ -52,5 +52,5 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 export const GET = withApiHandler(getInventory, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"],
     });

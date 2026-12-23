@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { NextRequest, NextResponse } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { isUnset } from "@/lib/isUnset";
 
   export const GET = withApiHandler(
     async (
@@ -122,7 +123,7 @@ import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
         const pendingSubmissionsRaw =
           assignedCourseIds.length > 0
             ? await prisma.assignmentSubmission.findMany({
-              where: { courseId: { in: assignedCourseIds }, grade: null },
+              where: { courseId: { in: assignedCourseIds }, AND: isUnset("grade") },
               include: {
                 student: { select: { firstName: true, lastName: true } },
                 assignment: { select: { id: true, title: true } },

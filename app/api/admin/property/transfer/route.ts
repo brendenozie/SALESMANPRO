@@ -70,5 +70,5 @@ const portalPayloadSchema = z.object({}).passthrough();
   export const PATCH = withApiHandler(transferHandler, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["property.manage"],
   });

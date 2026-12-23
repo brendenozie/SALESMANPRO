@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { clampLimit } from "@/lib/api/pagination";
+import { isUnset } from "@/lib/isUnset";
 
 async function fetchCategories(req: Request) {
   const { searchParams } = new URL(req.url);
@@ -22,7 +23,7 @@ async function fetchCategories(req: Request) {
   // Build where clause
   const where: any = {};
   if (scope === "global") {
-    where.companyId = null;
+    where.AND = isUnset("companyId");
   } else if (scope === "store") {
     where.companyId = { not: null };
   }

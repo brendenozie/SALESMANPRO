@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { centralAIService } from "@/lib/ai/aiService";
 import { AICapability, AIExecutionContext } from "@/lib/ai/types";
+import { isUnset } from "@/lib/isUnset";
 
 const LMS_AI_FEATURE = "online_courses_lms";
 
@@ -140,7 +141,7 @@ export async function getAcademyAdminQualitySummary(params: {
       where: { companyId: params.companyId },
       select: { progress: true, status: true },
     }),
-    prisma.courseCertificate.count({ where: { companyId: params.companyId, revokedAt: null } }),
+    prisma.courseCertificate.count({ where: { companyId: params.companyId, AND: isUnset("revokedAt") } }),
   ]);
 
   const published = courses.filter((c) => c.status === "PUBLISHED").length;

@@ -4,6 +4,7 @@ import { handlePrismaError } from "@/lib/hooks/handlePrismaError";
 import { formatResponse } from "@/lib/formatResponse";
 import { peekJsonBody } from "@/lib/api/parseBody";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { findForeignRequestId } from "@/lib/auth/tenantRecords";
 import {
   acquireIdempotencyLock,
   saveIdempotencyResponse,
@@ -50,6 +51,11 @@ export interface ApiHandlerOptions {
   roles?: string[]; // Alias for allowedRoles
   requiredPermissions?: PermissionId[]; // User must hold at least one of these permissions (owners & SUPER_ADMIN pass)
   requireAllPermissions?: PermissionId[]; // User must hold all of these permissions (owners & SUPER_ADMIN pass)
+  /**
+   * Request fields that name a record, and the model each belongs to, e.g. { id: "course", educatorIds: "educator" }.
+   * Checked in the path, query and body: an id outside the authorized company gets 404 before the handler runs.
+   */
+  companyRecords?: Record<string, string | string[]>;
   requireStoreScope?: boolean; // When true, validates locationId/branchId/storeLocationId against staff assigned locations
   timeoutMs?: number; // Optional request timeout (default: 15,000ms)
   routeAccess?: {
@@ -547,6 +553,22 @@ export function withApiHandler(
           queryParams[key] = value;
         });
         context.params = { ...context.params, ...queryParams };
+
+        // --- Record ids must belong to the authorized company ---
+        if (options.companyRecords && !context.authContext?.isSuperAdmin) {
+          const hasBody =
+            request.method !== "GET" && (request.headers.get("content-type") || "").includes("application/json");
+          const body = hasBody ? await peekJsonBody(request).catch(() => null) : null;
+          const foreign = await findForeignRequestId(context.companyId, options.companyRecords, [context.params, body]);
+          if (foreign) {
+            if (lockAcquired && idempotencyKey) await releaseIdempotencyLock(idempotencyKey, lockTenantScope);
+            return sendResponse(
+              formatResponse(false, null, `Record not found (${foreign})`, 404, undefined, requestId),
+              Date.now() - startTime,
+              requestId,
+            );
+          }
+        }
 
         // --- Execute Handler with Timeout Protection ---
         let timeoutId: NodeJS.Timeout | null = null;

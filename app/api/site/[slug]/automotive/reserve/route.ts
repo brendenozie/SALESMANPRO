@@ -86,6 +86,7 @@ export async function POST(
         isAvailable: { not: false },
         status: { not: "SOLD" },
         OR: [
+          { fulfillmentStatus: { isSet: false } },
           { fulfillmentStatus: null },
           { fulfillmentStatus: { not: "RESERVED" } },
         ],

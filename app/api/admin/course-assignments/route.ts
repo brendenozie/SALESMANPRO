@@ -12,7 +12,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (req: Request, context: any) => {
   const { searchParams } = new URL(req.url);
   const courseId = searchParams.get("courseId");
-  const companyId = searchParams.get("companyId") || context?.companyId || context?.user?.companyId;
+  const companyId = context.companyId;
   
   // Pagination params
   const limit = Math.min(parseInt(searchParams.get("limit") || "20"), 100);
@@ -96,13 +96,13 @@ export const GET = withApiHandler(async (req: Request, context: any) => {
     assignments: responseData, 
     meta: { totalCount, page, limit } 
   }, null, 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { courseId: "course", classroomId: "classroom", academicYearId: "academicYear", termId: "term", academicLevelId: "academicLevel", createdById: "educator" } });
 
 export const POST = withApiHandler(async (req: Request, context: any) => {
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const { 
     courseId, title, description, dueDate, maxGrade, createdById, type, status, isOnline, classroomId,
     durationMinutes, autoGrade, academicYearId, termId
@@ -139,4 +139,4 @@ export const POST = withApiHandler(async (req: Request, context: any) => {
   } catch (error) {
     return formatResponse(false, null, "Failed to create assignment. Verify IDs.", 400);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { courseId: "course", classroomId: "classroom", academicYearId: "academicYear", termId: "term", academicLevelId: "academicLevel", createdById: "educator" } });

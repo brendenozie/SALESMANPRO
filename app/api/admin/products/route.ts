@@ -200,6 +200,7 @@ export const POST = withApiHandler(
         id: productCategoryId,
         OR: [
           { companyId },
+          { companyId: { isSet: false } },
           { companyId: null },
         ],
       },

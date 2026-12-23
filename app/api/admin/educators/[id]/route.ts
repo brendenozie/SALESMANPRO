@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -35,7 +36,6 @@ const educatorIncludeConfig = {
     select: {
       classesScheduled: true,
       Exam: true,
-      CourseMaterial: true,
       AttendanceRecord: true,
       createdDiscussionTopics: true,
       assignmentSubmission: true,
@@ -78,7 +78,7 @@ const formatEducatorResponse = (educator: any) => {
     totalCoursesTaught: educator._count?.CourseEducatorAssignment ?? 0,
     totalClassesScheduled: educator._count?.classesScheduled ?? 0,
     totalExamsCreated: educator._count?.Exam ?? 0,
-    totalMaterialsUploaded: educator._count?.CourseMaterial ?? 0,
+    totalMaterialsUploaded: 0,
     totalAttendanceRecords: educator._count?.AttendanceRecord ?? 0,
     totalDiscussionTopics: educator._count?.createdDiscussionTopics ?? 0,
     totalAssignmentSubmissions: educator._count?.assignmentSubmission ?? 0,
@@ -138,9 +138,9 @@ async function getEducator(request: Request, context: RouteContext) {
 // =======================================================================
 // PATCH: Updates an existing Educator profile by ID
 // =======================================================================
-async function updateEducator(request: Request, context: RouteContext) {
+async function updateEducator(request: Request, context: RouteContext & { companyId?: string }) {
   await verifyAuth(request);
-  const companyId = context.companyId || (context as any)?.user?.companyId;
+  const companyId = context.companyId;
   const { id } = await context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -167,6 +167,15 @@ async function updateEducator(request: Request, context: RouteContext) {
 
   if (!existingEducator) {
     return formatResponse(false, null, "Educator profile not found.", 404);
+  }
+
+  if (
+    email &&
+    existingEducator.user &&
+    email !== existingEducator.user.email &&
+    !(await mayEditLogin(existingEducator.companyId, existingEducator.user, ["EDUCATOR"]))
+  ) {
+    return formatResponse(false, null, "This person signs in with another account type. Their email is managed in Staff.", 403);
   }
 
   // Handle write locks inside atomic database transaction pipelines
@@ -284,6 +293,11 @@ async function deleteEducator(request: Request, context: RouteContext) {
     return formatResponse(false, null, "Educator profile not found.", 404);
   }
 
+  // Keep the login when it is also an owner or admin account.
+  const mayRemoveLogin =
+    Boolean(existingEducator.user) &&
+    (await mayEditLogin(existingEducator.companyId, existingEducator.user!, ["EDUCATOR"]));
+
   // Execute clean systemic teardown of dependent profiles
   await prisma.$transaction(async (tx) => {
     await tx.educatorAcademicLevelAssignment.deleteMany({
@@ -301,7 +315,7 @@ async function deleteEducator(request: Request, context: RouteContext) {
         where: { userId: existingEducator.userId },
       });
 
-      if (!studentProfileMatch && !parentProfileMatch) {
+      if (mayRemoveLogin && !studentProfileMatch && !parentProfileMatch) {
         await tx.user.delete({ where: { id: existingEducator.userId } });
       }
     }
@@ -323,6 +337,6 @@ async function deleteEducator(request: Request, context: RouteContext) {
   );
 }
 
-export const GET = withApiHandler(getEducator);
-export const PATCH = withApiHandler(updateEducator);
-export const DELETE = withApiHandler(deleteEducator);
+export const GET = withApiHandler(getEducator, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage", "staff.view"], companyRecords: { id: "educator", departmentId: "department", educatorId: "educator", academicLevelId: "academicLevel", classRoomId: "classroom" } });
+export const PATCH = withApiHandler(updateEducator, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.edit"], companyRecords: { id: "educator", departmentId: "department", educatorId: "educator", academicLevelId: "academicLevel", classRoomId: "classroom" } });
+export const DELETE = withApiHandler(deleteEducator, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.delete"], companyRecords: { id: "educator", departmentId: "department", educatorId: "educator", academicLevelId: "academicLevel", classRoomId: "classroom" } });

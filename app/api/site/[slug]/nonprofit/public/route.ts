@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isUnset } from "@/lib/isUnset";
 
 export async function GET(
   _request: NextRequest,
@@ -17,7 +18,7 @@ export async function GET(
     const company = await prisma.company.findFirst({
       where: {
         OR: [...(isObjectId ? [{ id: slug }] : []), { slug }],
-        deletedAt: null,
+        AND: isUnset("deletedAt"),
       },
       select: {
         id: true,

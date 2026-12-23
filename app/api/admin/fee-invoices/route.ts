@@ -8,9 +8,9 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/fee-invoices?companyId=...&term=...&year=...&classId=...
-export const GET = withApiHandler(async (request: NextRequest) => {
+export const GET = withApiHandler(async (request: NextRequest, context) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const term = searchParams.get("term");
   const year = searchParams.get("year");
   const classId = searchParams.get("classId");
@@ -110,14 +110,14 @@ export const GET = withApiHandler(async (request: NextRequest) => {
       collectionRate: totalInvoiced > 0 ? Math.round((totalCollected / totalInvoiced) * 100) : 0,
     },
   }, "Invoices retrieved successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { studentId: "student", studentIds: "student", classroomId: "classroom", feeStructureId: "feeStructure", feeItemId: "feeItem" } });
 
 // POST /api/admin/fee-invoices
 export const POST = withApiHandler(async (request: NextRequest, context) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const { action, academicYear, term, dueDate, studentIds, classroomId, feeStructureId, customItems } = body;
 
   if (!companyId || !academicYear || !term) {
@@ -297,4 +297,4 @@ export const POST = withApiHandler(async (request: NextRequest, context) => {
   }
 
   return formatResponse(false, null, "Invalid action specified.", 400);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { studentId: "student", studentIds: "student", classroomId: "classroom", feeStructureId: "feeStructure", feeItemId: "feeItem" } });

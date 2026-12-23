@@ -1,3 +1,4 @@
+import { ownsRecords, writableFields } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -29,7 +30,11 @@ const portalPayloadSchema = z.object({}).passthrough();
       const parsed_body = await parseJsonBody(req, portalPayloadSchema);
       if (!parsed_body.success) return parsed_body.response;
       const body = parsed_body.data as any;
-      const { userId, companyId: _ignoredCompanyId, ...updateData } = body;
+      const { userId } = body || {};
+      const updateData = writableFields("hostelStaff", body);
+      if (!(await ownsRecords(companyId, "user", userId))) {
+        return formatResponse(false, null, "User not found for this company", 404);
+      }
 
       const updatedStaff = await prisma.hostelStaff.update({
         where: { id },
@@ -82,6 +87,6 @@ const portalPayloadSchema = z.object({}).passthrough();
   }
 
   const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-  export const PATCH = withApiHandler(patchStaff, handlerOptions);
-  export const PUT = withApiHandler(patchStaff, handlerOptions);
-  export const DELETE = withApiHandler(deleteStaff, handlerOptions);
+  export const PATCH = withApiHandler(patchStaff, { ...handlerOptions, requiredPermissions: ["staff.edit", "property.manage"] });
+  export const PUT = withApiHandler(patchStaff, { ...handlerOptions, requiredPermissions: ["staff.edit", "property.manage"] });
+  export const DELETE = withApiHandler(deleteStaff, { ...handlerOptions, requiredPermissions: ["staff.delete", "property.manage"] });

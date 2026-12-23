@@ -79,7 +79,7 @@ export const GET = withApiHandler(async (_req, context) => {
   } catch (e) {}
 
   return formatResponse(true, responseData, null, 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "courseAssignment", courseId: "course" } });
 
 export const PATCH = withApiHandler(async (req: Request, context) => {
   const { params } = context;
@@ -128,7 +128,7 @@ export const PATCH = withApiHandler(async (req: Request, context) => {
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "courseAssignment", courseId: "course" } });
 
 export const DELETE = withApiHandler(async (_req, context) => {
   const { params } = context;
@@ -164,4 +164,4 @@ export const DELETE = withApiHandler(async (_req, context) => {
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "courseAssignment", courseId: "course" } });

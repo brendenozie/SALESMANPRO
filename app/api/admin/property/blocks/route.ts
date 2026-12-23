@@ -111,6 +111,6 @@ const portalPayloadSchema = z.object({}).passthrough();
     }
 
     const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const GET = withApiHandler(getBlocks, handlerOptions);
-    export const POST = withApiHandler(createBlock, handlerOptions);
-    export const DELETE = withApiHandler(deleteBlock, handlerOptions);
+    export const GET = withApiHandler(getBlocks, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"], companyRecords: { propertyId: "marketplaceListings" } });
+    export const POST = withApiHandler(createBlock, { ...handlerOptions, requiredPermissions: ["property.manage"], companyRecords: { propertyId: "marketplaceListings" } });
+    export const DELETE = withApiHandler(deleteBlock, { ...handlerOptions, requiredPermissions: ["property.manage"] });

@@ -119,6 +119,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { isUnset } from "@/lib/isUnset";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export async function POST(req: NextRequest) {
@@ -149,7 +150,7 @@ export async function POST(req: NextRequest) {
     if (companyId && companyId !== session.user.companyId && !isSuperAdmin) {
       const [ownedCompany, staffProfile, salesAgent] = await Promise.all([
         prisma.company.findFirst({
-          where: { id: companyId, userId: targetUserId, deletedAt: null },
+          where: { id: companyId, userId: targetUserId, AND: isUnset("deletedAt") },
           select: { id: true },
         }),
         prisma.staffProfile.findFirst({

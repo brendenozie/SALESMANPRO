@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { z } from "zod";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isUnset } from "@/lib/isUnset";
 
 const joinGroupSchema = z.object({
   groupId: z.string().min(1),
@@ -27,7 +28,7 @@ const engageSchema = z.discriminatedUnion("action", [
 async function resolveCompany(slug: string) {
   const isObjectId = /^[0-9a-fA-F]{24}$/.test(slug);
   return prisma.company.findFirst({
-    where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], deletedAt: null },
+    where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], AND: isUnset("deletedAt") },
     select: { id: true },
   });
 }

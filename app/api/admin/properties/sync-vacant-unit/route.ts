@@ -80,5 +80,5 @@ async function syncVacantUnitToListing(req: Request, context: HandlerContext) {
 export const POST = withApiHandler(syncVacantUnitToListing, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.manage"],
 });

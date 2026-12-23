@@ -93,8 +93,8 @@ async function handlePost(request: Request, context: { user?: any }) {
     return formatResponse(true, newComm, 'Communication created', 201);
 }
 
-export const GET = withApiHandler(handleGet);
-export const POST = withApiHandler(handlePost);
+export const GET = withApiHandler(handleGet, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "marketing.view", "marketing.manage"] });
+export const POST = withApiHandler(handlePost, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "marketing.manage"] });
 // import { NextResponse } from 'next/server';
 
 //   }

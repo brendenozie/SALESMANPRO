@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { generateReferenceCode } from "@/lib/nonprofit/audit";
 import { z } from "zod";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isUnset } from "@/lib/isUnset";
 
 const applySchema = z.object({
   fullName: z.string().min(2),
@@ -19,7 +20,7 @@ const applySchema = z.object({
 async function resolveCompany(slug: string) {
   const isObjectId = /^[0-9a-fA-F]{24}$/.test(slug);
   return prisma.company.findFirst({
-    where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], deletedAt: null },
+    where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], AND: isUnset("deletedAt") },
     include: { nonprofitOrgProfile: true },
   });
 }

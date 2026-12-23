@@ -156,5 +156,5 @@ const putSettingsLogic = async (request: Request, context: any) => {
   return formatResponse(true, updatedSettings, "Settings updated successfully", 200);
 };
 
-export const GET = withApiHandler(getSettingsLogic, { requireAuth: true, requireTenant: true });
-export const PUT = withApiHandler(putSettingsLogic, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(getSettingsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "settings.store", "settings.company"] });
+export const PUT = withApiHandler(putSettingsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"] });

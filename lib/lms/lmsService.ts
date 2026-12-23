@@ -1,5 +1,6 @@
 import prisma from "@/server/db/prismadb";
 import { getBatchLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
+import { isUnset } from "@/lib/isUnset";
 
 export async function getOnlineLearnerDashboardData(companyId: string, userId: string) {
   const [enrollments, certificates, progressRecords, publishedCourses] = await Promise.all([
@@ -24,7 +25,7 @@ export async function getOnlineLearnerDashboardData(companyId: string, userId: s
       orderBy: { updatedAt: "desc" },
     }),
     prisma.courseCertificate.findMany({
-      where: { companyId, userId, revokedAt: null },
+      where: { companyId, userId, AND: isUnset("revokedAt") },
       orderBy: { issuedAt: "desc" },
     }),
     prisma.userProgress.findMany({
@@ -176,7 +177,7 @@ export async function getOnlineInstructorDashboardData(companyId: string, userId
       ? await prisma.assignmentSubmission.count({
           where: {
             courseId: { in: courseIds },
-            grade: null,
+            AND: isUnset("grade"),
           },
         })
       : 0;
@@ -272,7 +273,7 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
       orderBy: { lastAccessed: "desc" },
     }),
     prisma.courseCertificate.findFirst({
-      where: { companyId, courseId, userId, revokedAt: null },
+      where: { companyId, courseId, userId, AND: isUnset("revokedAt") },
     }),
   ]);
 

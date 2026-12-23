@@ -32,9 +32,9 @@ const getCacheKey = (companyId: string | null) =>
   `admin:parents:${companyId || "global"}:all`;
 
 // --- GET /api/parents ---
-async function handleGetParents(request: Request) {
+async function handleGetParents(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const cacheKey = getCacheKey(companyId);
 
   try {
@@ -96,7 +96,7 @@ async function handlePostParent(request: Request, context: any) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const { email, name, phone, bio, address, profilePicture } = body;
 
   if (!email || !name) {
@@ -177,5 +177,5 @@ async function handlePostParent(request: Request, context: any) {
   return formatResponse(true, responseData, "Parent created successfully", 201);
 }
 
-export const GET = withApiHandler(handleGetParents);
-export const POST = withApiHandler(handlePostParent);
+export const GET = withApiHandler(handleGetParents, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"] });
+export const POST = withApiHandler(handlePostParent, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"] });

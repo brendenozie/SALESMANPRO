@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 // // app/api/courses/route.ts
 import prisma from "@/server/db/prismadb";
@@ -65,13 +66,7 @@ const mapCourse = (course: any) => ({
 });
 
 
-export const GET = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
-
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
-
+export const GET = withApiHandler(async (_request: Request, { companyId }) => {
   if (!companyId) return formatResponse(false, null, "Company ID is required.", 400);
 
   const cacheKey = buildTenantCacheKey(companyId, "courses", {});
@@ -93,14 +88,14 @@ export const GET = withApiHandler(async (request: Request) => {
   } catch (e) {}
 
   return formatResponse(true, courses.map(mapCourse), null, 200);
-}, { requireAuth: true, requireTenant: true });
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] });
 
 
 export const POST = withApiHandler(async (request: Request, context) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
     title,
     description,
@@ -113,6 +108,9 @@ export const POST = withApiHandler(async (request: Request, context) => {
   if (!title || !companyId || !code) {
     return formatResponse(false, null, "Title, Company ID, and Code are required.", 400);
   }
+
+  const foreign = await findForeignLink(context.companyId, { department: departmentId, academicLevel: academicLevelIds, educator: educatorIds });
+  if (foreign) return formatResponse(false, null, `The selected ${foreign} was not found for this company`, 404);
 
   try {
     const newCourse = await prisma.course.create({
@@ -153,7 +151,7 @@ export const POST = withApiHandler(async (request: Request, context) => {
     }
     throw error;
   }
-}, { requireAuth: true, requireTenant: true });
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });
 
 
 //   const response = courses.map((course) => {

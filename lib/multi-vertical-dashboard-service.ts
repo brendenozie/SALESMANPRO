@@ -9,6 +9,7 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { isUnset } from "@/lib/isUnset";
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import { resolveMediaProfile } from "@/lib/media/mediaProfile";
 import { scoreToCbcRating } from "@/lib/school/cbcEngine";
@@ -128,7 +129,7 @@ export async function getBlogDashboardData(companyId: string) {
           companyId,
           isDeleted: false,
           status: { not: "ARCHIVED" },
-          OR: [{ coverImage: null }, { coverImage: "" }],
+          OR: [{ coverImage: { isSet: false } }, { coverImage: null }, { coverImage: "" }],
         },
       })
       .catch(() => 0),
@@ -2895,8 +2896,7 @@ export async function getLogisticsDashboardData(companyId: string, modeHint?: st
       where: {
         companyId,
         status: { in: [...dispatchStatuses] as any },
-        riderId: null,
-        driverProfileId: null,
+        AND: [isUnset("riderId"), isUnset("driverProfileId")],
       },
     }),
     prisma.delivery.count({
@@ -2934,8 +2934,7 @@ export async function getLogisticsDashboardData(companyId: string, modeHint?: st
           { status: { in: [...failedStatuses] as any } },
           {
             status: { in: [...dispatchStatuses] as any },
-            riderId: null,
-            driverProfileId: null,
+            AND: [isUnset("riderId"), isUnset("driverProfileId")],
           },
           {
             status: { in: [...outstandingStatuses] as any },
@@ -3142,7 +3141,7 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
         },
       })
       .catch(() => []),
-    prisma.courseCertificate.count({ where: { companyId, revokedAt: null } }).catch(() => 0),
+    prisma.courseCertificate.count({ where: { companyId, AND: isUnset("revokedAt") } }).catch(() => 0),
     prisma.payment
       .aggregate({
         _sum: { amount: true },
@@ -4576,7 +4575,7 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
     prisma.booking.count({ where: { companyId, startTime: { gte: todayStart, lte: todayEnd }, ...locFilter } }).catch(() => 0),
     prisma.booking.count({ where: { companyId, status: "PENDING", ...locFilter } }).catch(() => 0),
     prisma.booking.count({
-      where: { companyId, educatorId: null, status: { in: ["PENDING", "CONFIRMED"] }, startTime: { gte: now }, ...locFilter },
+      where: { companyId, AND: isUnset("educatorId"), status: { in: ["PENDING", "CONFIRMED"] }, startTime: { gte: now }, ...locFilter },
     }).catch(() => 0),
     prisma.booking.count({
       where: { companyId, status: "CANCELLED", updatedAt: { gte: monthStart }, ...locFilter },
@@ -4905,28 +4904,28 @@ export async function getMediaDashboardData(
         where: { companyId, status: "Scheduled", publishDate: { gte: now } },
       })
       .catch(() => 0),
-    prisma.mediaAsset.count({ where: { companyId, deletedAt: null } }).catch(() => 0),
+    prisma.mediaAsset.count({ where: { companyId, AND: isUnset("deletedAt") } }).catch(() => 0),
     prisma.mediaAsset
-      .count({ where: { companyId, deletedAt: null, status: "FAILED" } })
+      .count({ where: { companyId, AND: isUnset("deletedAt"), status: "FAILED" } })
       .catch(() => 0),
     prisma.mediaAsset
       .count({
         where: {
           companyId,
-          deletedAt: null,
+          AND: isUnset("deletedAt"),
           status: { in: ["PENDING", "UPLOADING", "PROCESSING"] },
         },
       })
       .catch(() => 0),
     prisma.mediaAsset
       .count({
-        where: { companyId, deletedAt: null, approvalStatus: "PENDING" },
+        where: { companyId, AND: isUnset("deletedAt"), approvalStatus: "PENDING" },
       })
       .catch(() => 0),
     prisma.mediaAsset
       .aggregate({
         _sum: { size: true },
-        where: { companyId, deletedAt: null },
+        where: { companyId, AND: isUnset("deletedAt") },
       })
       .catch(() => ({ _sum: { size: 0 } })),
     prisma.mediaJob
@@ -6535,16 +6534,16 @@ export async function getCoachDashboardData(companyId: string) {
     prisma.client.count({ where: { companyId } }).catch(() => 0),
     prisma.consumer.count({ where: { companyId, createdAt: { gte: monthStart } } }).catch(() => 0),
     prisma.lead.count({
-      where: { companyId, archivedAt: null, stage: { notIn: ["WON", "LOST", "ARCHIVED", "CONVERTED"] } },
+      where: { companyId, AND: isUnset("archivedAt"), stage: { notIn: ["WON", "LOST", "ARCHIVED", "CONVERTED"] } },
     }).catch(() => 0),
-    prisma.lead.count({ where: { companyId, archivedAt: null, stage: "QUALIFIED" } }).catch(() => 0),
+    prisma.lead.count({ where: { companyId, AND: isUnset("archivedAt"), stage: "QUALIFIED" } }).catch(() => 0),
     prisma.lead.count({
-      where: { companyId, archivedAt: null, stage: { in: ["PROPOSAL", "NEGOTIATION"] } },
+      where: { companyId, AND: isUnset("archivedAt"), stage: { in: ["PROPOSAL", "NEGOTIATION"] } },
     }).catch(() => 0),
     prisma.lead.count({
-      where: { companyId, archivedAt: null, stage: { in: ["WON", "CONVERTED"] } },
+      where: { companyId, AND: isUnset("archivedAt"), stage: { in: ["WON", "CONVERTED"] } },
     }).catch(() => 0),
-    prisma.lead.count({ where: { companyId, archivedAt: null } }).catch(() => 0),
+    prisma.lead.count({ where: { companyId, AND: isUnset("archivedAt") } }).catch(() => 0),
     prisma.serviceBooking.count({
       where: {
         companyId,
@@ -7164,7 +7163,7 @@ export async function getEducatorDashboardData(companyId: string, userId: string
   const pendingSubmissionsRaw =
     assignedCourseIds.length > 0
       ? await prisma.assignmentSubmission.findMany({
-          where: { courseId: { in: assignedCourseIds }, grade: null },
+          where: { courseId: { in: assignedCourseIds }, AND: isUnset("grade") },
           include: {
             student: { select: { firstName: true, lastName: true } },
             assignment: { select: { id: true, title: true } },

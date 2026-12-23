@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -95,6 +96,8 @@ async function getAllocateCandidates(req: Request, context: HandlerContext) {
       if (!parsed_body.success) return parsed_body.response;
       const body = parsed_body.data as any;
       const { roomId, consumerId, studentId, educatorId, endDate } = body;
+      const foreign = await findForeignLink(companyId, { consumer: consumerId, student: studentId, educator: educatorId });
+      if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
 
       const providedCount = [consumerId, studentId, educatorId].filter(Boolean).length;
       if (providedCount !== 1) {
@@ -239,6 +242,6 @@ return formatResponse(true, result, "Allocation created successfully", 201);
     }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const GET = withApiHandler(getAllocateCandidates, handlerOptions);
-    export const POST = withApiHandler(createAllocation, handlerOptions);
-    export const PATCH = withApiHandler(checkoutAllocation, handlerOptions);
+    export const GET = withApiHandler(getAllocateCandidates, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+    export const POST = withApiHandler(createAllocation, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+    export const PATCH = withApiHandler(checkoutAllocation, { ...handlerOptions, requiredPermissions: ["property.manage"] });

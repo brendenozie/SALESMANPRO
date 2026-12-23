@@ -21,6 +21,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { getMediaS3Client, optimizeListingImage, persistOptimizedVariantsToStorage } from "@/lib/media-optimizer";
 import crypto from "crypto";
+import { isUnset } from "@/lib/isUnset";
 
 export type MediaCategory = "image" | "video" | "book" | "document";
 
@@ -471,7 +472,7 @@ export async function getStoreMediaLibrary(options: ListStoreMediaOptions) {
 
   const where: any = {
     companyId,
-    deletedAt: null, // Exclude soft-deleted media
+    AND: isUnset("deletedAt"), // Exclude soft-deleted media
   };
 
   if (type) {

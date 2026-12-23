@@ -48,6 +48,7 @@ const appLoginSchema = z
   })
   .passthrough();
 import { getCorsHeaders } from "@/lib/cors";
+import { isUnset } from "@/lib/isUnset";
 
 export async function OPTIONS() {
   return new NextResponse(null, {
@@ -238,7 +239,7 @@ export async function POST(req: NextRequest) {
       staffProfile = await (prisma.staffProfile as any).findFirst({
         where: {
           employmentStatus: "ACTIVE",
-          suspendedAt: null,
+          AND: isUnset("suspendedAt"),
           isPosActive: { not: false },
           OR: [
             { loginCode: staffCode },

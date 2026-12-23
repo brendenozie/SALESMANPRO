@@ -63,5 +63,5 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 export const GET = withApiHandler(getMaintenanceTickets, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"],
 });

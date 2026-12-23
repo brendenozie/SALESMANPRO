@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import bcrypt from "bcryptjs";
@@ -79,6 +80,10 @@ const getClients = async (_req: Request, context: HandlerContext) => {
           return formatResponse(false, null, "Missing required fields: name, email", 400);
         }
 
+        if (!(await ownsRecords(companyId, "salesAgent", salesAgentId))) {
+          return formatResponse(false, null, "Agent not found", 404);
+        }
+
         const existingUser = await prisma.user.findUnique({ where: { email } });
         if (existingUser) {
           return formatResponse(false, null, "User with this email already exists.", 409);
@@ -137,5 +142,5 @@ const getClients = async (_req: Request, context: HandlerContext) => {
       };
 
       const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-      export const GET = withApiHandler(getClients, handlerOptions);
-      export const POST = withApiHandler(createClient, handlerOptions);
+      export const GET = withApiHandler(getClients, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+      export const POST = withApiHandler(createClient, { ...handlerOptions, requiredPermissions: ["property.manage", "customers.create"] });

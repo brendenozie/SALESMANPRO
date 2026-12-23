@@ -13,5 +13,5 @@ export const GET = withApiHandler(
     const summary = await getTrainerPayoutSummary(companyId, daysBack);
     return formatResponse(true, summary, "Trainer payout summary retrieved", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["payroll.view", "payroll.manage", "finance.view"] }
 );

@@ -126,7 +126,7 @@ export class CampaignSafetyService {
           select: { recipient: true },
         }),
         prisma.emailDomain.count({
-          where: { status: "VERIFIED", OR: [{ companyId: null }, { companyId }] },
+          where: { status: "VERIFIED", companyId },
         }),
       ]);
 

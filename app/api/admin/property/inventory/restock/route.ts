@@ -49,5 +49,5 @@ const portalPayloadSchema = z.object({}).passthrough();
   export const POST = withApiHandler(restockInventory, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["property.manage"],
   });

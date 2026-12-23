@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { z } from "zod";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
@@ -27,6 +28,8 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
     }
 
   const { name, relation, studentId, educatorId, idType } = parsed.data;
+  const foreign = await findForeignLink(companyId, { student: studentId, educator: educatorId });
+  if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
 
   const visitor = await prisma.hostelVisitor.create({
     data: {
@@ -56,5 +59,5 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
   return formatResponse(false, null, "Check-in failed", 500);
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

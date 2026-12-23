@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
@@ -32,7 +33,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { exercises, plans }, "Workouts and exercises fetched", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
 );
 
 export const POST = withApiHandler(
@@ -45,6 +46,9 @@ export const POST = withApiHandler(
     const parsed_body = await parseJsonBody(req, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
+    const foreign = await findForeignLink(companyId, { consumer: body.consumerId, educator: body.trainerId });
+    if (foreign) return formatResponse(false, null, "Member or trainer not found for this company", 404);
+
     if (body.kind === "exercise") {
       if (!body.name || !body.category || !body.muscleGroup) {
         return formatResponse(false, null, "name, category, and muscleGroup are required", 400);
@@ -91,5 +95,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, plan, "Training plan created", 201);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

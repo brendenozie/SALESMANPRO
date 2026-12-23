@@ -163,6 +163,6 @@ async function renewLease(req: Request, context: HandlerContext) {
 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getLeaseById, handlerOptions);
-export const PATCH = withApiHandler(updateLease, handlerOptions);
-export const POST = withApiHandler(renewLease, handlerOptions);
+export const GET = withApiHandler(getLeaseById, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const PATCH = withApiHandler(updateLease, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+export const POST = withApiHandler(renewLease, { ...handlerOptions, requiredPermissions: ["property.manage"] });

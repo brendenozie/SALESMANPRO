@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -57,7 +58,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, property, "Property fetched successfully");
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] }
 );
 
 export const PUT = withApiHandler(
@@ -83,6 +84,10 @@ export const PUT = withApiHandler(
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
+
+    if (!(await ownsRecords(companyId, "location", body.locationId))) {
+      return formatResponse(false, null, "Location not found for this company", 404);
+    }
 
     const mappedStatus = mapToListingStatus(body.status);
     const updateData: any = {};
@@ -136,7 +141,7 @@ export const PUT = withApiHandler(
 
     return formatResponse(true, updatedProperty, "Property updated successfully");
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );
 
 export const DELETE = withApiHandler(
@@ -168,5 +173,5 @@ export const DELETE = withApiHandler(
 
     return formatResponse(true, { id }, "Property deleted successfully");
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

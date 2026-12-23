@@ -13,9 +13,9 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-async function handlePut(request: Request, context: { params: { adminSlug: string; commId: string }; user?: any; companyId?: string }) {
-  const companyId = context.companyId || context.user?.companyId;
-  const { adminSlug, commId } = context.params;
+async function handlePut(request: Request, context: { params: { commId: string }; companyId?: string }) {
+  const companyId = context.companyId!;
+  const { commId } = context.params;
     if (!isValidObjectId(commId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -44,14 +44,14 @@ async function handlePut(request: Request, context: { params: { adminSlug: strin
       updateData.sentDate = null;
     }
 
-    const cacheKey = buildTenantCacheKey(adminSlug, "communications", {});
+    const cacheKey = buildTenantCacheKey(companyId, "communications", {});
 
 
 
     const updated = await prisma.communication.update({
       where: { 
         id: commId,
-        company: { slug: adminSlug } // ATOMIC SECURITY: Ensures ownership in one go
+        companyId,
       },
       data: updateData,
     });
@@ -68,8 +68,9 @@ async function handlePut(request: Request, context: { params: { adminSlug: strin
 }
 
 
-async function handleDelete(request: Request, context: { params: { adminSlug: string; commId: string } }) {
-  const { adminSlug, commId } = context.params;
+async function handleDelete(request: Request, context: { params: { commId: string }; companyId?: string }) {
+  const companyId = context.companyId!;
+  const { commId } = context.params;
     if (!isValidObjectId(commId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -79,11 +80,11 @@ async function handleDelete(request: Request, context: { params: { adminSlug: st
     await prisma.communication.delete({
       where: { 
         id: commId,
-        company: { slug: adminSlug } 
+        companyId,
       },
     });
 
-    const cacheKey = buildTenantCacheKey(adminSlug, "communications", {});
+    const cacheKey = buildTenantCacheKey(companyId, "communications", {});
     try { await cacheDel(cacheKey); } catch (e) {}
     return formatResponse(true, null, "Deleted successfully", 200);
   } catch (error) {
@@ -94,5 +95,5 @@ async function handleDelete(request: Request, context: { params: { adminSlug: st
   }
 }
 
-export const PUT = withApiHandler(handlePut);
-export const DELETE = withApiHandler(handleDelete);
+export const PUT = withApiHandler(handlePut, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "marketing.manage"] });
+export const DELETE = withApiHandler(handleDelete, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "marketing.manage"] });

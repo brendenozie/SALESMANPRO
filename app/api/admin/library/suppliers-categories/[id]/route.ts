@@ -18,7 +18,7 @@ const updateSupCatLogic = async (request: Request, context: any) => {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -40,16 +40,16 @@ const updateSupCatLogic = async (request: Request, context: any) => {
   return formatResponse(true, updated, "Supplier category updated", 200);
 };
 
-export const PUT = withApiHandler(updateSupCatLogic, { requireAuth: true });
+export const PUT = withApiHandler(updateSupCatLogic, { requireAuth: true, requiredPermissions: ["school.manage", "inventory.edit"] });
 
 // DELETE /api/admin/library/suppliers-categories/[id]
-const deleteSupCatLogic = async (request: Request, { params }: RouteParams) => {
+const deleteSupCatLogic = async (request: Request, { params, companyId }: RouteParams & { companyId?: string }) => {
   const { id } = await params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  
 
   if (!companyId) return formatResponse(false, null, "Company ID required.", 400);
 
@@ -67,4 +67,4 @@ const deleteSupCatLogic = async (request: Request, { params }: RouteParams) => {
   return formatResponse(true, null, "Supplier category deleted", 200);
 };
 
-export const DELETE = withApiHandler(deleteSupCatLogic, { requireAuth: true });
+export const DELETE = withApiHandler(deleteSupCatLogic, { requireAuth: true, requiredPermissions: ["school.manage", "inventory.edit"] });

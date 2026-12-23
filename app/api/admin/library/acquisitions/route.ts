@@ -78,5 +78,5 @@ const portalPayloadSchema = z.object({}).passthrough();
       return formatResponse(true, result, "Inventory updated", 200);
     };
 
-    export const GET = withApiHandler(getOrders, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-    export const PATCH = withApiHandler(updateStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+    export const GET = withApiHandler(getOrders, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });
+    export const PATCH = withApiHandler(updateStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage", "inventory.edit"] });

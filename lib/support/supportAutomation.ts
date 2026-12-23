@@ -7,6 +7,7 @@
 
 import prisma from "@/server/db/prismadb";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { isUnset } from "@/lib/isUnset";
 
 export interface SupportAutomationSummary {
   warningsSent: number;
@@ -34,8 +35,7 @@ export async function runSupportAutomationSweep(opts?: {
       status: {
         in: ["NEW", "OPEN", "ASSIGNED", "IN_PROGRESS", "REOPENED"],
       },
-      slaPausedAt: null,
-      slaBreachedAt: null,
+      AND: [isUnset("slaPausedAt"), isUnset("slaBreachedAt")],
       resolutionDueAt: {
         gt: now,
         lte: warningHorizon,
@@ -75,8 +75,7 @@ export async function runSupportAutomationSweep(opts?: {
       status: {
         in: ["NEW", "OPEN", "ASSIGNED", "IN_PROGRESS", "REOPENED"],
       },
-      slaPausedAt: null,
-      slaBreachedAt: null,
+      AND: [isUnset("slaPausedAt"), isUnset("slaBreachedAt")],
       resolutionDueAt: {
         lt: now,
       },

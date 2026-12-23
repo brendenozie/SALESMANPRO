@@ -120,6 +120,6 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
   );
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage"] }
 );
 

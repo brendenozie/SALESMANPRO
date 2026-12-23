@@ -26,6 +26,7 @@ import {
   getRecommendedStaffLandingPath,
   matchAdminRoutePolicy,
 } from "./routePolicies";
+import { isUnset } from "@/lib/isUnset";
 
 export interface AuthPrincipalInput {
   id?: string | null;
@@ -261,7 +262,7 @@ export async function resolveAuthorizationContext(
   } else {
     const owned = await prisma.company
       .findFirst({
-        where: { userId, deletedAt: null },
+        where: { userId, AND: isUnset("deletedAt") },
         select: { id: true, userId: true },
       })
       .catch(() => null);

@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -56,6 +57,14 @@ async function createExpense(req: Request, context: HandlerContext) {
     return formatResponse(false, null, "category, description, and positive amount are required", 400);
   }
 
+  const foreign = await findForeignLink(companyId, {
+    hostelBlock: blockId,
+    hostelRoom: roomId,
+    hostelMaintenanceRequest: maintenanceId,
+    propertyOwner: ownerId,
+  });
+  if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
+
   const expense = await prisma.propertyExpense.create({
     data: {
       companyId,
@@ -102,6 +111,6 @@ async function updateExpense(req: Request, context: HandlerContext) {
 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getExpenses, handlerOptions);
-export const POST = withApiHandler(createExpense, handlerOptions);
-export const PATCH = withApiHandler(updateExpense, handlerOptions);
+export const GET = withApiHandler(getExpenses, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const POST = withApiHandler(createExpense, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+export const PATCH = withApiHandler(updateExpense, { ...handlerOptions, requiredPermissions: ["property.manage"] });

@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isUnset } from "@/lib/isUnset";
 
 export const dynamic = "force-dynamic";
 
@@ -88,7 +89,7 @@ export const GET = withApiHandler(
 
     const companies = await prisma.company.findMany({
       where: {
-        deletedAt: null,
+        AND: isUnset("deletedAt"),
         slug: { notIn: ["ghuba", "admin", "www", "auth"] },
       },
       select: {

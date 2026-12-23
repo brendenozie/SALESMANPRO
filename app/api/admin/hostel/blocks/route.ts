@@ -65,7 +65,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch blocks", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] }
 );
 
 export const POST = withApiHandler(
@@ -98,7 +98,7 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create block", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );
 
 export const PUT = withApiHandler(
@@ -143,7 +143,7 @@ export const PUT = withApiHandler(
       return formatResponse(false, null, "Failed to update block", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );
 
 export const DELETE = withApiHandler(
@@ -200,5 +200,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Cannot delete block with active rooms", 400);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

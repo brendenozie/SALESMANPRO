@@ -8,6 +8,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { isUnset } from "@/lib/isUnset";
 
 const requestPayloadSchema = z.object({}).passthrough();
     export const POST = withApiHandler(
@@ -132,7 +133,7 @@ const requestPayloadSchema = z.object({}).passthrough();
           } else {
             const baseWhere: any = {
               email: { not: "" },
-              deletedAt: null,
+              AND: isUnset("deletedAt"),
               status: { not: "SUSPENDED" },
             };
 

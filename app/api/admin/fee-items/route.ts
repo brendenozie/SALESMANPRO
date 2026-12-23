@@ -16,9 +16,9 @@ const portalPayloadSchema = z.object({}).passthrough();
 // =======================================================================
 // GET /api/admin/fee-items?companyId=xxx
 // =======================================================================
-async function handleGetFeeItems(request: Request) {
+async function handleGetFeeItems(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "Missing companyId", 400);
@@ -49,7 +49,7 @@ async function handlePostFeeItem(request: Request, context: any) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
 
   const {
     name,
@@ -161,8 +161,8 @@ async function handlePostFeeItem(request: Request, context: any) {
 //   }
 // }
 
-export const GET = withApiHandler(handleGetFeeItems);
-export const POST = withApiHandler(handlePostFeeItem);
+export const GET = withApiHandler(handleGetFeeItems, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { academicLevelIds: "academicLevel", classroomIds: "classroom" } });
+export const POST = withApiHandler(handlePostFeeItem, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { academicLevelIds: "academicLevel", classroomIds: "classroom" } });
 
 
 // import { withApiHandler } from '@/lib/hooks/withApiHandler';

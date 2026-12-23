@@ -1,4 +1,5 @@
 import prisma from "@/server/db/prismadb";
+import { isUnset } from "@/lib/isUnset";
 
 export const APP_COMPANY_SELECT = {
   id: true,
@@ -154,7 +155,7 @@ export async function resolveUserCompanies(
       .catch(() => null),
     prisma.company
       .findMany({
-        where: { userId, deletedAt: null },
+        where: { userId, AND: isUnset("deletedAt") },
         select: APP_COMPANY_SELECT,
         orderBy: { createdAt: "asc" },
         take: 50,
@@ -243,7 +244,7 @@ export async function resolveUserCompanies(
   if (missingOwnerCompanyIds.length > 0) {
     const ownerCompanies = await prisma.company
       .findMany({
-        where: { id: { in: missingOwnerCompanyIds }, deletedAt: null },
+        where: { id: { in: missingOwnerCompanyIds }, AND: isUnset("deletedAt") },
         select: APP_COMPANY_SELECT,
       })
       .catch(() => []);

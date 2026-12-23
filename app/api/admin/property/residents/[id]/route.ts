@@ -81,6 +81,6 @@ const updateResidentLogic = async (request: Request, context: HandlerContext) =>
   };
 
   const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-  export const PUT = withApiHandler(updateResidentLogic, handlerOptions);
-  export const PATCH = withApiHandler(updateResidentLogic, handlerOptions);
-  export const DELETE = withApiHandler(deleteResidentLogic, handlerOptions);
+  export const PUT = withApiHandler(updateResidentLogic, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+  export const PATCH = withApiHandler(updateResidentLogic, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+  export const DELETE = withApiHandler(deleteResidentLogic, { ...handlerOptions, requiredPermissions: ["property.manage"] });

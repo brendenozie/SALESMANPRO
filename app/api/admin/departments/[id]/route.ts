@@ -19,7 +19,7 @@ async function getDepartment(request: Request, context: HandlerContext) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!id) {
     return formatResponse(false, null, "Department ID is required", 400);
@@ -78,7 +78,7 @@ async function updateDepartment(request: Request, context: HandlerContext) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!id) {
     return formatResponse(false, null, "Department ID is required", 400);
@@ -129,7 +129,7 @@ async function deleteDepartment(request: Request, context: HandlerContext) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!id) {
     return formatResponse(false, null, "Department ID is required", 400);
@@ -163,6 +163,6 @@ async function deleteDepartment(request: Request, context: HandlerContext) {
 }
 
 // Export handlers with standardized wrapper
-export const GET = withApiHandler(getDepartment);
-export const PUT = withApiHandler(updateDepartment);
-export const DELETE = withApiHandler(deleteDepartment);
+export const GET = withApiHandler(getDepartment, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage", "staff.view"], companyRecords: { id: "department", headId: "educator" } });
+export const PUT = withApiHandler(updateDepartment, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage", "staff.edit"], companyRecords: { id: "department", headId: "educator" } });
+export const DELETE = withApiHandler(deleteDepartment, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage", "staff.edit"], companyRecords: { id: "department", headId: "educator" } });

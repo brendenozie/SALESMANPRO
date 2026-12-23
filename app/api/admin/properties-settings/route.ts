@@ -75,5 +75,5 @@ async function updateSettings(req: Request, context: HandlerContext) {
 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getSettings, handlerOptions);
-export const PUT = withApiHandler(updateSettings, handlerOptions);
+export const GET = withApiHandler(getSettings, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const PUT = withApiHandler(updateSettings, { ...handlerOptions, requiredPermissions: ["property.manage", "settings.company"] });

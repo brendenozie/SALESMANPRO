@@ -28,12 +28,12 @@ const SCHEDULE_SELECT = {
 };
 
 // --- GET: Single Schedule
-const getClassSchedule = async (_req: Request, context: { params: { id: string, companyId: string }; user?: any }) => {
+const getClassSchedule = async (_req: Request, context: { params: { id: string, companyId: string }; user?: any; companyId?: string }) => {
   const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
+  const companyId = context.companyId;
 
   const cacheKey = `admin:classSchedule:${companyId}`;
 
@@ -58,12 +58,12 @@ const getClassSchedule = async (_req: Request, context: { params: { id: string, 
 };
 
 // --- PATCH: Update Schedule
-const updateClassSchedule = async (req: Request, context: { params: { id: string, companyId: string }; user?: any }) => {
+const updateClassSchedule = async (req: Request, context: { params: { id: string, companyId: string }; user?: any; companyId?: string }) => {
   const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
+  const companyId = context.companyId;
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -109,12 +109,12 @@ const updateClassSchedule = async (req: Request, context: { params: { id: string
 };
 
 // --- DELETE: Remove Schedule
-const deleteClassSchedule = async (_req: Request, context: { params: { id: string, companyId: string }; user?: any }) => {
+const deleteClassSchedule = async (_req: Request, context: { params: { id: string, companyId: string }; user?: any; companyId?: string }) => {
   const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || context.user?.companyId || context.params?.companyId;
+  const companyId = context.companyId;
 
   try {
     await prisma.classSchedule.delete({ where: { id, companyId } });
@@ -132,9 +132,9 @@ const deleteClassSchedule = async (_req: Request, context: { params: { id: strin
   }
 };
 
-export const GET = withApiHandler(getClassSchedule, { requireAuth: true });
-export const PATCH = withApiHandler(updateClassSchedule, { requireAuth: true });
-export const DELETE = withApiHandler(deleteClassSchedule, { requireAuth: true });
+export const GET = withApiHandler(getClassSchedule, { requireAuth: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "classSchedule", academicLevelId: "academicLevel" } });
+export const PATCH = withApiHandler(updateClassSchedule, { requireAuth: true, requiredPermissions: ["school.manage"], companyRecords: { id: "classSchedule", academicLevelId: "academicLevel" } });
+export const DELETE = withApiHandler(deleteClassSchedule, { requireAuth: true, requiredPermissions: ["school.manage"], companyRecords: { id: "classSchedule", academicLevelId: "academicLevel" } });
 // import { NextResponse } from "next/server";
 
 
@@ -175,7 +175,7 @@ export const DELETE = withApiHandler(deleteClassSchedule, { requireAuth: true })
 // };
 
 // // --- PATCH a class schedule
-// const updateClassSchedule = async (req: Request,  context: { params: { id: string } , user?: any} ) => {
+// const updateClassSchedule = async (req: Request,  context: { params: { id: string } , user?: any; companyId?: string } ) => {
 //   const { id } = context.params;
 //   const body = await req.json();
 //   const { courseId, educatorId, classroomId, academicLevelId, dayOfWeek, startTime, endTime, topic, meetingLink, companyId } =
@@ -306,7 +306,7 @@ export const DELETE = withApiHandler(deleteClassSchedule, { requireAuth: true })
 // };
 
 // // --- DELETE a class schedule
-// const deleteClassSchedule = async (_req: Request,  context: { params: { id: string } , user?: any} ) => {
+// const deleteClassSchedule = async (_req: Request,  context: { params: { id: string } , user?: any; companyId?: string } ) => {
 //   const { id } = context.params;
 
 //   const existingSchedule = await prisma.classSchedule.findUnique({ where: { id } });

@@ -177,6 +177,15 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Affects**: `lib/route-access/evaluator.ts`. Listed now: article, writer, newsletter and enquiry APIs.
 - **Migration**: Before listing a route, make its handler check permission and company itself.
 
+## ADR-020: Routes declare the records they accept, and staff access follows the route pattern
+
+- **Date**: 2026-12-23
+- **Decision**: `withApiHandler` takes `companyRecords`, which maps request fields to models and answers 404 when an id is not the authorized company's. `STAFF_API_POLICIES` holds exact route patterns instead of regular expressions. Extends ADR-019.
+- **Reason**: Authorizing the company says nothing about the ids in a request, and each handler checked them differently. A regular expression could open a new sibling route by accident.
+- **Alternatives**: A check written by hand in every handler, which is easy to leave out and hard to test.
+- **Affects**: `lib/hooks/withApiHandler.ts`, `lib/auth/tenantRecords.ts`, `lib/rbac/routePolicies.ts`, `lib/route-access/evaluator.ts`. The check skips SUPER_ADMIN, who works across companies.
+- **Migration**: Declare `requiredPermissions` and `companyRecords` on a route before listing it, then add it to `tests/staff-admin-api-access.test.ts`.
+
 ## ADR-021: A restaurant order's stage is derived, not stored
 
 - **Date**: 2026-12-23

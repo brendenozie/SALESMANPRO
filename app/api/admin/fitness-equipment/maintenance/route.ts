@@ -32,7 +32,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
       return formatResponse(true, logs, "Maintenance logs fetched successfully", 200);
     },
-    { requireAuth: true, requireTenant: true }
+    { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
   );
 
 export const POST = withApiHandler(
@@ -72,5 +72,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, log, "Maintenance recorded successfully", 201);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

@@ -986,7 +986,7 @@ export async function evaluateRouteAccess(
     (pagePolicy
       ? !pagePolicy.ownerOnly && pagePolicy.anyOf.some((p) => userPerms.includes(p))
       : /^\/admin\/[^/]+\/?$/.test(context.pathname));
-  const mayCallApi = hasExplicitStaffRbacAccess && staffMayCallAdminApi(context.pathname, userPerms);
+  const mayCallApi = hasExplicitStaffRbacAccess && staffMayCallAdminApi(route.pathPattern, userPerms);
 
   // Education portal & teaching roles share the canonical /admin/[slug] tenant namespace
   // where app/admin/[slug]/layout.tsx enforces membership + canAccessEducationRoute(role, pathname).

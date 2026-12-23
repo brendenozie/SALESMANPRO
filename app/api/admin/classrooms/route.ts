@@ -26,7 +26,7 @@ export const GET = withApiHandler(async (request, context) => {
   // OPTIMIZATION: Get companyId from verified user context, not searchParams
   // const companyId = context.user?.companyId;
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "Unauthorized: No company context found", 401);
@@ -53,14 +53,14 @@ export const GET = withApiHandler(async (request, context) => {
   } catch (e) {}
 
   return formatResponse(true, classrooms, "Classrooms fetched successfully", 200);
-}, { requireAuth: true });
+}, { requireAuth: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { academicLevelId: "academicLevel" } });
 
 // POST /api/classrooms
 export const POST = withApiHandler(async (request, context) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const { name, description, academicLevelId, capacity } = body;
   
   // OPTIMIZATION: Securely inject companyId from auth context
@@ -87,7 +87,7 @@ export const POST = withApiHandler(async (request, context) => {
       await cacheDel(`admin:classrooms:*`);
     } catch (e) {}
     return formatResponse(true, newClassroom, "Classroom created successfully", 201);
-}, { requireAuth: true });
+}, { requireAuth: true, requiredPermissions: ["school.manage"], companyRecords: { academicLevelId: "academicLevel" } });
 
 
 //   return formatResponse(true, classrooms, "Classrooms fetched successfully", 200);

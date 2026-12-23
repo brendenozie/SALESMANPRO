@@ -98,11 +98,11 @@ const formatEducatorResponse = (educator: any) => {
 };
 
 // --- GET /api/admin/educators ---
-async function getEducators(request: Request) {
+async function getEducators(request: Request, context: { companyId?: string }) {
   await verifyAuth(request);
 
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const cacheKey = getCacheKey(companyId);
 
   // 1. Check Runtime Cache
@@ -145,7 +145,7 @@ async function createEducator(request: Request, context: any) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
     email,
     name,
@@ -265,5 +265,5 @@ async function createEducator(request: Request, context: any) {
   );
 }
 
-export const GET = withApiHandler(getEducators);
-export const POST = withApiHandler(createEducator);
+export const GET = withApiHandler(getEducators, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage", "staff.view"], companyRecords: { departmentId: "department", academicLevelId: "academicLevel", classRoomId: "classroom", educatorId: "educator" } });
+export const POST = withApiHandler(createEducator, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.create"], companyRecords: { departmentId: "department", academicLevelId: "academicLevel", classRoomId: "classroom", educatorId: "educator" } });

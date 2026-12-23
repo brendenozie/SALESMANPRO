@@ -145,5 +145,5 @@ const FEE_SELECT = {
     };
 
     const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const GET = withApiHandler(getFees, handlerOptions);
-    export const POST = withApiHandler(createFee, handlerOptions);
+    export const GET = withApiHandler(getFees, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+    export const POST = withApiHandler(createFee, { ...handlerOptions, requiredPermissions: ["property.manage"] });

@@ -18,7 +18,7 @@ const updateAcqLogic = async (request: Request, context: any) => {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -47,16 +47,16 @@ const updateAcqLogic = async (request: Request, context: any) => {
   return formatResponse(true, updated, "Acquisition updated successfully", 200);
 };
 
-export const PUT = withApiHandler(updateAcqLogic, { requireAuth: true });
+export const PUT = withApiHandler(updateAcqLogic, { requireAuth: true, requiredPermissions: ["school.manage", "inventory.edit"] });
 
 // DELETE /api/admin/library/acquisitions/[id]
-const deleteAcqLogic = async (request: Request, { params }: RouteParams) => {
+const deleteAcqLogic = async (request: Request, { params, companyId }: RouteParams & { companyId?: string }) => {
   const { id } = await params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  
 
   if (!companyId) return formatResponse(false, null, "Company ID required.", 400);
 
@@ -74,4 +74,4 @@ const deleteAcqLogic = async (request: Request, { params }: RouteParams) => {
   return formatResponse(true, null, "Acquisition deleted successfully", 200);
 };
 
-export const DELETE = withApiHandler(deleteAcqLogic, { requireAuth: true });
+export const DELETE = withApiHandler(deleteAcqLogic, { requireAuth: true, requiredPermissions: ["school.manage", "inventory.edit"] });

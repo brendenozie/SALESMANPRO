@@ -54,7 +54,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Update failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"], companyRecords: { id: "academicYear" } },
 );
 
 export const PUT = withApiHandler(
@@ -99,7 +99,7 @@ export const PUT = withApiHandler(
       return formatResponse(false, null, "Activation transaction step failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"], companyRecords: { id: "academicYear" } },
 );
 
 export const DELETE = withApiHandler(
@@ -137,5 +137,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Delete failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"], companyRecords: { id: "academicYear" } },
 );

@@ -99,5 +99,5 @@ async function dispatchReminders(req: Request, context: HandlerContext) {
 export const POST = withApiHandler(dispatchReminders, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.manage"],
 });

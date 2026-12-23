@@ -74,5 +74,5 @@ const portalPayloadSchema = z.object({}).passthrough();
   export const POST = withApiHandler(createMaintenanceTicket, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["property.manage"],
   });

@@ -39,7 +39,7 @@ const flattenSubmission = (s: any) => ({
 
 async function getSubmissions(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get('companyId');
+  const companyId = context.companyId;
   const assignmentId = searchParams.get('assignmentId');
   const studentId = searchParams.get('studentId');
 
@@ -164,5 +164,5 @@ async function createSubmission(request: Request, context: any) {
   }
 }
 
-export const GET = withApiHandler(getSubmissions);
-export const POST = withApiHandler(createSubmission);
+export const GET = withApiHandler(getSubmissions, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { assignmentId: "courseAssignment", studentId: ["student", "user"], courseId: "course" } });
+export const POST = withApiHandler(createSubmission, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { assignmentId: "courseAssignment", studentId: ["student", "user"], courseId: "course" } });

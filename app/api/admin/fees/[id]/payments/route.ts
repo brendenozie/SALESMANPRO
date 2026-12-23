@@ -44,4 +44,4 @@ async function handlePostPayment(request: Request, context: Context) {
   }
 }
 
-export const POST = withApiHandler(handlePostPayment);
+export const POST = withApiHandler(handlePostPayment, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "studentFeeRecord" } });

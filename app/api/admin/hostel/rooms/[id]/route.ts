@@ -105,7 +105,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch room details", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] }
 );
 
 export const PUT = withApiHandler(
@@ -161,7 +161,7 @@ export const PUT = withApiHandler(
       return formatResponse(false, null, "Failed to update room", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );
 
 export const DELETE = withApiHandler(
@@ -211,5 +211,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete room", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

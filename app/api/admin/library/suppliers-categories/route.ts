@@ -44,7 +44,7 @@ const updateCategorySchema = z.object({
               return formatResponse(false, null, "Failed to fetch categories", 500);
             }
         },
-        { requireAuth: true, requireTenant: true, requireRateLimit: true }
+        { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] }
 );
 
 // POST: Create a new category
@@ -73,7 +73,7 @@ const updateCategorySchema = z.object({
             return formatResponse(false, null, "Failed to create category", 500);
           }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage", "inventory.edit"] }
 );
 
   // PATCH: Update an existing category
@@ -112,7 +112,7 @@ const updateCategorySchema = z.object({
       return formatResponse(false, null, "Update failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage", "inventory.edit"] }
 );
 
   // DELETE: Remove a category
@@ -145,5 +145,5 @@ const updateCategorySchema = z.object({
       return formatResponse(false, null, "Delete failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage", "inventory.edit"] }
 );

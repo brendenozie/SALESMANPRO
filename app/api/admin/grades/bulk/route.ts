@@ -30,7 +30,7 @@ export const POST = withApiHandler(async (request, context) => {
     return formatResponse(false, null, "No grades provided", 400);
   }
 
-  const companyId = context.companyId || context.user?.companyId || grades[0]?.companyId;
+  const companyId = context.companyId;
 
   const studentIds = grades.map((g: any) => g.studentId);
 
@@ -78,4 +78,4 @@ export const POST = withApiHandler(async (request, context) => {
   );
 
   return formatResponse(true, null, "Grades saved successfully", 200);
-}, { requireAuth: true });
+}, { requireAuth: true, requiredPermissions: ["school.manage"], companyRecords: { studentIds: "student", studentId: "student", courseId: "course", examId: "exam", courseAssignmentId: "courseAssignment", assignmentId: "courseAssignment" } });

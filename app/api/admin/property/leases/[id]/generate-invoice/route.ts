@@ -64,5 +64,5 @@ async function generateLeaseInvoice(req: Request, context: HandlerContext) {
 export const POST = withApiHandler(generateLeaseInvoice, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.manage"],
 });

@@ -23,6 +23,7 @@ import {
   normalizeOptionalDomain,
   resolvePostStoreCreationRole,
 } from "@/lib/stores/store-domain";
+import { isUnset } from "@/lib/isUnset";
 
 export const dynamic = "force-dynamic";
 
@@ -91,7 +92,7 @@ async function getCompanies(req: Request, context: HandlerContext) {
 
     if (wantAll) {
       const allCompanies = await prisma.company.findMany({
-        where: { deletedAt: null },
+        where: { AND: isUnset("deletedAt") },
         orderBy: { createdAt: "desc" },
         include: {
           subscriptionCompanies: storeSubscriptionInclude,
@@ -171,7 +172,7 @@ async function getCompanies(req: Request, context: HandlerContext) {
       headTeacherProfiles,
     ] = await Promise.all([
       prisma.company.findMany({
-        where: { deletedAt: null, OR: companyFilters },
+        where: { AND: isUnset("deletedAt"), OR: companyFilters },
         orderBy: { createdAt: "asc" },
         include: {
           subscriptionCompanies: storeSubscriptionInclude,

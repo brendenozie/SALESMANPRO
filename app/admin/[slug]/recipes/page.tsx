@@ -2,6 +2,7 @@ import React from "react";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import RecipesInventoryClient from "./RecipesInventoryClient";
+import { isUnset } from "@/lib/isUnset";
 
 export const metadata = {
   title: "Recipes & Ingredient Inventory | Restaurant Operations",
@@ -36,7 +37,7 @@ export default async function RecipesPage({
       .catch(() => []),
     prisma.marketplaceListings
       .findMany({
-        where: { companyId, productId: null },
+        where: { companyId, AND: isUnset("productId") },
         select: { id: true, name: true, finalPrice: true, productId: true },
         orderBy: { name: "asc" },
         take: 100,

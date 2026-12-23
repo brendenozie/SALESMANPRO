@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -69,6 +70,10 @@ const putBookingLogic = async (request: Request, context: any) => {
       return formatResponse(false, null, "Start time must be before end time.", 400);
 }
 
+if (clientId && !(await ownsRecords(companyId, "client", clientId))) {
+  return formatResponse(false, null, "Client not found for this company.", 404);
+}
+
 const targetStatus = status || "PENDING";
 
 if (status === "CANCELLED") {
@@ -99,10 +104,7 @@ if (educatorId) {
   }
 }
 if (locationId) {
-  const validLocation = await prisma.location.findFirst({
-    where: { id: locationId, companyId },
-    select: { id: true },
-  });
+  const validLocation = await ownsRecords(companyId, "location", locationId);
   if (!validLocation) {
     return formatResponse(false, null, "Location not found for this company.", 404);
   }
@@ -205,7 +207,7 @@ try {
 return formatResponse(true, formattedUpdatedBooking, "Booking updated successfully", 200);
 };
 
-export const PUT = withApiHandler(putBookingLogic, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(putBookingLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });
 
 // --- DELETE Handler Logic (Delete Booking) ---
   const deleteBookingLogic = async (_request: Request, context: any) => {
@@ -245,4 +247,4 @@ export const PUT = withApiHandler(putBookingLogic, { requireAuth: true, requireT
   return formatResponse(true, null, "Booking deleted successfully.", 200);
     };
 
-    export const DELETE = withApiHandler(deleteBookingLogic, { requireAuth: true, requireTenant: true });
+    export const DELETE = withApiHandler(deleteBookingLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });

@@ -57,7 +57,7 @@ export const GET = withApiHandler(
 
     return response;
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage"] },
 );
 
 export const POST = withApiHandler(
@@ -106,5 +106,5 @@ export const POST = withApiHandler(
       throw error;
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"] },
 );

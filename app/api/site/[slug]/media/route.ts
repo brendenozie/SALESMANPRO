@@ -99,7 +99,7 @@ export async function GET(
               companyId,
               AND: [
                 { OR: [{ published: true }, { status: "Published" }] },
-                { OR: [{ publishDate: null }, { publishDate: { lte: now } }] },
+                { OR: [{ publishDate: { isSet: false } }, { publishDate: null }, { publishDate: { lte: now } }] },
               ],
               ...(search
                 ? {

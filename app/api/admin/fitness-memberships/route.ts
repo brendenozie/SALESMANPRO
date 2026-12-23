@@ -43,7 +43,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
 return formatResponse(true, memberships, "Memberships fetched successfully", 200);
   },
-{ requireAuth: true, requireTenant: true }
+{ requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
 );
 
   export const POST = withApiHandler(
@@ -75,5 +75,5 @@ return formatResponse(true, memberships, "Memberships fetched successfully", 200
   return formatResponse(false, null, err?.message || "Failed to assign membership", status);
 }
   },
-{ requireAuth: true, requireTenant: true }
+{ requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

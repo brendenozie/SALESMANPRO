@@ -1,3 +1,4 @@
+import { findForeignLink, writableFields } from "@/lib/auth/tenantRecords";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -68,6 +69,8 @@ async function createOwner(req: Request, context: HandlerContext) {
     return formatResponse(false, null, "Owner name is required", 400);
   }
 
+  const foreign = await findForeignLink(companyId, { user: userId });
+  if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
   const owner = await prisma.propertyOwner.create({
     data: {
       companyId,
@@ -107,7 +110,7 @@ async function updateOwner(req: Request, context: HandlerContext) {
     return formatResponse(false, null, "Property owner not found", 404);
   }
 
-  const { companyId: _ignored, ...safeFields } = fields;
+  const safeFields = writableFields("propertyOwner", fields);
   const updated = await prisma.propertyOwner.update({
     where: { id },
     data: safeFields,
@@ -142,7 +145,7 @@ async function deleteOwner(req: Request, context: HandlerContext) {
 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getOwners, handlerOptions);
-export const POST = withApiHandler(createOwner, handlerOptions);
-export const PATCH = withApiHandler(updateOwner, handlerOptions);
-export const DELETE = withApiHandler(deleteOwner, handlerOptions);
+export const GET = withApiHandler(getOwners, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const POST = withApiHandler(createOwner, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+export const PATCH = withApiHandler(updateOwner, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+export const DELETE = withApiHandler(deleteOwner, { ...handlerOptions, requiredPermissions: ["property.manage"] });

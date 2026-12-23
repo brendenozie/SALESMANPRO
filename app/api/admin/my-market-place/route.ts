@@ -6,6 +6,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { isUnset } from "@/lib/isUnset";
 // Define the expected structure for route parameters (none in this case, only query)
 type RouteParams = { params: {} };
 
@@ -23,7 +24,7 @@ async function handleGetListings(req: Request, { params }: RouteParams) {
   const whereClause: any = { companyId };
 
   if (typeParam === "ebook") whereClause.type = "ebook";
-  else if (typeParam === "program") whereClause.type = null;
+  else if (typeParam === "program") whereClause.AND = isUnset("type");
 
   if (searchParam) {
     whereClause.OR = [

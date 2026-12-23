@@ -1,3 +1,4 @@
+import { writableFields } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import db from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -20,7 +21,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
       if (entity === "BLOCK") {
         const block = await db.hostelBlock.create({
-          data: { ...data, companyId },
+          data: { ...writableFields("hostelBlock", data, ["propertyId"]), companyId } as any,
         });
         try {
           await cacheDel(`tenant:${companyId}:blocks:*`);
@@ -43,7 +44,8 @@ const portalPayloadSchema = z.object({}).passthrough();
 
       const room = await db.hostelRoom.create({
         data: {
-          ...data,
+          blockId: String(data.blockId),
+          ...(writableFields("hostelRoom", data) as any),
           capacity: parseInt(data.capacity),
           floor: data.floor !== undefined && data.floor !== null ? parseInt(data.floor) : null,
         },
@@ -80,7 +82,7 @@ const portalPayloadSchema = z.object({}).passthrough();
         });
         if (!existing) return formatResponse(false, null, "Block not found", 404);
 
-        const { companyId: _ignored, ...safeData } = data || {};
+        const safeData = writableFields("hostelBlock", data, ["propertyId"]);
         const updated = await db.hostelBlock.update({ where: { id }, data: safeData });
         try {
           await cacheDel(`tenant:${companyId}:blocks:*`);
@@ -98,7 +100,7 @@ const portalPayloadSchema = z.object({}).passthrough();
           const updated = await db.hostelRoom.update({
             where: { id },
             data: {
-              ...data,
+              ...(writableFields("hostelRoom", data) as any),
               ...(data?.capacity !== undefined && { capacity: parseInt(data.capacity) }),
               ...(data?.floor !== undefined && { floor: parseInt(data.floor) }),
             },
@@ -116,5 +118,5 @@ const portalPayloadSchema = z.object({}).passthrough();
     }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const POST = withApiHandler(postInfrastructure, handlerOptions);
-    export const PUT = withApiHandler(putInfrastructure, handlerOptions);
+    export const POST = withApiHandler(postInfrastructure, { ...handlerOptions, requiredPermissions: ["property.manage"], companyRecords: { propertyId: "marketplaceListings" } });
+    export const PUT = withApiHandler(putInfrastructure, { ...handlerOptions, requiredPermissions: ["property.manage"], companyRecords: { propertyId: "marketplaceListings" } });

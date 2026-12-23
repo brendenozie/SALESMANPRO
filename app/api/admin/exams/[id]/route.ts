@@ -147,7 +147,7 @@ async function updateExam(request: Request, context: any) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
     title, description, courseId, date, startTime, endTime, location, notes, type,
     totalPoints, isPublished, createdByEducatorId, isOnline, durationMinutes, autoGrade, classroomId, examCategoryId,
@@ -303,6 +303,6 @@ async function deleteExam(request: Request, { params }: Params) {
 }
 
 // Export the handlers wrapped in the `withApiHandler` utility.
-export const GET = withApiHandler(getExam);
-export const PATCH = withApiHandler(updateExam);
-export const DELETE = withApiHandler(deleteExam);
+export const GET = withApiHandler(getExam, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "exam", examCategoryId: "examCategory", courseId: "course", classroomId: "classroom", academicLevelId: "academicLevel", createdByEducatorId: "educator" } });
+export const PATCH = withApiHandler(updateExam, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "exam", examCategoryId: "examCategory", courseId: "course", classroomId: "classroom", academicLevelId: "academicLevel", createdByEducatorId: "educator" } });
+export const DELETE = withApiHandler(deleteExam, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "exam", examCategoryId: "examCategory", courseId: "course", classroomId: "classroom", academicLevelId: "academicLevel", createdByEducatorId: "educator" } });

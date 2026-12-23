@@ -52,7 +52,7 @@ export const GET = withApiHandler(async (request: Request) => {
   });
 
   return formatResponse(true, modules, "Modules fetched", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { courseId: "course" } });
 
 export const POST = withApiHandler(async (request, context: any) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -121,4 +121,4 @@ export const POST = withApiHandler(async (request, context: any) => {
     console.error("Module Creation Error:", error);
     return formatResponse(false, null, "Failed to create module", 500);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { courseId: "course" } });

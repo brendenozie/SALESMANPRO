@@ -31,7 +31,7 @@ export const GET = withApiHandler(async (req, context: any) => {
 
   if (!mod) return formatResponse(false, null, "Module not found", 404);
   return formatResponse(true, mod, "Module fetched", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "module", courseId: "course" } });
 
 export const PATCH = withApiHandler(async (req, context: any) => {
   const auth = await verifyAuth(req);
@@ -44,7 +44,7 @@ export const PATCH = withApiHandler(async (req, context: any) => {
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const { title, description, order, isPublished } = body;
 
   try {
@@ -81,9 +81,9 @@ export const PATCH = withApiHandler(async (req, context: any) => {
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "module", courseId: "course" } });
 
-export const DELETE = withApiHandler(async (req, context: { params: Promise<{ id: string }> }) => {
+export const DELETE = withApiHandler(async (req, context: { params: Promise<{ id: string }> } & { companyId?: string }) => {
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
@@ -92,7 +92,7 @@ export const DELETE = withApiHandler(async (req, context: { params: Promise<{ id
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   try {
     const existing = await prisma.module.findUnique({ where: { id } });
@@ -119,4 +119,4 @@ export const DELETE = withApiHandler(async (req, context: { params: Promise<{ id
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "module", courseId: "course" } });

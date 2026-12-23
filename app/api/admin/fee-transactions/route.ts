@@ -8,9 +8,9 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/fee-transactions?companyId=...
-export const GET = withApiHandler(async (request: NextRequest) => {
+export const GET = withApiHandler(async (request: NextRequest, context) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "companyId is required", 400);
@@ -90,14 +90,14 @@ export const GET = withApiHandler(async (request: NextRequest) => {
       transactionCount: transactions.length,
     },
   }, "Transactions retrieved successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { studentId: "student", studentFeeRecordId: "studentFeeRecord" } });
 
 // POST /api/admin/fee-transactions
 export const POST = withApiHandler(async (request: NextRequest, context) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
     studentFeeRecordId,
     studentId,
@@ -197,4 +197,4 @@ export const POST = withApiHandler(async (request: NextRequest, context) => {
       paymentStatus: newPaymentStatus,
     },
   }, "Payment recorded and receipt issued successfully.", 201);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { studentId: "student", studentFeeRecordId: "studentFeeRecord" } });

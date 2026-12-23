@@ -14,7 +14,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
   async (request: NextRequest, context: any) => {
     const { searchParams } = new URL(request.url);
-    const companyId = searchParams.get("companyId");
+    const companyId = context.companyId;
     const studentId = searchParams.get("studentId");
     const studentFeeRecordId = searchParams.get("studentFeeRecordId");
     const status = searchParams.get("status");
@@ -76,7 +76,7 @@ export const GET = withApiHandler(
       200,
     );
   },
-  { requireAuth: true },
+  { requireAuth: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { studentId: "student", studentFeeRecordId: "studentFeeRecord", studentIds: "student" } },
 );
 
 // =========================================================================
@@ -87,7 +87,7 @@ export const POST = withApiHandler(
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const companyId = context.companyId;
     const {
       studentFeeRecordId,
       allowPartial = true,
@@ -204,6 +204,6 @@ export const POST = withApiHandler(
       201,
     );
   },
-  { requireAuth: true },
+  { requireAuth: true, requiredPermissions: ["finance.transactions"], companyRecords: { studentId: "student", studentFeeRecordId: "studentFeeRecord", studentIds: "student" } },
 );
 

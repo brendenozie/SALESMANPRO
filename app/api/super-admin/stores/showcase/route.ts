@@ -37,6 +37,7 @@ const showcasePostSchema = z.object({
           } else if (filter === "pending") {
             whereClause.OR = [
               { showOnGhuba: false },
+              { showOnGhuba: { isSet: false } },
               { showOnGhuba: null },
             ];
           }

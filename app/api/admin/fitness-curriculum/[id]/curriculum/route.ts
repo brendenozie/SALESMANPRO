@@ -16,7 +16,7 @@ export const GET = withApiHandler(async (request, context) => {
     return formatResponse(false, null, "Course ID is required", 400);
   }
 
-  const cacheKey = `course:curriculum:${courseId}`;
+  const cacheKey = `tenant:${context.companyId}:course-curriculum:${courseId}`;
 
   // 1. Check Cache
   try {
@@ -28,7 +28,7 @@ export const GET = withApiHandler(async (request, context) => {
 
   // 2. Fetch Nested Curriculum Data (scoped to tenant)
   const curriculum = await prisma.course.findFirst({
-    where: { id: courseId, ...(context.companyId ? { companyId: context.companyId } : {}) },
+    where: { id: courseId, companyId: context.companyId! },
     select: {
       id: true,
       title: true,
@@ -82,4 +82,4 @@ export const GET = withApiHandler(async (request, context) => {
   } catch (e) {}
 
   return formatResponse(true, curriculum, "Curriculum fetched successfully", 200);
-}, { requireAuth: true, requireTenant: true });
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] });

@@ -188,7 +188,7 @@ async function getRoomById(_req: Request, context: HandlerContext) {
       }
 
   const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-  export const GET = withApiHandler(getRoomById, handlerOptions);
-  export const PATCH = withApiHandler(updateRoom, handlerOptions);
-  export const PUT = withApiHandler(updateRoom, handlerOptions);
-  export const DELETE = withApiHandler(deleteRoom, handlerOptions);
+  export const GET = withApiHandler(getRoomById, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+  export const PATCH = withApiHandler(updateRoom, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+  export const PUT = withApiHandler(updateRoom, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+  export const DELETE = withApiHandler(deleteRoom, { ...handlerOptions, requiredPermissions: ["property.manage"] });

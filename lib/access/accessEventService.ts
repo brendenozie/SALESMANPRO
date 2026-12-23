@@ -8,6 +8,7 @@ import prisma from "@/server/db/prismadb";
 import { NormalizedAccessEvent, AccessDecision } from "./types";
 import { evaluateAccessPolicy } from "./accessPolicyService";
 import { hardwareAdapterRegistry } from "./hardwareAdapter";
+import { isUnset } from "@/lib/isUnset";
 
 export interface EventIngestionResult {
   totalReceived: number;
@@ -75,7 +76,7 @@ export async function processAccessEvents(
         where: {
           companyId,
           hardwareTokenId: raw.hardwareTokenId,
-          revokedAt: null,
+          AND: isUnset("revokedAt"),
         },
         include: { subject: true },
       });
@@ -85,7 +86,7 @@ export async function processAccessEvents(
         where: {
           companyId,
           cardUid: raw.cardUid,
-          revokedAt: null,
+          AND: isUnset("revokedAt"),
         },
         include: { subject: true },
       });

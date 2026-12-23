@@ -809,7 +809,7 @@ export async function listAdminBlogs(
     });
   }
   if (filters.health === "missing-image") {
-    and.push({ status: { not: "ARCHIVED" } }, { OR: [{ coverImage: null }, { coverImage: "" }] });
+    and.push({ status: { not: "ARCHIVED" } }, { OR: [{ coverImage: { isSet: false } }, { coverImage: null }, { coverImage: "" }] });
   } else if (filters.health === "missing-seo") {
     and.push(
       { status: { not: "ARCHIVED" } },

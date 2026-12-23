@@ -9,10 +9,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/[adminSlug]/virtual-tours
-export const GET = withApiHandler(async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
-
+export const GET = withApiHandler(async (_request: Request, { companyId }) => {
   
     const cacheKey = buildTenantCacheKey(companyId, "virtual-tours", {});
 
@@ -58,12 +55,11 @@ export const GET = withApiHandler(async (request: Request) => {
     console.error("Error caching virtual tours:", e);
   }
   return formatResponse(true, formattedTours, 'Virtual tours fetched successfully.', 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "property.view", "property.manage"] });
 
 // POST /api/admin/[adminSlug]/virtual-tours
 export const POST = withApiHandler(async (request: Request, context: any) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get('companyId');
+  const companyId = context.companyId;
 
   const company = await prisma.company.findUnique({
     where: { id: companyId || undefined },
@@ -96,7 +92,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     data: {
       title,
       location,
-      duration,
+      duration: parseFloat(duration) || null,
       category,
       contentUrl: videoUrl,
       thumbnailUrl,
@@ -130,4 +126,4 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
       await cacheDel(`admin:virtual-tours:*`);
     } catch (e) {}
     return formatResponse(true, formattedNewTour, 'Virtual tour created successfully.', 201);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "property.manage"] });

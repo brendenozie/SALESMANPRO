@@ -155,5 +155,5 @@ async function handlePOST(request: Request, context: any) {
 }
 
 // Export with handlers wrapped
-export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "staff.view"] });
+export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.create"] });

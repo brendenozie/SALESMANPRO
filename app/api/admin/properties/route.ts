@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -121,7 +122,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, properties, "Properties fetched successfully");
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] }
 );
 
 export const POST = withApiHandler(
@@ -139,6 +140,10 @@ export const POST = withApiHandler(
     const price = Number(body.finalPrice ?? body.price ?? body.sellingPrice);
     if (!name || Number.isNaN(price)) {
       return formatResponse(false, null, "Missing required fields (title/name, price)", 400);
+    }
+
+    if (!(await ownsRecords(companyId, "location", body.locationId))) {
+      return formatResponse(false, null, "Location not found for this company", 404);
     }
 
     const mappedStatus = mapToListingStatus(body.status);
@@ -188,5 +193,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, serializePropertyListing(newListing), "Property created successfully", 201);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

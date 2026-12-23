@@ -18,7 +18,7 @@ const updateExamCategory = async (request: Request, context: HandlerContext) => 
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
   const { name, description, companyId: bodyCompanyId } = body;
-  const companyId = bodyCompanyId || context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!id) {
     return NextResponse.json({ message: "Exam Category ID is required." }, { status: 400 });
@@ -79,7 +79,7 @@ const deleteExamCategory = async (request: Request, context: HandlerContext) => 
       return NextResponse.json({ success: false, message: "Invalid ID format" }, { status: 400 });
     }
   const searchParams = new URL(request.url).searchParams;
-  const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!id) {
     return NextResponse.json({ message: "Exam Category ID is required." }, { status: 400 });
@@ -119,5 +119,5 @@ const deleteExamCategory = async (request: Request, context: HandlerContext) => 
 };
 
 // ✅ Export wrapped handlers
-export const PUT = withApiHandler(updateExamCategory, { requireAuth: true, requireRateLimit: true });
-export const DELETE = withApiHandler(deleteExamCategory, { requireAuth: true, requireRateLimit: true });
+export const PUT = withApiHandler(updateExamCategory, { requireAuth: true, requireRateLimit: true, requiredPermissions: ["school.manage"], companyRecords: { id: "examCategory" } });
+export const DELETE = withApiHandler(deleteExamCategory, { requireAuth: true, requireRateLimit: true, requiredPermissions: ["school.manage"], companyRecords: { id: "examCategory" } });

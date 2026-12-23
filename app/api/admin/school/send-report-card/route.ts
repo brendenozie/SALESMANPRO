@@ -90,5 +90,5 @@ const portalPayloadSchema = z.object({}).passthrough();
                 );
               }
         },
-        { requireAuth: true, requireTenant: true, requireRateLimit: true }
+        { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"], companyRecords: { studentId: "student", studentIds: "student", termId: "term" } }
 );

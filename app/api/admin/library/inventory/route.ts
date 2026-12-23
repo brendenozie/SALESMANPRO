@@ -76,7 +76,7 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, updatedBook, "Audit log updated", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage", "inventory.edit"] }
 );
 
-export const GET = withApiHandler(getInventory, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getInventory, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });

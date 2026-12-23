@@ -4,6 +4,7 @@ import {
   getEffectiveGradingPolicy,
   resolveGradeLabel,
 } from "./assessmentPolicyService";
+import { isUnset } from "@/lib/isUnset";
 
 export interface TermReadinessSummary {
   termId: string;
@@ -55,7 +56,7 @@ export async function getTermReadinessSummary(
       where: { exam: { companyId, termId }, score: null },
     }),
     prisma.assignmentSubmission.count({
-      where: { assignment: { companyId, termId }, grade: null },
+      where: { assignment: { companyId, termId }, AND: isUnset("grade") },
     }),
     prisma.grade.count({
       where: { companyId, termId, assessmentStatus: "INCOMPLETE" },

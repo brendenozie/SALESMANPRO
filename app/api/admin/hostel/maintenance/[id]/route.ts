@@ -75,7 +75,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update ticket", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );
 
 export const DELETE = withApiHandler(
@@ -116,5 +116,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete ticket", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

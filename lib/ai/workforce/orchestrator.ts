@@ -32,6 +32,7 @@ import {
 import { AIPlatformError } from "@/lib/ai/types";
 
 import { WorkforceCapabilityPlanService } from "./capabilityPlan";
+import { isUnset } from "@/lib/isUnset";
 
 export class WorkforceOrchestrator {
   /**
@@ -609,7 +610,7 @@ Workflow Instructions:
     let record = await prisma.aIAgent.findFirst({
       where: {
         agentKey,
-        companyId: context.level === AgentWorkforceLevel.STORE ? context.companyId : null,
+        ...(context.level === AgentWorkforceLevel.STORE ? { companyId: context.companyId } : { AND: isUnset("companyId") }),
       },
     });
 

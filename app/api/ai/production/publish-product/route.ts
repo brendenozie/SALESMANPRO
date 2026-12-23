@@ -76,7 +76,7 @@ export async function POST(req: NextRequest) {
     if (!resolvedCategoryId) {
       const defaultCategory = await prisma.productCategory.findFirst({
         where: {
-          OR: [{ companyId }, { companyId: null }],
+          OR: [{ companyId }, { companyId: { isSet: false } }, { companyId: null }],
         },
         select: { id: true },
       });

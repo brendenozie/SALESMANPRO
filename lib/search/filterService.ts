@@ -240,7 +240,7 @@ export class FilterService {
         where: {
           visible: true,
           ...(scope === "STORE" && params.companyId
-            ? { OR: [{ companyId: params.companyId }, { companyId: null }] }
+            ? { OR: [{ companyId: params.companyId }, { companyId: { isSet: false } }, { companyId: null }] }
             : {}),
         },
         select: {

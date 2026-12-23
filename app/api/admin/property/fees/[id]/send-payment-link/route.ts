@@ -83,5 +83,5 @@ async function sendPaymentLink(_req: Request, context: HandlerContext) {
 export const POST = withApiHandler(sendPaymentLink, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.manage"],
 });

@@ -134,6 +134,7 @@ export const PUT = withApiHandler(
           id: data.productCategoryId,
           OR: [
             { companyId },
+            { companyId: { isSet: false } },
             { companyId: null },
           ],
         },

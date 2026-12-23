@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -37,7 +38,7 @@ const portalPayloadSchema = z.object({}).passthrough();
   return formatResponse(true, books, "Archive retrieved successfully", 200);
 };
 
-export const GET = withApiHandler(getBooksLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getBooksLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });
 
 // POST /api/admin/library/books
   const postBookLogic = async (request: Request, context: { companyId?: string }) => {
@@ -49,6 +50,10 @@ export const GET = withApiHandler(getBooksLogic, { requireAuth: true, requireTen
 
       if (!title || !author || !categoryId) {
         return formatResponse(false, null, "Missing required fields.", 400);
+      }
+
+      if (!(await ownsRecords(companyId, "libraryCategory", categoryId))) {
+        return formatResponse(false, null, "Category not found", 404);
       }
 
       // ISBN Conflict Check
@@ -83,4 +88,4 @@ export const GET = withApiHandler(getBooksLogic, { requireAuth: true, requireTen
     return formatResponse(true, newBook, "Volume acquired successfully", 201);
   };
 
-  export const POST = withApiHandler(postBookLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+  export const POST = withApiHandler(postBookLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage", "inventory.edit"] });

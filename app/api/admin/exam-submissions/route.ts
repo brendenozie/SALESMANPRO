@@ -45,10 +45,10 @@ function transformSubmissionResponse(submission: any) {
 // GET /api/exam-submissions
 // Fetches exam submissions with various filters.
 // =======================================================================
-async function getExamSubmissions(request: Request) {
+async function getExamSubmissions(request: Request, context: { companyId?: string }) {
   
   const { searchParams } = new URL(request.url);
-  let companyId = searchParams.get('companyId');
+  let companyId = context.companyId;
   const examId = searchParams.get('examId');
   const studentId = searchParams.get('studentId');
   const courseId = searchParams.get('courseId');
@@ -155,4 +155,4 @@ async function getExamSubmissions(request: Request) {
 }
 
 // Export the GET handler wrapped in the `withApiHandler` utility.
-export const GET = withApiHandler(getExamSubmissions);
+export const GET = withApiHandler(getExamSubmissions, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { examId: "exam", studentId: "student", courseId: "course", createdByEducatorId: "educator" } });

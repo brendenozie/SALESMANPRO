@@ -35,6 +35,7 @@ import { hasAnyPermission } from "@/lib/rbac";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { isUnset } from "@/lib/isUnset";
 
 const requestPayloadSchema = z.object({}).passthrough();
 
@@ -96,7 +97,8 @@ export const GET = withApiHandler(
     if (stage) whereClause.stage = stage;
     if (jobNumber) whereClause.jobNumber = jobNumber;
     if (unassignedOnly) {
-      whereClause.assignedStaffId = null;
+      // Added to the own-records condition, never in place of it.
+      whereClause.AND = [...(whereClause.AND || []), isUnset("assignedStaffId")];
     } else if (assignedStaffId && /^[0-9a-fA-F]{24}$/.test(assignedStaffId)) {
       whereClause.assignedStaffId = assignedStaffId;
     }

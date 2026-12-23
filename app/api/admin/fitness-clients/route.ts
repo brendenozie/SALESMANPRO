@@ -111,7 +111,7 @@ const getClientsLogic = async (_req: Request, context: { companyId?: string }) =
                 where: { companyId },
                 include: {
                     user: { select: { id: true, name: true, email: true, phone: true, image: true } },
-                    memberships: {
+                    fitnessMemberships: {
                         include: { plan: { select: { name: true } } },
                         orderBy: { createdAt: 'desc' },
                         take: 1,
@@ -129,7 +129,7 @@ const getClientsLogic = async (_req: Request, context: { companyId?: string }) =
         const consumerUserIds = new Set(consumers.map((c) => c.userId));
 
         const formattedConsumers = consumers.map((c) => {
-            const latestMembership = c.memberships[0];
+            const latestMembership = c.fitnessMemberships[0];
             return {
                 id: c.id,
                 consumerId: c.id,
@@ -174,7 +174,7 @@ const getClientsLogic = async (_req: Request, context: { companyId?: string }) =
     }
 };
 
-export const GET = withApiHandler(getClientsLogic, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(getClientsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "customers.view"] });
 
 // ============================================================================
 // POST HANDLER - Atomic Operations with Cache Invalidation
@@ -296,4 +296,4 @@ const postClientLogic = async (req: Request, context: { companyId?: string }) =>
     }
 };
 
-export const POST = withApiHandler(postClientLogic, { requireAuth: true, requireTenant: true });
+export const POST = withApiHandler(postClientLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "customers.create"] });

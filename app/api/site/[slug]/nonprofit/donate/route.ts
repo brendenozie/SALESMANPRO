@@ -10,6 +10,7 @@ import { reconcileNonprofitDonation } from "@/lib/nonprofit/donationSettlement";
 import { z } from "zod";
 import crypto from "crypto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isUnset } from "@/lib/isUnset";
 
 const initiateDonationSchema = z.object({
   donorName: z.string().min(2),
@@ -48,7 +49,7 @@ export async function GET(
 
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(slug);
     const company = await prisma.company.findFirst({
-      where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], deletedAt: null },
+      where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], AND: isUnset("deletedAt") },
       select: { id: true },
     });
     if (!company) return NextResponse.json({ error: "Organization not found" }, { status: 404 });
@@ -133,7 +134,7 @@ export async function POST(
     const { slug } = await params;
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(slug);
     const company = await prisma.company.findFirst({
-      where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], deletedAt: null },
+      where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], AND: isUnset("deletedAt") },
       select: { id: true, name: true, slug: true, currency: true },
     });
     if (!company) return NextResponse.json({ error: "Organization not found" }, { status: 404 });

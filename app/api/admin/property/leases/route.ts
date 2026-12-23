@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -74,6 +75,8 @@ async function createLease(req: Request, context: HandlerContext) {
     return formatResponse(false, null, "endDate must be after startDate", 400);
   }
 
+  const foreign = await findForeignLink(companyId, { propertyOwner: ownerId });
+  if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
   const [room, member] = await Promise.all([
     prisma.hostelRoom.findFirst({
       where: { id: roomId, block: { companyId } },
@@ -143,5 +146,5 @@ async function createLease(req: Request, context: HandlerContext) {
 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getLeases, handlerOptions);
-export const POST = withApiHandler(createLease, handlerOptions);
+export const GET = withApiHandler(getLeases, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const POST = withApiHandler(createLease, { ...handlerOptions, requiredPermissions: ["property.manage"] });

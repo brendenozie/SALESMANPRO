@@ -65,5 +65,5 @@ export const GET = withApiHandler(
 
     return formatResponse(true, responseData, "Dashboard summary fetched", 200);
   },
-  { requireAuth: true, requireRateLimit: true }
+  { requireAuth: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] }
 );

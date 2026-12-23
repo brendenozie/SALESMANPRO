@@ -73,7 +73,7 @@ export const GET = withApiHandler(
     );
     return response;
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { academicYearId: "academicYear" } },
 );
 
 export const POST = withApiHandler(
@@ -169,5 +169,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, newTerm, "Term created successfully", 201);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { academicYearId: "academicYear" } },
 );

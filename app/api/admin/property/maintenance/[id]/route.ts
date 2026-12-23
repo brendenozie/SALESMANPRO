@@ -142,7 +142,7 @@ const portalPayloadSchema = z.object({}).passthrough();
                 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-                export const GET = withApiHandler(getTicket, handlerOptions);
-                export const PATCH = withApiHandler(updateTicket, handlerOptions);
-                export const PUT = withApiHandler(updateTicket, handlerOptions);
-                export const DELETE = withApiHandler(deleteTicket, handlerOptions);
+                export const GET = withApiHandler(getTicket, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+                export const PATCH = withApiHandler(updateTicket, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+                export const PUT = withApiHandler(updateTicket, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+                export const DELETE = withApiHandler(deleteTicket, { ...handlerOptions, requiredPermissions: ["property.manage"] });

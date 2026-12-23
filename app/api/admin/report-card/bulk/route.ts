@@ -14,11 +14,11 @@ import { formatResponse } from "@/lib/formatResponse";
 import { bulkGenerateReportCards } from "@/lib/school/schoolService";
 
 export const GET = withApiHandler(
-  async (request: NextRequest) => {
+  async (request: NextRequest, context) => {
     const { searchParams } = new URL(request.url);
     const classroomId = searchParams.get("classroomId");
     const termId = searchParams.get("termId");
-    const companyId = searchParams.get("companyId");
+    const companyId = context.companyId;
 
     if (!classroomId || !termId || !companyId) {
       return formatResponse(
@@ -38,5 +38,5 @@ export const GET = withApiHandler(
       200
     );
   },
-  { requireAuth: true }
+  { requireAuth: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { classroomId: "classroom", termId: "term" } }
 );

@@ -2,6 +2,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { ROLES } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isUnset } from "@/lib/isUnset";
 
     export const GET = withApiHandler(
       async (req) => {
@@ -13,7 +14,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
           const baseWhere: any = {
             email: { not: "" },
-            deletedAt: null,
+            AND: isUnset("deletedAt"),
             status: { not: "SUSPENDED" },
           };
 
@@ -47,7 +48,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
               by: ["role"],
               where: {
                 email: { not: "" },
-                deletedAt: null,
+                AND: isUnset("deletedAt"),
                 status: { not: "SUSPENDED" },
               },
               _count: { id: true },

@@ -59,7 +59,7 @@ async function generateUniqueLoginCode(tx: any): Promise<string> {
       },
     });
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { parentId: "parent" } }
 );
 
 /**
@@ -235,6 +235,6 @@ async function generateUniqueLoginCode(tx: any): Promise<string> {
     );
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"], companyRecords: { parentId: "parent" } }
 );
 

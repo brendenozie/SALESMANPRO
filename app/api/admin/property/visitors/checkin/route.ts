@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -20,7 +21,9 @@ const portalPayloadSchema = z.object({}).passthrough();
         return formatResponse(false, null, "Visitor name is required", 400);
       }
 
-      const visitor = await prisma.hostelVisitor.create({
+      const foreign = await findForeignLink(companyId, { student: body.studentId, educator: body.educatorId, hostelMember: body.hostelMemberId });
+  if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
+  const visitor = await prisma.hostelVisitor.create({
         data: {
           name: body.name,
           contactNumber: body.contactNumber || undefined,
@@ -60,5 +63,5 @@ const portalPayloadSchema = z.object({}).passthrough();
   export const POST = withApiHandler(checkinVisitor, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["property.manage"],
   });

@@ -19,6 +19,7 @@ import {
   AgentPermissionLevel,
 } from "./types";
 import { PromptDefense } from "./promptDefense";
+import { isUnset } from "@/lib/isUnset";
 
 /**
  * Lightweight Redis cache wrapper for read-heavy store audit tools (default 60s TTL).
@@ -1152,7 +1153,7 @@ WorkforceToolRegistry.registerTool({
       statusMap[c.status] = c._count.id;
     });
 
-    const totalStores = await prisma.company.count({ where: { deletedAt: null } });
+    const totalStores = await prisma.company.count({ where: { AND: isUnset("deletedAt") } });
 
     return {
       success: true,
@@ -1867,7 +1868,7 @@ WorkforceToolRegistry.registerTool({
       targetEmails = Array.from(uniqueSet);
     } else {
       const users = await prisma.user.findMany({
-        where: { email: { not: "" }, deletedAt: null, status: { not: "SUSPENDED" } },
+        where: { email: { not: "" }, AND: isUnset("deletedAt"), status: { not: "SUSPENDED" } },
         select: { email: true },
         take: 500,
       });
@@ -3086,7 +3087,7 @@ WorkforceToolRegistry.registerTool({
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
     const recentStores = await prisma.company.findMany({
-      where: { createdAt: { gte: since }, deletedAt: null },
+      where: { createdAt: { gte: since }, AND: isUnset("deletedAt") },
       select: {
         id: true,
         name: true,
@@ -3140,7 +3141,7 @@ WorkforceToolRegistry.registerTool({
     const cutoff = new Date(Date.now() - inactiveDays * 24 * 60 * 60 * 1000);
 
     const [totalActiveStores, activeOrderingStores] = await Promise.all([
-      prisma.company.count({ where: { deletedAt: null } }),
+      prisma.company.count({ where: { AND: isUnset("deletedAt") } }),
       prisma.customerOrder
         .groupBy({
           by: ["companyId"],

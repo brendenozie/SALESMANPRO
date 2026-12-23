@@ -29,7 +29,7 @@ const SCHEDULE_SELECT = {
 
 export const GET = withApiHandler(async (request: Request, context) => {
   const { searchParams } = new URL(request.url);
-  const companyId = context.user?.companyId; // Prefer context over searchParams for security
+  const companyId = context.companyId; // Prefer context over searchParams for security
 
   const filters = {
     companyId: companyId || searchParams.get("companyId") || undefined,
@@ -66,13 +66,13 @@ export const GET = withApiHandler(async (request: Request, context) => {
   } catch (e) {}
   
   return formatResponse(true, sorted, "Schedules fetched", 200);
-}, { requireAuth: true });
+}, { requireAuth: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { courseId: "course", academicLevelId: "academicLevel", educatorId: "educator", classroomId: "classroom" } });
 
 export const POST = withApiHandler(async (request: Request, context) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
     courseId,
     classroomId,
@@ -116,7 +116,7 @@ export const POST = withApiHandler(async (request: Request, context) => {
     // Catch Foreign Key violations (P2002/P2025)
     return formatResponse(false, null, "Validation failed: Ensure Course, Educator, and Classroom belong to your company.", 400);
   }
-}, { requireAuth: true });
+}, { requireAuth: true, requiredPermissions: ["school.manage"], companyRecords: { courseId: "course", academicLevelId: "academicLevel", educatorId: "educator", classroomId: "classroom" } });
 
 // import { NextResponse } from "next/server";
 

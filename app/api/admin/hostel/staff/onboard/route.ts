@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { z } from "zod";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
@@ -28,6 +29,8 @@ export const POST = withApiHandler(
     }
 
       const { name, role, phoneNumber, staffId, shiftLabel, userId } = parsed.data;
+      const foreign = await findForeignLink(companyId, { user: userId });
+      if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
 
       const existing = await prisma.hostelStaff.findUnique({
         where: { staffId },
@@ -63,5 +66,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to onboard staff", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

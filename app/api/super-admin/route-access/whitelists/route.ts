@@ -11,6 +11,7 @@ import { recordRouteAccessAudit } from "@/lib/route-access/audit";
 import { invalidateRouteAccessCache } from "@/lib/route-access/cache";
 import { getRouteAccessRepository } from "@/lib/route-access/repository";
 import { TenantWhitelistRecord } from "@/lib/route-access/types";
+import { isUnset } from "@/lib/isUnset";
 
 export const dynamic = "force-dynamic";
 
@@ -83,7 +84,7 @@ export async function POST(req: NextRequest) {
     assertNoPrivilegeEscalation({ actorRole: admin.role });
 
     const companies = await prisma.company.findMany({
-      where: { id: { in: body.companyIds }, deletedAt: null },
+      where: { id: { in: body.companyIds }, AND: isUnset("deletedAt") },
       select: {
         id: true,
         slug: true,
