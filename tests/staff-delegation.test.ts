@@ -78,6 +78,8 @@ import * as listingApi from "../app/api/admin/my-market-place/[id]/route";
 import * as ghubaListingApi from "../app/api/admin/marketplace-gh/[id]/route";
 import * as calendarApi from "../app/api/admin/calendar-services/route";
 import * as storeAnalyticsApi from "../app/api/admin/[slug]/analytics/route";
+import * as myCoursesApi from "../app/api/member/my-courses/route";
+import * as myProgramsApi from "../app/api/member/my-programs/route";
 import * as rosterApi from "../app/api/admin/departments/roster/route";
 
 // Plan limits are not under test.
@@ -526,6 +528,46 @@ async function main() {
     const look = (who: any, slug: string) => withParam(storeAnalyticsApi.GET, "GET", `${slug}/analytics`, who, { slug });
     assert.equal((await look(s.owner, `s${s.id}`)).status, 200);
     assert.equal((await look(s.owner, `s${other.id}`)).status, 403);
+  });
+
+  await check("my courses: a member sees their own list and nobody else's", async () => {
+    const [ann, ben] = [await person(s.id, "CLIENT"), await person(s.id, "CLIENT")];
+    const mine = await prisma.course.create({ data: { companyId: s.id, title: "Ann's course", code: oid(), description: "D" } as any });
+    await prisma.courseEnrollment.create({ data: { userId: ann.user, courseId: mine.id, companyId: s.id } as any });
+    const ask = async (token: string | null, query = "") => {
+      const req = new NextRequest(`http://localhost/api/member/my-courses${query}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+      const r: Response = await (myCoursesApi.GET as any)(req, { params: Promise.resolve({}) });
+      return { status: r.status, text: await r.text() };
+    };
+    for (const query of ["", `?userId=${ann.user}`, `?studentId=${ann.user}`, `?consumerId=${ann.user}`]) {
+      assert.equal((await ask(null, query)).status, 401, query);
+      const theirs = await ask(ben.token, query);
+      assert.equal(theirs.status, 200, theirs.text);
+      assert.ok(!theirs.text.includes(mine.id), query);
+      assert.ok((await ask(ann.token, query)).text.includes(mine.id), query);
+    }
+  });
+
+  await check("my programs: a member sees their own purchases and nobody else's", async () => {
+    const [ann, ben] = [await person(s.id, "CLIENT"), await person(s.id, "CLIENT")];
+    const customer = oid();
+    await prisma.$runCommandRaw({ insert: "Consumer", documents: [{ _id: { $oid: customer }, userId: { $oid: ann.user }, companyId: { $oid: s.id }, name: "Ann" }] } as any);
+    for (const [consumerId, trackingNumber] of [[customer, "TRACK-CUSTOMER"], [ann.user, "TRACK-ACCOUNT"]]) {
+      await prisma.customerOrder.create({ data: { Company: { connect: { id: s.id } }, consumerId, trackingNumber, status: "PAID", items: { create: [{ quantity: 1, price: 10 }] } } as any });
+    }
+    const ask = async (token: string | null, query: string) => {
+      const req = new NextRequest(`http://localhost/api/member/my-programs${query}`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
+      const r: Response = await (myProgramsApi.GET as any)(req, { params: Promise.resolve({}) });
+      return { status: r.status, text: await r.text() };
+    };
+    for (const query of ["", `?consumerId=${customer}`, `?consumerId=${ann.user}`]) {
+      assert.equal((await ask(null, query)).status, 401, query);
+      const theirs = await ask(ben.token, query);
+      assert.equal(theirs.status, 200, theirs.text);
+      assert.ok(!theirs.text.includes("TRACK-"), query);
+      const own = await ask(ann.token, query);
+      assert.ok(own.text.includes("TRACK-CUSTOMER") && own.text.includes("TRACK-ACCOUNT"), own.text);
+    }
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

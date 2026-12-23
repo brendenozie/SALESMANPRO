@@ -1,58 +1,22 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { z } from "zod";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
-import { getCorsHeaders } from "@/lib/cors";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-// Simple CORS configurations identical to your payment gateway setup
-const CORS_HEADERS = {
-  ...getCorsHeaders(),
-  "Access-Control-Allow-Methods": "GET, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
-};
-
-export function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
-}
-
-export async function GET(req: Request) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+/** The signed-in person's own purchases. Ids in the address are ignored. */
+export const GET = withApiHandler(async (_req, context) => {
   try {
-    const { searchParams } = new URL(req.url);
-    const consumerId = searchParams.get("consumerId");
+    const userId = context.user!.id;
+    const consumers = await prisma.consumer.findMany({ where: { userId }, take: 50, select: { id: true } });
 
-    if (!consumerId) {
-      return new NextResponse(
-        JSON.stringify({ success: false, error: "Missing consumerId" }),
-        {
-          status: 400,
-          headers: CORS_HEADERS,
-        },
-      );
-    }
-
-    // Query active and valid paid programs
+    // Orders hold either the customer record or the account itself.
     const paidOrders = await prisma.customerOrder.findMany({
       take: 100,
-      where: {
-        consumerId: consumerId,
-        // Ensure to pull items where payment actually went through
-        // If COD or physical pickup options are used, adjust status parameters accordingly
-        // paymentStatus: { in: ["PAID", "SUCCESS", "CONFIRMED"] },
-      },
-      include: {
-        items: true, // Pulls date, timeSlot, price, and marketplaceListingId
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
+      where: { consumerId: { in: [userId, ...consumers.map((c) => c.id)] } },
+      include: { items: true },
+      orderBy: { createdAt: "desc" },
     });
 
-    // Flatten data layers out so the client-side maps over active items directly
+    // One row per item, so the page can list them directly
     const purchasedPrograms = paidOrders.flatMap((order) =>
       order.items.map((item) => ({
         id: item.id,
@@ -68,21 +32,12 @@ export async function GET(req: Request) {
       })),
     );
 
-    return new NextResponse(
-      JSON.stringify({ success: true, programs: purchasedPrograms }),
-      {
-        status: 200,
-        headers: CORS_HEADERS,
-      },
-    );
+    return NextResponse.json({ success: true, programs: purchasedPrograms });
   } catch (error: any) {
     console.error("Failed to retrieve user programs:", error);
-    return new NextResponse(
-      JSON.stringify({ success: false, error: "Failed to retrieve user programs" }),
-      {
-        status: 500,
-        headers: CORS_HEADERS,
-      },
-    );
+    return NextResponse.json({ success: false, error: "Failed to retrieve user programs" }, { status: 500 });
   }
-}
+}, { requireAuth: true });
+
+/** Answers the browser's cross-origin check. */
+export const OPTIONS = GET;

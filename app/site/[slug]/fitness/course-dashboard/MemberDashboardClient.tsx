@@ -249,14 +249,14 @@ export default function MemberDashboardClient() {
     setError(null);
     try {
       // 1. Fetch Video Academies
-      const courseRes = await fetch(`/api/member/my-courses?studentId=${currentMemberId}`);
+      const courseRes = await fetch(`/api/member/my-courses`);
       if (courseRes.ok) {
         const courseData = await courseRes.json();
         if (courseData.success) setCoursesList(courseData.courses);
       }
 
       // 2. Fetch Paid Orders / Purchased Programs
-      const programRes = await fetch(`/api/member/my-programs?consumerId=${currentMemberId}`);
+      const programRes = await fetch(`/api/member/my-programs`);
       if (programRes.ok) {
         const programData = await programRes.json();
         if (programData.success) setProgramsList(programData.programs);
