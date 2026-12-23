@@ -48,5 +48,5 @@ export const POST = withApiHandler(
       return jsonResponse({ ok: false, error: "PayPal credential test failed" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company", "settings.store"] },
 );

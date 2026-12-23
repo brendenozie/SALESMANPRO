@@ -31,10 +31,8 @@ export const GET = withApiHandler(async (req, context) => {
     const statusFilter = searchParams.get("status") || undefined;
     const deviceIdFilter = searchParams.get("deviceId") || undefined;
 
-    const tenantScope = await resolveStaffCompany(
-      context.user,
-      requestedCompanyId
-    );
+    const tenantScope = await resolveStaffCompany(context.user,
+      requestedCompanyId, ["settings.company", "settings.store", "inventory.adjust", "staff.edit"]);
     if (!tenantScope.authorized || !tenantScope.companyId) {
       return NextResponse.json(
         {

@@ -42,6 +42,28 @@ import * as posCustomersApi from "../app/api/pos/customers/route";
 import * as syncApi from "../app/api/sync/bootstrap/route";
 import * as syncPullApi from "../app/api/sync/pull/route";
 import * as revenueApi from "../app/api/analytics/revenue/route";
+import * as syncPushApi from "../app/api/sync/push/route";
+import * as snapshotsApi from "../app/api/sync/snapshots/route";
+import * as syncStatusApi from "../app/api/sync/status/route";
+import * as resolveApi from "../app/api/sync/resolve-conflict/route";
+import * as registerDeviceApi from "../app/api/sync/register-device/route";
+import * as posStaffApi from "../app/api/pos/staff/route";
+import * as posTablesApi from "../app/api/pos/tables/route";
+import * as posReportApi from "../app/api/pos/session/report/route";
+import * as posEndApi from "../app/api/pos/session/end/route";
+import * as posSessionApi from "../app/api/pos/session/route";
+import * as mpesaStatusApi from "../app/api/pos/mpesa/status/route";
+import * as mpesaPushApi from "../app/api/pos/mpesa/stkpush/route";
+import * as creditApi from "../app/api/credit/route";
+import * as payLinksApi from "../app/api/pay-links/route";
+import * as transferApi from "../app/api/stock-transfer/route";
+import * as pointsApi from "../app/api/access/points/route";
+import * as policiesApi from "../app/api/access/policies/route";
+import * as mediaApi from "../app/api/media/assets/route";
+import * as gatewayTestApi from "../app/api/payments/mpesa/test/route";
+import * as subscribeApi from "../app/api/payments/subscribe/route";
+import { ALL_SNAPSHOT_SPECS } from "../lib/sync/verticalSnapshotService";
+import { COLLECTION_RULES } from "../lib/sync/entityAccess";
 import * as coordinationApi from "../app/api/ghuba/orders/coordination/route";
 
 type Who = { id: string; token: string; email: string; role: string; companyId: string } | null;
@@ -300,6 +322,124 @@ async function main() {
       const own = await read(s.owner);
       assert.ok(![401, 403, 500].includes(own.status), `${path}: ${own.status} ${own.text.slice(0, 150)}`);
     }
+  });
+
+  await check("permissions: register, credit and settings routes ask for one", async () => {
+    const id = oid();
+    const routes: [string, any, string, string, any][] = [
+      ["register staff", posStaffApi.GET, "GET", "pos/staff", null], ["register staff change", posStaffApi.POST, "POST", "pos/staff", { staffProfileId: id }],
+      ["tables", posTablesApi.POST, "POST", "pos/tables", { action: "UPDATE_STATUS" }], ["shift report", posReportApi.GET, "GET", `pos/session/report?sessionId=${id}`, null],
+      ["close shift", posEndApi.POST, "POST", "pos/session/end", { sessionId: id }], ["open register", posSessionApi.POST, "POST", "pos/session", {}],
+      ["prompt status", mpesaStatusApi.GET, "GET", `pos/mpesa/status?checkoutRequestId=${id}`, null], ["send prompt", mpesaPushApi.POST, "POST", "pos/mpesa/stkpush", { phone: "1", amount: 1 }],
+      ["credit", creditApi.GET, "GET", "credit", null], ["credit change", creditApi.POST, "POST", "credit", { action: "TOP_UP", consumerId: id, amount: 1 }],
+      ["pay links", payLinksApi.GET, "GET", "pay-links", null], ["new pay link", payLinksApi.POST, "POST", "pay-links", {}],
+      ["stock transfers", transferApi.GET, "GET", "stock-transfer", null], ["new transfer", transferApi.POST, "POST", "stock-transfer", {}],
+      ["access points", pointsApi.GET, "GET", "access/points", null], ["access policy", policiesApi.POST, "POST", "access/policies", {}],
+      ["delete media", mediaApi.DELETE, "DELETE", `media/assets?id=${id}`, null],
+      ["gateway test", gatewayTestApi.POST, "POST", "payments/mpesa/test", {}], ["subscribe", subscribeApi.POST, "POST", "payments/subscribe", {}],
+      ["devices", syncStatusApi.PATCH, "PATCH", "sync/status", { action: "REVOKE_DEVICE" }], ["resolve", resolveApi.POST, "POST", "sync/resolve-conflict", { conflictId: id }],
+      ["revenue", revenueApi.GET, "GET", "analytics/revenue", null], ["customers", posCustomersApi.GET, "GET", "pos/customers", null],
+    ];
+    // Works here, with a right that none of these need.
+    const outsider = await person(s.id, "STAFF", ["healthcare.view"]);
+    for (const [name, handler, method, path, body] of routes) {
+      const go = (who: Who) => call(handler, method, `${path}${path.includes("?") ? "&" : "?"}companyId=${s.id}`, who, body ? { companyId: s.id, ...body } : undefined);
+      const r = await go(outsider);
+      assert.equal(r.status, 403, `${name}: ${r.status} ${r.text.slice(0, 120)}`);
+      const own = await go(s.owner);
+      assert.ok(![401, 403].includes(own.status), `${name}: owner ${own.status} ${own.text.slice(0, 120)}`);
+    }
+    for (const [handler, path] of [[posCustomersApi.GET, "pos/customers"], [creditApi.GET, "credit"], [posTablesApi.GET, "pos/tables"]] as const) {
+      const r = await call(handler, "GET", `${path}?companyId=${s.id}`, s.cashier);
+      assert.equal(r.status, 200, `cashier ${path}: ${r.text}`);
+    }
+    assert.equal((await call(creditApi.POST, "POST", "credit", s.cashier, { companyId: s.id, action: "UPDATE_LIMIT", consumerId: id, creditLimit: 1e6 })).status, 403, "a cashier cannot raise a credit limit");
+  });
+
+  await check("register staff: codes and roles follow the same limits as the staff page", async () => {
+    const profile = async (who: NonNullable<Who>) => (await prisma.staffProfile.findUnique({ where: { userId: who.id } }))!;
+    const boss = await person(s.id, "STAFF", ["staff.view", "staff.edit", "finance.view", "pos.access"]);
+    const hr = await person(s.id, "STAFF", ["staff.view", "staff.edit"]);
+    const helper = await person(s.id, "STAFF");
+    await prisma.staffProfile.create({ data: { userId: helper.id, companyId: s.id, jobTitle: "Clerk", department: "Ops", loginCode: "70701" } as any });
+    const set = (who: Who, staffProfileId: string, change: any) => call(posStaffApi.POST, "POST", "pos/staff", who, { companyId: s.id, staffProfileId, ...change });
+    assert.equal((await set(s.cashier, (await profile(s.cashier)).id, { posRole: "MANAGER" })).status, 403);
+    assert.equal((await set(hr, (await profile(hr)).id, { posRole: "MANAGER" })).status, 403, "not yourself");
+    assert.equal((await set(hr, (await profile(helper)).id, { posRole: "MANAGER" })).status, 403, "not rights you do not have");
+    assert.equal((await set(hr, (await profile(boss)).id, { code: "9911" })).status, 403, "not the code of someone with more access");
+    assert.equal((await set(s.owner, (await profile(helper)).id, { posRole: "MANAGER", code: "80801" })).status, 200);
+    const list = async (who: Who) => (await call(posStaffApi.GET, "GET", `pos/staff?companyId=${s.id}`, who)).text;
+    assert.ok(!(await list(hr)).includes("80801") && (await list(s.owner)).includes("80801"));
+  });
+
+  const upload = async (who: Who, entityType: string, entityId: string, payload: any, operationType = "UPDATE") => {
+    const operationId = oid();
+    const r = await call(syncPushApi.POST, "POST", "sync/push", who, { companyId: s.id, deviceId: "till-1", operations: [{ operationId, entityType, entityId, entityLocalId: entityId, operationType, payload }] });
+    return { ...r, operationId, result: r.json?.results?.[0] };
+  };
+  await check("sync upload: nobody changes accounts, rights, pay or money through a device", async () => {
+    const mine = async () => (await prisma.staffProfile.findUnique({ where: { userId: s.cashier.id } }))!;
+    const me = await mine();
+    for (const who of [s.cashier, s.owner]) {
+      const r = await upload(who, "ENTITY:users", who!.id, { role: "SUPER_ADMIN" });
+      assert.equal(r.result.status, "FAILED", r.text);
+      assert.notEqual((await prisma.user.findUnique({ where: { id: who!.id } }))!.role, "SUPER_ADMIN");
+    }
+    for (const kind of ["user", "User", "company", "Company", "role", "roles", "subscriptionCompany", "staffProfile", "payments", "paymentSettings", "payroll", "customerCreditAccounts"]) {
+      for (const type of ["UPDATE", "CREATE", "DELETE"]) assert.equal((await upload(s.owner, `ENTITY:${kind}`, s.id, { name: "x" }, type)).result.status, "FAILED", `${kind} ${type}`);
+    }
+    assert.equal((await upload(s.cashier, "ENTITY:staff", me.id, { salary: 999999 })).result.status, "FAILED");
+    await upload(s.owner, "ENTITY:staff", me.id, { salary: 999999, roleId: oid(), loginCode: "1", jobTitle: "Senior clerk" });
+    const after = await mine();
+    assert.deepEqual([after.salary, after.roleId, after.loginCode, after.jobTitle], [me.salary, me.roleId, me.loginCode, "Senior clerk"]);
+  });
+  await check("sync upload: people send what their job covers, and a refused item is kept for review", async () => {
+    const stock = await person(s.id, "STAFF", ["products.edit"]);
+    const mineToo = await prisma.marketplaceListings.create({ data: { companyId: s.id, name: "Tea", subCategory: {}, sellingPrice: 10, finalPrice: 10 } as any });
+    const theirs = await prisma.marketplaceListings.create({ data: { companyId: other.id, name: "Tea", subCategory: {}, sellingPrice: 10, finalPrice: 10 } as any });
+    const name = async (id: string) => (await prisma.marketplaceListings.findUnique({ where: { id } }))!;
+    const refused = await upload(s.cashier, "ENTITY:marketplaceListings", mineToo.id, { name: "Free tea", sellingPrice: 0 });
+    assert.equal(refused.result.status, "FAILED");
+    assert.equal(await prisma.syncConflictRecord.count({ where: { companyId: s.id, operationId: refused.operationId, conflictType: "NOT_PERMITTED" } }), 1);
+    assert.equal((await name(mineToo.id)).name, "Tea");
+    const ok = await upload(stock, "ENTITY:marketplaceListings", mineToo.id, { name: "Green tea", ghubaAdminApproved: true, companyId: other.id });
+    assert.equal(ok.result.status, "SUCCESS", ok.text);
+    const saved = await name(mineToo.id);
+    assert.deepEqual([saved.name, saved.companyId, Boolean(saved.ghubaAdminApproved)], ["Green tea", s.id, Boolean(mineToo.ghubaAdminApproved)]);
+    await upload(stock, "ENTITY:marketplaceListings", theirs.id, { name: "Hijacked" });
+    assert.equal((await name(theirs.id)).name, "Tea");
+    const foreign = await prisma.product.create({ data: { companyId: other.id, name: "P" } as any }).catch(() => null);
+    if (foreign) assert.equal((await upload(stock, "ENTITY:marketplaceListings", mineToo.id, { productId: foreign.id })).result.status, "FAILED", "a link to another store's record");
+    assert.equal((await upload(s.cashier, "SESSION_OPEN", oid(), { openingBalance: 5 }, "CREATE")).result.status, "SUCCESS");
+    assert.equal((await upload(s.cashier, "EXPENSE", oid(), { amount: 5, category: "x" }, "CREATE")).result.status, "FAILED");
+    assert.equal((await upload(s.clerk, "SALE", oid(), {}, "CREATE")).result.status, "FAILED");
+  });
+  await check("sync download: each person gets what they may see, without anyone's sign-in", async () => {
+    for (const spec of ALL_SNAPSHOT_SPECS) assert.ok(COLLECTION_RULES.has(spec.key.toLowerCase()), `${spec.key} has no rule`);
+    await prisma.staffProfile.update({ where: { userId: s.cashier.id }, data: { loginCode: "PIN55021", salary: 48123, bankAccount: "BANK7788" } as any });
+    const pull = async (who: Who, collection = "") => {
+      const r = await call(snapshotsApi.GET, "GET", `sync/snapshots?companyId=${s.id}&deviceId=till-1${collection ? `&collection=${collection}` : ""}`, who);
+      assert.equal(r.status, 200, r.text.slice(0, 200));
+      return r;
+    };
+    const till = await pull(s.cashier);
+    assert.ok(till.json.snapshots.staff?.length && till.json.snapshots.marketplaceListings?.length);
+    for (const secret of ["PIN55021", "48123", "BANK7788", "codeHash"]) assert.ok(!till.text.includes(secret), secret);
+    for (const kind of ["payroll", "paymentSettings", "roles", "patients", "journalEntries"]) assert.ok(!(kind in till.json.expectedCounts), kind);
+    assert.ok(!("staff" in (await pull(s.clerk, "payroll")).json.expectedCounts));
+    const payroll = await person(s.id, "STAFF", ["payroll.view"]);
+    const paid = await pull(payroll, "staff");
+    assert.ok(paid.text.includes("48123") && !paid.text.includes("PIN55021"));
+    const everything = await pull(s.owner);
+    assert.ok("payroll" in everything.json.expectedCounts && !everything.text.includes("PIN55021"));
+
+    const boot = (who: Who) => call(syncApi.POST, "POST", "sync/bootstrap", who, { companyId: s.id, deviceId: "till-1" });
+    const [register, nurse] = [await boot(s.cashier), await boot(await person(s.id, "STAFF", ["healthcare.view"]))];
+    assert.equal(register.status, 200, register.text.slice(0, 200));
+    assert.ok(register.json.staffPinDigests.length > 0);
+    assert.deepEqual([nurse.status, nurse.json.staffPinDigests, nurse.json.customers, nurse.json.recentOrders], [200, [], [], []]);
+    const extra = (who: Who) => call(registerDeviceApi.POST, "POST", "sync/register-device", who, { companyId: s.id, deviceId: oid(), posPermissions: ["EXPENSE", "INVENTORY", "REFUND"] });
+    assert.ok(!(await extra(s.cashier)).text.includes("EXPENSE_CREATE"), "a device cannot ask for more rights");
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

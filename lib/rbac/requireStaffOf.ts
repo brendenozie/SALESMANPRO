@@ -30,14 +30,22 @@ export async function requireStaffOf(
 
 /**
  * `resolveAuthorizedCompany` for routes that act for a store. It also accepts the store's customers,
- * students and patients, because they are linked to it; this refuses them.
+ * students and patients, because they are linked to it; this refuses them. Pass the permissions the route
+ * needs, unless it checks them per record.
  */
-export async function resolveStaffCompany(userOrContext: any, companyId?: string | null): Promise<TenantScopeResult> {
+export async function resolveStaffCompany(
+  userOrContext: any,
+  companyId?: string | null,
+  permissions?: PermissionId[],
+): Promise<TenantScopeResult> {
   const scope = await resolveAuthorizedCompany(userOrContext, companyId);
   if (!scope.authorized || !scope.companyId) return scope;
   const auth = await resolveAuthorizationContext(userOrContext?.user || userOrContext, scope.companyId);
   if (!auth.authorized || auth.isCustomer) {
     return { authorized: false, status: auth.authorized ? 403 : auth.httpStatus, error: auth.reason || "Forbidden: This is for the people who run the store" };
+  }
+  if (permissions && !hasAnyPermission(auth, permissions)) {
+    return { authorized: false, status: 403, error: `Forbidden: Missing required permission (${permissions.join(" or ")})` };
   }
   return scope;
 }

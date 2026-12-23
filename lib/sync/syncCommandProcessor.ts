@@ -17,6 +17,8 @@ import {
 import { runWithoutSyncHook } from "@/lib/sync/prismaSyncMiddleware";
 import { resolveDelegatesForCollection } from "@/lib/sync/verticalSnapshotService";
 import type { OfflineStockPolicy } from "@/lib/sync/offlineGrantService";
+import { syncWriteProblem, uploadableFields } from "@/lib/sync/entityAccess";
+import type { AuthorizationContext } from "@/lib/rbac/authorize";
 
 export interface IncomingSyncOperation {
   operationId: string;
@@ -59,12 +61,40 @@ export interface ProcessedSyncOperationResult {
   error?: string;
 }
 
+/** Shown in the store's sync console, once per operation however often the device retries. */
+async function reportRefusal(r: {
+  companyId: string;
+  storeId: string | null;
+  deviceId: string;
+  operationId: string;
+  entityType: string;
+  entityId: string | null;
+  payload: any;
+  reason: string;
+}) {
+  const { payload, reason, ...rest } = r;
+  try {
+    const known = await prisma.syncConflictRecord.findFirst({
+      where: { companyId: r.companyId, operationId: r.operationId, conflictType: "NOT_PERMITTED" },
+      select: { id: true },
+    });
+    if (known) return;
+    await prisma.syncConflictRecord.create({
+      data: { ...rest, conflictType: "NOT_PERMITTED", severity: "MEDIUM", status: "OPEN", clientPayload: payload || {}, details: reason },
+    });
+  } catch (err: any) {
+    console.warn("[SYNC_REFUSAL_NOT_RECORDED]", err?.message);
+  }
+}
+
 export async function processSyncOperationsBatch(params: {
   companyId: string;
   storeId?: string | null;
   deviceId: string;
   actorUserId?: string | null;
   offlinePolicy?: OfflineStockPolicy;
+  /** The signed-in person. The operator named inside an operation is not proof of anything. */
+  auth: AuthorizationContext | null | undefined;
   operations: IncomingSyncOperation[];
 }): Promise<{
   results: ProcessedSyncOperationResult[];
@@ -127,6 +157,14 @@ export async function processSyncOperationsBatch(params: {
               ? { localId: localEntityId, serverId: existingReceipt.serverEntityId }
               : undefined,
         });
+        continue;
+      }
+
+      const refusal = syncWriteProblem(params.auth, op.entityType || "");
+      if (refusal) {
+        await reportRefusal({ companyId, storeId: opStoreId, deviceId: opDeviceId, operationId, entityType: normalizedType, entityId: localEntityId || null, payload: op.payload, reason: refusal });
+        // The device keeps a failed operation, so someone with the permission can send it.
+        results.push({ operationId, idempotencyKey, status: "FAILED", error: refusal });
         continue;
       }
 
@@ -1135,7 +1173,7 @@ export async function processSyncOperationsBatch(params: {
       } else if (normalizedType.startsWith("ENTITY:")) {
         const collection = (op.entityType || "").slice(7).trim();
         const opType = (op.operationType || "CREATE").toUpperCase();
-        const rawPayload = op.payload && typeof op.payload === "object" ? { ...op.payload } : {};
+        let rawPayload = op.payload && typeof op.payload === "object" ? { ...op.payload } : {};
         delete rawPayload._offlinePending;
         delete rawPayload.createdAt;
         delete rawPayload.updatedAt;
@@ -1148,6 +1186,9 @@ export async function processSyncOperationsBatch(params: {
         let model: any = null;
         for (const d of delegates) {
           if (client?.[d] && typeof client[d].create === "function") {
+            const checked = await uploadableFields(params.auth, companyId, collection, d, rawPayload);
+            if (!checked.data) throw new Error(checked.error);
+            rawPayload = checked.data;
             model = client[d];
             break;
           }

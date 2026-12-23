@@ -5,6 +5,8 @@ import { verifyRegisteredDeviceAccess } from "@/lib/sync/offlineGrantService";
 import { fetchCompanyDomainSnapshots } from "@/lib/sync/verticalSnapshotService";
 import { getCorsHeaders } from "@/lib/cors";
 import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
+import { resolveAuthorizationContext } from "@/lib/rbac/authorize";
+import { forDevice, maySyncRead } from "@/lib/sync/entityAccess";
 
 export const dynamic = "force-dynamic";
 
@@ -79,10 +81,13 @@ export const GET = withApiHandler(async (req, context) => {
     const takeRaw = searchParams.get("take");
     const take = takeRaw ? Math.min(Math.max(parseInt(takeRaw, 10) || 500, 1), 1000) : undefined;
 
+    const auth = await resolveAuthorizationContext(context.user as any, companyId);
     const result = await fetchCompanyDomainSnapshots(companyId, company?.category, {
       collection,
       cursor,
       take,
+      mayRead: (key) => maySyncRead(auth, `ENTITY:${key}`),
+      clean: (key, row) => forDevice(auth, `ENTITY:${key}`, row),
     });
 
     return NextResponse.json(

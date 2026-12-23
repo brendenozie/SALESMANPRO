@@ -48,7 +48,7 @@ export async function PATCH(
 
     const isAssignedDriver = existingShift.driver?.userId === session.user.id;
     const companyScope = existingShift.companyId
-      ? await resolveStaffCompany(session.user as any, existingShift.companyId)
+      ? await resolveStaffCompany(session.user as any, existingShift.companyId, ["logistics.view", "logistics.manage", "school.manage"])
       : { authorized: false };
 
     if (!isAssignedDriver && !companyScope.authorized) {

@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { hasAnyPermission } from "@/lib/rbac/authorize";
 
 const posBodySchema = z.object({}).passthrough();
 // GET /api/pos/tables?companyId=...
@@ -63,7 +64,7 @@ export const GET = withApiHandler(
       return NextResponse.json({ error: "Failed to load tables" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["restaurant.view", "restaurant.manage", "pos.access"] },
 );
 
 // POST /api/pos/tables - Update status, open session, or create table
@@ -78,6 +79,9 @@ export const POST = withApiHandler(
 
       if (!companyId) return NextResponse.json({ error: "Authorized companyId required" }, { status: 400 });
 
+      if (action === "CREATE_TABLE" && !hasAnyPermission(context.authContext, ["restaurant.manage", "settings.store"])) {
+        return NextResponse.json({ error: "Adding a table needs the restaurant or settings permission" }, { status: 403 });
+      }
       if (action === "CREATE_TABLE") {
         const newTable = await prisma.restaurantTable.create({
           data: {
@@ -150,5 +154,5 @@ export const POST = withApiHandler(
       return NextResponse.json({ error: "Failed to process table action" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["restaurant.manage", "settings.store", "pos.access"] },
 );

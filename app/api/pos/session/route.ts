@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getCurrentPOSSession, endPOSSession } from "@/lib/pos/posSessionService";
 import { formatResponse } from "@/lib/formatResponse";
 import { getAuthSession } from "@/lib/auth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 import { z } from "zod";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
@@ -44,7 +44,7 @@ export async function GET(req: Request) {
       return formatResponse(false, null, "Missing companyId query parameter", 400);
     }
 
-    const scope = await resolveAuthorizedCompany(authSession.user as any, companyId);
+    const scope = await resolveStaffCompany(authSession.user, companyId, ["pos.access", "pos.create_sale", "services.view", "services.manage"]);
     if (!scope.authorized || !scope.companyId) {
       return formatResponse(false, null, scope.error || "Access denied: Not authorized for this store POS", scope.status || 403);
     }
@@ -84,7 +84,7 @@ export async function POST(req: Request) {
       return formatResponse(false, null, "Missing companyId", 400);
     }
 
-    const scope = await resolveAuthorizedCompany(session.user as any, companyId);
+    const scope = await resolveStaffCompany(session.user, companyId, ["pos.access", "pos.open_shift"]);
     if (!scope.authorized || !scope.companyId) {
       return formatResponse(false, null, scope.error || "Access denied: Not authorized for this store POS", scope.status || 403);
     }

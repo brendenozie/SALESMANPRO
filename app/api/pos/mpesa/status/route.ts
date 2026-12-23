@@ -42,6 +42,6 @@ export const GET = withApiHandler(
   {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["pos.access", "pos.create_sale", "orders.create", "finance.transactions", "services.manage"],
   }
 );

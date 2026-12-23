@@ -89,4 +89,4 @@ export const POST = withApiHandler(
     console.error("[POS_WHATSAPP_RECEIPT_ERROR]", e);
     return NextResponse.json({ error: "Failed to send WhatsApp receipt" }, { status: 500 });
   }
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["pos.access", "pos.print", "orders.view"] });

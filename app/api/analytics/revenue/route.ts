@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   const period = parseInt(req.nextUrl.searchParams.get("period") ?? "30");
   if (!requestedCompanyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
 
-  const scope = await resolveStaffCompany(session.user as any, requestedCompanyId);
+  const scope = await resolveStaffCompany(session.user as any, requestedCompanyId, ["reports.sales", "reports.finance", "finance.view", "finance.reports"]);
   if (!scope.authorized || !scope.companyId) {
     return NextResponse.json({ success: false, error: scope.error || "Access denied for this company" }, { status: scope.status || 403 });
   }

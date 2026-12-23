@@ -39,10 +39,8 @@ export const GET = withApiHandler(async (req, context) => {
       req.headers.get("x-pos-store-id") ||
       undefined;
 
-    const tenantScope = await resolveStaffCompany(
-      context.user,
-      requestedCompanyId
-    );
+    const tenantScope = await resolveStaffCompany(context.user,
+      requestedCompanyId, ["settings.company", "settings.store", "inventory.adjust", "pos.access"]);
     if (!tenantScope.authorized || !tenantScope.companyId) {
       return NextResponse.json(
         {
@@ -146,10 +144,8 @@ export const PATCH = withApiHandler(async (req, context) => {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const tenantScope = await resolveStaffCompany(
-      context.user,
-      body.companyId || req.headers.get("x-pos-company-id") || undefined
-    );
+    const tenantScope = await resolveStaffCompany(context.user,
+      body.companyId || req.headers.get("x-pos-company-id") || undefined, ["settings.company", "settings.store"]);
     if (!tenantScope.authorized || !tenantScope.companyId) {
       return NextResponse.json(
         {

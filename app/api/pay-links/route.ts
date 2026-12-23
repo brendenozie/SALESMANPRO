@@ -77,7 +77,7 @@ export const GET = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions", "services.view", "services.manage"] },
 );
 
 /**
@@ -147,5 +147,5 @@ export const POST = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions", "services.manage", "pos.create_sale"] },
 );

@@ -42,7 +42,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to search customers", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view", "pos.access", "pos.create_sale", "orders.create"] },
 );
 
 export const POST = withApiHandler(
@@ -87,5 +87,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create customer", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.create", "pos.access", "pos.create_sale", "orders.create"] },
 );

@@ -6,6 +6,8 @@ import { getCorsHeaders } from "@/lib/cors";
 
 import { clampLimit } from "@/lib/api/pagination";
 import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
+import { resolveAuthorizationContext } from "@/lib/rbac/authorize";
+import { forDevice, maySyncRead } from "@/lib/sync/entityAccess";
 export const dynamic = "force-dynamic";
 
 const CORS_HEADERS = {
@@ -77,6 +79,7 @@ export const GET = withApiHandler(async (req, context) => {
       }
     }
 
+    const auth = await resolveAuthorizationContext(context.user as any, companyId);
     const pullResult = await pullSyncChanges({
       companyId,
       storeId,
@@ -90,6 +93,10 @@ export const GET = withApiHandler(async (req, context) => {
         success: true,
         protocolVersion: 1,
         ...pullResult,
+        // The cursor still passes what this person may not see.
+        changes: pullResult.changes
+          .filter((c: any) => maySyncRead(auth, c.entityType))
+          .map((c: any) => ({ ...c, payload: forDevice(auth, c.entityType, c.payload) })),
         serverTime: new Date().toISOString(),
       },
       { status: 200, headers: CORS_HEADERS }

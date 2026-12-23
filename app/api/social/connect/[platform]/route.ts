@@ -12,5 +12,5 @@ export const GET = withApiHandler(
       { status: 501 }
     );
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage"] }
 );

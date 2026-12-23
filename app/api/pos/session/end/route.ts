@@ -47,5 +47,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to end POS session", 400);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["pos.access", "pos.close_shift"] },
 );
