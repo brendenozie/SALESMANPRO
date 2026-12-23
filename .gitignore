@@ -53,3 +53,7 @@ public/download-desktop/*.zip
 
 # Maintainer's private working notes
 docs/architecture/KNOWN_ISSUES_AND_TECHNICAL_DEBT.md
+
+# Browser profiles hold cookies and saved logins
+storage/automation/chrome-profile/
+storage/automation/browser-profiles/
