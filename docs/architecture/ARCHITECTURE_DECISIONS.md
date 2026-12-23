@@ -149,3 +149,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Listing staff roles per page, which would duplicate `lib/rbac/`.
 - **Affects**: `lib/route-access/evaluator.ts`, all `/admin/[slug]` pages. APIs are unchanged.
 - **Migration**: A new admin page needs an entry in `lib/rbac/routePolicies.ts` before staff can open it.
+
+## ADR-017: Services on a store's own website need no marketplace plan
+
+- **Date**: 2026-12-23
+- **Decision**: A `SERVICE` listing with `showOnGhuba: false` skips the marketplace plan and listing limit. Both apply when it is moved to Ghuba. Products are unchanged.
+- **Reason**: Each service carries its own price and is sold on the store's own site, so it is not a marketplace listing.
+- **Alternatives**: A separate limit for website services, which would bill for something that costs the marketplace nothing.
+- **Affects**: `lib/marketplace/websiteOnly.ts`, the listing write routes, Ghuba feeds and the route inventory.
+- **Migration**: Sync the route access registry where policies are stored in the database, or the old gate still applies.

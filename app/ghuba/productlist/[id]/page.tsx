@@ -6,6 +6,7 @@ import { ListingStatus } from "@prisma/client";
 import { fetchWithCache } from "@/lib/cache";
 import ProductPageClient from "./ProductPageClient";
 import prisma from "@/server/db/prismadb";
+import { NOT_WEBSITE_ONLY } from "@/lib/marketplace/websiteOnly";
 import { redirect } from "next/navigation";
 import { extractListingId, getListingPublicUrl } from "@/lib/ghuba-slug";
 import { SEOService } from "@/lib/seo";
@@ -93,6 +94,7 @@ interface PageProps {
 }
 
 const listingWhere = {
+  AND: [NOT_WEBSITE_ONLY],
   status: "ACTIVE" as ListingStatus,
   isAvailable: true,
   ghubaAdminApproved: true,

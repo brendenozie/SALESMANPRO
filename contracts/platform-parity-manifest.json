@@ -272,6 +272,12 @@
       "api": "/api/services/quote (GET), /api/services/availability (GET)",
       "change": "New quote endpoint returns the price that will be charged, packages, extras and booking terms. Availability returns closedReason, and no longer returns past dates.",
       "mobileAction": "Use the quote for service prices. Show closedReason when there are no slots."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/ghuba/feed, /api/ghuba/listings/similar, /api/ghuba/stores/[slug], /api/shop/products, /api/shop/homepage",
+      "change": "SERVICE listings with showOnGhuba false are no longer returned. The response shape is unchanged.",
+      "mobileAction": "None required. Cached services may disappear on refresh."
     }
   ],
   "desktopParityQueue": [

@@ -127625,7 +127625,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -127682,7 +127682,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -127739,7 +127739,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -127796,7 +127796,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -133668,7 +133668,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -133724,7 +133724,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -133780,7 +133780,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",

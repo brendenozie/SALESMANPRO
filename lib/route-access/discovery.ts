@@ -415,6 +415,9 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
     subscriptionChecked = true;
     requiredPlanTier = "Business Pro";
     requiredSubscriptionGate = "whatsAppAi";
+  } else if (/isWebsiteOnlyService/.test(sourceText)) {
+    // The handler decides per listing: website-only services need no plan.
+    subscriptionChecked = true;
   } else if (/enforceMarketplaceAccess|enforceMarketplaceItemLimit/.test(sourceText)) {
     subscriptionChecked = true;
     requiredSubscriptionGate = "marketplace";

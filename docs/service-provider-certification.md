@@ -6,7 +6,7 @@ Date: 2026-12-23. Branch: `feat/pos-paid-to-till`. How the system works is descr
 
 **Ready for a staging trial with real gateways. Not yet certified for live payments and messages, which could not be tried here.**
 
-All 47 lifecycle scenarios pass against a real database. A guest booking was also followed through the real screens: booked on a phone-sized page, assigned by the admin, started by the technician, and seen as "In progress" by the customer.
+All 48 lifecycle scenarios pass against a real database. A guest booking was also followed through the real screens: booked on a phone-sized page, assigned by the admin, started by the technician, and seen as "In progress" by the customer.
 
 ## How information travels
 
@@ -133,7 +133,7 @@ Run `npm run test:services` with `TEST_DATABASE_URL` set to a disposable local r
 
 | Suite | Result |
 | --- | --- |
-| Lifecycle scenarios (`tests/service-provider-certification.test.ts`) | 47 of 47 |
+| Lifecycle scenarios (`tests/service-provider-certification.test.ts`) | 48 of 48 |
 | Service management, service operations, booking dashboard, salon and spa, service dashboard | Pass |
 | Staff permissions 32, route access 21, payment security 23, payouts 69 and 17, catalogue security, tenant products | Pass |
 | Theme and builder: integrity 53, live editing 40, routing 38, links 9, component binding 58 | Pass |

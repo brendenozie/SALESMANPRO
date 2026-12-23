@@ -52,10 +52,15 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ThemeSectionContainer } from "../lib/website-builder/createThemeSectionAdapter";
 import { SERVICES_SECTIONS } from "../lib/website-builder/registry/bookings";
+import * as ghubaToggleApi from "../app/api/admin/marketplace-gh/[id]/route";
+import * as ghubaStoreApi from "../app/api/ghuba/stores/[slug]/route";
+import { getGhubaFeed } from "../lib/ghuba-feed-service";
+import { NOT_WEBSITE_ONLY } from "../lib/marketplace/websiteOnly";
 import * as myPackagesApi from "../app/api/site/[slug]/me/packages/route";
 
-// Which plan may create listings is a billing rule with its own tests.
+// Which plan may create listings is a billing rule with its own tests. H1c uses the real one.
 import * as limits from "../lib/subscriptions/enforce-limits";
+const realLimits = { enforceMarketplaceAccess: limits.enforceMarketplaceAccess, enforceMarketplaceItemLimit: limits.enforceMarketplaceItemLimit };
 (limits as any).enforceMarketplaceAccess = async () => ({ allowed: true });
 (limits as any).enforceMarketplaceItemLimit = async () => ({ allowed: true });
 
@@ -131,14 +136,14 @@ async function makeStore(opts: { policies?: any; staff?: boolean; category?: str
   return s;
 }
 
-async function call(handler: any, method: string, opts: { token?: string; body?: any; query?: Record<string, string>; headers?: any } = {}) {
+async function call(handler: any, method: string, opts: { token?: string; body?: any; query?: Record<string, string>; headers?: any; params?: any } = {}) {
   const qs = opts.query ? `?${new URLSearchParams(opts.query)}` : "";
   const req = new NextRequest(`http://localhost/api/test${qs}`, {
     method,
     ...(opts.body ? { body: JSON.stringify(opts.body) } : {}),
     headers: { "Content-Type": "application/json", "x-forwarded-for": id(), ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}), ...(opts.headers || {}) },
   });
-  const res = await handler(req as any, { params: {} } as any);
+  const res = await handler(req as any, { params: opts.params || {} } as any);
   return { status: res.status, json: await res.json() };
 }
 
@@ -704,6 +709,46 @@ async function run() {
     const edit = await call(listingApi.PUT, "PUT", { token: s.owner.token, body: { ...form, id: listingId, sellingPrice: 1500 } });
     assert.equal(edit.status, 200, JSON.stringify(edit.json));
     assert.equal((await booked({ ...s, listing: listingId }, { appointment: { timeSlot: "12:00" } })).totalAmount, 1500);
+  });
+  await check("H1c a service on the store's own website needs no marketplace plan, and stays off Ghuba without one", async () => {
+    const stubs = { enforceMarketplaceAccess: limits.enforceMarketplaceAccess, enforceMarketplaceItemLimit: limits.enforceMarketplaceItemLimit };
+    Object.assign(limits as any, realLimits);
+    try {
+      const s = await makeStore();
+      await prisma.company.update({ where: { id: s.store }, data: { showOnGhuba: false } });
+      const cat = id();
+      await prisma.$runCommandRaw({ insert: "ProductCategory", documents: [{ _id: { $oid: cat }, name: "Cleaning", slug: cat, status: "ACTIVE" }] });
+      const form = { companyId: s.store, name: "Rug Wash", productCategoryId: cat, sellingPrice: 900, quantity: 0, isAvailable: true, itemType: "SERVICE", showOnGhuba: false, listingTransactionType: "SALE", duration: "45 mins", subCategory: {}, status: "ACTIVE" };
+      const save = (method: "POST" | "PUT", extra: any) => call(listingApi[method], method, { token: s.owner.token, body: { ...form, ...extra } });
+
+      const made = await save("POST", {});
+      assert.equal(made.status, 201, JSON.stringify(made.json));
+      const listing = made.json.data.id;
+      assert.equal((await booked({ ...s, listing })).totalAmount, 900);
+      const edited = await save("PUT", { id: listing, sellingPrice: 950 });
+      assert.equal(edited.status, 200, JSON.stringify(edited.json));
+
+      assert.equal((await save("POST", { showOnGhuba: true })).status, 403, "a Ghuba service needs a plan");
+      assert.equal((await save("POST", { itemType: "PRODUCT" })).status, 403, "a product listing needs a plan");
+      assert.equal((await save("PUT", { id: listing, showOnGhuba: true })).status, 403, "moving it to Ghuba needs a plan");
+      const toggle = await call(ghubaToggleApi.PATCH, "PATCH", { token: s.owner.token, params: { id: listing }, body: { showOnGhuba: true } });
+      assert.equal(toggle.status, 403, JSON.stringify(toggle.json));
+      assert.equal((await prisma.marketplaceListings.findUniqueOrThrow({ where: { id: listing } })).showOnGhuba, false);
+
+      // Ghuba hides it, and keeps everything else, including old rows without these fields.
+      const old = id();
+      await prisma.$runCommandRaw({ insert: "marketplaceListings", documents: [{ _id: { $oid: old }, companyId: { $oid: s.store }, name: "Old row" }] });
+      const product = await prisma.marketplaceListings.create({ data: { companyId: s.store, name: "Mop", itemType: "PRODUCT", showOnGhuba: false, subCategory: {} } as any });
+      const kept = await prisma.marketplaceListings.findMany({ where: { companyId: s.store, AND: [NOT_WEBSITE_ONLY] }, select: { id: true } });
+      assert.deepEqual(kept.map((l) => l.id).sort(), [s.listing, old, product.id].sort());
+      const shop = await call(ghubaStoreApi.GET, "GET", { params: { slug: s.slug } });
+      assert.equal(shop.status, 200, JSON.stringify(shop.json));
+      assert.ok(JSON.stringify(shop.json).includes(s.listing) && !JSON.stringify(shop.json).includes(listing), "Ghuba store page");
+      const feed = JSON.stringify(await getGhubaFeed({ limit: 25 } as any));
+      assert.ok(feed.includes("Deep Clean") && !feed.includes("Rug Wash"), "Ghuba feed");
+    } finally {
+      Object.assign(limits as any, stubs);
+    }
   });
   await check("H1b notice and how-far-ahead rules on a service are applied", async () => {
     const s = await makeStore();

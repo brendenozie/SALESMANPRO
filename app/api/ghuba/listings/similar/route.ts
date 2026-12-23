@@ -9,11 +9,13 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextRequest, NextResponse } from "next/server";
 import { ListingStatus } from "@prisma/client";
 import prisma from "@/server/db/prismadb";
+import { NOT_WEBSITE_ONLY } from "@/lib/marketplace/websiteOnly";
 import { extractListingId } from "@/lib/ghuba-slug";
 
 export const dynamic = "force-dynamic";
 
 const listingWhere = {
+  AND: [NOT_WEBSITE_ONLY],
   status: "ACTIVE" as ListingStatus,
   isAvailable: true,
   OR: [

@@ -7,6 +7,7 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { NOT_WEBSITE_ONLY } from "@/lib/marketplace/websiteOnly";
 import { getRedisClient, isRedisAvailable } from "@/lib/redis";
 
 const CACHE_TTL_SECONDS = 600; // 10 minutes
@@ -40,6 +41,7 @@ const activeListingFilter = {
   status: "ACTIVE" as any,
   isAvailable: true,
   AND: [
+    NOT_WEBSITE_ONLY,
     {
       OR: [
         { ghubaAdminApproved: true },

@@ -58,6 +58,8 @@ Stock is held on the listing, the product and the inventory item (see [DATABASE_
 
 A listing appears when published and `showOnGhuba` is set.
 
+A `SERVICE` listing with `showOnGhuba: false` is shown only on the store's own website. It needs no marketplace plan and uses no listing slot; the check happens when it moves to Ghuba. Every Ghuba listing query must include `NOT_WEBSITE_ONLY` from `lib/marketplace/websiteOnly.ts` (ADR-017).
+
 | Concern | File |
 | --- | --- |
 | Publish and visibility | `lib/marketplace/publicationService.ts` |

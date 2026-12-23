@@ -2,6 +2,7 @@ import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isWebsiteOnlyService } from "@/lib/marketplace/websiteOnly";
 import { enforceMarketplaceAccess } from "@/lib/subscriptions/enforce-limits";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
@@ -58,7 +59,8 @@ async function handleUpdateListing(req: Request, context: HandlerContext) {
   }
 
   // --- Subscription Plan Enforcement: Marketplace Access Gate ---
-  if (existing.companyId) {
+  // This route cannot change where a listing is shown, so website-only services stay exempt.
+  if (existing.companyId && !isWebsiteOnlyService(existing)) {
     const marketCheck = await enforceMarketplaceAccess(existing.companyId);
     if (!marketCheck.allowed) {
       return formatResponse(false, { upgradeRequired: marketCheck.upgradeRequired }, marketCheck.message, 403);
@@ -128,7 +130,8 @@ async function handleDeleteListing(req: Request, context: HandlerContext) {
   }
 
   // --- Subscription Plan Enforcement: Marketplace Access Gate ---
-  if (existing.companyId) {
+  // This route cannot change where a listing is shown, so website-only services stay exempt.
+  if (existing.companyId && !isWebsiteOnlyService(existing)) {
     const marketCheck = await enforceMarketplaceAccess(existing.companyId);
     if (!marketCheck.allowed) {
       return formatResponse(false, { upgradeRequired: marketCheck.upgradeRequired }, marketCheck.message, 403);

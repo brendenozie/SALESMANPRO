@@ -8,6 +8,7 @@ import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { revalidatePath } from "next/cache";
 import { cacheDel } from "@/lib/cache";
 import { sanitizePublicListingData } from "@/lib/marketplace/productListingPolicy";
+import { isWebsiteOnlyService } from "@/lib/marketplace/websiteOnly";
 import { enforceMarketplaceAccess, enforceMarketplaceItemLimit } from "@/lib/subscriptions/enforce-limits";
 
 import { z } from "zod";
@@ -207,19 +208,27 @@ async function handlePost(req: Request, context: any) {
   }
 
   // --- Subscription Plan Enforcement: Marketplace Access & Item Limit ---
-  const marketAccessCheck = await enforceMarketplaceAccess(companyId);
-  if (!marketAccessCheck.allowed) {
-    return formatResponse(false, { upgradeRequired: marketAccessCheck.upgradeRequired }, marketAccessCheck.message, 403);
-  }
+  // Services shown only on the store's own website need neither.
+  const sentItemType = ["PRODUCT", "SERVICE"].find((t) => t === String(body.itemType || "").toUpperCase());
+  const before = id
+    ? await prisma.marketplaceListings.findFirst({ where: { id, companyId }, select: { itemType: true, showOnGhuba: true } })
+    : null;
+  const after = { itemType: sentItemType ?? before?.itemType, showOnGhuba: showOnGhuba ?? true };
 
-  // Only enforce item limit on new creations (not updates)
-  if (!id) {
-    const itemLimitCheck = await enforceMarketplaceItemLimit(companyId);
-    if (!itemLimitCheck.allowed) {
-      return formatResponse(false, { upgradeRequired: itemLimitCheck.upgradeRequired, currentCount: itemLimitCheck.currentCount, limit: itemLimitCheck.limit }, itemLimitCheck.message, 403);
+  if (!isWebsiteOnlyService(after)) {
+    const marketAccessCheck = await enforceMarketplaceAccess(companyId);
+    if (!marketAccessCheck.allowed) {
+      return formatResponse(false, { upgradeRequired: marketAccessCheck.upgradeRequired }, marketAccessCheck.message, 403);
+    }
+
+    // A listing takes a slot when it is created, or when a website-only service moves to the marketplace.
+    if (!id || isWebsiteOnlyService(before)) {
+      const itemLimitCheck = await enforceMarketplaceItemLimit(companyId);
+      if (!itemLimitCheck.allowed) {
+        return formatResponse(false, { upgradeRequired: itemLimitCheck.upgradeRequired, currentCount: itemLimitCheck.currentCount, limit: itemLimitCheck.limit }, itemLimitCheck.message, 403);
+      }
     }
   }
-
 
   // Normalize arrays
   const safeTags = normalizeArray(tags).filter((v) => typeof v === "string");
@@ -444,9 +453,7 @@ async function handlePost(req: Request, context: any) {
     listingSystemStatus,
     listingTransactionType,
     // Decides pricing, stock and where the listing appears. Left as it was when not sent.
-    ...(["PRODUCT", "SERVICE"].includes(String(body.itemType || "").toUpperCase())
-      ? { itemType: String(body.itemType).toUpperCase() }
-      : {}),
+    ...(sentItemType ? { itemType: sentItemType } : {}),
   };
 
   const sanitizedData = sanitizePublicListingData(data);
