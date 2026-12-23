@@ -22,5 +22,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to disconnect mailbox", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"], companyRecords: { id: "emailAccount" } }
 );

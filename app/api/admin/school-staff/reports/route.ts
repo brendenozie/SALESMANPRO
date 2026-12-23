@@ -5,9 +5,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheGet, cacheSet } from "@/lib/cache";
 
 export const GET = withApiHandler(
-  async (req: Request) => {
+  async (req: Request, context) => {
     const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
+    const companyId = context.companyId;
 
     if (!companyId) {
       return formatResponse(false, null, "companyId is required", 400);
@@ -71,7 +71,7 @@ export const GET = withApiHandler(
         role: u.role,
         department: roleToDept[u.role] || "General Faculty",
         status: "Active",
-        joinedDate: u.createdAt.toISOString().split("T")[0],
+        joinedDate: u.createdAt?.toISOString().split("T")[0] ?? "N/A",
       }));
 
       // Calculate combined department breakdown
@@ -143,5 +143,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Analytics aggregation failed", 500);
     }
   },
-  { requireAuth: true }
+  { requireAuth: true, requiredPermissions: ["reports.staff", "payroll.view"] }
 );

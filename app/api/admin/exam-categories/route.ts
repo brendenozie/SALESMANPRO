@@ -57,7 +57,7 @@ const createExamCategory = async (request: Request, context: any) => {
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
   const { name, description, companyId: cId, schoolId } = body;
-  const companyId = context.companyId || context?.user?.companyId || cId || schoolId;
+  const companyId = context.companyId;
 
   // Basic validation
   if (!name || !companyId) {
@@ -108,5 +108,5 @@ const createExamCategory = async (request: Request, context: any) => {
 };
 
 // ✅ Export wrapped handlers
-export const GET = withApiHandler(getExamCategories, { requireAuth: true, requireRateLimit: true });
-export const POST = withApiHandler(createExamCategory, { requireAuth: true, requireRateLimit: true });
+export const GET = withApiHandler(getExamCategories, { requireAuth: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { schoolId: "company" } });
+export const POST = withApiHandler(createExamCategory, { requireAuth: true, requireRateLimit: true, requiredPermissions: ["school.manage"], companyRecords: { schoolId: "company" } });

@@ -20,6 +20,7 @@ import {
   calculateChangePercent,
   getStartOfDay,
 } from "./dateRangeHelper";
+import { isUnset } from "@/lib/isUnset";
 
 export interface PortfolioKPIs {
   totalStores: {
@@ -197,7 +198,7 @@ export async function getAuthorizedStoresForUser(
 
   if (isSuperAdmin && scope === "all") {
     return prisma.company.findMany({
-      where: { deletedAt: null },
+      where: { AND: isUnset("deletedAt") },
       select: storeSelect,
       orderBy: { createdAt: "desc" },
       take: 1000,
@@ -228,7 +229,7 @@ export async function getAuthorizedStoresForUser(
     prisma.company.findMany({
       where: {
         OR: companyFilters,
-        deletedAt: null,
+        AND: isUnset("deletedAt"),
       },
       select: storeSelect,
       orderBy: { createdAt: "asc" },

@@ -79,7 +79,7 @@ export const GET = withApiHandler(async (request: Request) => {
   });
 
   return formatResponse(true, formattedData, "Students retrieved successfully");
-}, { requireAuth: true });
+}, { requireAuth: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { examId: "exam", assignmentId: "courseAssignment", classroomId: "classroom", courseId: "course", studentIds: "student", classRoomId: "classroom", studentId: "student", courseAssignmentId: "courseAssignment", gradeId: "grade" } });
 // import { NextRequest, NextResponse } from 'next/server';
 // import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 // // // app/api/sales-agents/[agentId]/route.ts

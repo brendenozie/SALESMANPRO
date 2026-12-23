@@ -302,13 +302,13 @@ export const GET = withApiHandler(handleGet, {
   requireAuth: true,
   requireTenant: true,
   requiredPermissions: ["inventory.view", "inventory.adjust"],
-  requireStoreScope: true,
+  requireStoreScope: true, companyRecords: { productId: "product", locationId: ["location", "companyLocation"], inventoryId: "inventoryItem", inventoryItemId: "inventoryItem" },
 });
 
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
   requireTenant: true,
   requiredPermissions: ["inventory.adjust"],
-  requireStoreScope: true,
+  requireStoreScope: true, companyRecords: { productId: "product", locationId: ["location", "companyLocation"], inventoryId: "inventoryItem", inventoryItemId: "inventoryItem" },
 });
 

@@ -6,6 +6,23 @@ export type ParseBodyResult<T> =
   | { success: true; data: T }
   | { success: false; response: NextResponse };
 
+const peeked = new WeakMap<Request, { clone: Request; body: Promise<any> }>();
+
+/**
+ * Reads a JSON body without using it up, so the handler can still read it. Undefined when it is not JSON.
+ * The clone is kept for as long as the request: on Node 22, once a clone is garbage collected the
+ * original body can no longer be read, and a valid save fails as "Malformed JSON".
+ */
+export function peekJsonBody(req: Request): Promise<any> {
+  let entry = peeked.get(req);
+  if (!entry) {
+    const clone = req.clone();
+    entry = { clone, body: clone.json().catch(() => undefined) };
+    peeked.set(req, entry);
+  }
+  return entry.body;
+}
+
 /**
  * Safely parses a JSON request body and validates it against a Zod schema
  * BEFORE any database or external service calls are executed.

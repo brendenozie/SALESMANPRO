@@ -69,7 +69,7 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, updatedTerm, "Term updated successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "term", termId: "term", academicYearId: "academicYear" } },
 );
 
 /**
@@ -144,7 +144,7 @@ export const PUT = withApiHandler(
 
     return formatResponse(true, activatedTerm, "Term activated safely", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "term", termId: "term", academicYearId: "academicYear" } },
 );
 
 export const DELETE = withApiHandler(
@@ -191,5 +191,5 @@ export const DELETE = withApiHandler(
 
     return formatResponse(true, term, "Term purged successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "term", termId: "term", academicYearId: "academicYear" } },
 );

@@ -4,11 +4,11 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 
-async function fetchProductsByCompany(req: Request) {
+async function fetchProductsByCompany(req: Request, context: { companyId?: string }) {
   // NOTE: We no longer need manual authentication or try/catch.
 
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get('companyId');
+  const companyId = context.companyId;
 
   // --- Validation ---
   if (!companyId) {
@@ -48,4 +48,4 @@ async function fetchProductsByCompany(req: Request) {
 }
 
 // Wrap the core logic with the API handler for robust behavior.
-export const GET = withApiHandler(fetchProductsByCompany);
+export const GET = withApiHandler(fetchProductsByCompany, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "inventory.view"] });

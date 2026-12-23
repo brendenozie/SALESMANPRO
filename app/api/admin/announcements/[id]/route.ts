@@ -65,7 +65,7 @@ export const GET = withApiHandler(async (request, context) => {
     return formatResponse(false, null, "Invalid announcement ID", 400);
   }
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId)
     return formatResponse(
@@ -114,7 +114,7 @@ export const GET = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "announcement", targetAcademicLevelIds: "academicLevel", targetCourseIds: "course", targetEducatorIds: "educator", targetStudentIds: "student", targetDepartmentIds: "department", targetParentIds: "parent" } });
 
 export const PATCH = withApiHandler(async (request, context) => {
   const resolvedParams = await context.params;
@@ -123,7 +123,7 @@ export const PATCH = withApiHandler(async (request, context) => {
     return formatResponse(false, null, "Invalid announcement ID", 400);
   }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId)
     return formatResponse(
@@ -271,7 +271,7 @@ export const PATCH = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "announcement", targetAcademicLevelIds: "academicLevel", targetCourseIds: "course", targetEducatorIds: "educator", targetStudentIds: "student", targetDepartmentIds: "department", targetParentIds: "parent" } });
 
 export const DELETE = withApiHandler(async (request, context) => {
   const resolvedParams = await context.params;
@@ -280,7 +280,7 @@ export const DELETE = withApiHandler(async (request, context) => {
     return formatResponse(false, null, "Invalid announcement ID", 400);
   }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId)
     return formatResponse(
@@ -323,4 +323,4 @@ export const DELETE = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "announcement", targetAcademicLevelIds: "academicLevel", targetCourseIds: "course", targetEducatorIds: "educator", targetStudentIds: "student", targetDepartmentIds: "department", targetParentIds: "parent" } });

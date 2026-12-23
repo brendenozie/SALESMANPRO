@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -43,6 +44,11 @@ const updateAgentSchema = z.object({
 
               const { name, email, phoneNumber } = parsed.data;
               const companyId = context.companyId!;
+
+              const current = await prisma.salesAgent.findFirst({ where: { id: agentId, companyId }, include: { user: true } });
+              if (email && current?.user && email.toLowerCase().trim() !== current.user.email && !(await mayEditLogin(companyId, current.user, ["AGENT"]))) {
+                return formatResponse(false, null, "This person signs in with another account type. Their email is managed in Staff.", 403);
+              }
 
               const updatedAgent = await prisma.salesAgent.update({
                 where: {
@@ -111,7 +117,7 @@ const updateAgentSchema = z.object({
               );
             }
           },
-          { requireAuth: true, requireTenant: true, requireRateLimit: true }
+          { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.edit"], companyRecords: { agentId: "salesAgent" } }
 );
 
     // =====================
@@ -133,6 +139,10 @@ const updateAgentSchema = z.object({
               }
 
               try {
+                const current = await prisma.salesAgent.findFirst({ where: { id: agentId, companyId }, include: { user: true } });
+                // Keep the login when it is also an owner, admin or other staff account.
+                const removeLogin = Boolean(current?.user) && (await mayEditLogin(companyId, current!.user!, ["AGENT"]));
+
                 const result = await prisma.$transaction(async (tx) => {
                   const agentProfile = await tx.salesAgent.findFirst({
                     where: { id: agentId, companyId },
@@ -147,7 +157,7 @@ const updateAgentSchema = z.object({
                     where: { id: agentId },
                   });
 
-                  if (agentProfile.userId) {
+                  if (agentProfile.userId && removeLogin) {
                     await tx.user.delete({
                       where: { id: agentProfile.userId },
                     });
@@ -184,5 +194,5 @@ const updateAgentSchema = z.object({
                 );
               }
             },
-            { requireAuth: true, requireTenant: true, requireRateLimit: true }
+            { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.delete"], companyRecords: { agentId: "salesAgent" } }
 );

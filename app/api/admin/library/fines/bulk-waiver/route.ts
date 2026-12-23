@@ -6,7 +6,8 @@ import { formatResponse } from "@/lib/formatResponse";
 
 const bulkWaiverLogic = async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
+  const memberId = searchParams.get("memberId");
 
   if (!memberId || !companyId) {
     return formatResponse(false, null, "Member ID and Company ID are required.", 400);
@@ -44,4 +45,4 @@ const bulkWaiverLogic = async (request: Request, context: any) => {
   );
 };
 
-export const PATCH = withApiHandler(bulkWaiverLogic, { requireAuth: true });
+export const PATCH = withApiHandler(bulkWaiverLogic, { requireAuth: true, requiredPermissions: ["school.manage"] });

@@ -126,5 +126,5 @@ export const GET = withApiHandler(
       quotations,
     });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view"], companyRecords: { consumerId: "consumer" } }
 );

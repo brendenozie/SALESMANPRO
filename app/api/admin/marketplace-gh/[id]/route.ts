@@ -1,9 +1,10 @@
+import { mayManageListing } from "@/lib/marketplace/listingAccess";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { isWebsiteOnlyService } from "@/lib/marketplace/websiteOnly";
 import { enforceMarketplaceAccess, enforceMarketplaceItemLimit } from "@/lib/subscriptions/enforce-limits";
 import { z } from "zod";
@@ -38,11 +39,13 @@ async function handlePatch(
   const isGlobalMod = role === "SUPER_ADMIN" || role === "GHUBA_ADMIN";
 
   try {
-    const existing = await prisma.marketplaceListings.findUnique({ where: { id }, select: { id: true, companyId: true, itemType: true, showOnGhuba: true } });
+    const existing = await prisma.marketplaceListings.findUnique({ where: { id }, select: { id: true, companyId: true, itemType: true, propertyTypeId: true, showOnGhuba: true } });
     if (!existing) return formatResponse(false, null, "Listing not found", 404);
     if (!isGlobalMod) {
-      const scope = await resolveAuthorizedCompany(context.user, existing.companyId);
-      if (!scope.authorized) return formatResponse(false, null, "Forbidden: cross-tenant listing modification denied", 403);
+      if (existing.companyId !== context.companyId) return formatResponse(false, null, "Listing not found", 404);
+      if (!mayManageListing(context.permissions, existing)) {
+        return formatResponse(false, null, "Your role cannot change this kind of listing", 403);
+      }
       if (ghubaAdminApproved !== undefined || ghubaStatus !== undefined) {
         return formatResponse(false, null, "Only Ghuba administrators can moderate approval status", 403);
       }
@@ -74,6 +77,6 @@ async function handlePatch(
 
 export const PATCH = withApiHandler(handlePatch, {
   requireAuth: true,
-  allowedRoles: ["SUPER_ADMIN", "ADMIN"],
+  requiredPermissions: ["products.edit", "products.publish", "services.manage", "property.manage"],
 });
 

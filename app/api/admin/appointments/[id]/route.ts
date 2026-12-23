@@ -33,7 +33,7 @@ function formatServiceBookingAsAppointment(sb: any) {
     date: dateStr,
     time: displayTime,
     status: sb.status,
-    service: sb.marketplaceListing?.title || sb.notes || "Service",
+    service: sb.marketplaceListing?.name || sb.notes || "Service",
     createdAt: sb.createdAt
       ? new Date(sb.createdAt).toISOString().split("T")[0]
       : "N/A",
@@ -133,7 +133,7 @@ export const GET = withApiHandler(async (request, context) => {
       },
       include: {
         assignedStaff: { select: { user: { select: { name: true } } } },
-        marketplaceListing: { select: { title: true } },
+        marketplaceListing: { select: { name: true } },
       },
     });
 
@@ -181,7 +181,7 @@ export const GET = withApiHandler(async (request, context) => {
       500,
     );
   }
-}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });
+}, { requireAuth: true, requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { id: ["appointment", "serviceBooking"], doctorId: ["doctor", "user", "staffProfile"], assignedStaffId: "staffProfile", bookingId: ["serviceBooking", "booking"] } });
 
 export const PUT = withApiHandler(async (request, context) => {
   
@@ -245,7 +245,7 @@ export const PUT = withApiHandler(async (request, context) => {
           data: { notes: service },
           include: {
             assignedStaff: { select: { user: { select: { name: true } } } },
-            marketplaceListing: { select: { title: true } },
+            marketplaceListing: { select: { name: true } },
           },
         });
       }
@@ -321,7 +321,7 @@ export const PUT = withApiHandler(async (request, context) => {
       500,
     );
   }
-}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });
+}, { requireAuth: true, requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { id: ["appointment", "serviceBooking"], doctorId: ["doctor", "user", "staffProfile"], assignedStaffId: "staffProfile", bookingId: ["serviceBooking", "booking"] } });
 
 export const DELETE = withApiHandler(async (request, context) => {
   const authorizedCompanyId = context.companyId || context.user?.companyId;
@@ -413,4 +413,4 @@ export const DELETE = withApiHandler(async (request, context) => {
       500,
     );
   }
-}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });
+}, { requireAuth: true, requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { id: ["appointment", "serviceBooking"], doctorId: ["doctor", "user", "staffProfile"], assignedStaffId: "staffProfile", bookingId: ["serviceBooking", "booking"] } });

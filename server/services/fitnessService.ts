@@ -1,3 +1,4 @@
+import { ownsRecords, writableFields } from "@/lib/auth/tenantRecords";
 import prisma from "@/server/db/prismadb";
 import {
   EquipmentCondition,
@@ -11,6 +12,7 @@ import {
   CheckInStatus,
   CheckInMethod,
 } from "@prisma/client";
+import { isUnset } from "@/lib/isUnset";
 
 /**
  * Resolves a company by either its ObjectId or its URL slug
@@ -68,6 +70,7 @@ export async function createEquipment(companyId: string, data: {
   notes?: string;
   imageUrl?: string;
 }) {
+  if (!(await ownsRecords(companyId, "location", data.locationId))) throw new Error("Location not found for this company");
   return await prisma.equipment.create({
     data: {
       companyId,
@@ -112,7 +115,9 @@ export async function updateEquipment(id: string, companyId: string, data: Parti
     throw new Error("Equipment not found for this company");
   }
 
-  const updateData: any = { ...data };
+  if (!(await ownsRecords(companyId, "location", data.locationId))) throw new Error("Location not found for this company");
+  // The body comes straight from the request: never let it move the record to another company.
+  const updateData = writableFields("equipment", data, ["locationId"]);
   if (data.purchaseDate !== undefined) updateData.purchaseDate = data.purchaseDate ? new Date(data.purchaseDate) : null;
   if (data.lastMaintenance !== undefined) updateData.lastMaintenance = data.lastMaintenance ? new Date(data.lastMaintenance) : null;
   if (data.nextMaintenance !== undefined) updateData.nextMaintenance = data.nextMaintenance ? new Date(data.nextMaintenance) : null;
@@ -542,6 +547,7 @@ export async function performGymCheckIn(companyId: string, data: {
         status: EntitlementStatus.ACTIVE,
         validFrom: { lte: now },
         OR: [
+          { validUntil: { isSet: false } },
           { validUntil: null },
           { validUntil: { gte: now } },
         ],
@@ -561,6 +567,7 @@ export async function performGymCheckIn(companyId: string, data: {
         status: EntitlementStatus.ACTIVE,
         validFrom: { lte: now },
         OR: [
+          { validUntil: { isSet: false } },
           { validUntil: null },
           { validUntil: { gte: now } },
         ],
@@ -803,11 +810,11 @@ export async function dispatchExpiringMembershipReminders(companyId: string, day
     const title = "Membership Expiring Soon";
     const recentExists = await prisma.notification.findFirst({
       where: {
-        userId,
+        recipients: { some: { userId } },
         companyId,
         title,
         createdAt: { gte: new Date(now.getTime() - 3 * 24 * 60 * 60 * 1000) },
-      } as any,
+      },
       select: { id: true },
     });
 
@@ -915,7 +922,7 @@ export async function processAutoRenewMemberships(companyId?: string) {
     status: FitnessMembershipStatus.ACTIVE,
     autoRenew: true,
     endDate: { gte: now, lte: next24h },
-    gracePeriodEndsAt: null,
+    AND: isUnset("gracePeriodEndsAt"),
   };
   if (companyId) where.companyId = companyId;
 
@@ -1065,10 +1072,7 @@ export async function createClassSchedule(companyId: string, data: {
     if (!validEducator) throw new Error("Trainer not found for this company");
   }
   if (data.locationId) {
-    const validLoc = await prisma.location.findFirst({
-      where: { id: data.locationId, companyId },
-      select: { id: true },
-    });
+    const validLoc = await ownsRecords(companyId, "location", data.locationId);
     if (!validLoc) throw new Error("Location not found for this company");
   }
 

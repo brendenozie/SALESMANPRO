@@ -113,7 +113,7 @@ export const PUT = withApiHandler(
   {
     requireAuth: true,
     requireTenant: true,
-    requiredPermissions: ["services.view", "services.manage"],
+    requiredPermissions: ["services.view", "services.manage"], companyRecords: { registrationId: "eventTicketAttendee" },
   },
 );
 

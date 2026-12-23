@@ -96,10 +96,10 @@ const postVehicle = async (request: Request, context: { companyId?: string }) =>
 export const GET = withApiHandler(getVehicles, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage", "school.manage"],
 });
 export const POST = withApiHandler(postVehicle, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["logistics.manage", "school.manage"],
 });

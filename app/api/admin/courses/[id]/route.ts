@@ -1,3 +1,4 @@
+import { writableFields } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
@@ -93,7 +94,7 @@ export const GET = withApiHandler(async (req, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, mapCourseResponse(course), null, 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "course", departmentId: "department", courseId: "course", academicLevelIds: "academicLevel", educatorIds: "educator", academicLevelId: "academicLevel", educatorId: "educator" } });
 
 
 export const PATCH = withApiHandler(async (req, context: any) => {
@@ -152,7 +153,7 @@ export const PATCH = withApiHandler(async (req, context: any) => {
       return await tx.course.update({
         where: { id: targetCourseId },
         data:{
-          ...data,
+          ...writableFields("course", data, ["departmentId"]),
         },
         select: COURSE_SELECT,
       });
@@ -171,7 +172,7 @@ export const PATCH = withApiHandler(async (req, context: any) => {
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "course", departmentId: "department", courseId: "course", academicLevelIds: "academicLevel", educatorIds: "educator", academicLevelId: "academicLevel", educatorId: "educator" } });
 
 
 export const DELETE = withApiHandler(async (req, context: any) => {
@@ -211,7 +212,7 @@ export const DELETE = withApiHandler(async (req, context: any) => {
   } catch (error) {
     return formatResponse(false, null, "Course not found or has active dependencies", 404);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "course", departmentId: "department", courseId: "course", academicLevelIds: "academicLevel", educatorIds: "educator", academicLevelId: "academicLevel", educatorId: "educator" } });
 
 
 //   if (!course) throw new Error("Course not found");

@@ -13,7 +13,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const companyId = body.companyId || context.companyId;
+    const companyId = context.companyId;
     const categories = body.categories;
 
     if (!categories || !Array.isArray(categories)) {
@@ -48,4 +48,4 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     console.error("[reorder-store-categories] Error:", error);
     return formatResponse(false, null, "Failed to reorder categories", 500);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit"] });

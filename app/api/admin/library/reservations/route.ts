@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -54,6 +55,9 @@ return formatResponse(true, reservations, "Reservation queue retrieved", 200);
 
     const book = await prisma.libraryBook.findFirst({ where: { id: bookId, companyId } });
     if (!book) return formatResponse(false, null, "Book not found", 404);
+    if (!(await ownsRecords(companyId, "libraryMember", libraryMemberId))) {
+      return formatResponse(false, null, "Library member not found", 404);
+    }
 
     const reservation = await prisma.$transaction(async (tx) => {
       const res = await tx.libraryReservation.create({
@@ -83,5 +87,5 @@ return formatResponse(true, reservations, "Reservation queue retrieved", 200);
   return formatResponse(true, reservation, "Hold placed on volume", 201);
 };
 
-export const GET = withApiHandler(getReservationsLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const POST = withApiHandler(postReservationLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getReservationsLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });
+export const POST = withApiHandler(postReservationLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"] });

@@ -72,6 +72,7 @@ export type NotificationEventType =
   | "BLOG_COMMENT_REPLY"
   | "BLOG_PUBLISHED"
   | "BLOG_REVIEW_REQUESTED"
+  | "BLOG_STATUS_CHANGED"
   // Support & Ticketing
   | "TICKET_CREATED"
   | "TICKET_ASSIGNED"

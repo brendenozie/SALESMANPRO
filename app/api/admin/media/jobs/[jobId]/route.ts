@@ -9,16 +9,13 @@ const patchJobSchema = z.object({
   action: z.enum(["retry", "cancel"]),
 });
 
-export async function GET(
-  _req: Request,
-  { params }: { params: Promise<{ jobId: string }> }
-) {
+async function getJob(_req: Request, { params, companyId }: { params: any; companyId?: string }) {
   const { jobId } = await params;
   if (!isValidObjectId(jobId)) {
     return NextResponse.json({ error: "Invalid job ID" }, { status: 400 });
   }
-  const job = await prisma.mediaJob.findUnique({
-    where: { id: jobId },
+  const job = await prisma.mediaJob.findFirst({
+    where: { id: jobId, companyId: companyId! },
     select: {
       id: true,
       status: true,
@@ -90,5 +87,7 @@ export const PATCH = withApiHandler(
     });
     return NextResponse.json({ success: true, job: updated });
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { jobId: "mediaJob" } }
 );
+
+export const GET = withApiHandler(getJob, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { jobId: "mediaJob" } });

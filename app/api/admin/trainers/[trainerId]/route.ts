@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 // app/api/admin/[adminSlug]/trainers/[trainerId]/route.ts
 import prisma from '@/server/db/prismadb';
@@ -35,6 +36,10 @@ async function handlePUT(request: Request, context: any) {
     });
     if (!existingTrainer || existingTrainer.companyId !== company.id) {
       return formatResponse(false, null, 'Trainer not found or does not belong to this company', 404);
+    }
+
+    if (email !== undefined && email !== existingTrainer.user?.email && existingTrainer.user && !(await mayEditLogin(companyId, existingTrainer.user, ['EDUCATOR']))) {
+      return formatResponse(false, null, "This person signs in with another account type. Their email is managed in Staff.", 403);
     }
 
     const updatedTrainerData = await prisma.$transaction(async (tx) => {
@@ -126,5 +131,5 @@ async function handleDELETE(request: Request, context: any) {
 }
 
 // Export handlers wrapped with withApiHandler
-export const PUT = withApiHandler(handlePUT, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(handleDELETE, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(handlePUT, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.edit"] });
+export const DELETE = withApiHandler(handleDELETE, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.delete"] });

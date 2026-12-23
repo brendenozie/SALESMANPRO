@@ -111,7 +111,7 @@ function json(data: any, status = 200) {
               return json({ success: false, message: "Failed to load vacancies" }, 500);
             }
           },
-          { requireAuth: true, requireTenant: true, requireRateLimit: true }
+          { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create", "staff.edit"] }
 );
 
     export const POST = withApiHandler(
@@ -151,7 +151,7 @@ function json(data: any, status = 200) {
           return json({ success: false, message: "Failed to create vacancy" }, 500);
         }
       },
-      { requireAuth: true, requireTenant: true, requireRateLimit: true }
+      { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create", "staff.edit"] }
 );
 
       export const PATCH = withApiHandler(
@@ -200,7 +200,7 @@ function json(data: any, status = 200) {
             return json({ success: false, message: "Failed to update vacancy" }, 500);
           }
         },
-        { requireAuth: true, requireTenant: true, requireRateLimit: true }
+        { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create", "staff.edit"] }
 );
 
         export const DELETE = withApiHandler(
@@ -233,5 +233,5 @@ function json(data: any, status = 200) {
         return json({ success: false, message: "Failed to delete vacancy" }, 500);
       }
     },
-    { requireAuth: true, requireTenant: true, requireRateLimit: true }
+    { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create", "staff.edit"] }
 );

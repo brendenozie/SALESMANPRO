@@ -5,6 +5,8 @@ import { authOptions } from "@/lib/auth";
 import { evaluateMediaRights } from "@/lib/media/rights";
 import { hasActiveMediaSubscription } from "@/lib/media/subscriptions";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { LIVE_STATUSES } from "@/lib/blog/contentService";
 
 export async function GET(req: NextRequest) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
@@ -17,8 +19,8 @@ export async function GET(req: NextRequest) {
     const contentType = (searchParams.get("contentType") || "BLOG").toUpperCase();
     const contentId = searchParams.get("contentId");
 
-    if (!contentId) {
-      return NextResponse.json({ error: "Missing contentId" }, { status: 400 });
+    if (!isValidObjectId(contentId)) {
+      return NextResponse.json({ error: "Missing or invalid contentId" }, { status: 400 });
     }
 
     const session = await getServerSession(authOptions);
@@ -36,10 +38,12 @@ export async function GET(req: NextRequest) {
     let title = "";
     let blogContent: string | null = null;
     let blogBlocks: any = null;
+    let blogOpen = true; // false: not published, private, expired or deleted
+    let membersOnly = false;
 
     if (contentType === "BLOG" || contentType === "ARTICLE") {
       const blog = await prisma.blog.findUnique({
-        where: { id: contentId },
+        where: { id: contentId! },
         select: {
           title: true,
           isPremium: true,
@@ -48,9 +52,19 @@ export async function GET(req: NextRequest) {
           companyId: true,
           content: true,
           blocks: true,
+          status: true,
+          isDeleted: true,
+          visibility: true,
+          expiresAt: true,
         },
       });
       if (blog) {
+        membersOnly = blog.visibility === "MEMBERS_ONLY";
+        blogOpen =
+          LIVE_STATUSES.includes(blog.status) &&
+          !blog.isDeleted &&
+          ["PUBLIC", "MEMBERS_ONLY"].includes(blog.visibility) &&
+          (!blog.expiresAt || blog.expiresAt > new Date());
         title = blog.title;
         isPremium = Boolean(blog.isPremium);
         price = blog.price || 0;
@@ -61,7 +75,7 @@ export async function GET(req: NextRequest) {
       }
     } else if (contentType === "VIDEO") {
       const video = await prisma.video.findUnique({
-        where: { id: contentId },
+        where: { id: contentId! },
         include: { mediaAsset: true, album: true },
       });
       if (video) {
@@ -90,7 +104,7 @@ export async function GET(req: NextRequest) {
       }
     } else if (contentType === "ALBUM" || contentType === "VIDEO_ALBUM") {
       const album = await prisma.videoAlbum.findUnique({
-        where: { id: contentId },
+        where: { id: contentId! },
       });
       if (album) {
         title = album.title;
@@ -107,7 +121,7 @@ export async function GET(req: NextRequest) {
       }
     } else if (contentType === "PHOTO_ALBUM" || contentType === "GALLERY") {
       const photoAlbum = await prisma.photoAlbum.findUnique({
-        where: { id: contentId },
+        where: { id: contentId! },
       });
       if (photoAlbum) {
         title = photoAlbum.title;
@@ -124,7 +138,7 @@ export async function GET(req: NextRequest) {
       }
     } else if (contentType === "PODCAST") {
       const podcast = await prisma.podcast.findUnique({
-        where: { id: contentId },
+        where: { id: contentId! },
         select: { title: true, isPremium: true, price: true, currency: true, companyId: true },
       });
       if (podcast) {
@@ -136,7 +150,7 @@ export async function GET(req: NextRequest) {
       }
     } else if (contentType === "CONTENT") {
       const content = await prisma.content.findUnique({
-        where: { id: contentId },
+        where: { id: contentId! },
       });
       if (content) {
         title = content.title;
@@ -144,7 +158,7 @@ export async function GET(req: NextRequest) {
       }
     } else if (contentType === "LISTING" || contentType === "PRODUCT") {
       const listing = await prisma.marketplaceListings.findUnique({
-        where: { id: contentId },
+        where: { id: contentId! },
         select: { name: true, finalPrice: true, sellingPrice: true, companyId: true },
       });
       if (listing) {
@@ -169,6 +183,14 @@ export async function GET(req: NextRequest) {
           blocks: blogBlocks,
         });
       }
+    }
+
+    // An article readers cannot open must not be readable here by id either.
+    if (!blogOpen) {
+      return NextResponse.json({ error: "Article not found" }, { status: 404 });
+    }
+    if (membersOnly && !userId) {
+      return NextResponse.json({ hasAccess: false, isPremium, price, currency, title, requiresLogin: true });
     }
 
     // 3. If content is free, access is automatically granted
@@ -207,7 +229,7 @@ export async function GET(req: NextRequest) {
     // Look for exact match or generic contentType match for this content
     const accessRecord = await prisma.contentAccess.findFirst({
       where: {
-        contentId,
+        contentId: contentId!,
         paymentStatus: "COMPLETED",
         OR: orConditions,
       },

@@ -1,3 +1,4 @@
+import { holdsEverything } from "@/lib/rbac";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -49,7 +50,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch leave", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.view", "staff.edit"], companyRecords: { requestId: "leaveRequest" } },
 );
 
 export const PATCH = withApiHandler(
@@ -65,9 +66,12 @@ export const PATCH = withApiHandler(
 
       const existing = await prisma.leaveRequest.findFirst({
         where: { id: requestId, companyId },
-        select: { id: true },
+        select: { id: true, userId: true },
       });
       if (!existing) return formatResponse(false, null, "Leave request not found", 404);
+      if (existing.userId === context.user?.id && !holdsEverything(context.authContext)) {
+        return formatResponse(false, null, "Someone else must decide your own leave request", 403);
+      }
 
       const updated = await prisma.leaveRequest.update({
         where: { id: existing.id },
@@ -85,5 +89,5 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Update failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.edit"], companyRecords: { requestId: "leaveRequest" } },
 );

@@ -59,7 +59,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch messages", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.view", "marketing.manage", "customers.edit"], companyRecords: { conversationId: "whatsAppConversation" } }
 );
 
 export const POST = withApiHandler(
@@ -105,5 +105,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to send WhatsApp message", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { conversationId: "whatsAppConversation" } }
 );

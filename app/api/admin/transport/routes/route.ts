@@ -90,10 +90,10 @@ const postRoute = async (request: Request, context: { companyId?: string }) => {
 export const GET = withApiHandler(getRoutes, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage", "school.manage"], companyRecords: { vehicleId: "transportVehicle" },
 });
 export const POST = withApiHandler(postRoute, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { vehicleId: "transportVehicle" },
 });

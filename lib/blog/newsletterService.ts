@@ -10,7 +10,9 @@
 
 import crypto from "crypto";
 import prisma from "@/server/db/prismadb";
+import { z } from "zod";
 import { EmailService } from "@/lib/email/emailService";
+import { resolveStoreBaseUrl } from "./links";
 
 export async function subscribeToNewsletter(params: {
   companyId: string;
@@ -22,8 +24,8 @@ export async function subscribeToNewsletter(params: {
   consentSource?: string;
 }) {
   const normalizedEmail = params.email.trim().toLowerCase();
-  if (!normalizedEmail || !normalizedEmail.includes("@")) {
-    throw new Error("Valid email address is required");
+  if (!z.string().email().max(254).safeParse(normalizedEmail).success) {
+    throw new Error("Enter a valid email address");
   }
 
   // Link to existing Client/Consumer via User email without creating duplicate customer records
@@ -101,6 +103,12 @@ export async function unsubscribeByToken(token: string) {
   });
 }
 
+export class NoSubscribersError extends Error {
+  constructor() {
+    super("There are no active subscribers to send this to");
+  }
+}
+
 export async function sendNewsletterCampaign(params: {
   companyId: string;
   subject: string;
@@ -118,10 +126,18 @@ export async function sendNewsletterCampaign(params: {
     where.tags = { hasSome: params.segmentTags };
   }
 
-  const subscribers = await prisma.newsletterSubscriber.findMany({
-    where,
-    select: { id: true, email: true, name: true, unsubscribeToken: true },
-  });
+  const [subscribers, company] = await Promise.all([
+    prisma.newsletterSubscriber.findMany({
+      where,
+      select: { id: true, email: true, name: true, unsubscribeToken: true },
+    }),
+    prisma.company.findUnique({ where: { id: params.companyId }, select: { slug: true, domain: true } }),
+  ]);
+  if (subscribers.length === 0) {
+    throw new NoSubscribersError();
+  }
+  const slug = company?.slug || params.companyId;
+  const unsubscribeBase = `${resolveStoreBaseUrl({ slug, domain: company?.domain })}/api/site/${encodeURIComponent(slug)}/newsletter/unsubscribe`;
 
   const campaign = await prisma.newsletterCampaign.create({
     data: {
@@ -156,6 +172,7 @@ export async function sendNewsletterCampaign(params: {
           htmlContent: params.htmlContent,
           recipientName: sub.name || "Reader",
           unsubscribeToken: sub.unsubscribeToken,
+          unsubscribeUrl: `${unsubscribeBase}?token=${encodeURIComponent(sub.unsubscribeToken)}`,
         },
         async: true,
       });

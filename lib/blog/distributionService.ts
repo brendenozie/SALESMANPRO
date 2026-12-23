@@ -35,8 +35,9 @@ export async function distributeBlogToSocial(input: DistributeBlogInput) {
   if (!blog) {
     throw new Error("Article not found in tenant scope");
   }
-  if (blog.status !== "PUBLISHED" && blog.status !== "APPROVED" && blog.status !== "UPDATED") {
-    throw new Error("Only APPROVED or PUBLISHED articles can be distributed to social channels");
+  const isLive = blog.status === "PUBLISHED" || blog.status === "UPDATED";
+  if (!isLive && !(scheduledAt && (blog.status === "APPROVED" || blog.status === "SCHEDULED"))) {
+    throw new Error("Publish the article first. A post shared now would link to a page readers cannot open.");
   }
 
   const caption =

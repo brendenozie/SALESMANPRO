@@ -72,5 +72,5 @@ export const POST = withApiHandler(
       return NextResponse.json({ error: "Failed to post request" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.edit"], companyRecords: { userId: "user", backupId: "staffProfile", backupStaffId: "staffProfile" } },
 );

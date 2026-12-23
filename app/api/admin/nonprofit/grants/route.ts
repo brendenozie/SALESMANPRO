@@ -19,9 +19,9 @@ const grantSchema = z.object({
 });
 
 export const GET = withApiHandler(
-  async (_request: Request, { companyId, user }) => {
+  async (_request: Request, { companyId, user, permissions }) => {
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(user, "GRANT_MANAGE")) {
+    if (!hasNonprofitCapability(user, "GRANT_MANAGE", permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -32,7 +32,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { grants, sponsors }, null, 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { projectId: "project", programId: "program" } }
 );
 
 export const POST = withApiHandler(
@@ -40,7 +40,7 @@ export const POST = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "GRANT_MANAGE")) {
+    if (!hasNonprofitCapability(user, "GRANT_MANAGE", (context as any).permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -81,5 +81,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, { data: grant }, "Grant created", 201);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { projectId: "project", programId: "program" } }
 );

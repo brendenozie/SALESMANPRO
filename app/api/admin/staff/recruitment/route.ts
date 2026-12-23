@@ -98,7 +98,7 @@ export const GET = withApiHandler(
       return NextResponse.json({ success: false, error: "Pipeline fetch failed" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create", "staff.edit"], companyRecords: { candidateId: "candidate" } }
 );
 
 export const POST = withApiHandler(
@@ -139,7 +139,7 @@ export const POST = withApiHandler(
       return NextResponse.json({ success: false, error: "Failed to create candidate" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create", "staff.edit"], companyRecords: { candidateId: "candidate" } }
 );
 
 export const PATCH = withApiHandler(
@@ -183,7 +183,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Stage transition failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create", "staff.edit"], companyRecords: { candidateId: "candidate" } }
 );
 
 export const DELETE = withApiHandler(
@@ -220,5 +220,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete candidate", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create", "staff.edit"], companyRecords: { candidateId: "candidate" } }
 );

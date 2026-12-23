@@ -1,3 +1,4 @@
+import { holdsEverything } from "@/lib/rbac";
 import { cacheGet, cacheSet, cacheDel, buildTenantCacheKey } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -15,7 +16,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 // =====================
 export const GET = withApiHandler(async (request, context) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "Company ID is required", 400);
@@ -128,7 +129,7 @@ export const GET = withApiHandler(async (request, context) => {
         email: user.email || "N/A",
         image: user.image || null,
         phoneNumber: profile?.phoneNumber || user.phone || "",
-        loginCode: profile?.loginCode || null,
+        loginCode: holdsEverything(context.authContext) ? profile?.loginCode || null : null,
         specialties: profile?.specialties || [],
         regions: profile?.regions || [],
         isActive: profile?.isActive ?? true,
@@ -171,7 +172,7 @@ export const GET = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.view", "customers.view", "finance.view", "payroll.view"], companyRecords: { salesAgentIds: "salesAgent", agentId: "salesAgent", salesAgentId: "salesAgent" } });
 
 // =====================
 // POST /api/sales-agents
@@ -181,7 +182,7 @@ export const POST = withApiHandler(async (request, context) => {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const companyId = context.companyId;
     let {
       name,
       email,
@@ -215,7 +216,7 @@ export const POST = withApiHandler(async (request, context) => {
 
     const loginCode = Math.floor(100000 + Math.random() * 900000).toString();
     const hashedPassword = await bcrypt.hash(
-      password || "defaultPassword123",
+      password || crypto.randomUUID(),
       10,
     );
 
@@ -285,4 +286,4 @@ export const POST = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.create"], companyRecords: { salesAgentIds: "salesAgent", agentId: "salesAgent", salesAgentId: "salesAgent" } });

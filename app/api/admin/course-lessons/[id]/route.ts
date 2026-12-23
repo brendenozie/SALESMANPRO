@@ -25,7 +25,7 @@ export const PATCH = withApiHandler(
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const companyId = context.companyId || context.user?.companyId;
+    const companyId = context.companyId;
     const {
       title,
       description,
@@ -84,7 +84,7 @@ export const PATCH = withApiHandler(
     } catch {}
 
     return formatResponse(true, updated, "Lesson updated", 200);
-  }
+  }, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "lesson", courseId: "course" } }
 );
 
 export const DELETE = withApiHandler(
@@ -97,7 +97,7 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
     const { searchParams } = new URL(request.url);
-    const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+    const companyId = context.companyId;
 
     const existing = await prisma.lesson.findUnique({
       where: { id },
@@ -126,5 +126,5 @@ export const DELETE = withApiHandler(
     } catch {}
 
     return formatResponse(true, { deletedId: id }, "Lesson deleted", 200);
-  }
+  }, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "lesson", courseId: "course" } }
 );

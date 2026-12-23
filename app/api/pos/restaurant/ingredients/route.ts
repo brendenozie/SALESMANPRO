@@ -1,5 +1,6 @@
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { restaurantApi } from "@/lib/restaurant/api";
 import {
   listIngredients,
   listIngredientStockLogs,
@@ -75,7 +76,7 @@ async function handlePatchIngredient(req: Request, context: HandlerContext) {
   const body = parsedBody.data as any;
   const { ingredientId, delta, changeType = "ADJUSTMENT", reason } = body;
 
-  if (!ingredientId || typeof delta !== "number") {
+  if (!ingredientId || typeof delta !== "number" || !Number.isFinite(delta) || !["RESTOCK", "WASTAGE", "ADJUSTMENT"].includes(changeType)) {
     return formatResponse(false, null, "ingredientId and numeric delta are required", 400);
   }
 
@@ -90,7 +91,7 @@ async function handlePatchIngredient(req: Request, context: HandlerContext) {
   return formatResponse(true, updated, "Ingredient stock adjusted", 200);
 }
 
-export const GET = withApiHandler(handleGetIngredients, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(handlePostIngredient, { requireAuth: true, requireTenant: true });
-export const PUT = withApiHandler(handlePutIngredient, { requireAuth: true, requireTenant: true });
-export const PATCH = withApiHandler(handlePatchIngredient, { requireAuth: true, requireTenant: true });
+export const GET = restaurantApi(["restaurant.view", "restaurant.manage", "inventory.view"], handleGetIngredients, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["restaurant.manage", "inventory.create"], handlePostIngredient, { requireAuth: true, requireTenant: true });
+export const PUT = restaurantApi(["restaurant.manage", "inventory.edit"], handlePutIngredient, { requireAuth: true, requireTenant: true });
+export const PATCH = restaurantApi(["restaurant.manage", "inventory.adjust"], handlePatchIngredient, { requireAuth: true, requireTenant: true });

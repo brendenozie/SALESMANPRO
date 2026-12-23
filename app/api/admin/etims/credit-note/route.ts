@@ -61,5 +61,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Internal credit note error", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { originalInvoiceId: "eTIMSInvoice" } }
 );

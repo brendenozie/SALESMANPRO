@@ -133,5 +133,5 @@ async function handleGET(_request: Request, context: HandlerContext) {
 export const GET = withApiHandler(handleGET, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { departureId: "tourDeparture" },
 });

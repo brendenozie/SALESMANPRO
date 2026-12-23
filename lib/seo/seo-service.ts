@@ -151,7 +151,8 @@ export function renderJsonLdScript(schemas: Record<string, any>[]) {
   if (!schemas || schemas.length === 0) return null;
   return schemas.map((schema, index) => (
     schema ? {
-      __html: JSON.stringify(schema),
+      // "<" is escaped so tenant text cannot close the script tag
+      __html: JSON.stringify(schema).replace(/</g, "\\u003c"),
       key: `jsonld-${index}-${schema["@type"] || "item"}`,
     } : null
   )).filter(Boolean);

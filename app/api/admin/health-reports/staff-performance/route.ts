@@ -143,4 +143,4 @@ async function getStaffPerformanceReport(request: Request, context: { companyId?
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(getStaffPerformanceReport, { allowedRoles: HEALTHCARE_STAFF_ROLES });
+export const GET = withApiHandler(getStaffPerformanceReport, { requiredPermissions: ["healthcare.manage", "reports.sales", "reports.inventory", "reports.staff"] });

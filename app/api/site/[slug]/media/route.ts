@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { publicBlogWhere } from "@/lib/blog/contentService";
 import { resolveMediaProfile } from "@/lib/media/mediaProfile";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
@@ -62,9 +63,7 @@ export async function GET(
       typeFilter === "ALL" || typeFilter === "ARTICLE" || typeFilter === "BLOG"
         ? prisma.blog.findMany({
             where: {
-              companyId,
-              status: "PUBLISHED",
-              OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
+              ...publicBlogWhere(companyId),
               ...(search
                 ? {
                     AND: [
@@ -100,7 +99,7 @@ export async function GET(
               companyId,
               AND: [
                 { OR: [{ published: true }, { status: "Published" }] },
-                { OR: [{ publishDate: null }, { publishDate: { lte: now } }] },
+                { OR: [{ publishDate: { isSet: false } }, { publishDate: null }, { publishDate: { lte: now } }] },
               ],
               ...(search
                 ? {

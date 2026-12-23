@@ -57,7 +57,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, formatted, null, 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { id: "photoAlbum", albumId: "photoAlbum", mediaAssetId: "mediaAsset", photoIds: "photo", mediaAssetIds: "mediaAsset" } });
 
 // PUT /api/admin/photos-albums/[id]
 export const PUT = withApiHandler(async (request: Request, context: any) => {
@@ -108,7 +108,7 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, formatted, "Photo album updated successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "photoAlbum", albumId: "photoAlbum", mediaAssetId: "mediaAsset", photoIds: "photo", mediaAssetIds: "mediaAsset" } });
 
 // DELETE /api/admin/photos-albums/[id]
 export const DELETE = withApiHandler(async (_request: Request, context: any) => {
@@ -142,4 +142,4 @@ export const DELETE = withApiHandler(async (_request: Request, context: any) => 
   } catch (e) {}
 
   return formatResponse(true, null, "Photo album deleted successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "photoAlbum", albumId: "photoAlbum", mediaAssetId: "mediaAsset", photoIds: "photo", mediaAssetIds: "mediaAsset" } });

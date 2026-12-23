@@ -141,8 +141,7 @@ async function handleGetLocations(req: Request, { params }: RouteParams) {
 // --- POST Handler Core Logic ---
 
 async function handlePostLocation(request: Request, context: any) {
-  const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
 
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
@@ -267,5 +266,5 @@ async function handlePostLocation(request: Request, context: any) {
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(handleGetLocations);
-export const POST = withApiHandler(handlePostLocation);
+export const GET = withApiHandler(handleGetLocations, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "settings.store", "settings.company"] });
+export const POST = withApiHandler(handlePostLocation, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"] });

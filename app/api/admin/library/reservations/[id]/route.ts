@@ -12,7 +12,7 @@ interface RouteParams {
 }
 
 // PUT /api/admin/library/reservations/[id]
-const updateResLogic = async (request: Request, { params }: RouteParams) => {
+const updateResLogic = async (request: Request, { params, companyId }: RouteParams & { companyId?: string }) => {
   const { id } = await params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -21,8 +21,8 @@ const updateResLogic = async (request: Request, { params }: RouteParams) => {
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
 
-  const existing = await prisma.libraryReservation.findUnique({
-    where: { id },
+  const existing = await prisma.libraryReservation.findFirst({
+    where: { id, book: { companyId: companyId! } },
   });
   if (!existing) {
     return formatResponse(false, null, "Reservation not found.", 404);
@@ -38,17 +38,17 @@ const updateResLogic = async (request: Request, { params }: RouteParams) => {
   return formatResponse(true, updated, "Reservation updated", 200);
 };
 
-export const PUT = withApiHandler(updateResLogic, { requireAuth: true });
+export const PUT = withApiHandler(updateResLogic, { requireAuth: true, requiredPermissions: ["school.manage"] });
 
 // DELETE /api/admin/library/reservations/[id]
-const deleteResLogic = async (request: Request, { params }: RouteParams) => {
+const deleteResLogic = async (request: Request, { params, companyId }: RouteParams & { companyId?: string }) => {
   const { id } = await params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
 
-  const existing = await prisma.libraryReservation.findUnique({
-    where: { id },
+  const existing = await prisma.libraryReservation.findFirst({
+    where: { id, book: { companyId: companyId! } },
   });
   if (!existing) {
     return formatResponse(false, null, "Reservation not found.", 404);
@@ -61,4 +61,4 @@ const deleteResLogic = async (request: Request, { params }: RouteParams) => {
   return formatResponse(true, null, "Reservation removed", 200);
 };
 
-export const DELETE = withApiHandler(deleteResLogic, { requireAuth: true });
+export const DELETE = withApiHandler(deleteResLogic, { requireAuth: true, requiredPermissions: ["school.manage"] });

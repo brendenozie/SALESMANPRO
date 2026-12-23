@@ -126,5 +126,5 @@ export const GET = withApiHandler(
       return json({ success: false, message: "Failed to fetch riders" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"] }
 );

@@ -60,6 +60,7 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | School | academic, class, exam and fee pages in admin | `app/api/school/`, `app/api/admin/cbc/` | `lib/school/`, `lib/learning-engine/` |
 | Courses | `app/admin/[slug]/courses/`, `app/admin/[slug]/course-builder/` | `app/api/lms/` | `lib/lms/`, `lib/education/` |
 | Services | `app/admin/[slug]/appointments/`, `job-cards/`, `staff-schedules/`, `services/`; storefront `app/site/[slug]/service-provider/` with shared parts in `components/site/services/` | `app/api/services/` | `lib/services/` |
+| Blog and content | `app/admin/[slug]/blogs/`, `writers/`, `inquiries/`; storefront `app/site/[slug]/blog/` with shared parts in `components/blog/` | `app/api/admin/post-blog/`, `app/api/admin/[slug]/blogs/`, `app/api/site/[slug]/blog/` | `lib/blog/` |
 | Fitness | `app/admin/[slug]/fitness-dashboard/` | `app/api/fitness/` | `server/services/fitnessService.ts` |
 | Events | `app/admin/[slug]/company-events/` | `app/api/events/`, `app/api/admin/events/` | `lib/events/` |
 | Delivery | `app/admin/[slug]/deliveries/`, `app/admin/[slug]/deliveries-dispatch/` | `app/api/rider/`, `app/api/logistics/` | `lib/dispatch/`, `lib/logistics/` |

@@ -87,5 +87,5 @@ async function getPosProducts(
 
 export const GET = withApiHandler(getPosProducts, {
   requireAuth: true,
-  allowedRoles: HEALTHCARE_STAFF_ROLES,
+  requiredPermissions: ["healthcare.view", "healthcare.manage"],
 });

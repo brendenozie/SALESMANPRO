@@ -82,6 +82,7 @@ These coexist. `lib/services/unifiedBookingsReader.ts` reads them as one list.
 | Model | Role |
 | --- | --- |
 | `Website` | One per company; `publishedConfig` holds the live builder settings |
+| `Blog` | Articles. `status` decides what is live; `published` only mirrors it. `BlogRevision`, `BlogEditorialComment` and `BlogAuditLog` hold its history |
 | `SyncChangeLog` | Ordered change feed for desktop. Unique per company and sequence |
 | `AICreditTransaction` | AI credit ledger, paired with the balance on Company |
 
@@ -111,6 +112,10 @@ erDiagram
 - One `StaffProfile` and one `Consumer` per user globally. Multi-company staff, or a customer record per store, needs a schema change.
 - `Student.admissionNumber` and `Student.loginCode` are unique across all schools, so two schools cannot both issue the same admission number.
 - `Company.slug` and `Company.domain` are unique and used for routing.
+- A `null` filter does not match a field that was never written. Prisma leaves unset optional fields out of the document, so use `AND: isUnset("field")` from `lib/isUnset.ts`, or add `{ field: { isSet: false } }` beside `{ field: null }` in an existing `OR`. `{ field: { not: value } }` skips unset fields too. Prisma rejects `null` on required fields and lists, and `isEmpty` misses lists that were never stored. `npm run test:unset-filters` covers this.
+- `trackStock: false` on Product and marketplaceListings means made to order: ignore `quantity`. Unset means counted, as before.
+- `contains` and case-insensitive `equals` reach MongoDB as a pattern. Escape text that people type, or `(` fails and `.*` matches everything.
+- Every `StaffProfile` has `posRole: CASHIER` by default, so do not read it as a job.
 - `PaymentStatus` has `COMPLETED`, not `PAID`. `OrderStatus` has both `PAID` and `COMPLETED`.
 
 ## Writing to synced models

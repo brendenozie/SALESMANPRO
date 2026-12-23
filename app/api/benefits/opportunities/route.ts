@@ -27,7 +27,7 @@ export const GET = withApiHandler(
     const where: any = {
       isPublicDirectory: true,
       status: { in: ["ACTIVE", "PUBLISHED", "APPLICATIONS_OPEN"] },
-      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      OR: [{ expiresAt: { isSet: false } }, { expiresAt: null }, { expiresAt: { gt: now } }],
     };
 
     if (benefitType && benefitType !== "ALL") where.benefitType = benefitType;

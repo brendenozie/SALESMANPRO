@@ -134,7 +134,7 @@ const studentIncludeConfig = {
 // --- GET /api/students ---
 async function handleGET(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
   if (!companyId) {
     return formatResponse(false, null, "companyId is required", 400);
   }
@@ -330,5 +330,5 @@ async function handlePOST(request: Request, context: { companyId?: string }) {
   );
 }
 
-export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { parentId: "parent", academicLevelId: "academicLevel", classRoomId: "classroom", studentId: "student" } });
+export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { parentId: "parent", academicLevelId: "academicLevel", classRoomId: "classroom", studentId: "student" } });

@@ -1,3 +1,4 @@
+import { writableFields } from "@/lib/auth/tenantRecords";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -93,7 +94,7 @@ async function getAssignmentQuestions(request: Request) {
 /**
  * POST: Creates a new question and invalidates the cache.
  */
-async function createAssignmentQuestion(request: Request) {
+async function createAssignmentQuestion(request: Request, context: any) {
   try {
     const body = await request.json();
     const { assignmentId, questionText, questionType, order, points, options } = body;
@@ -109,7 +110,7 @@ async function createAssignmentQuestion(request: Request) {
     // 2. Atomic Database Operation
     const newQuestion = await prisma.courseAssignmentQuestion.create({
       data: {
-        ...body,
+        ...(writableFields("courseAssignmentQuestion", body, ["assignmentId"]) as any),
         options: options || [],
         points: points ? parseFloat(points) : 0,
         order: parseInt(order, 10),
@@ -132,5 +133,5 @@ async function createAssignmentQuestion(request: Request) {
   }
 }
 
-export const GET = withApiHandler(getAssignmentQuestions);
-export const POST = withApiHandler(createAssignmentQuestion);
+export const GET = withApiHandler(getAssignmentQuestions, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { assignmentId: "courseAssignment" } });
+export const POST = withApiHandler(createAssignmentQuestion, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { assignmentId: "courseAssignment" } });

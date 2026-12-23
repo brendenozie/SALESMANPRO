@@ -1,11 +1,13 @@
 import React from "react";
+import { formatArticleDate } from "@/components/blog/formatDate";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import { queryPublicBlogs } from "@/lib/blog/contentService";
+import { queryPublicBlogs, slugifyTitle } from "@/lib/blog/contentService";
+import { blogLinkPrefix } from "@/lib/blog/links";
 import { SEOService } from "@/lib/seo/seo-service";
 
 interface PageProps {
@@ -20,18 +22,19 @@ async function resolveCategory(companyId: string, categorySlug: string) {
       where: {
         companyId,
         isVisible: true,
-        OR: [{ slug: decoded }, { name: { equals: decoded, mode: "insensitive" } }],
+        slug: { in: [decoded, slugifyTitle(decoded)] },
       },
     })
     .catch(() => null);
 
-  if (record) return record;
+  if (record) return { ...record, known: true };
   return {
     id: decoded,
     name: decoded.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()),
     slug: decoded,
     description: null as string | null,
     image: null as string | null,
+    known: false,
   };
 }
 
@@ -85,12 +88,17 @@ export default async function BlogCategoryPage({ params, searchParams }: PagePro
     page,
     limit: 12,
   });
+  // Not one of the store's topics and nothing filed under it: a mistyped or old address.
+  if (!category.known && meta.totalItems === 0) notFound();
+  const h = await headers();
+  const base = blogLinkPrefix(h.get("x-requested-host") || h.get("host"), company.slug || slug);
+  const pageHref = (n: number) => `${base}/blog/category/${category.slug}${n > 1 ? `?page=${n}` : ""}`;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-200 py-16 px-4 sm:px-6 lg:px-8">
+    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-800 dark:text-slate-200 pt-28 pb-16 px-4 sm:px-6 lg:px-8">
       <div className="max-w-6xl mx-auto space-y-12">
         {/* Category Hero */}
-        <div className="relative rounded-3xl overflow-hidden border border-slate-800 bg-slate-900">
+        <div className="relative rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
           {category.image && (
             <img
               src={category.image}
@@ -100,20 +108,20 @@ export default async function BlogCategoryPage({ params, searchParams }: PagePro
           )}
           <div className={`${category.image ? "absolute inset-0 flex flex-col justify-end" : ""} p-8 sm:p-10`}>
             <Link
-              href={`/site/${slug}/blog/listings`}
-              className="text-xs font-mono uppercase tracking-widest text-amber-400 hover:underline mb-3 inline-block"
+              href={`${base}/blog/listings`}
+              className="text-xs font-mono uppercase tracking-widest text-amber-700 dark:text-amber-400 hover:underline mb-3 inline-block"
             >
               ← All Articles
             </Link>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               {category.name}
             </h1>
             {category.description && (
-              <p className="mt-2 max-w-2xl text-sm text-slate-300 leading-relaxed">
+              <p className="mt-2 max-w-2xl text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                 {category.description}
               </p>
             )}
-            <p className="mt-3 text-xs font-mono text-slate-400">
+            <p className="mt-3 text-xs font-mono text-slate-600 dark:text-slate-400">
               {meta.totalItems} {meta.totalItems === 1 ? "article" : "articles"} published
             </p>
           </div>
@@ -121,11 +129,11 @@ export default async function BlogCategoryPage({ params, searchParams }: PagePro
 
         {/* Articles Grid */}
         {blogs.length === 0 ? (
-          <div className="py-20 text-center border border-slate-800 rounded-2xl bg-slate-900/40">
-            <p className="text-sm text-slate-400">No articles published in {category.name} yet.</p>
+          <div className="py-20 text-center border border-slate-200 dark:border-slate-800 rounded-2xl bg-slate-50/40 dark:bg-slate-900/40">
+            <p className="text-sm text-slate-600 dark:text-slate-400">No articles published in {category.name} yet.</p>
             <Link
-              href={`/site/${slug}/blog/listings`}
-              className="mt-4 inline-block text-xs font-bold text-amber-400 hover:underline"
+              href={`${base}/blog/listings`}
+              className="mt-4 inline-block text-xs font-bold text-amber-700 dark:text-amber-400 hover:underline"
             >
               Browse all blog articles
             </Link>
@@ -135,10 +143,10 @@ export default async function BlogCategoryPage({ params, searchParams }: PagePro
             {blogs.map((blog: any) => (
               <Link
                 key={blog.id}
-                href={`/site/${slug}/blog/listings/${blog.slug || blog.id}`}
-                className="group flex flex-col rounded-2xl border border-slate-800 bg-slate-900/60 overflow-hidden hover:border-amber-500/50 transition"
+                href={`${base}/blog/listings/${blog.slug || blog.id}`}
+                className="group flex flex-col rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 overflow-hidden hover:border-amber-500/50 transition"
               >
-                <div className="aspect-[16/10] bg-slate-900 overflow-hidden">
+                <div className="aspect-[16/10] bg-slate-50 dark:bg-slate-900 overflow-hidden">
                   {blog.coverImage ? (
                     <img
                       src={blog.coverImage}
@@ -146,26 +154,48 @@ export default async function BlogCategoryPage({ params, searchParams }: PagePro
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-700 text-xs font-mono">
+                    <div className="w-full h-full flex items-center justify-center text-slate-400 dark:text-slate-700 text-xs font-mono">
                       {category.name}
                     </div>
                   )}
                 </div>
                 <div className="p-5 flex-1 flex flex-col">
-                  <h2 className="text-base font-bold text-white group-hover:text-amber-400 transition line-clamp-2 mb-2">
+                  <h2 className="text-base font-bold text-slate-900 dark:text-white group-hover:text-amber-700 dark:group-hover:text-amber-400 transition line-clamp-2 mb-2">
                     {blog.title}
                   </h2>
                   {blog.excerpt && (
-                    <p className="text-xs text-slate-400 line-clamp-3 mb-4 flex-1">{blog.excerpt}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-3 mb-4 flex-1">{blog.excerpt}</p>
                   )}
-                  <div className="text-[11px] font-mono text-slate-500 pt-3 border-t border-slate-800 flex justify-between">
-                    <span>{new Date(blog.publishedAt || blog.createdAt).toLocaleDateString()}</span>
+                  <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-between">
+                    <span>{formatArticleDate(blog.publishedAt || blog.createdAt)}</span>
                     <span>{blog.readingTimeMinutes || 1} min read</span>
                   </div>
                 </div>
               </Link>
             ))}
           </div>
+        )}
+
+        {meta.totalPages > 1 && (
+          <nav aria-label="Pages" className="flex items-center justify-between text-sm">
+            {page > 1 ? (
+              <Link href={pageHref(page - 1)} className="font-semibold text-amber-700 dark:text-amber-400 hover:underline">
+                Newer
+              </Link>
+            ) : (
+              <span />
+            )}
+            <span className="text-slate-600 dark:text-slate-400">
+              Page {meta.currentPage} of {meta.totalPages}
+            </span>
+            {page < meta.totalPages ? (
+              <Link href={pageHref(page + 1)} className="font-semibold text-amber-700 dark:text-amber-400 hover:underline">
+                Older
+              </Link>
+            ) : (
+              <span />
+            )}
+          </nav>
         )}
       </div>
     </div>

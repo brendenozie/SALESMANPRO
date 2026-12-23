@@ -9,10 +9,13 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const storefrontPayloadSchema = z.object({}).passthrough();
+/** What a customer sees of their own account. Never the whole record: it holds the password hash. */
+const PROFILE = { id: true, name: true, email: true, phone: true, image: true, createdAt: true } as const;
+
 async function GETHandler() {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Unauthenticated" }, { status: 401 });
-  const user = await prisma.user.findUnique({ where: { id: (session.user as any).id } });
+  const user = await prisma.user.findUnique({ where: { id: (session.user as any).id }, select: PROFILE });
   return NextResponse.json(user);
 }
 
@@ -28,6 +31,7 @@ async function POSTHandler(req: Request) {
   const updated = await prisma.user.update({
     where: { id: (session.user as any).id },
     data: { name, image },
+    select: PROFILE,
   });
 
   return NextResponse.json(updated);
@@ -35,3 +39,4 @@ async function POSTHandler(req: Request) {
 
 export const GET = withApiHandler(GETHandler);
 export const POST = withApiHandler(POSTHandler);
+export const PUT = withApiHandler(POSTHandler);

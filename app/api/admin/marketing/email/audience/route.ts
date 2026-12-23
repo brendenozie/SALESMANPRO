@@ -134,5 +134,5 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
     return formatResponse(false, null, "Failed to resolve store audience", 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.view", "marketing.manage"] }
 );

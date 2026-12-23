@@ -93,6 +93,7 @@ export default async function MenuPage({ params }: PageProps) {
       finalPrice: Number(p.finalPrice ?? p.sellingPrice) || 0,
       discount: Number(p.discount) || 0,
       isAvailable: Boolean(p.isAvailable),
+      portions: p.trackStock === false ? null : Number(p.quantity) || 0,
       isOnOffer: Boolean(p.isOnOffer),
       isFeatured: Boolean(p.isFeatured),
       ingredients: p.ingredients || "",

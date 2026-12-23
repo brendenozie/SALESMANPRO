@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { requireStoreQualityAdmin } from "@/lib/store-quality/auth";
 import { runStoreQualityAudit } from "@/lib/store-quality/audit-engine";
 import { PRIORITY_AUDIT_SLUGS } from "@/lib/store-quality/types";
+import { isUnset } from "@/lib/isUnset";
 
 export async function POST(request: NextRequest) {
   const auth = await requireStoreQualityAdmin();
@@ -24,7 +25,7 @@ export async function POST(request: NextRequest) {
       targets = companyIds.slice(0, 30);
     } else if (priorityOnly) {
       const companies = await prisma.company.findMany({
-        where: { slug: { in: [...PRIORITY_AUDIT_SLUGS] }, deletedAt: null },
+        where: { slug: { in: [...PRIORITY_AUDIT_SLUGS] }, AND: isUnset("deletedAt") },
         select: { id: true },
       });
       targets = companies.map((c) => c.id);

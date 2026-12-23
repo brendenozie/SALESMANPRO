@@ -1,3 +1,4 @@
+import { writableFields } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
@@ -9,7 +10,7 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-export const PATCH = withApiHandler(async (request: Request, { params }: any) => {
+export const PATCH = withApiHandler(async (request: Request, { params, companyId }: any) => {
   const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -20,19 +21,19 @@ export const PATCH = withApiHandler(async (request: Request, { params }: any) =>
 
   const updatedRoute = await prisma.transportRoute.update({
     where: { id },
-    data: { ...body },
+    data: writableFields("transportRoute", body, ["vehicleId"]),
     include: { vehicle: true }
   });
 
   
     try {
-      await cacheDel(`tenant:${'global'}:routes:*`);
+      await cacheDel(`tenant:${companyId}:routes:*`);
       await cacheDel(`admin:routes:*`);
     } catch (e) {}
     return formatResponse(true, updatedRoute, "Route updated", 200);
-}, { requireAuth: true });
+}, { requireAuth: true, requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { id: "transportRoute", vehicleId: "transportVehicle" } });
 
-export const DELETE = withApiHandler(async (request: Request, { params }: any) => {
+export const DELETE = withApiHandler(async (request: Request, { params, companyId }: any) => {
   const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -40,8 +41,8 @@ export const DELETE = withApiHandler(async (request: Request, { params }: any) =
   await prisma.transportRoute.delete({ where: { id } });
   
     try {
-      await cacheDel(`tenant:${'global'}:routes:*`);
+      await cacheDel(`tenant:${companyId}:routes:*`);
       await cacheDel(`admin:routes:*`);
     } catch (e) {}
     return formatResponse(true, null, "Route deleted", 200);
-}, { requireAuth: true });
+}, { requireAuth: true, requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { id: "transportRoute", vehicleId: "transportVehicle" } });

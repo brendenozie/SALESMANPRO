@@ -62,5 +62,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Conflict analysis failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.view", "staff.edit"] },
 );

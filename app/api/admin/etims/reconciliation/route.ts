@@ -35,5 +35,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Reconciliation error", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );

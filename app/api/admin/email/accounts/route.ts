@@ -53,7 +53,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch connected email accounts", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN", "STAFF", "AGENT"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit", "marketing.view", "marketing.manage", "settings.company"] }
 );
 
 export const POST = withApiHandler(
@@ -173,5 +173,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, err?.message || "Failed to connect mailbox", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );

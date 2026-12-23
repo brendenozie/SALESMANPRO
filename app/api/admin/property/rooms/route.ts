@@ -120,5 +120,5 @@ const portalPayloadSchema = z.object({}).passthrough();
       }
 
       const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-      export const GET = withApiHandler(getRooms, handlerOptions);
-      export const POST = withApiHandler(createRoom, handlerOptions);
+      export const GET = withApiHandler(getRooms, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+      export const POST = withApiHandler(createRoom, { ...handlerOptions, requiredPermissions: ["property.manage"] });

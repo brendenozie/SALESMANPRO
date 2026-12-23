@@ -7,7 +7,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { enforceStaffLimit } from "@/lib/subscriptions/enforce-limits";
-import { normalizePermissions, recordRbacAuditLog } from "@/lib/rbac";
+import { normalizePermissions, recordRbacAuditLog, grantProblem, permissionsFrom, scopeProblem } from "@/lib/rbac";
 import { EmailService } from "@/lib/email/emailService";
 import { HUB_URL } from "@/lib/auth/domain";
 
@@ -58,7 +58,7 @@ export const GET = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
-    requiredPermissions: ["staff.view", "staff.create"],
+    requiredPermissions: ["staff.view", "staff.create"], companyRecords: { roleId: "role" },
   },
 );
 
@@ -99,6 +99,23 @@ export const POST = withApiHandler(
     }
 
     // Validate assignedLocationIds belong to this company
+    const chosenRole = resolvedRoleId
+      ? await prisma.role.findFirst({ where: { id: resolvedRoleId, companyId }, select: { permissions: true } })
+      : null;
+    const newStaff = { userRole: "STAFF", posRole: "CASHIER" };
+    const problem =
+      grantProblem(
+        context.authContext,
+        permissionsFrom({
+          ...newStaff,
+          rolePermissions: chosenRole ? chosenRole.permissions : null,
+          grantedPermissions: data.grantedPermissions,
+          jobTitle: data.jobTitle,
+        }),
+        permissionsFrom(newStaff),
+      ) || scopeProblem(context.authContext, data.accessScope, data.assignedLocationIds);
+    if (problem) return formatResponse(false, null, problem, 403);
+
     let validatedLocationIds: string[] = [];
     if (data.assignedLocationIds.length > 0) {
       const locs = await prisma.companyLocation.findMany({
@@ -216,7 +233,7 @@ export const POST = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
-    requiredPermissions: ["staff.create"],
+    requiredPermissions: ["staff.create"], companyRecords: { roleId: "role" },
   },
 );
 
@@ -247,6 +264,6 @@ export const DELETE = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
-    requiredPermissions: ["staff.create", "staff.delete"],
+    requiredPermissions: ["staff.create", "staff.delete"], companyRecords: { roleId: "role" },
   },
 );

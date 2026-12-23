@@ -5,20 +5,19 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
-import { findCompanyCached } from "@/lib/company-fetcher";
-import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
-import { hasEditorialPermission } from "@/lib/blog/permissions";
+import { authorizeBlogAdmin } from "@/lib/blog/access";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { distributeBlogToSocial } from "@/lib/blog/distributionService";
+import { resolveStoreBaseUrl } from "@/lib/blog/links";
 import { SocialPlatform } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const distributeSchema = z.object({
-  platforms: z.array(z.string()).min(1, "platforms array is required"),
+  platforms: z.array(z.nativeEnum(SocialPlatform)).min(1, "Choose at least one platform"),
   customMessage: z.string().optional(),
   hashtags: z.array(z.string()).optional(),
   scheduledAt: z.string().optional(),
-  articleUrl: z.string().optional(),
 });
 
 export const POST = withApiHandler(
@@ -33,20 +32,9 @@ export const POST = withApiHandler(
         return NextResponse.json({ error: "Valid article ID is required" }, { status: 400 });
       }
 
-      const company = await findCompanyCached(slug, "api");
-      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-      const authRes = await resolveAuthorizedCompany(user, company.id);
-      if (!authRes.authorized || !authRes.companyId) {
-        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-      }
-
-      if (!hasEditorialPermission(user?.role, "PUBLISH_SOCIAL")) {
-        return NextResponse.json(
-          { error: "Forbidden: cannot publish to social channels" },
-          { status: 403 }
-        );
-      }
+      const authRes = await authorizeBlogAdmin(user, slug, "PUBLISH_SOCIAL");
+      if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
+      const company = authRes.company;
 
       const parsed = await parseJsonBody(request, distributeSchema);
       if (!parsed.success) {
@@ -54,12 +42,9 @@ export const POST = withApiHandler(
     }
 
       const body = parsed.data;
-      const platforms = body.platforms as SocialPlatform[];
+      const platforms = body.platforms;
 
-      const host =
-        company.domain && !company.domain.includes("salesmanpro.")
-          ? `https://${company.domain.replace(/^https?:\/\//, "")}`
-          : `https://${company.slug}.salesmanpro.store`;
+      const host = resolveStoreBaseUrl(company);
 
       const blogRecord = await prisma.blog.findFirst({
         where: { id, companyId: authRes.companyId, isDeleted: false },
@@ -78,13 +63,16 @@ export const POST = withApiHandler(
         customMessage: body.customMessage,
         hashtags: body.hashtags,
         scheduledAt: body.scheduledAt,
-        articleUrl: body.articleUrl || `${host}/blog/listings/${blogRecord.slug || id}`,
+        articleUrl: `${host}/blog/listings/${blogRecord.slug || id}`,
       });
 
       return NextResponse.json({ success: true, ...result });
     } catch (error) {
       console.error("[ADMIN_BLOG_DISTRIBUTE_ERROR]", error);
-      return NextResponse.json({ error: "Social distribution failed" }, { status: 400 });
+      const message = error instanceof Error && error.message.startsWith("Publish the article first")
+        ? error.message
+        : "Social distribution failed";
+      return NextResponse.json({ error: message }, { status: 400 });
     }
   },
   { requireAuth: true, requireTenant: false, requireRateLimit: true }

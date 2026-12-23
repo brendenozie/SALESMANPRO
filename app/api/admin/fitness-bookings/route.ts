@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -83,7 +84,7 @@ const formatTime = (date: Date | null) =>
       return formatResponse(true, formattedBookings, "Bookings retrieved successfully", 200);
     };
 
-    export const GET = withApiHandler(getBookingsLogic, { requireAuth: true, requireTenant: true });
+    export const GET = withApiHandler(getBookingsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] });
 
     // --- POST Handler (Create New Booking with Conflict Prevention) ---
       const postBookingLogic = async (req: Request, context: { companyId?: string }) => {
@@ -165,10 +166,7 @@ const formatTime = (date: Date | null) =>
             }
           }
           if (locationId) {
-            const validLocation = await prisma.location.findFirst({
-              where: { id: locationId, companyId },
-              select: { id: true },
-            });
+            const validLocation = await ownsRecords(companyId, "location", locationId);
             if (!validLocation) {
               return formatResponse(false, null, "Location not found for this company.", 404);
             }
@@ -313,4 +311,4 @@ const formatTime = (date: Date | null) =>
             return formatResponse(true, formattedNewBooking, "Booking created successfully", 201);
           };
 
-          export const POST = withApiHandler(postBookingLogic, { requireAuth: true, requireTenant: true });
+          export const POST = withApiHandler(postBookingLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });

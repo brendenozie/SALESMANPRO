@@ -22,6 +22,7 @@ import {
   normalizeMediaList,
   parseDetailedMediaList,
 } from "./media-normalizer";
+import { isUnset } from "@/lib/isUnset";
 
 export type {
   MediaVariantUrls,
@@ -525,7 +526,7 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
         { subCategoryName: { contains: "plot", mode: "insensitive" } },
         { productCategory: { name: { contains: "property", mode: "insensitive" } } },
         { productCategory: { name: { contains: "real estate", mode: "insensitive" } } },
-        { bedrooms: { not: null } },
+        { bedrooms: { isEmpty: false } },
         { name: { contains: "house", mode: "insensitive" } },
         { name: { contains: "apartment", mode: "insensitive" } },
         { name: { contains: "villa", mode: "insensitive" } },
@@ -568,11 +569,13 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
       ],
     });
   } else if (type === "ECOMMERCE") {
-    andConditions.push({
-      bedrooms: null,
-      make: null,
-      duration: null,
-    });
+    // Prisma rejects null on a list, and `isEmpty: true` misses listings that never stored one. So find those with bedrooms and leave them out.
+    const homes = await prisma.marketplaceListings.findMany({
+      where: { status: "ACTIVE", isAvailable: true, bedrooms: { isEmpty: false } },
+      select: { id: true },
+    }).catch(() => []);
+    andConditions.push(isUnset("make"), isUnset("duration"));
+    if (homes.length > 0) andConditions.push({ id: { notIn: homes.map((home) => home.id) } });
   }
 
   if (andConditions.length > 0) {

@@ -228,4 +228,4 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, payload, "Analytics fetched successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { podcastId: "podcast" } });

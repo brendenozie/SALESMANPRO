@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isUnset } from "@/lib/isUnset";
 
 export async function GET(
   _request: NextRequest,
@@ -28,7 +29,7 @@ export async function GET(
     const { slug } = await params;
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(slug);
     const company = await prisma.company.findFirst({
-      where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], deletedAt: null },
+      where: { OR: [...(isObjectId ? [{ id: slug }] : []), { slug }], AND: isUnset("deletedAt") },
       select: { id: true, currency: true, name: true },
     });
 

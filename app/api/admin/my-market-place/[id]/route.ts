@@ -1,3 +1,4 @@
+import { mayManageListing } from "@/lib/marketplace/listingAccess";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -35,7 +36,7 @@ async function handleGetListing(req: Request, context: HandlerContext) {
   if (!listing) {
     return formatResponse(false, null, "Listing not found", 404);
   }
-  if (listing.companyId && context.companyId && listing.companyId !== context.companyId) {
+  if (context.companyId && listing.companyId !== context.companyId) {
     return formatResponse(false, null, "Forbidden: cross-tenant access denied", 403);
   }
 
@@ -45,7 +46,7 @@ async function handleGetListing(req: Request, context: HandlerContext) {
 // PATCH/PUT /api/admin/my-market-place/[id]
 async function handleUpdateListing(req: Request, context: HandlerContext) {
   const id = await resolveParamId(context);
-  const companyId = context.companyId || (context as any).user?.companyId;
+  const companyId = context.companyId;
   if (!id) {
     return formatResponse(false, null, "Listing ID is required", 400);
   }
@@ -54,8 +55,11 @@ async function handleUpdateListing(req: Request, context: HandlerContext) {
   if (!existing) {
     return formatResponse(false, null, "Listing not found", 404);
   }
-  if (existing.companyId && companyId && existing.companyId !== companyId) {
+  if (companyId && existing.companyId !== companyId) {
     return formatResponse(false, null, "Forbidden: cross-tenant access denied", 403);
+  }
+  if (!mayManageListing(context.permissions, existing)) {
+    return formatResponse(false, null, "Your role cannot change this kind of listing", 403);
   }
 
   // --- Subscription Plan Enforcement: Marketplace Access Gate ---
@@ -125,8 +129,11 @@ async function handleDeleteListing(req: Request, context: HandlerContext) {
   if (!existing) {
     return formatResponse(false, null, "Listing not found", 404);
   }
-  if (existing.companyId && context.companyId && existing.companyId !== context.companyId) {
+  if (context.companyId && existing.companyId !== context.companyId) {
     return formatResponse(false, null, "Forbidden: cross-tenant access denied", 403);
+  }
+  if (!mayManageListing(context.permissions, existing, "delete")) {
+    return formatResponse(false, null, "Your role cannot change this kind of listing", 403);
   }
 
   // --- Subscription Plan Enforcement: Marketplace Access Gate ---
@@ -183,7 +190,7 @@ async function handleDeleteListing(req: Request, context: HandlerContext) {
   return formatResponse(true, null, "Listing permanently removed", 200);
 }
 
-export const GET = withApiHandler(handleGetListing, { requireAuth: true, requireTenant: true });
-export const PATCH = withApiHandler(handleUpdateListing, { requireAuth: true, requireTenant: true });
-export const PUT = withApiHandler(handleUpdateListing, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(handleDeleteListing, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(handleGetListing, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.publish", "services.view", "services.manage", "property.view", "property.manage"], companyRecords: { id: "marketplaceListings", locationId: "location" } });
+export const PATCH = withApiHandler(handleUpdateListing, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit", "products.publish", "services.manage", "property.manage"], companyRecords: { id: "marketplaceListings", locationId: "location" } });
+export const PUT = withApiHandler(handleUpdateListing, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit", "products.publish", "services.manage", "property.manage"], companyRecords: { id: "marketplaceListings", locationId: "location" } });
+export const DELETE = withApiHandler(handleDeleteListing, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.delete", "services.manage", "property.manage"], companyRecords: { id: "marketplaceListings", locationId: "location" } });

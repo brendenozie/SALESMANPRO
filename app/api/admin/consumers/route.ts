@@ -15,7 +15,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 ====================================================== */
 export const GET = withApiHandler(async (request, context) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!companyId)
     return formatResponse(false, null, "Company ID required", 400);
@@ -37,7 +37,7 @@ export const GET = withApiHandler(async (request, context) => {
 
   await cacheSet(cacheKey, consumers, 60);
   return formatResponse(true, consumers, "Consumers fetched", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["customers.view"] });
 
 /* ====================================================
    POST /api/consumers
@@ -47,7 +47,7 @@ export const POST = withApiHandler(async (request, context: any) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
     name,
     email,
@@ -89,7 +89,7 @@ export const POST = withApiHandler(async (request, context: any) => {
     );
 
   const loginCode = Math.floor(100000 + Math.random() * 900000).toString();
-  const hashedPassword = await bcrypt.hash(password || "consumer123", 10);
+  const hashedPassword = await bcrypt.hash(password || crypto.randomUUID(), 10);
 
   const consumer = await prisma.$transaction(async (tx) => {
     return tx.user.create({
@@ -137,4 +137,4 @@ export const POST = withApiHandler(async (request, context: any) => {
     "Consumer initialized successfully",
     201,
   );
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["customers.create"] });

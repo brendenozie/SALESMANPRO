@@ -49,5 +49,5 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ success: false }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"], companyRecords: { id: "academicYear" } },
 );

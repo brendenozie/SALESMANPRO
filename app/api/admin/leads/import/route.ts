@@ -92,7 +92,7 @@ const portalPayloadSchema = z.object({}).passthrough();
                   );
                 }
               },
-              { requireAuth: true, requireTenant: true, requireRateLimit: true }
+              { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.create"] }
 );
 
 async function processLeadsArray(rawLeads: any[], companyId: string) {

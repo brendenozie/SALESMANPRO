@@ -108,11 +108,11 @@ async function handlePost(request: Request, context: any) {
 export const GET = withApiHandler(handleGet, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["products.view"],
+  requiredPermissions: ["products.view"], companyRecords: { customerPackageId: "customerPackage" },
 });
 
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["products.edit"],
+  requiredPermissions: ["products.edit"], companyRecords: { customerPackageId: "customerPackage" },
 });

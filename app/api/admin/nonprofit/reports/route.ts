@@ -4,9 +4,9 @@ import { formatResponse } from "@/lib/formatResponse";
 import { hasNonprofitCapability } from "@/lib/nonprofit/permissions";
 
 export const GET = withApiHandler(
-  async (_request: Request, { companyId, user }) => {
+  async (_request: Request, { companyId, user, permissions }) => {
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(user, "REPORTS_EXPORT")) {
+    if (!hasNonprofitCapability(user, "REPORTS_EXPORT", permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -79,5 +79,5 @@ export const GET = withApiHandler(
       },
     }, null, 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "reports.finance", "reports.sales"] }
 );

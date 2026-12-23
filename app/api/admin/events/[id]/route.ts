@@ -148,7 +148,7 @@ async function updateEvent(request: Request, context: any) {
   const parsed_body = portalPayloadSchema.safeParse(raw_body);
   if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
     title,
     summary,
@@ -488,23 +488,23 @@ export const GET = withApiHandler(getEvent, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.view", "services.manage"],
+  requiredPermissions: ["services.view", "services.manage"], companyRecords: { id: "event", eventId: "event", organizerId: ["user", "salesAgent", "staffProfile"] },
 });
 export const PATCH = withApiHandler(updateEvent, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { id: "event", eventId: "event", organizerId: ["user", "salesAgent", "staffProfile"] },
 });
 export const PUT = withApiHandler(updateEvent, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { id: "event", eventId: "event", organizerId: ["user", "salesAgent", "staffProfile"] },
 });
 export const DELETE = withApiHandler(deleteEvent, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { id: "event", eventId: "event", organizerId: ["user", "salesAgent", "staffProfile"] },
 });

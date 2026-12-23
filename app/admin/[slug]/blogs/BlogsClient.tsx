@@ -1,7 +1,8 @@
 "use client";
 
 import AddEditBlogModal from "@/components/AddBlogModal";
-import React, { useEffect, useState } from "react";
+import { formatArticleDate } from "@/components/blog/formatDate";
+import React, { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import {
@@ -23,6 +24,41 @@ import {
   CheckCircleIcon,
 } from "@heroicons/react/24/outline";
 import type { BlogItem } from "./page";
+import type { EditorialAction } from "@/lib/blog/permissions";
+
+const STATUS_LABELS: Record<string, string> = {
+  IDEA: "Idea",
+  ASSIGNED: "Assigned",
+  DRAFT: "Draft",
+  SUBMITTED: "Waiting for review",
+  UNDER_REVIEW: "Under review",
+  REVISION_REQUESTED: "Changes requested",
+  APPROVED: "Approved",
+  SCHEDULED: "Scheduled",
+  PUBLISHED: "Published",
+  UPDATED: "Published (updated)",
+  ARCHIVED: "Archived",
+  REJECTED: "Rejected",
+};
+
+const MOVE_LABELS: Record<string, string> = {
+  IDEA: "Move to ideas",
+  ASSIGNED: "Mark as assigned",
+  DRAFT: "Back to draft",
+  SUBMITTED: "Submit for review",
+  UNDER_REVIEW: "Start review",
+  REVISION_REQUESTED: "Request changes",
+  APPROVED: "Approve",
+  PUBLISHED: "Publish now",
+  ARCHIVED: "Archive",
+  REJECTED: "Reject",
+};
+
+const COMMENT_POLICY_LABELS: Record<string, string> = {
+  NONE: "Publish all comments at once",
+  GUESTS: "Hold comments from people who are not signed in",
+  ALL: "Hold every comment",
+};
 
 interface BlogsClientProps {
   companyId: string;
@@ -33,6 +69,10 @@ interface BlogsClientProps {
   totalPages: number;
   currentPage: number;
   perPage: number;
+  /** What this person may do, from lib/blog/access.ts. The APIs enforce the same rules. */
+  can: EditorialAction[];
+  userId: string;
+  team: Array<{ id: string; name: string; jobTitle: string }>;
 }
 
 type StudioTab = "articles" | "categories" | "comments" | "newsletter" | "analytics";
@@ -55,13 +95,34 @@ export default function BlogsClient({
   totalItems,
   totalPages,
   currentPage,
+  can,
+  userId,
+  team,
 }: BlogsClientProps) {
+  const allowed = (action: EditorialAction) => can.includes(action);
+  const canEditBlog = (b: { authorId?: string | null; assignedToId?: string | null }) =>
+    allowed("EDIT_ANY") ||
+    (allowed("EDIT_OWN") && b.authorId === userId) ||
+    (allowed("EDIT_ASSIGNED") && b.assignedToId === userId);
+  const canDeleteBlog = (b: { authorId?: string | null; status: string }) =>
+    (allowed("DELETE_ANY") || (allowed("DELETE_OWN") && b.authorId === userId)) &&
+    (allowed("PUBLISH_ARTICLE") || !["PUBLISHED", "UPDATED"].includes(b.status));
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const initialTabParam = searchParams.get("tab");
-  const validTabs: StudioTab[] = ["articles", "categories", "comments", "newsletter", "analytics"];
+  const validTabs = (
+    [
+      ["articles", true],
+      ["categories", allowed("CREATE_CONTENT")],
+      ["comments", allowed("MODERATE_COMMENTS")],
+      ["newsletter", allowed("MANAGE_SUBSCRIBERS")],
+      ["analytics", allowed("VIEW_ANALYTICS")],
+    ] as Array<[StudioTab, boolean]>
+  )
+    .filter(([, show]) => show)
+    .map(([id]) => id);
   const resolvedInitialTab: StudioTab = validTabs.includes(initialTabParam as StudioTab)
     ? (initialTabParam as StudioTab)
     : "articles";
@@ -71,9 +132,12 @@ export default function BlogsClient({
   // Auto-open blog editor when navigated with ?editBlogId=<id> or ?action=new
   useEffect(() => {
     const actionParam = searchParams.get("action");
-    if (actionParam === "new") {
+    if (actionParam === "new" && allowed("CREATE_CONTENT")) {
       setShowAddModal(true);
     }
+    // Notifications link here with the article to open.
+    const openBlogId = searchParams.get("openBlogId");
+    if (openBlogId) void openInspector({ id: openBlogId });
     const editBlogId = searchParams.get("editBlogId");
     if (!editBlogId) return;
     let cancelled = false;
@@ -81,9 +145,13 @@ export default function BlogsClient({
       try {
         const res = await fetch(`/api/admin/${companySlug}/blogs/${editBlogId}`);
         const data = await res.json();
-        if (!cancelled && res.ok && data?.blog) {
+        if (cancelled) return;
+        if (!res.ok || !data?.blog) return showToast("err", data?.error || "Could not open this article.");
+        if (data.permissions?.canEdit) {
           setSelectedBlog(data.blog);
           setShowEditModal(true);
+        } else {
+          void openInspector({ id: editBlogId });
         }
       } catch {}
     })();
@@ -105,7 +173,8 @@ export default function BlogsClient({
   const [categoryFilter, setCategoryFilter] = useState<string>(searchParams.get("category") || "");
   const [sortBy, setSortBy] = useState<string>(searchParams.get("sort") || "updated");
   const [searchQuery, setSearchQuery] = useState<string>(searchParams.get("search") || "");
-  const [articlesLoading, setArticlesLoading] = useState<boolean>(false);
+  const [onlyMine, setOnlyMine] = useState(searchParams.get("mine") === "true");
+  const [articlesLoading, startNavigation] = useTransition();
   const [notice, setNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -128,10 +197,22 @@ export default function BlogsClient({
   const [aiOutput, setAiOutput] = useState<string>("");
   const [editorialNote, setEditorialNote] = useState("");
   const [compareRevision, setCompareRevision] = useState<any | null>(null);
+  const [inspectorRights, setInspectorRights] = useState<{
+    canEdit: boolean;
+    canAssign: boolean;
+    canDistribute: boolean;
+    transitions: string[];
+  } | null>(null);
+  const [decisionNote, setDecisionNote] = useState("");
 
   // Comments Moderation Tab
   const [comments, setComments] = useState<any[]>([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentFilter, setCommentFilter] = useState<string>(searchParams.get("commentStatus") || "ALL");
+  const [pendingComments, setPendingComments] = useState(0);
+  const [commentPolicy, setCommentPolicy] = useState<string>("GUESTS");
+  const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [replyText, setReplyText] = useState("");
 
   // Newsletter Tab
   const [newsletterData, setNewsletterData] = useState<any | null>(null);
@@ -155,8 +236,9 @@ export default function BlogsClient({
 
   const handlePageChange = (pageNumber: number) => {
     const params = new URLSearchParams(searchParams.toString());
+    for (const key of ["openBlogId", "editBlogId", "action"]) params.delete(key);
     params.set("page", pageNumber.toString());
-    router.push(`${pathname}?${params.toString()}`);
+    startNavigation(() => router.push(`${pathname}?${params.toString()}`));
   };
 
   const getStatusStyles = (status: string) => {
@@ -184,43 +266,35 @@ export default function BlogsClient({
     }
   };
 
+  /** Filters live in the address, so the server list, counts and page numbers always agree. */
   const reloadArticles = async (overrides?: {
     status?: string;
     health?: string;
     category?: string;
     sort?: string;
     search?: string;
+    mine?: boolean;
   }) => {
-    const effectiveStatus = overrides?.status ?? statusFilter;
-    const effectiveHealth = overrides?.health ?? healthFilter;
-    const effectiveCategory = overrides?.category ?? categoryFilter;
-    const effectiveSort = overrides?.sort ?? sortBy;
-    const effectiveSearch = overrides?.search ?? searchQuery;
-
-    const qs = new URLSearchParams();
-    if (effectiveStatus === "TRASH") {
-      qs.set("trashed", "true");
-    } else if (effectiveStatus && effectiveStatus !== "ALL") {
-      qs.set("status", effectiveStatus);
+    if (!overrides) {
+      startNavigation(() => router.refresh());
+      return;
     }
-    if (effectiveHealth) qs.set("health", effectiveHealth);
-    if (effectiveCategory) qs.set("category", effectiveCategory);
-    if (effectiveSort) qs.set("sort", effectiveSort);
-    if (effectiveSearch.trim()) qs.set("search", effectiveSearch.trim());
-
-    setArticlesLoading(true);
-    try {
-      const res = await fetch(`/api/admin/${companySlug}/blogs?${qs.toString()}`);
-      const data = await res.json();
-      if (res.ok && data.blogs) {
-        setBlogs(data.blogs);
-        if (typeof data.meta?.total === "number") {
-          setTotalCount(data.meta.total);
-        }
+    const mine = overrides.mine ?? onlyMine;
+    const next: Record<string, string> = {
+      status: overrides.status ?? statusFilter,
+      health: overrides.health ?? healthFilter,
+      category: overrides.category ?? categoryFilter,
+      sort: overrides.sort ?? sortBy,
+      search: (overrides.search ?? searchQuery).trim(),
+      mine: mine ? "true" : "",
+    };
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(next)) {
+      if (value && !(key === "status" && value === "ALL") && !(key === "sort" && value === "updated")) {
+        params.set(key, value);
       }
-    } finally {
-      setArticlesLoading(false);
     }
+    startNavigation(() => router.push(`${pathname}?${params.toString()}`));
   };
 
   const handleRestoreFromTrash = async (blog: BlogItem) => {
@@ -299,15 +373,16 @@ export default function BlogsClient({
     }
   };
 
-  const openInspector = async (blog: BlogItem) => {
+  const openInspector = async (blog: { id: string }) => {
     setInspectorLoading(true);
     setAiOutput("");
-    setSocialMessage(`${blog.title}\n\n${blog.excerpt || ""}`.trim());
     try {
       const res = await fetch(`/api/admin/${companySlug}/blogs/${blog.id}`);
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load article details");
       setInspectorBlog(data.blog);
+      setInspectorRights(data.permissions);
+      setSocialMessage(`${data.blog.title}\n\n${data.blog.excerpt || ""}`.trim());
     } catch (e: any) {
       showToast("err", e.message);
     } finally {
@@ -315,8 +390,18 @@ export default function BlogsClient({
     }
   };
 
+  const closeInspector = () => {
+    setInspectorBlog(null);
+    setDecisionNote("");
+    if (searchParams.get("openBlogId")) router.replace(pathname);
+  };
+
   const handleTransition = async (targetStatus: string) => {
     if (!inspectorBlog) return;
+    if (targetStatus === "REVISION_REQUESTED" && !decisionNote.trim()) {
+      showToast("err", "Write a note first, so the author knows what to change.");
+      return;
+    }
     setBusyId(inspectorBlog.id);
     try {
       const res = await fetch(`/api/admin/${companySlug}/blogs/${inspectorBlog.id}`, {
@@ -325,12 +410,38 @@ export default function BlogsClient({
         body: JSON.stringify({
           action: "transition",
           targetStatus,
-          scheduledAt: targetStatus === "SCHEDULED" ? scheduleInput : undefined,
+          note: decisionNote.trim() || undefined,
+          // The picker has no time zone, so send the exact moment.
+          scheduledAt: targetStatus === "SCHEDULED" ? new Date(scheduleInput).toISOString() : undefined,
+          timezone:
+            targetStatus === "SCHEDULED" ? Intl.DateTimeFormat().resolvedOptions().timeZone : undefined,
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Transition failed");
-      showToast("ok", `Article moved to ${targetStatus}.`);
+      if (!res.ok) throw new Error(data.error || data.message || "Could not update the article");
+      showToast("ok", `"${inspectorBlog.title}": ${STATUS_LABELS[targetStatus] || targetStatus}.`);
+      setDecisionNote("");
+      await openInspector(inspectorBlog);
+      await reloadArticles();
+    } catch (e: any) {
+      showToast("err", e.message);
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleAssign = async (assignedToId: string) => {
+    if (!inspectorBlog) return;
+    setBusyId("assign");
+    try {
+      const res = await fetch(`/api/admin/${companySlug}/blogs/${inspectorBlog.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "assign", assignedToId: assignedToId || null }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || data.message || "Could not assign the article");
+      showToast("ok", assignedToId ? "Assigned. They have been notified." : "Assignment removed.");
       await openInspector(inspectorBlog);
       await reloadArticles();
     } catch (e: any) {
@@ -395,7 +506,18 @@ export default function BlogsClient({
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Distribution failed");
-      showToast("ok", "Social distribution queued/dispatched.");
+      const results = (data.destinations || []) as Array<{ platform: string; status: string; shareUrl?: string }>;
+      const manual = results.filter((d) => d.status === "MANUAL_REQUIRED").map((d) => d.platform);
+      const failed = results.filter((d) => d.status === "UNSUPPORTED_MEDIA").map((d) => d.platform);
+      const sent = results.length - manual.length - failed.length;
+      showToast(
+        sent > 0 ? "ok" : "err",
+        [
+          sent > 0 ? `Sent to ${sent} connected channel(s).` : "Nothing was posted.",
+          manual.length ? `Not connected: ${manual.join(", ")}.` : "",
+          failed.length ? `Needs a video: ${failed.join(", ")}.` : "",
+        ].join(" ")
+      );
       await openInspector(inspectorBlog);
     } catch (e: any) {
       showToast("err", e.message);
@@ -404,28 +526,42 @@ export default function BlogsClient({
     }
   };
 
-  const loadComments = async () => {
+  const loadComments = async (filter = commentFilter) => {
     setCommentsLoading(true);
     try {
-      const res = await fetch(`/api/admin/${companySlug}/blog-comments`);
+      const res = await fetch(`/api/admin/${companySlug}/blog-comments?status=${encodeURIComponent(filter)}`);
       const data = await res.json();
-      if (res.ok) setComments(data.comments || []);
+      if (!res.ok) throw new Error(data.error || "Failed to load comments");
+      setComments(data.comments || []);
+      setPendingComments(data.pending || 0);
+      setCommentPolicy(data.policy);
+    } catch (e: any) {
+      showToast("err", e.message);
     } finally {
       setCommentsLoading(false);
     }
   };
 
-  const moderateComment = async (commentId: string, status: string) => {
-    const res = await fetch(`/api/admin/${companySlug}/blog-comments`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ commentId, status }),
-    });
-    if (res.ok) {
-      showToast("ok", `Comment marked ${status}.`);
-      loadComments();
+  const sendComment = async (method: "PATCH" | "POST", body: Record<string, any>, done: string) => {
+    try {
+      const res = await fetch(`/api/admin/${companySlug}/blog-comments`, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || data.message || "Could not save");
+      showToast("ok", done);
+      await loadComments();
+      return true;
+    } catch (e: any) {
+      showToast("err", e.message);
+      return false;
     }
   };
+
+  const moderateComment = (commentId: string, status: string) =>
+    sendComment("PATCH", { commentId, status }, `Comment marked as ${status.toLowerCase()}.`);
 
   const loadNewsletter = async () => {
     setNewsletterLoading(true);
@@ -448,10 +584,16 @@ export default function BlogsClient({
         body: JSON.stringify({ subject: campaignSubject, htmlContent: campaignBody }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Failed to send campaign");
+      if (!res.ok) throw new Error(data.error || data.message || "Failed to send campaign");
       setCampaignSubject("");
       setCampaignBody("");
-      showToast("ok", "Newsletter campaign dispatched.");
+      const { deliveredCount = 0, recipientCount = 0, status } = data.campaign || {};
+      showToast(
+        status === "FAILED" ? "err" : "ok",
+        status === "FAILED"
+          ? "The newsletter could not be sent. Check your email settings."
+          : `Newsletter handed to the mail service for ${deliveredCount} of ${recipientCount} subscribers.`
+      );
       loadNewsletter();
     } catch (err: any) {
       showToast("err", err.message);
@@ -541,10 +683,10 @@ export default function BlogsClient({
 
   useEffect(() => {
     if (activeTab === "categories") loadCategories();
-    if (activeTab === "comments") loadComments();
+    if (activeTab === "comments") loadComments(commentFilter);
     if (activeTab === "newsletter") loadNewsletter();
     if (activeTab === "analytics") loadAnalytics();
-  }, [activeTab]);
+  }, [activeTab, commentFilter]);
 
   const filteredBlogs = blogs;
 
@@ -581,21 +723,21 @@ export default function BlogsClient({
             >
               <ArrowTopRightOnSquareIcon className="h-4 w-4" /> Public Blog
             </Link>
-            <button
+            {allowed("PUBLISH_ARTICLE") && <button
               onClick={handleRunScheduled}
               disabled={busyId === "cron"}
               className="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-sm font-medium border border-indigo-200 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 disabled:opacity-50"
             >
               <ClockIcon className="h-4 w-4" />
-              {busyId === "cron" ? "Running..." : "Run Due Scheduled"}
-            </button>
-            <button
+              {busyId === "cron" ? "Publishing..." : "Publish due posts"}
+            </button>}
+            {allowed("CREATE_CONTENT") && <button
               onClick={() => setShowAddModal(true)}
               className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white py-2.5 px-5 rounded-xl font-medium shadow-md transition-all"
             >
               <PlusIcon className="h-5 w-5" />
               <span>Create Post</span>
-            </button>
+            </button>}
           </div>
         </div>
 
@@ -607,7 +749,7 @@ export default function BlogsClient({
             { id: "comments", label: "Comment Moderation", icon: ChatBubbleLeftRightIcon },
             { id: "newsletter", label: "Newsletter", icon: EnvelopeIcon },
             { id: "analytics", label: "Analytics", icon: ChartBarIcon },
-          ].map((t) => {
+          ].filter((t) => validTabs.includes(t.id as StudioTab)).map((t) => {
             const Icon = t.icon;
             const active = activeTab === t.id;
             return (
@@ -651,7 +793,23 @@ export default function BlogsClient({
                 </button>
               </div>
               <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  aria-pressed={onlyMine}
+                  onClick={() => {
+                    setOnlyMine(!onlyMine);
+                    reloadArticles({ mine: !onlyMine });
+                  }}
+                  className={`px-3 py-2 rounded-xl border text-sm font-medium ${
+                    onlyMine
+                      ? "bg-indigo-600 border-indigo-600 text-white"
+                      : "border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+                  }`}
+                >
+                  My articles
+                </button>
                 <select
+                  aria-label="Status"
                   value={statusFilter}
                   onChange={(e) => {
                     const next = e.target.value;
@@ -661,10 +819,10 @@ export default function BlogsClient({
                   className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
                 >
                   <option value="ALL">All Statuses</option>
-                  {["DRAFT", "SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED", "APPROVED", "SCHEDULED", "PUBLISHED", "ARCHIVED"].map(
+                  {["DRAFT", "SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED", "APPROVED", "SCHEDULED", "PUBLISHED", "REJECTED", "ARCHIVED"].map(
                     (s) => (
                       <option key={s} value={s}>
-                        {s}
+                        {STATUS_LABELS[s]}
                       </option>
                     )
                   )}
@@ -718,7 +876,7 @@ export default function BlogsClient({
                   <option value="views">Most Viewed</option>
                   <option value="likes">Most Liked</option>
                 </select>
-                {(statusFilter !== "ALL" || healthFilter || categoryFilter || searchQuery.trim()) && (
+                {(statusFilter !== "ALL" || healthFilter || categoryFilter || onlyMine || searchQuery.trim()) && (
                   <button
                     type="button"
                     onClick={() => {
@@ -727,7 +885,8 @@ export default function BlogsClient({
                       setCategoryFilter("");
                       setSearchQuery("");
                       setSortBy("updated");
-                      reloadArticles({ status: "ALL", health: "", category: "", search: "", sort: "updated" });
+                      setOnlyMine(false);
+                      reloadArticles({ status: "ALL", health: "", category: "", search: "", sort: "updated", mine: false });
                     }}
                     className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700"
                   >
@@ -745,12 +904,12 @@ export default function BlogsClient({
                 <div className="col-span-full flex flex-col items-center justify-center py-20 px-4 text-center bg-white dark:bg-gray-800 rounded-3xl border border-dashed border-gray-300 dark:border-gray-700">
                   <DocumentTextIcon className="h-12 w-12 text-indigo-500 mb-3" />
                   <h3 className="text-xl font-semibold text-gray-900 dark:text-white mb-2">No posts found</h3>
-                  <button
+                  {allowed("CREATE_CONTENT") && <button
                     onClick={() => setShowAddModal(true)}
                     className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-medium"
                   >
-                    <PlusIcon className="h-5 w-5" /> Create your first post
-                  </button>
+                    <PlusIcon className="h-5 w-5" /> Write a post
+                  </button>}
                 </div>
               )}
 
@@ -780,7 +939,7 @@ export default function BlogsClient({
                     </div>
                     <div className="absolute top-3 right-3">
                       <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${getStatusStyles(blog.status)}`}>
-                        {blog.status}
+                        {STATUS_LABELS[blog.status] || blog.status}
                       </span>
                     </div>
                   </div>
@@ -801,10 +960,14 @@ export default function BlogsClient({
                       <p className="text-sm text-gray-600 dark:text-gray-400 mb-4 line-clamp-2 flex-grow">{blog.excerpt}</p>
                     )}
 
-                    <div className="flex items-center gap-4 mt-auto pt-3 border-t border-gray-100 dark:border-gray-700/60 text-xs text-gray-500">
+                    <p className="text-xs text-gray-500 dark:text-gray-400 mb-2">
+                      By {blog.author?.name || "Editorial Team"}
+                      {blog.assignedToId ? ` · Assigned to ${blog.assignedToId === userId ? "you" : team.find((t) => t.id === blog.assignedToId)?.name || "a teammate"}` : ""}
+                    </p>
+                    <div className="flex items-center gap-4 mt-auto pt-3 border-t border-gray-100 dark:border-gray-700/60 text-xs text-gray-500 dark:text-gray-400">
                       <span className="flex items-center gap-1">
                         <CalendarIcon className="h-4 w-4" />
-                        {new Date(blog.publishedAt || blog.createdAt).toLocaleDateString()}
+                        {formatArticleDate(blog.publishedAt || blog.createdAt)}
                       </span>
                       <span className="flex items-center gap-1 ml-auto">
                         <EyeIcon className="h-4 w-4" /> {blog.views || 0}
@@ -830,10 +993,10 @@ export default function BlogsClient({
                       onClick={() => openInspector(blog)}
                       className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 hover:bg-indigo-100"
                     >
-                      <SparklesIcon className="h-3.5 w-3.5" /> Workflow & AI
+                      <SparklesIcon className="h-3.5 w-3.5" /> Review & workflow
                     </button>
                     <div className="flex items-center gap-1">
-                      <button
+                      {canEditBlog(blog) && <button
                         onClick={async () => {
                           if (blog.content !== undefined) {
                             setSelectedBlog(blog);
@@ -859,25 +1022,28 @@ export default function BlogsClient({
                         disabled={busyId === blog.id}
                         className="p-1.5 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
                         title="Edit"
+                        aria-label={`Edit ${blog.title}`}
                       >
                         <PencilSquareIcon className="h-4 w-4" />
-                      </button>
-                      <button
+                      </button>}
+                      {allowed("CREATE_CONTENT") && <button
                         onClick={() => handleDuplicate(blog)}
                         disabled={busyId === blog.id}
                         className="p-1.5 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700"
                         title="Duplicate"
+                        aria-label={`Duplicate ${blog.title}`}
                       >
                         <DocumentDuplicateIcon className="h-4 w-4" />
-                      </button>
-                      <button
+                      </button>}
+                      {canDeleteBlog(blog) && <button
                         onClick={() => handleDelete(blog)}
                         disabled={busyId === blog.id}
                         className="p-1.5 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-rose-100 hover:text-rose-600"
                         title="Delete"
+                        aria-label={`Delete ${blog.title}`}
                       >
                         <TrashIcon className="h-4 w-4" />
-                      </button>
+                      </button>}
                     </div>
                       </>
                     )}
@@ -986,14 +1152,14 @@ export default function BlogsClient({
                         >
                           {cat.isVisible ? "Hide" : "Show"}
                         </button>
-                        <button
+                        {allowed("EDIT_ANY") && <button
                           type="button"
                           onClick={() => handleDeleteCategory(cat)}
                           disabled={busyId === cat.id}
                           className="px-2.5 py-1 text-xs rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-500/10 dark:text-rose-400 font-medium hover:bg-rose-200"
                         >
                           Delete
-                        </button>
+                        </button>}
                       </div>
                     </div>
                   ))}
@@ -1006,35 +1172,121 @@ export default function BlogsClient({
         {/* TAB 3: COMMENT MODERATION */}
         {activeTab === "comments" && (
           <div className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-200 dark:border-gray-700 p-6">
-            <h2 className="text-lg font-bold mb-4 text-gray-900 dark:text-white">Reader Comment Moderation</h2>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 mb-4">
+              <h2 className="text-lg font-bold text-gray-900 dark:text-white">
+                Reader comments{pendingComments > 0 ? ` (${pendingComments} waiting)` : ""}
+              </h2>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <select
+                  aria-label="Show comments"
+                  value={commentFilter}
+                  onChange={(e) => setCommentFilter(e.target.value)}
+                  className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+                >
+                  <option value="ALL">All comments</option>
+                  <option value="PENDING">Waiting for approval</option>
+                  <option value="APPROVED">Published</option>
+                  <option value="REPORTED">Reported</option>
+                  <option value="HIDDEN">Hidden</option>
+                  <option value="SPAM">Spam</option>
+                </select>
+                <select
+                  aria-label="Comment approval rule"
+                  value={commentPolicy}
+                  onChange={(e) =>
+                    sendComment("POST", { action: "set_policy", policy: e.target.value }, "Comment rule saved.")
+                  }
+                  className="px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-gray-900 dark:text-gray-100"
+                >
+                  {Object.entries(COMMENT_POLICY_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
             {commentsLoading ? (
-              <p className="text-sm text-gray-500">Loading comments...</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Loading comments...</p>
             ) : comments.length === 0 ? (
-              <p className="text-sm text-gray-500">No reader comments yet.</p>
+              <p className="text-sm text-gray-500 dark:text-gray-400">No comments here.</p>
             ) : (
               <div className="space-y-3">
                 {comments.map((c) => (
-                  <div key={c.id} className="p-4 rounded-xl border border-gray-200 dark:border-gray-700 flex flex-col sm:flex-row justify-between gap-3">
-                    <div>
-                      <div className="text-xs font-semibold text-indigo-600 mb-1">
-                        {c.blog?.title || "Article"} · Status: {c.status}
+                  <div key={c.id} className="p-4 rounded-xl border border-gray-200 dark:border-gray-700">
+                    <div className="flex flex-col sm:flex-row justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mb-1">
+                          {c.blog?.title || "Article"} ·{" "}
+                          {c.status === "PENDING" ? "Waiting for approval" : c.status === "APPROVED" ? "Published" : c.status.toLowerCase()}
+                          {c.reportCount > 0 ? ` · Reported ${c.reportCount}×` : ""}
+                        </div>
+                        {c.parent && (
+                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate mb-1">
+                            In reply to {c.parent.authorName || "Reader"}: {c.parent.content}
+                          </p>
+                        )}
+                        <p className="text-sm text-gray-800 dark:text-gray-200 whitespace-pre-wrap break-words">{c.content}</p>
+                        <div className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                          {c.user?.name || c.authorName || "Reader"}
+                          {c.user?.email || c.authorEmail ? ` (${c.user?.email || c.authorEmail})` : ""} ·{" "}
+                          {new Date(c.createdAt).toLocaleString()}
+                        </div>
                       </div>
-                      <p className="text-sm text-gray-800 dark:text-gray-200">{c.content}</p>
-                      <div className="text-xs text-gray-500 mt-1">
-                        By {c.user?.name || c.authorName || c.guestName || "Reader"} · {new Date(c.createdAt).toLocaleString()}
+                      <div className="flex flex-wrap items-start gap-2 shrink-0">
+                        {c.status !== "APPROVED" && (
+                          <button onClick={() => moderateComment(c.id, "APPROVED")} className="px-2.5 py-1 text-xs rounded-lg bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 font-semibold">
+                            Approve
+                          </button>
+                        )}
+                        <button onClick={() => { setReplyingTo(replyingTo === c.id ? null : c.id); setReplyText(""); }} className="px-2.5 py-1 text-xs rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300 font-semibold">
+                          Reply
+                        </button>
+                        {c.status !== "HIDDEN" && (
+                          <button onClick={() => moderateComment(c.id, "HIDDEN")} className="px-2.5 py-1 text-xs rounded-lg bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300 font-semibold">
+                            Hide
+                          </button>
+                        )}
+                        {c.status !== "SPAM" && (
+                          <button onClick={() => moderateComment(c.id, "SPAM")} className="px-2.5 py-1 text-xs rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300 font-semibold">
+                            Spam
+                          </button>
+                        )}
+                        <button
+                          onClick={() => { if (confirm("Delete this comment?")) moderateComment(c.id, "DELETED"); }}
+                          className="px-2.5 py-1 text-xs rounded-lg bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200 font-semibold"
+                        >
+                          Delete
+                        </button>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <button onClick={() => moderateComment(c.id, "APPROVED")} className="px-2.5 py-1 text-xs rounded-lg bg-emerald-100 text-emerald-700 font-semibold">
-                        Approve
-                      </button>
-                      <button onClick={() => moderateComment(c.id, "HIDDEN")} className="px-2.5 py-1 text-xs rounded-lg bg-amber-100 text-amber-700 font-semibold">
-                        Hide
-                      </button>
-                      <button onClick={() => moderateComment(c.id, "SPAM")} className="px-2.5 py-1 text-xs rounded-lg bg-rose-100 text-rose-700 font-semibold">
-                        Spam
-                      </button>
-                    </div>
+                    {replyingTo === c.id && (
+                      <form
+                        className="mt-3 flex flex-col sm:flex-row gap-2"
+                        onSubmit={async (e) => {
+                          e.preventDefault();
+                          if (await sendComment("POST", { action: "reply", commentId: c.id, content: replyText }, "Reply published.")) {
+                            setReplyingTo(null);
+                            setReplyText("");
+                          }
+                        }}
+                      >
+                        <textarea
+                          required
+                          autoFocus
+                          rows={2}
+                          maxLength={2000}
+                          aria-label="Your reply"
+                          value={replyText}
+                          onChange={(e) => setReplyText(e.target.value)}
+                          placeholder="Your reply appears publicly under this comment"
+                          className="flex-1 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
+                        />
+                        <button type="submit" className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 self-start">
+                          Publish reply
+                        </button>
+                      </form>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1054,7 +1306,7 @@ export default function BlogsClient({
                   value={campaignSubject}
                   onChange={(e) => setCampaignSubject(e.target.value)}
                   placeholder="Campaign subject..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
                 />
                 <textarea
                   required
@@ -1062,7 +1314,7 @@ export default function BlogsClient({
                   value={campaignBody}
                   onChange={(e) => setCampaignBody(e.target.value)}
                   placeholder="HTML or text newsletter body..."
-                  className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm"
+                  className="w-full px-3.5 py-2 rounded-xl border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-sm text-gray-900 dark:text-gray-100"
                 />
                 <button
                   type="submit"
@@ -1085,7 +1337,7 @@ export default function BlogsClient({
                       <div className="text-xs text-gray-500">Active</div>
                     </div>
                     <div className="p-3 rounded-xl bg-gray-50 dark:bg-gray-900">
-                      <div className="text-2xl font-bold">{newsletterData?.stats?.unsubscribedCount ?? 0}</div>
+                      <div className="text-2xl font-bold text-gray-900 dark:text-white">{newsletterData?.stats?.unsubscribedCount ?? 0}</div>
                       <div className="text-xs text-gray-500">Unsubscribed</div>
                     </div>
                     <div className="p-3 rounded-xl bg-indigo-50 dark:bg-indigo-950/30">
@@ -1095,7 +1347,7 @@ export default function BlogsClient({
                   </div>
                   <div className="max-h-60 overflow-y-auto space-y-2">
                     {(newsletterData?.subscribers || []).slice(0, 15).map((s: any) => (
-                      <div key={s.id} className="flex justify-between text-xs py-1.5 border-b border-gray-100 dark:border-gray-700">
+                      <div key={s.id} className="flex justify-between text-xs py-1.5 border-b border-gray-100 dark:border-gray-700 text-gray-800 dark:text-gray-200">
                         <span>{s.email}</span>
                         <span className="font-semibold">{s.status}</span>
                       </div>
@@ -1125,6 +1377,10 @@ export default function BlogsClient({
                     ["Likes", analyticsData.summary.totalLikes ?? 0],
                     ["Shares", analyticsData.summary.totalShares ?? 0],
                     ["Bookmarks", analyticsData.summary.totalBookmarks ?? 0],
+                    ["Published comments", analyticsData.summary.approvedComments ?? 0],
+                    ["New subscribers", analyticsData.summary.newSubscribers ?? 0],
+                    ["New enquiries", analyticsData.summary.newEnquiries ?? 0],
+                    ["Paid unlocks revenue", (analyticsData.summary.paywallRevenue ?? 0).toLocaleString()],
                   ].map(([label, val]) => (
                     <div key={String(label)} className="p-4 rounded-xl bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
                       <div className="text-2xl font-bold text-gray-900 dark:text-white">{val}</div>
@@ -1166,7 +1422,7 @@ export default function BlogsClient({
       {/* EDITORIAL INSPECTOR MODAL */}
       {(inspectorBlog || inspectorLoading) && (
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-gray-900 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 border border-gray-200 dark:border-gray-700 space-y-6">
+          <div role="dialog" aria-modal="true" aria-label="Review and workflow" className="bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 rounded-2xl max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 border border-gray-200 dark:border-gray-700 space-y-6">
             {inspectorLoading ? (
               <p className="text-sm text-gray-500">Loading editorial studio details...</p>
             ) : (
@@ -1174,12 +1430,12 @@ export default function BlogsClient({
                 <div className="flex justify-between items-start gap-4">
                   <div>
                     <span className={`px-2.5 py-1 text-xs font-semibold rounded-full border ${getStatusStyles(inspectorBlog.status)}`}>
-                      {inspectorBlog.status}
+                      {STATUS_LABELS[inspectorBlog.status] || inspectorBlog.status}
                     </span>
                     <h2 className="text-xl font-bold mt-2 text-gray-900 dark:text-white">{inspectorBlog.title}</h2>
                   </div>
                   <button
-                    onClick={() => setInspectorBlog(null)}
+                    onClick={closeInspector}
                     className="px-3 py-1 rounded-lg bg-gray-100 dark:bg-gray-800 text-sm font-medium"
                   >
                     Close
@@ -1189,39 +1445,92 @@ export default function BlogsClient({
                 {/* Lifecycle Actions */}
                 <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 space-y-3">
                   <h3 className="text-sm font-bold flex items-center gap-1.5">
-                    <CheckCircleIcon className="h-4 w-4 text-indigo-500" /> Publishing Lifecycle
+                    <CheckCircleIcon className="h-4 w-4 text-indigo-500" /> Next step
                   </h3>
-                  <div className="flex flex-wrap gap-2">
-                    {["DRAFT", "SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED", "APPROVED", "PUBLISHED", "ARCHIVED"].map((st) => (
+                  {(inspectorRights?.transitions || []).length === 0 ? (
+                    <p className="text-xs text-gray-600 dark:text-gray-400">
+                      {["SUBMITTED", "UNDER_REVIEW", "APPROVED"].includes(inspectorBlog.status)
+                        ? "Waiting for an editor. You will be notified of the decision."
+                        : "There is nothing for you to do on this article right now."}
+                    </p>
+                  ) : (
+                    <>
+                      <textarea
+                        rows={2}
+                        maxLength={2000}
+                        aria-label="Note to the author or reviewer"
+                        value={decisionNote}
+                        onChange={(e) => setDecisionNote(e.target.value)}
+                        placeholder="Add a note. It is sent with your decision. Required when you request changes."
+                        className="w-full px-3 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                      />
+                      <div className="flex flex-wrap gap-2">
+                        {inspectorRights!.transitions
+                          .filter((st) => MOVE_LABELS[st])
+                          .map((st) => (
+                            <button
+                              key={st}
+                              onClick={() => handleTransition(st)}
+                              disabled={busyId === inspectorBlog.id}
+                              className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-indigo-500 disabled:opacity-40"
+                            >
+                              {st === "DRAFT" && ["PUBLISHED", "UPDATED"].includes(inspectorBlog.status)
+                                ? "Unpublish"
+                                : MOVE_LABELS[st]}
+                            </button>
+                          ))}
+                      </div>
+                    </>
+                  )}
+                  {inspectorRights?.transitions.includes("SCHEDULED") && (
+                    <div className="flex flex-wrap items-center gap-2 pt-2">
+                      <input
+                        type="datetime-local"
+                        aria-label="Publish at"
+                        value={scheduleInput}
+                        onChange={(e) => setScheduleInput(e.target.value)}
+                        className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
+                      />
                       <button
-                        key={st}
-                        onClick={() => handleTransition(st)}
-                        disabled={busyId === inspectorBlog.id || inspectorBlog.status === st}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 hover:border-indigo-500 disabled:opacity-40"
+                        onClick={() => handleTransition("SCHEDULED")}
+                        disabled={!scheduleInput || busyId === inspectorBlog.id}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white disabled:opacity-40"
                       >
-                        {st === "DRAFT" && inspectorBlog.status === "PUBLISHED" ? "Unpublish (Draft)" : `Move to ${st}`}
+                        Schedule
                       </button>
-                    ))}
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 pt-2">
-                    <input
-                      type="datetime-local"
-                      value={scheduleInput}
-                      onChange={(e) => setScheduleInput(e.target.value)}
-                      className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-xs"
-                    />
-                    <button
-                      onClick={() => handleTransition("SCHEDULED")}
-                      disabled={!scheduleInput || busyId === inspectorBlog.id}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 text-white disabled:opacity-40"
-                    >
-                      Schedule Publish
-                    </button>
-                  </div>
+                      <span className="text-xs text-gray-500 dark:text-gray-400">Your local time</span>
+                    </div>
+                  )}
+                  {inspectorRights?.canAssign ? (
+                    <label className="flex flex-wrap items-center gap-2 pt-2 text-xs font-medium">
+                      Assigned to
+                      <select
+                        value={inspectorBlog.assignedToId || ""}
+                        disabled={busyId === "assign"}
+                        onChange={(e) => handleAssign(e.target.value)}
+                        className="px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900"
+                      >
+                        <option value="">Nobody</option>
+                        {inspectorBlog.assignee && !team.some((t) => t.id === inspectorBlog.assignedToId) && (
+                          <option value={inspectorBlog.assignedToId}>{inspectorBlog.assignee.name}</option>
+                        )}
+                        {team.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.name}{t.jobTitle ? ` (${t.jobTitle})` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  ) : inspectorBlog.assignee ? (
+                    <p className="text-xs">Assigned to {inspectorBlog.assignee.name}</p>
+                  ) : null}
+                  {inspectorBlog.editorialBrief && (
+                    <p className="text-xs whitespace-pre-wrap">Brief: {inspectorBlog.editorialBrief}</p>
+                  )}
                 </div>
 
                 {/* AI Editorial Assistant */}
-                <div className="p-4 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3">
+                {inspectorRights?.canEdit && allowed("USE_AI_ASSIST") && <div className="p-4 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200 dark:border-indigo-800 space-y-3">
                   <h3 className="text-sm font-bold flex items-center gap-1.5">
                     <SparklesIcon className="h-4 w-4 text-indigo-500" /> AI Editorial Assistant
                   </h3>
@@ -1248,10 +1557,10 @@ export default function BlogsClient({
                       {aiOutput}
                     </pre>
                   )}
-                </div>
+                </div>}
 
                 {/* Social Media Distribution */}
-                <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 space-y-3">
+                {inspectorRights?.canDistribute && ["PUBLISHED", "UPDATED"].includes(inspectorBlog.status) && <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 space-y-3">
                   <h3 className="text-sm font-bold flex items-center gap-1.5">
                     <ShareIcon className="h-4 w-4 text-indigo-500" /> Social Distribution
                   </h3>
@@ -1309,7 +1618,7 @@ export default function BlogsClient({
                       ))}
                     </div>
                   )}
-                </div>
+                </div>}
 
                 {/* Internal Editorial Notes */}
                 <div className="p-4 rounded-xl bg-gray-50 dark:bg-gray-800 space-y-3">
@@ -1350,7 +1659,10 @@ export default function BlogsClient({
                   <div className="max-h-32 overflow-y-auto space-y-1.5">
                     {(inspectorBlog.editorialComments || []).map((ec: any) => (
                       <div key={ec.id} className="text-xs p-2 rounded-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
-                        <span className="font-semibold">{ec.authorName || "Staff"}:</span> {ec.content}
+                        <span className="font-semibold">{ec.authorName || "Staff"}</span>
+                        {ec.type !== "COMMENT" ? ` (${ec.type.toLowerCase().replace(/_/g, " ")})` : ""} ·{" "}
+                        {new Date(ec.createdAt).toLocaleString()}
+                        <div className="whitespace-pre-wrap">{ec.content}</div>
                       </div>
                     ))}
                   </div>
@@ -1364,7 +1676,7 @@ export default function BlogsClient({
                       {(inspectorBlog.revisions || []).map((rev: any) => (
                         <div key={rev.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-gray-200 dark:border-gray-700">
                           <span className="truncate">
-                            v{rev.version} · {rev.changeSummary || rev.summary || (rev.isAutosave ? "Autosave" : "Snapshot")} · {new Date(rev.createdAt).toLocaleString()}
+                            v{rev.version} · {rev.changeSummary || (rev.isAutosave ? "Autosave" : "Snapshot")}{rev.authorName ? ` by ${rev.authorName}` : ""} · {new Date(rev.createdAt).toLocaleString()}
                           </span>
                           <div className="flex items-center gap-2 shrink-0">
                             <button
@@ -1373,12 +1685,14 @@ export default function BlogsClient({
                             >
                               Compare
                             </button>
-                            <button
-                              onClick={() => handleRestoreRevision(rev.id)}
-                              className="text-indigo-600 font-semibold hover:underline"
-                            >
-                              Restore
-                            </button>
+                            {inspectorRights?.canEdit && (
+                              <button
+                                onClick={() => handleRestoreRevision(rev.id)}
+                                className="text-indigo-600 dark:text-indigo-400 font-semibold hover:underline"
+                              >
+                                Restore
+                              </button>
+                            )}
                           </div>
                         </div>
                       ))}
@@ -1412,10 +1726,11 @@ export default function BlogsClient({
           initialData={selectedBlog}
           companyId={companyId}
           companySlug={companySlug}
-          onSuccess={() => {
+          can={can}
+          onSuccess={(message) => {
             setShowEditModal(false);
+            if (message) showToast("ok", message);
             reloadArticles();
-            router.refresh();
           }}
         />
       )}
@@ -1426,10 +1741,11 @@ export default function BlogsClient({
           onClose={() => setShowAddModal(false)}
           companyId={companyId}
           companySlug={companySlug}
-          onSuccess={() => {
+          can={can}
+          onSuccess={(message) => {
             setShowAddModal(false);
+            if (message) showToast("ok", message);
             reloadArticles();
-            router.refresh();
           }}
         />
       )}
@@ -1448,7 +1764,7 @@ export default function BlogsClient({
                 </p>
               </div>
               <div className="flex items-center gap-2">
-                <button
+                {inspectorRights?.canEdit && <button
                   onClick={async () => {
                     const id = compareRevision.id;
                     setCompareRevision(null);
@@ -1456,8 +1772,8 @@ export default function BlogsClient({
                   }}
                   className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 text-white hover:bg-indigo-700"
                 >
-                  Restore v{compareRevision.version}
-                </button>
+                  Use this version
+                </button>}
                 <button
                   onClick={() => setCompareRevision(null)}
                   className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200"
@@ -1481,7 +1797,7 @@ export default function BlogsClient({
               </div>
               <div className="space-y-2 border border-emerald-200 dark:border-emerald-800/40 rounded-xl p-4 bg-emerald-50/40 dark:bg-emerald-950/10">
                 <div className="text-xs font-bold uppercase text-emerald-700 dark:text-emerald-400">
-                  Current Live Draft (v{inspectorBlog.version || 1})
+                  Current version (v{inspectorBlog.version || 1})
                 </div>
                 <div className="text-sm font-bold text-gray-900 dark:text-white">{inspectorBlog.title}</div>
                 {inspectorBlog.excerpt && (

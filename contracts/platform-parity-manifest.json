@@ -278,6 +278,24 @@
       "api": "/api/ghuba/feed, /api/ghuba/listings/similar, /api/ghuba/stores/[slug], /api/shop/products, /api/shop/homepage",
       "change": "SERVICE listings with showOnGhuba false are no longer returned. The response shape is unchanged.",
       "mobileAction": "None required. Cached services may disappear on refresh."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/site/[slug]/blog/[id]/comments, /engage, /api/site/[slug]/newsletter/subscribe, /api/content/checkout",
+      "change": "A posted comment can be held for approval: the reply has status PENDING, a message to show, and comment null. Reactions, bookmarks and votes need a visitorId of at least 8 characters. Subscribe no longer returns subscriberId. Buying paid content without signing in returns 401 with requiresLogin true.",
+      "mobileAction": "Show the returned message when comment is null. Ask the buyer to sign in on requiresLogin."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/shop/orders (POST), /api/shop/pricing (POST)",
+      "change": "Till, table and kitchen fields are ignored unless the caller is staff of that store. Card details are dropped. Refusals (sold out, bad option, restaurant closed, wrong delivery area, below minimum) return 400 or 409 with a message instead of 500. A repeated idempotencyKey returns the first order without a second M-Pesa prompt. Both accept serviceMode, deliveryZone; orders also accept deliveryInstructions and deliveryTimeSlot. For restaurants, add-on groups are optional.",
+      "mobileAction": "Show the returned error. For restaurants send serviceMode and, when /api/shop/restaurant/info lists deliveryZones, deliveryZone."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/shop/restaurant/info (GET), /api/shop/orders/track (GET), /api/shop/restaurant/reservations (POST)",
+      "change": "New info endpoint: open, reason, modes, openingHours, deliveryZones, minDeliveryOrder. Tracking a restaurant order returns kitchen steps and restaurant: { stage, paid }. A booking returns only id, status, startTime and partySize, and 400 or 409 with a message.",
+      "mobileAction": "Use info before ordering from a restaurant. Render the steps array as returned; its length varies."
     }
   ],
   "desktopParityQueue": [
@@ -292,6 +310,30 @@
       "api": "SYNC BOOKING, /api/services/*",
       "change": "Synced bookings now go through the booking lifecycle: optional marketplaceListingId, assignedStaffId, durationMinutes and isWalkIn. A clash is saved as PENDING_APPROVAL. Service APIs need services.view or services.manage, and staff with OWN_RECORDS get only their own bookings and job cards.",
       "desktopAction": "Send the optional fields, show PENDING_APPROVAL bookings as needing a decision, and handle 403 on service screens."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/admin/post-blog, /api/admin/[slug]/blogs, /api/admin/writers",
+      "change": "Rights come from the staff role. A save can return heldForReview true, which means the article did not change. CompanySettings has an optional blogCommentPolicy. Writer figures are counted from articles.",
+      "desktopAction": "Show the returned message after saving. No SQLite change: blogs and settings are read-only snapshots."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/pos/restaurant/orders (GET, PATCH), /api/pos/restaurant/*, /api/pos/kds",
+      "change": "New orders endpoint: live board, accept, start, ready, assign rider, dispatch, complete, cancel, take payment. Restaurant POS routes need restaurant, pos or orders permissions. POST /api/pos/kds prices on the server, returns 404 for an unknown table and leaves the order unpaid. Tables return openOrders. A table session with an unpaid bill cannot be closed (409).",
+      "desktopAction": "Pay a table's bill with TAKE_PAYMENT instead of placing a second order. Handle 403 and 409."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "SYNC ORDER_STATUS_UPDATE",
+      "change": "Previously always failed, because it wrote a field that does not exist. Now updates the order's status, only for the same company. Restaurant orders follow the lifecycle and refuse steps that are not allowed.",
+      "desktopAction": "Send an OrderStatus value. Show a refused operation to the user."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "prisma: Product.trackStock, marketplaceListings.trackStock, Company.restaurantOrderPolicies, CustomerOrder.customerUpdates, CustomerOrder.customerUpdateDueAt",
+      "change": "Optional fields. trackStock false means made to order: do not count or block on quantity.",
+      "desktopAction": "Add track_stock to the products table in a forward-only migration and skip stock checks when it is false."
     }
   ]
 }

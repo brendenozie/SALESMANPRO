@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -83,6 +84,10 @@ const FEE_SELECT = {
           totalAmount = newRent + newMess;
         }
 
+        if (await findForeignLink(companyId, { hostelMember: hostelMemberId, hostelRoom: roomId })) {
+          return NextResponse.json({ message: "Resident or unit not found for this tenant" }, { status: 404 });
+        }
+
         const updatedFee = await prisma.hostelFee.update({
           where: { id },
           data: {
@@ -138,7 +143,7 @@ const FEE_SELECT = {
     };
 
     const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const GET = withApiHandler(getFee, handlerOptions);
-    export const PUT = withApiHandler(updateFee, handlerOptions);
-    export const PATCH = withApiHandler(updateFee, handlerOptions);
-    export const DELETE = withApiHandler(deleteFee, handlerOptions);
+    export const GET = withApiHandler(getFee, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+    export const PUT = withApiHandler(updateFee, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+    export const PATCH = withApiHandler(updateFee, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+    export const DELETE = withApiHandler(deleteFee, { ...handlerOptions, requiredPermissions: ["property.manage"] });

@@ -89,5 +89,5 @@ import { VSCUAdapter } from "@/lib/etims/vscuAdapter";
             return formatResponse(false, null, "Internal handshake error", 500);
           }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );

@@ -208,23 +208,23 @@ export const GET = withApiHandler(getTicket, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.view", "services.manage"],
+  requiredPermissions: ["services.view", "services.manage"], companyRecords: { id: "eventTicket", eventId: "event", ticketId: "eventTicket" },
 });
 export const PATCH = withApiHandler(updateTicket, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { id: "eventTicket", eventId: "event", ticketId: "eventTicket" },
 });
 export const PUT = withApiHandler(updateTicket, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { id: "eventTicket", eventId: "event", ticketId: "eventTicket" },
 });
 export const DELETE = withApiHandler(deleteTicket, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { id: "eventTicket", eventId: "event", ticketId: "eventTicket" },
 });

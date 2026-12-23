@@ -6,14 +6,14 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-const getOrdersByStatus = async (req: Request) => {
+const getOrdersByStatus = async (req: Request, context: { companyId?: string }) => {
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { searchParams } = new URL(req.url);
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!startDate || !endDate) {
     return formatResponse(false, null, "startDate and endDate are required", 400);
@@ -56,4 +56,4 @@ const getOrdersByStatus = async (req: Request) => {
   return formatResponse(true, responseData, "Orders by status fetched successfully", 200);
 };
 
-export const GET = withApiHandler(getOrdersByStatus);
+export const GET = withApiHandler(getOrdersByStatus, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.reports", "reports.finance", "reports.sales"] });

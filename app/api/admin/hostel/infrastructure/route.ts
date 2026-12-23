@@ -1,3 +1,4 @@
+import { writableFields } from "@/lib/auth/tenantRecords";
 import { z } from "zod";
 import db from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -32,7 +33,7 @@ export const POST = withApiHandler(
 
       if (entity === "BLOCK") {
         const block = await db.hostelBlock.create({
-          data: { ...(data as any), companyId },
+          data: { ...writableFields("hostelBlock", data, ["propertyId"]), companyId } as any,
         });
         return formatResponse(true, block, "Block created successfully", 201);
       }
@@ -51,7 +52,8 @@ export const POST = withApiHandler(
 
         const room = await db.hostelRoom.create({
           data: {
-            ...(data as any),
+            blockId: String(data.blockId),
+            ...(writableFields("hostelRoom", data) as any),
             capacity: parseInt(String(data.capacity), 10),
             floor: parseInt(String(data.floor), 10),
           },
@@ -65,7 +67,7 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Internal Server Error", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"], companyRecords: { propertyId: "marketplaceListings" } }
 );
 
 export const PUT = withApiHandler(
@@ -91,7 +93,7 @@ export const PUT = withApiHandler(
         if (!existing) {
           return formatResponse(false, null, "Block not found", 404);
         }
-        const { companyId: _ignored, ...safeData } = data as any;
+        const safeData = writableFields("hostelBlock", data, ["propertyId"]);
         const updated = await db.hostelBlock.update({ where: { id }, data: safeData });
         return formatResponse(true, updated, "Block updated successfully", 200);
       }
@@ -107,7 +109,7 @@ export const PUT = withApiHandler(
         const updated = await db.hostelRoom.update({
           where: { id },
           data: {
-            ...(data as any),
+            ...(writableFields("hostelRoom", data) as any),
             capacity: parseInt(String(data.capacity), 10),
             floor: parseInt(String(data.floor), 10),
           },
@@ -121,5 +123,5 @@ export const PUT = withApiHandler(
       return formatResponse(false, null, "Internal Server Error", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"], companyRecords: { propertyId: "marketplaceListings" } }
 );

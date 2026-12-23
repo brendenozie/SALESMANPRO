@@ -46,7 +46,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch expense", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "expense" } }
 );
 
 export const PATCH = withApiHandler(
@@ -84,6 +84,11 @@ export const PATCH = withApiHandler(
       }
     }
 
+    const settled = existing.status === "Approved" || existing.status === "Paid";
+    if (settled && body.amount !== undefined && parseFloat(body.amount) !== existing.amount && !context.permissions?.includes("finance.approve")) {
+      return formatResponse(false, null, "Only someone who can approve expenses may change the amount of an approved one", 403);
+    }
+
     const isApprovalAction =
       body.status === "Approved" || body.status === "Rejected" || body.status === "Paid";
 
@@ -94,7 +99,8 @@ export const PATCH = withApiHandler(
         actorRole: authUser.role,
         actorPermissions: context.permissions,
         createdById: existing.createdById,
-        amount: existing.amount,
+        // The larger of the two, so raising the amount while approving is caught.
+        amount: Math.max(existing.amount, body.amount !== undefined ? parseFloat(body.amount) || 0 : 0),
         kind: "EXPENSE",
       });
       if (!sod.allowed) {
@@ -115,7 +121,7 @@ export const PATCH = withApiHandler(
         ...(body.status && { status: body.status }),
         ...(isApprovalAction
           ? { approvedBy: authUser.name || authUser.email || authUser.id }
-          : body.approvedBy !== undefined
+          : body.approvedBy !== undefined && context.permissions?.includes("finance.approve")
             ? { approvedBy: body.approvedBy }
             : {}),
         ...(body.date && { date: new Date(body.date) }),
@@ -167,7 +173,7 @@ export const PATCH = withApiHandler(
     return formatResponse(false, null, "Failed to update expense", 500);
   }
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "expense" } }
 );
 
 export const PUT = PATCH;
@@ -229,5 +235,5 @@ export const DELETE = withApiHandler(
     return formatResponse(false, null, "Failed to delete expense", 500);
   }
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "expense" } }
 );

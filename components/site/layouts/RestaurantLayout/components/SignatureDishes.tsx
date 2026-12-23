@@ -27,7 +27,7 @@ export default function SignatureDishes({
 
   const filteredDishes = useMemo(() => {
     if (activeCategory === "all-menu") return marketplaceListings;
-    return marketplaceListings.filter((dish) => dish.category?.categoryId === activeCategory);
+    return marketplaceListings.filter((dish: any) => [dish.productCategoryId, dish.category?.categoryId, dish.category?.id].includes(activeCategory));
   }, [activeCategory, marketplaceListings]);
 
   return (
@@ -89,7 +89,7 @@ export default function SignatureDishes({
                 key={cat.id}
                 onClick={() => setActiveCategory(cat.categoryId || cat.category?.id || cat.id || "all-menu")}
                 className={`whitespace-nowrap px-8 py-3 rounded-full text-xs font-black uppercase tracking-widest transition-all duration-300 border ${
-                  activeCategory === cat.id 
+                  activeCategory === (cat.categoryId || cat.category?.id || cat.id) 
                   ? "bg-zinc-900 text-white border-zinc-900 dark:bg-white dark:text-zinc-900 dark:border-white" 
                   : "bg-transparent text-zinc-400 border-zinc-100 dark:border-zinc-800 hover:border-zinc-300"
                 }`}

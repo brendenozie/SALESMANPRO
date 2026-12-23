@@ -1,3 +1,4 @@
+import { findForeignLink, ownsRecords } from "@/lib/auth/tenantRecords";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
@@ -9,7 +10,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const portalPayloadSchema = z.object({}).passthrough();
 const putLessonLogic = async (
   request: Request,
-  context: { params: { id: string } },
+  context: { params: { id: string }; companyId?: string },
 ) => {
   const { id } = context.params;
     if (!isValidObjectId(id)) {
@@ -35,6 +36,11 @@ const putLessonLogic = async (
   if (!id) {
     return formatResponse(false, null, "Lesson ID is required", 400);
   }
+  if (!(await ownsRecords(context.companyId, "lesson", id))) {
+    return formatResponse(false, null, "Lesson not found", 404);
+  }
+  const foreign = await findForeignLink(context.companyId, { module: moduleId });
+  if (foreign) return formatResponse(false, null, `The selected ${foreign} was not found for this company`, 404);
 
   const updatedLesson = await prisma.lesson.update({
     where: { id },
@@ -69,7 +75,7 @@ const putLessonLogic = async (
 
 const deleteLessonLogic = async (
   request: Request,
-  context: { params: { id: string } },
+  context: { params: { id: string }; companyId?: string },
 ) => {
   const { id } = context.params;
     if (!isValidObjectId(id)) {
@@ -79,6 +85,9 @@ const deleteLessonLogic = async (
   if (!id) {
     return formatResponse(false, null, "Lesson ID is required", 400);
   }
+  if (!(await ownsRecords(context.companyId, "lesson", id))) {
+    return formatResponse(false, null, "Lesson not found", 404);
+  }
 
   await prisma.lesson.delete({
     where: { id },
@@ -87,5 +96,5 @@ const deleteLessonLogic = async (
   return formatResponse(true, null, "Lesson deleted successfully", 200);
 };
 
-export const PUT = withApiHandler(putLessonLogic, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(deleteLessonLogic, { requireAuth: true, requireTenant: true });
+export const PUT = withApiHandler(putLessonLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });
+export const DELETE = withApiHandler(deleteLessonLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });

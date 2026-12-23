@@ -83,6 +83,6 @@ async function handleDeleteFeeItem(
   return formatResponse(true, true, null, 200);
 }
 
-export const GET = withApiHandler(handleGetFeeItem);
-export const PUT = withApiHandler(handlePutFeeItem);
-export const DELETE = withApiHandler(handleDeleteFeeItem);
+export const GET = withApiHandler(handleGetFeeItem, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { id: "feeItem" } });
+export const PUT = withApiHandler(handlePutFeeItem, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "feeItem" } });
+export const DELETE = withApiHandler(handleDeleteFeeItem, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "feeItem" } });

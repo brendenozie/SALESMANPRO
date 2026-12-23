@@ -244,11 +244,11 @@ async function createLead(req: Request, context: any) {
 export const GET = withApiHandler(getLeads, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["customers.view"], companyRecords: { leadId: "lead", assignedToUserId: "user" },
 });
 
 export const POST = withApiHandler(createLead, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["customers.create"], companyRecords: { leadId: "lead", assignedToUserId: "user" },
 });

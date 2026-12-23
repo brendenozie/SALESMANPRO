@@ -109,7 +109,7 @@ const getProgramsLogic = async (request: Request, context: RouteContext) => {
 };
 
 // Export the wrapped GET function
-export const GET = withApiHandler(getProgramsLogic, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(getProgramsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] });
 
 // --- POST Handler Logic (Create New Program/Class) ---
 const postProgramsLogic = async (request: Request, context: RouteContext) => {
@@ -247,4 +247,4 @@ const postProgramsLogic = async (request: Request, context: RouteContext) => {
 };
 
 // Export the wrapped POST function
-export const POST = withApiHandler(postProgramsLogic, { requireAuth: true, requireTenant: true });
+export const POST = withApiHandler(postProgramsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });

@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -39,6 +40,10 @@ const portalPayloadSchema = z.object({}).passthrough();
 
         if (!name || !categoryId || !contactEmail) {
           return formatResponse(false, null, "Missing required fields", 400);
+        }
+
+        if (!(await ownsRecords(companyId, "librarySupplierCategory", categoryId))) {
+          return formatResponse(false, null, "Category not found", 404);
         }
 
         const existingUser = await prisma.user.findUnique({
@@ -90,5 +95,5 @@ const portalPayloadSchema = z.object({}).passthrough();
         return formatResponse(true, result, "Supplier onboarded with login access", 201);
       };
 
-      export const GET = withApiHandler(getSuppliers, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-      export const POST = withApiHandler(postSupplier, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+      export const GET = withApiHandler(getSuppliers, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });
+      export const POST = withApiHandler(postSupplier, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage", "inventory.edit"] });

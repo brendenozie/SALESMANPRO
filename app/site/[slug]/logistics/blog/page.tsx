@@ -33,10 +33,10 @@ export default function BlogPage() {
         return;
       }
       try {
-        const res = await fetch(`/api/site/blogs?companyId=${encodeURIComponent(companyId)}&limit=18`);
+        const res = await fetch(`/api/site/blogs?id=${encodeURIComponent(companyId)}`);
         const json = await res.json();
         if (active && res.ok) {
-          const list = json?.data?.results || json?.blogs || [];
+          const list = Array.isArray(json?.data) ? json.data.slice(0, 18) : [];
           setPosts(list);
         }
       } catch (e) {

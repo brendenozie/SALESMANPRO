@@ -13,6 +13,7 @@ import { getStoreMediaLibrary, deleteMediaAsset } from "@/lib/media/centralMedia
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { isUnset } from "@/lib/isUnset";
 export async function GET(req: NextRequest) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
   if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -151,7 +152,7 @@ export async function PATCH(req: NextRequest) {
     const prisma = (await import("@/server/db/prismadb")).default;
 
     const existing = await prisma.mediaAsset.findFirst({
-      where: { id, companyId, deletedAt: null },
+      where: { id, companyId, AND: isUnset("deletedAt") },
       select: { id: true },
     });
     if (!existing) {

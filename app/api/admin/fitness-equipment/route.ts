@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { listEquipment, createEquipment } from "@/server/services/fitnessService";
@@ -23,7 +24,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
       return formatResponse(true, equipment, "Equipment fetched successfully", 200);
     },
-    { requireAuth: true, requireTenant: true }
+    { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
   );
 
   export const POST = withApiHandler(
@@ -38,6 +39,10 @@ const portalPayloadSchema = z.object({}).passthrough();
   const body = parsed_body.data as any;
   if (!body.name || !body.category) {
     return formatResponse(false, null, "Name and category are required", 400);
+  }
+
+  if (!(await ownsRecords(companyId, "location", body.locationId))) {
+    return formatResponse(false, null, "Location not found for this company", 404);
   }
 
     const newEquipment = await createEquipment(companyId, {
@@ -56,5 +61,5 @@ const portalPayloadSchema = z.object({}).passthrough();
 
   return formatResponse(true, newEquipment, "Equipment created successfully", 201);
 },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

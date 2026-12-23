@@ -1,3 +1,4 @@
+import { writableFields } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from 'next/server';
 import prisma from "@/server/db/prismadb"; 
@@ -78,7 +79,7 @@ async function handlePatch(request: Request, context: { params: { id: string } }
     const updated = await prisma.companyLocation.update({
       where: { id },
       data: {
-        ...body,
+        ...writableFields("companyLocation", body),
         // Convert to float only if provided, otherwise leave as undefined to skip update
         latitudeOverride: body.latitudeOverride !== undefined ? parseFloat(body.latitudeOverride) : undefined,
         longitudeOverride: body.longitudeOverride !== undefined ? parseFloat(body.longitudeOverride) : undefined,
@@ -114,7 +115,7 @@ async function handleDelete(_req: Request, context: { params: { id: string } }) 
   }
 }
 
-export const GET = withApiHandler(handleGet);
-export const PATCH = withApiHandler(handlePatch);
-export const DELETE = withApiHandler(handleDelete);
+export const GET = withApiHandler(handleGet, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company", "products.view", "services.view", "cms.view"], companyRecords: { id: "companyLocation", locationId: "location" } });
+export const PATCH = withApiHandler(handlePatch, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"], companyRecords: { id: "companyLocation", locationId: "location" } });
+export const DELETE = withApiHandler(handleDelete, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"], companyRecords: { id: "companyLocation", locationId: "location" } });
 // import { NextResponse } from 'next/server';

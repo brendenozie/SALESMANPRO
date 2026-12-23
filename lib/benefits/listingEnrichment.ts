@@ -28,7 +28,7 @@ export async function enrichListingsWithBenefits<T extends Record<string, any>>(
   const programmes = await prisma.benefitProgramme.findMany({
     where: {
       status: { in: ["ACTIVE", "PUBLISHED", "APPLICATIONS_OPEN"] },
-      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      OR: [{ expiresAt: { isSet: false } }, { expiresAt: null }, { expiresAt: { gt: now } }],
     },
     select: {
       id: true,

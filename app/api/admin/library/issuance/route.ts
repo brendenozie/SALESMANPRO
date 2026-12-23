@@ -45,7 +45,7 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 
   return formatResponse(true, records, "Issuance records retrieved", 200);
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] }
 );
 
 export const POST = withApiHandler(
@@ -103,5 +103,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create issuance", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"] }
 );

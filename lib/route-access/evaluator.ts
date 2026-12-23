@@ -18,7 +18,7 @@
  * 12. Permit or Deny (with safe zero-leakage error response + full step trace)
  */
 
-import { matchAdminRoutePolicy } from "../rbac/routePolicies";
+import { matchAdminRoutePolicy, staffMayCallAdminApi } from "../rbac/routePolicies";
 import crypto from "node:crypto";
 import { canAccessDashboard, isAccountActive, isEmailVerifiedForAccess, normalizeRole } from "@/lib/auth/authorization";
 import { isEntitled } from "@/lib/subscriptions/subscription-plans";
@@ -986,6 +986,7 @@ export async function evaluateRouteAccess(
     (pagePolicy
       ? !pagePolicy.ownerOnly && pagePolicy.anyOf.some((p) => userPerms.includes(p))
       : /^\/admin\/[^/]+\/?$/.test(context.pathname));
+  const mayCallApi = hasExplicitStaffRbacAccess && staffMayCallAdminApi(route.pathPattern, userPerms);
 
   // Education portal & teaching roles share the canonical /admin/[slug] tenant namespace
   // where app/admin/[slug]/layout.tsx enforces membership + canAccessEducationRoute(role, pathname).
@@ -1068,7 +1069,7 @@ export async function evaluateRouteAccess(
     !isEducationPortalTenantRoute &&
     route.accessScope !== "PUBLIC" &&
     route.accessScope !== "AUTHENTICATED" &&
-    !(route.accessScope === "ADMIN_ONLY" && route.routeType === "PAGE" && holdsPagePermission)
+    !(route.accessScope === "ADMIN_ONLY" && (route.routeType === "PAGE" ? holdsPagePermission : mayCallApi))
   ) {
     const allowedRolesUpper = route.requiredRoles.map((r) => r.toUpperCase());
     if (!allowedRolesUpper.includes(userRole)) {

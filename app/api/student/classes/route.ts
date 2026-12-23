@@ -84,7 +84,7 @@ const getHandler = async (request: Request) => {
             // startTime: { gte: new Date() },
             // endTime: { gte: new Date() },
             // dueDate: { gte: new Date() },
-            OR: [{ classroomId: classRoomId }, { classroomId: null }, { status: "Upcoming" }, { status: "Published" }]
+            OR: [{ classroomId: classRoomId }, { classroomId: { isSet: false } }, { classroomId: null }, { status: "Upcoming" }, { status: "Published" }]
           },
           orderBy: { startTime: "asc" }
         },

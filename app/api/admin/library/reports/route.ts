@@ -5,9 +5,9 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { startOfMonth, endOfMonth, subMonths } from "date-fns";
 
-const getLibraryStats = async (request: Request) => {
+const getLibraryStats = async (request: Request, context: { companyId?: string }) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Company ID required", 400);
 
   // Date ranges for trend calculation
@@ -30,18 +30,21 @@ const getLibraryStats = async (request: Request) => {
     categoryStats
   ] = await Promise.all([
     prisma.libraryBook.count({ where: { companyId } }),
-    prisma.libraryLoan.count({ where: { status: "ACTIVE", book: { companyId } } }),
+    prisma.libraryIssuance.count({ where: { status: "ACTIVE", companyId } }),
     prisma.libraryMember.count({ where: { companyId, createdAt: { gte: currentMonthStart } } }),
     prisma.libraryFine.aggregate({
-      where: { status: "PAID", loan: { book: { companyId } } },
+      where: { status: "PAID", issuance: { companyId } },
       _sum: { amount: true }
     }),
     prisma.libraryBook.groupBy({
-      by: ['category'],
+      by: ['categoryId'],
       where: { companyId },
       _count: { _all: true },
     })
   ]);
+
+  const categories = await prisma.libraryCategory.findMany({ where: { companyId }, select: { id: true, name: true } });
+  const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
 
   const reportData = {
     kpis: {
@@ -51,7 +54,7 @@ const getLibraryStats = async (request: Request) => {
       avgLendingTime: 14, // Calculation logic for avg duration goes here
     },
     categories: categoryStats.map(c => ({
-      name: c.category,
+      name: categoryNames.get(c.categoryId) || "Uncategorised",
       count: c._count._all
     })).sort((a, b) => b.count - a.count).slice(0, 5)
   };
@@ -63,4 +66,4 @@ const getLibraryStats = async (request: Request) => {
   return formatResponse(true, reportData, "Analytics generated", 200);
 };
 
-export const GET = withApiHandler(getLibraryStats, { requireAuth: true });
+export const GET = withApiHandler(getLibraryStats, { requireAuth: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });

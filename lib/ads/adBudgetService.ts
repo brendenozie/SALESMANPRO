@@ -11,6 +11,7 @@
 
 import prisma from "@/server/db/prismadb";
 import { AdCampaignStatus, AdTransactionType } from "./types";
+import { isUnset } from "@/lib/isUnset";
 
 export class AdBudgetService {
   /**
@@ -45,7 +46,7 @@ export class AdBudgetService {
 
     // Platform central wallet (companyId is null or special identifier)
     let platformWallet = await prisma.adWallet.findFirst({
-      where: { companyId: null },
+      where: { AND: isUnset("companyId") },
       include: {
         transactions: {
           orderBy: { createdAt: "desc" },

@@ -124,11 +124,11 @@ async function handleDELETE(_request: Request, context: HandlerContext) {
 export const PUT = withApiHandler(handlePUT, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { departureId: "tourDeparture" },
 });
 
 export const DELETE = withApiHandler(handleDELETE, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { departureId: "tourDeparture" },
 });

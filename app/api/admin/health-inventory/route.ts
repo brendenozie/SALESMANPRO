@@ -207,11 +207,11 @@ async function restockOrAdjustInventory(
     }
 
     export const GET = withApiHandler(getHealthInventory, {
-      allowedRoles: HEALTHCARE_STAFF_ROLES,
+      requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { productId: "product" },
     });
     export const POST = withApiHandler(createHealthInventoryItem, {
-      allowedRoles: HEALTHCARE_STAFF_ROLES,
+      requiredPermissions: ["healthcare.manage"], companyRecords: { productId: "product" },
     });
     export const PATCH = withApiHandler(restockOrAdjustInventory, {
-      allowedRoles: HEALTHCARE_STAFF_ROLES,
+      requiredPermissions: ["healthcare.manage"], companyRecords: { productId: "product" },
     });

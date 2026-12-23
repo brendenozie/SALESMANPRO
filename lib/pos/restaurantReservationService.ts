@@ -1,4 +1,40 @@
 import prisma from "@/server/db/prismadb";
+import { NotificationService } from "@/lib/notifications/notificationService";
+import { DEFAULT_ORDER_POLICIES } from "@/lib/restaurant/orderPolicies";
+import { deliverToCustomer } from "@/lib/services/bookingNotifier";
+
+/** A booking the restaurant cannot take. The message is safe to show staff. */
+export class ReservationError extends Error {}
+
+const when = (d: Date) =>
+  new Date(d.getTime() + DEFAULT_ORDER_POLICIES.timezoneOffsetMinutes * 60_000).toLocaleString("en-GB", {
+    weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC",
+  });
+
+/** Tells the guest what happened to their booking, and staff that one has come in. Never blocks the booking. */
+async function announce(r: any, event: "RECEIVED" | "CONFIRMED" | "CANCELLED") {
+  const company = await prisma.company.findUnique({ where: { id: r.companyId }, select: { name: true } });
+  const line = {
+    RECEIVED: "we have received your table request",
+    CONFIRMED: "your table is confirmed",
+    CANCELLED: "your table booking has been cancelled",
+  }[event];
+  if (event === "RECEIVED") {
+    await NotificationService.publishEvent({
+      companyId: r.companyId, eventType: "ORDER_CREATED", severity: "INFO", title: "New table request",
+      message: `${r.customerName}, ${r.partySize} guests, ${when(r.startTime)}.`, resourceType: "customer", resourceId: r.id,
+      actionUrl: "/admin/reservations", recipientPolicy: { type: "STORE_STAFF" }, channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
+      idempotencyKey: `reservation_${r.id}_received`,
+    });
+  }
+  await deliverToCustomer({
+    companyId: r.companyId, phone: r.customerPhone, email: r.customerEmail, name: r.customerName, subject: `${company?.name || "Restaurant"}: table booking`,
+    text: `Hello ${r.customerName}, ${line} for ${r.partySize} on ${when(r.startTime)}.\n\n${company?.name || ""}`.trim(),
+    idempotencyKey: `reservation-${r.id}-${event}`,
+  });
+}
+const tell = (r: any, event: "RECEIVED" | "CONFIRMED" | "CANCELLED") =>
+  void announce(r, event).catch((e) => console.warn("[reservation] Notice not sent:", e?.message || e));
 
 export const RESERVATION_ACTIVE_STATUSES = ["PENDING", "CONFIRMED", "SEATED"] as const;
 export const RESERVATION_VALID_STATUSES = [
@@ -36,8 +72,10 @@ export async function listReservations(
     where.tableId = filters.tableId;
   }
   if (filters?.date) {
-    const dayStart = new Date(`${filters.date}T00:00:00.000Z`);
-    const dayEnd = new Date(`${filters.date}T23:59:59.999Z`);
+    // The restaurant's own day, not the UTC one.
+    const shift = DEFAULT_ORDER_POLICIES.timezoneOffsetMinutes * 60_000;
+    const dayStart = new Date(new Date(`${filters.date}T00:00:00.000Z`).getTime() - shift);
+    const dayEnd = new Date(dayStart.getTime() + 24 * 60 * 60_000 - 1);
     if (!Number.isNaN(dayStart.getTime())) {
       where.startTime = { gte: dayStart, lte: dayEnd };
     }
@@ -81,7 +119,7 @@ async function assertNoTableConflict(
   });
 
   if (overlapping) {
-    throw new Error(
+    throw new ReservationError(
       `Table is already reserved for ${overlapping.customerName} during that time window.`
     );
   }
@@ -110,7 +148,7 @@ export async function createReservation(
   const startTime = new Date(input.startTime);
 
   if (Number.isNaN(startTime.getTime())) {
-    throw new Error("Invalid reservation startTime");
+    throw new ReservationError("Invalid reservation startTime");
   }
 
   const endTime = new Date(startTime.getTime() + durationMinutes * 60_000);
@@ -122,10 +160,10 @@ export async function createReservation(
       select: { id: true, capacity: true, tableNumber: true },
     });
     if (!table) {
-      throw new Error("Selected table not found for this restaurant");
+      throw new ReservationError("Selected table not found for this restaurant");
     }
     if (table.capacity < partySize) {
-      throw new Error(
+      throw new ReservationError(
         `Table ${table.tableNumber} capacity (${table.capacity}) is smaller than party size (${partySize})`
       );
     }
@@ -159,7 +197,7 @@ export async function createReservation(
       ? input.status
       : "PENDING";
 
-  return prisma.restaurantReservation.create({
+  const created = await prisma.restaurantReservation.create({
     data: {
       companyId,
       branchId: input.branchId || null,
@@ -182,6 +220,8 @@ export async function createReservation(
       },
     },
   });
+  tell(created, status === "CONFIRMED" ? "CONFIRMED" : "RECEIVED");
+  return created;
 }
 
 export async function updateReservation(
@@ -198,11 +238,11 @@ export async function updateReservation(
     where: { id: reservationId, companyId },
   });
   if (!existing) {
-    throw new Error("Reservation not found for this restaurant");
+    throw new ReservationError("Reservation not found for this restaurant");
   }
 
   if (patch.status && !RESERVATION_VALID_STATUSES.includes(patch.status)) {
-    throw new Error(`Invalid reservation status: ${patch.status}`);
+    throw new ReservationError(`Invalid reservation status: ${patch.status}`);
   }
 
   const nextPartySize = patch.partySize ? Math.max(1, Number(patch.partySize)) : existing.partySize;
@@ -215,10 +255,10 @@ export async function updateReservation(
       select: { id: true, capacity: true, tableNumber: true },
     });
     if (!table) {
-      throw new Error("Selected table not found");
+      throw new ReservationError("Selected table not found");
     }
     if (table.capacity < nextPartySize) {
-      throw new Error(
+      throw new ReservationError(
         `Table ${table.tableNumber} capacity (${table.capacity}) is smaller than party size (${nextPartySize})`
       );
     }
@@ -264,5 +304,6 @@ export async function updateReservation(
     }
   }
 
+  if (existing.status !== nextStatus && (nextStatus === "CONFIRMED" || nextStatus === "CANCELLED")) tell(updated, nextStatus);
   return updated;
 }

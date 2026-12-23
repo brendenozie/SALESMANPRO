@@ -1,3 +1,4 @@
+import { restoreOrderInventoryOnCancellation } from "@/lib/inventory/inventory-service";
 import { NextRequest, NextResponse } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -31,6 +32,9 @@ const portalPayloadSchema = z.object({}).passthrough();
                 return NextResponse.json({ success: false, error: "Service order item not found" }, { status: 404 });
               }
 
+              const refusal = statusProblem(orderItem.order.status, status, context.permissions);
+              if (refusal) return NextResponse.json({ success: false, error: refusal.error }, { status: refusal.code });
+
               // Update the OrderItem
               const updatedItem = await prisma.orderItem.update({
                 where: { id: orderItemId },
@@ -53,6 +57,7 @@ const portalPayloadSchema = z.object({}).passthrough();
                       ...(riderId ? { deliveryPersonName: riderId } : {}),
                     },
                   });
+                  await returnStockIfCancelled(orderItem.order, updatedOrder, companyId, context.user?.id);
                 }
 
                 return NextResponse.json({
@@ -72,12 +77,14 @@ const portalPayloadSchema = z.object({}).passthrough();
                 }
                 const existingOrder = await prisma.customerOrder.findFirst({
                   where: { id: body.orderId, companyId },
-                  select: { id: true, companyId: true },
+                  select: { id: true, companyId: true, status: true },
                 });
                 if (!existingOrder) {
                   return NextResponse.json({ success: false, error: "Order not found" }, { status: 404 });
                 }
 
+                    const refusal = statusProblem(existingOrder.status, status, context.permissions);
+                    if (refusal) return NextResponse.json({ success: false, error: refusal.error }, { status: refusal.code });
                     const mappedStatus = status ? mapToOrderStatus(status) : undefined;
                     const updatedOrder = await prisma.customerOrder.update({
                       where: { id: body.orderId },
@@ -87,6 +94,7 @@ const portalPayloadSchema = z.object({}).passthrough();
                         ...(riderId ? { deliveryPersonName: riderId } : {}),
                       },
                     });
+                    await returnStockIfCancelled(existingOrder, updatedOrder, companyId, context.user?.id);
 
                     return NextResponse.json({
                       success: true,
@@ -109,7 +117,7 @@ const portalPayloadSchema = z.object({}).passthrough();
                   );
                 }
               },
-              { requireAuth: true, requireTenant: true, requireRateLimit: true }
+              { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage", "orders.process"], companyRecords: { orderItemId: "orderItem", orderId: "customerOrder" } }
 );
 
 function serviceNotesUpdate(notes: string | undefined) {
@@ -117,11 +125,34 @@ function serviceNotesUpdate(notes: string | undefined) {
   return { serviceNotes: notes };
 }
 
+/** The calendar moves a booking along. Payments are recorded on the order, not here. */
+function statusProblem(current: string | null, next: string | undefined, permissions: string[] = []) {
+  if (!next) return null;
+  if (String(next).toUpperCase() === "PAID") return { code: 400, error: "Record the payment on the order instead" };
+  const mapped = mapToOrderStatus(String(next));
+  if (current === "CANCELLED" && mapped !== "CANCELLED") {
+    return { code: 409, error: "This order was cancelled and its stock returned. Create a new one." };
+  }
+  if (mapped === "CANCELLED" && !permissions.some((id) => id === "orders.cancel" || id === "services.manage")) {
+    return { code: 403, error: "You do not have permission to cancel orders" };
+  }
+  return null;
+}
+
+async function returnStockIfCancelled(
+  before: { id: string; status: string | null },
+  after: { status: string | null },
+  companyId: string,
+  actor?: string,
+) {
+  if (before.status === "CANCELLED" || after.status !== "CANCELLED") return;
+  await restoreOrderInventoryOnCancellation(before.id, companyId, actor || "admin");
+}
+
 function mapToOrderStatus(status: string): OrderStatus {
   const s = status.toUpperCase();
   if (s === "COMPLETED" || s === "DELIVERED") return OrderStatus.COMPLETED;
   if (s === "PROCESSING") return OrderStatus.PROCESSING;
   if (s === "CANCELLED" || s === "REJECTED") return OrderStatus.CANCELLED;
-  if (s === "PAID") return OrderStatus.PAID;
   return OrderStatus.PENDING;
 }

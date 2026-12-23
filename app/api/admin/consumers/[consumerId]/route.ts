@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -51,11 +52,17 @@ const portalPayloadSchema = z.object({}).passthrough();
                 try {
                   const existing = await prisma.consumer.findFirst({
                     where: { id: consumerId, companyId },
-                    select: { id: true },
+                    select: { id: true, user: true },
                   });
                   if(!existing) {
                     return formatResponse(false, null, "Consumer pipeline missing", 404);
                   }
+
+      if (email && existing.user && email.toLowerCase().trim() !== existing.user.email && !(await mayEditLogin(companyId, existing.user))) {
+
+        return formatResponse(false, null, "This person signs in with another account type. Their email is managed there.", 403);
+
+      }
 
       const updated = await prisma.consumer.update({
                     where: { id: consumerId },
@@ -115,7 +122,7 @@ const portalPayloadSchema = z.object({}).passthrough();
     );
   }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { consumerId: "consumer" } }
 );
 
 /* ====================================================
@@ -134,7 +141,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
       const consumer = await prisma.consumer.findFirst({
         where: { id: consumerId, companyId: context.companyId! },
-        select: { userId: true, companyId: true },
+        select: { userId: true, companyId: true, user: true },
       });
 
       if (!consumer) {
@@ -146,9 +153,13 @@ const portalPayloadSchema = z.object({}).passthrough();
         );
       }
 
+      // Keep the login when it is also a staff, owner or other store's account.
+
+      const removeLogin = Boolean(consumer.user) && (await mayEditLogin(consumer.companyId, consumer.user!));
+
       await prisma.$transaction([
         prisma.consumer.delete({ where: { id: consumerId } }),
-        prisma.user.delete({ where: { id: consumer.userId } }),
+        ...(removeLogin ? [prisma.user.delete({ where: { id: consumer.userId } })] : []),
       ]);
 
       if (consumer.companyId) {
@@ -163,5 +174,5 @@ const portalPayloadSchema = z.object({}).passthrough();
     200
   );
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.delete"], companyRecords: { consumerId: "consumer" } }
 );

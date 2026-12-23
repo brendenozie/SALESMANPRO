@@ -56,7 +56,7 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, updated, "Academic level updated successfully", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "academicLevel" } }
 );
 
 export const DELETE = withApiHandler(
@@ -94,5 +94,5 @@ export const DELETE = withApiHandler(
 
     return formatResponse(true, deleted, "Academic level deleted successfully", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "academicLevel" } }
 );

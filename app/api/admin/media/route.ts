@@ -42,7 +42,7 @@ export const dynamic = "force-dynamic";
             );
           }
         },
-        { requireAuth: true, requireTenant: true, requireRateLimit: true }
+        { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { mediaId: "mediaAsset" } }
 );
 
     export const DELETE = withApiHandler(
@@ -70,5 +70,5 @@ export const dynamic = "force-dynamic";
           );
         }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"], companyRecords: { mediaId: "mediaAsset" } }
 );

@@ -2,7 +2,10 @@ import { verifyAuth, VerifiedUser } from "@/lib/verifyAuth";
 import { enforceRateLimit } from "@/lib/hooks/enforceRateLimit";
 import { handlePrismaError } from "@/lib/hooks/handlePrismaError";
 import { formatResponse } from "@/lib/formatResponse";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { peekJsonBody } from "@/lib/api/parseBody";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import prisma from "@/server/db/prismadb";
+import { findForeignRequestId } from "@/lib/auth/tenantRecords";
 import {
   acquireIdempotencyLock,
   saveIdempotencyResponse,
@@ -49,6 +52,16 @@ export interface ApiHandlerOptions {
   roles?: string[]; // Alias for allowedRoles
   requiredPermissions?: PermissionId[]; // User must hold at least one of these permissions (owners & SUPER_ADMIN pass)
   requireAllPermissions?: PermissionId[]; // User must hold all of these permissions (owners & SUPER_ADMIN pass)
+  /**
+   * Request fields that name a record, and the model each belongs to, e.g. { id: "course", educatorIds: "educator" }.
+   * Checked in the path, query and body: an id outside the authorized company gets 404 before the handler runs.
+   */
+  companyRecords?: Record<string, string | string[]>;
+  /**
+   * Take the company from the `slug` in the path or query (a slug or an id) instead of the caller's default one.
+   * The caller must be allowed into that company, and their permissions are the ones they hold there.
+   */
+  companyFromSlug?: boolean;
   requireStoreScope?: boolean; // When true, validates locationId/branchId/storeLocationId against staff assigned locations
   timeoutMs?: number; // Optional request timeout (default: 15,000ms)
   routeAccess?: {
@@ -271,7 +284,7 @@ export function withApiHandler(
             contentType.includes("application/json")
           ) {
             try {
-              const clonedBody = await request.clone().json();
+              const clonedBody = await peekJsonBody(request);
               const rawBodyCompany =
                 clonedBody?.companyId ?? clonedBody?.storeId;
               if (typeof rawBodyCompany === "string" && rawBodyCompany.trim()) {
@@ -297,7 +310,28 @@ export function withApiHandler(
             );
           }
 
-          const requestedCompanyId = queryCompanyId?.trim() || bodyCompanyId;
+          let slugCompanyId: string | undefined;
+          if (options.companyFromSlug) {
+            const params = await context.params;
+            const slug = String(params?.slug || url.searchParams.get("slug") || "").trim();
+            if (slug) {
+              const company = await prisma.company.findFirst({
+                where: isValidObjectId(slug) ? { OR: [{ id: slug }, { slug }] } : { slug },
+                select: { id: true },
+              });
+              const named = queryCompanyId?.trim() || bodyCompanyId;
+              if (!company || (named && named !== company.id)) {
+                return sendResponse(
+                  formatResponse(false, null, company ? "Forbidden: Tenant access denied" : "Company not found", company ? 403 : 404, undefined, requestId),
+                  Date.now() - startTime,
+                  requestId,
+                );
+              }
+              slugCompanyId = company.id;
+            }
+          }
+
+          const requestedCompanyId = slugCompanyId || queryCompanyId?.trim() || bodyCompanyId;
           const tenantResolution = await resolveAuthorizedCompany(
             context.user,
             requestedCompanyId,
@@ -399,7 +433,7 @@ export function withApiHandler(
               contentType.includes("application/json")
             ) {
               try {
-                const cloned = await request.clone().json();
+                const cloned = await peekJsonBody(request);
                 requestedLocationId =
                   cloned?.locationId || cloned?.branchId || cloned?.storeLocationId || undefined;
               } catch { }
@@ -546,6 +580,22 @@ export function withApiHandler(
           queryParams[key] = value;
         });
         context.params = { ...context.params, ...queryParams };
+
+        // --- Record ids must belong to the authorized company ---
+        if (options.companyRecords && !context.authContext?.isSuperAdmin) {
+          const hasBody =
+            request.method !== "GET" && (request.headers.get("content-type") || "").includes("application/json");
+          const body = hasBody ? await peekJsonBody(request).catch(() => null) : null;
+          const foreign = await findForeignRequestId(context.companyId, options.companyRecords, [context.params, body]);
+          if (foreign) {
+            if (lockAcquired && idempotencyKey) await releaseIdempotencyLock(idempotencyKey, lockTenantScope);
+            return sendResponse(
+              formatResponse(false, null, `Record not found (${foreign})`, 404, undefined, requestId),
+              Date.now() - startTime,
+              requestId,
+            );
+          }
+        }
 
         // --- Execute Handler with Timeout Protection ---
         let timeoutId: NodeJS.Timeout | null = null;

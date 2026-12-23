@@ -131,7 +131,7 @@ export async function evaluateAccessPolicy(
       accessPointId: req.accessPointId,
       isActive: true,
       validFrom: { lte: now },
-      OR: [{ validTo: null }, { validTo: { gte: now } }],
+      OR: [{ validTo: { isSet: false } }, { validTo: null }, { validTo: { gte: now } }],
     },
     include: {
       policy: true,

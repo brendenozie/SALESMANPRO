@@ -29,7 +29,7 @@ export const GET = withApiHandler(
         include: {
           items: true,
           company: {
-            select: { id: true, name: true, phone: true, email: true, currency: true },
+            select: { id: true, name: true, contactPhone: true, contactEmail: true, currency: true },
           },
           consumer: {
             include: { user: { select: { name: true, email: true, phone: true } } },
@@ -50,7 +50,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to retrieve invoice", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { id: "invoice", orderId: "customerOrder", invoiceId: "invoice", productId: "product", marketplaceListingId: "marketplaceListings", clientId: "client", consumerId: "consumer" } }
 );
 
 export const PATCH = withApiHandler(
@@ -216,7 +216,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update invoice", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "invoice", orderId: "customerOrder", invoiceId: "invoice", productId: "product", marketplaceListingId: "marketplaceListings", clientId: "client", consumerId: "consumer" } }
 );
 
 export const DELETE = withApiHandler(
@@ -244,5 +244,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete invoice", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "invoice", orderId: "customerOrder", invoiceId: "invoice", productId: "product", marketplaceListingId: "marketplaceListings", clientId: "client", consumerId: "consumer" } }
 );

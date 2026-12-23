@@ -1,3 +1,4 @@
+import { mayEditLogin, ownsRecords } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -43,6 +44,13 @@ const updateClient = async (req: Request, context: HandlerContext) => {
         if(!client) {
           return formatResponse(false, null, "Client not found", 404);
         }
+
+  if (!(await ownsRecords(companyId, "salesAgent", salesAgentId))) {
+    return formatResponse(false, null, "Agent not found", 404);
+  }
+  if (email && email !== client.user.email && !(await mayEditLogin(companyId, client.user))) {
+    return formatResponse(false, null, "This person signs in with another account type. Their email is managed there.", 403);
+  }
 
   const updatedUser = await prisma.user.update({
           where: { id: client.userId },
@@ -123,6 +131,6 @@ const updateClient = async (req: Request, context: HandlerContext) => {
             };
 
             const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-            export const PUT = withApiHandler(updateClient, handlerOptions);
-            export const PATCH = withApiHandler(updateClient, handlerOptions);
-            export const DELETE = withApiHandler(deleteClient, handlerOptions);
+            export const PUT = withApiHandler(updateClient, { ...handlerOptions, requiredPermissions: ["property.manage", "customers.edit"] });
+            export const PATCH = withApiHandler(updateClient, { ...handlerOptions, requiredPermissions: ["property.manage", "customers.edit"] });
+            export const DELETE = withApiHandler(deleteClient, { ...handlerOptions, requiredPermissions: ["property.manage", "customers.delete"] });

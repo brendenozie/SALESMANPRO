@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -19,7 +20,7 @@ const updateBookLogic = async (request: Request, context: any) => {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -31,6 +32,10 @@ const updateBookLogic = async (request: Request, context: any) => {
   });
   if (!existing) {
     return formatResponse(false, null, "Book not found in this company.", 404);
+  }
+
+  if (!(await ownsRecords(companyId, "libraryCategory", body.categoryId))) {
+    return formatResponse(false, null, "Category not found", 404);
   }
 
   const updatedBook = await prisma.libraryBook.update({
@@ -58,16 +63,16 @@ const updateBookLogic = async (request: Request, context: any) => {
   return formatResponse(true, updatedBook, "Archive record updated", 200);
 };
 
-export const PUT = withApiHandler(updateBookLogic, { requireAuth: true });
+export const PUT = withApiHandler(updateBookLogic, { requireAuth: true, requiredPermissions: ["school.manage", "inventory.edit"] });
 
 // DELETE /api/admin/library/books/[id]
-const deleteBookLogic = async (request: Request, { params }: RouteParams) => {
+const deleteBookLogic = async (request: Request, { params, companyId }: RouteParams & { companyId?: string }) => {
   const { id } = await params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  
 
   if (!companyId) return formatResponse(false, null, "Company ID required.", 400);
 
@@ -94,4 +99,4 @@ const deleteBookLogic = async (request: Request, { params }: RouteParams) => {
   return formatResponse(true, null, "Volume removed from archive", 200);
 };
 
-export const DELETE = withApiHandler(deleteBookLogic, { requireAuth: true });
+export const DELETE = withApiHandler(deleteBookLogic, { requireAuth: true, requiredPermissions: ["school.manage", "inventory.edit"] });

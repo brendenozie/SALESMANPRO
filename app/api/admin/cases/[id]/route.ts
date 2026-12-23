@@ -163,17 +163,17 @@ export const GET = withApiHandler(getCase, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.view", "finance.transactions"],
+  requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { id: "case", clientId: "client", assignedToUserId: ["expert", "user"] },
 });
 export const PUT = withApiHandler(updateCase, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { id: "case", clientId: "client", assignedToUserId: ["expert", "user"] },
 });
 export const DELETE = withApiHandler(deleteCase, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { id: "case", clientId: "client", assignedToUserId: ["expert", "user"] },
 });

@@ -1,3 +1,4 @@
+import { writableFields } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -26,7 +27,7 @@ export const PATCH = withApiHandler(
 
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
-    const { companyId: _ignoredCompanyId, id: _ignoredId, ...safeData } = parsed_body.data as any;
+    const safeData = writableFields("transportVehicle", parsed_body.data);
 
     const updatedVehicle = await prisma.transportVehicle.update({
       where: { id },
@@ -42,7 +43,7 @@ export const PATCH = withApiHandler(
   {
     requireAuth: true,
     requireTenant: true,
-    requiredPermissions: ["logistics.manage"],
+    requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { id: "transportVehicle" },
   },
 );
 
@@ -73,6 +74,6 @@ export const DELETE = withApiHandler(
   {
     requireAuth: true,
     requireTenant: true,
-    requiredPermissions: ["logistics.manage"],
+    requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { id: "transportVehicle" },
   },
 );

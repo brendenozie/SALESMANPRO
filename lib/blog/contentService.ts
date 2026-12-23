@@ -11,10 +11,31 @@
  */
 
 import prisma from "@/server/db/prismadb";
-import { BlogStatus } from "@prisma/client";
+import { BlogStatus, Prisma } from "@prisma/client";
 import { cacheDel } from "@/lib/cache";
 import { revalidateTag } from "next/cache";
 import { sanitizeArticleHtml } from "./sanitize";
+
+/** Statuses readers can open. UPDATED is a published article that has been revised. */
+export const LIVE_STATUSES: BlogStatus[] = ["PUBLISHED", "UPDATED"];
+
+/**
+ * The one definition of "a visitor may see this article". Every public reader uses it.
+ * MEMBERS_ONLY articles are listed, but their body needs a signed-in reader.
+ */
+export function publicBlogWhere(
+  companyId: string,
+  opts: { membersOnly?: boolean } = { membersOnly: true },
+): Prisma.BlogWhereInput {
+  return {
+    companyId,
+    status: { in: LIVE_STATUSES },
+    isDeleted: false,
+    visibility: opts.membersOnly ? { in: ["PUBLIC", "MEMBERS_ONLY"] } : "PUBLIC",
+    // MongoDB stores no field at all when a value was never set, and `null` does not match that.
+    OR: [{ expiresAt: { isSet: false } }, { expiresAt: null }, { expiresAt: { gt: new Date() } }],
+  };
+}
 
 export function computeReadingMetrics(htmlOrText: string): { wordCount: number; readingTimeMinutes: number } {
   const plain = (htmlOrText || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
@@ -23,6 +44,9 @@ export function computeReadingMetrics(htmlOrText: string): { wordCount: number; 
   const readingTimeMinutes = Math.max(1, Math.ceil(words / 200));
   return { wordCount: words, readingTimeMinutes };
 }
+
+/** Case-insensitive filters reach MongoDB as a pattern, so "(" would fail and ".*" would match everything. */
+const literal = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 export function slugifyTitle(title: string): string {
   return (title || "untitled")
@@ -46,8 +70,18 @@ export async function invalidateBlogCaches(companyId: string, slug?: string) {
     if (slug) {
       await cacheDel(`public:blog-detail:${slug}:*`);
     }
+    // The storefront home page carries recent articles in the cached company record.
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { slug: true, domain: true },
+    });
+    const companyKeys = [companyId, company?.slug, company?.domain]
+      .filter((k): k is string => Boolean(k))
+      .map((k) => k.replace(/^https?:\/\//, "").replace(/^www\./, "").toLowerCase());
+    for (const key of companyKeys) await cacheDel(`tenant:${key}:company_details:*`);
     try {
       revalidateTag(`blogs-${companyId}`);
+      for (const key of companyKeys) revalidateTag(`company-details:${key}:page`);
     } catch {
       // Non-fatal outside Next.js request/cache context (e.g. CLI/worker)
     }
@@ -104,6 +138,9 @@ export interface UpsertBlogInput {
   actorRole?: string | null;
 }
 
+/** Article, revision and audit entry save together. The default 5 seconds loses work on a busy server. */
+const SAVE_TRANSACTION = { timeout: 12_000 };
+
 export async function upsertBlog(input: UpsertBlogInput) {
   const {
     id,
@@ -155,7 +192,7 @@ export async function upsertBlog(input: UpsertBlogInput) {
   const parsedExpiresAt = expiresAt ? new Date(expiresAt) : null;
   const parsedDeadline = deadline ? new Date(deadline) : null;
 
-  const isPublished = status === "PUBLISHED";
+  const isPublished = LIVE_STATUSES.includes(status);
   const baseData: any = {
     companyId,
     title: title.trim(),
@@ -213,6 +250,12 @@ export async function upsertBlog(input: UpsertBlogInput) {
       if (slugConflict) {
         baseData.slug = `${cleanSlug}-${Date.now().toString(36)}`;
       }
+      // Keep the old address working: the article page redirects from it.
+      if (existing.publishedAt) {
+        baseData.redirectFrom = Array.from(new Set([...existing.redirectFrom, existing.slug])).filter(
+          (s) => s !== baseData.slug,
+        );
+      }
     }
 
     const updated = await prisma.$transaction(async (tx) => {
@@ -234,8 +277,8 @@ export async function upsertBlog(input: UpsertBlogInput) {
                     companyId,
                   },
                   update: {
-                    title: seo.title ?? undefined,
-                    description: seo.description ?? undefined,
+                    title: seo.title !== undefined ? seo.title || null : undefined,
+                    description: seo.description !== undefined ? seo.description || null : undefined,
                     keywords: Array.isArray(seo.keywords) ? seo.keywords : undefined,
                     ogImage: seo.ogImage !== undefined ? seo.ogImage || null : undefined,
                     noIndex: seo.noIndex !== undefined ? Boolean(seo.noIndex) : undefined,
@@ -278,7 +321,7 @@ export async function upsertBlog(input: UpsertBlogInput) {
       });
 
       return saved;
-    });
+    }, SAVE_TRANSACTION);
 
     await invalidateBlogCaches(companyId);
     return updated;
@@ -344,10 +387,53 @@ export async function upsertBlog(input: UpsertBlogInput) {
     });
 
     return saved;
-  });
+  }, SAVE_TRANSACTION);
 
   await invalidateBlogCaches(companyId);
   return created;
+}
+
+/** Statuses whose text has been signed off. Changing it needs publishing or approval rights. */
+export const LOCKED_STATUSES: BlogStatus[] = [...LIVE_STATUSES, "APPROVED", "SCHEDULED", "ARCHIVED"];
+
+/** Stores edited text as a revision without changing the article. A person has one unsaved copy at a time. */
+export async function saveArticleCopy(params: {
+  blog: { id: string; companyId: string; version: number; title: string; excerpt: string | null; blocks: any };
+  title?: string;
+  content: string;
+  excerpt?: string | null;
+  blocks?: any;
+  status: string;
+  changeSummary: string;
+  isAutosave: boolean;
+  actorId?: string | null;
+  actorName?: string | null;
+}) {
+  const { blog, actorId = null } = params;
+  const data = {
+    title: params.title?.trim() || blog.title,
+    content: params.content,
+    excerpt: params.excerpt !== undefined ? params.excerpt : blog.excerpt,
+    blocks: params.blocks ?? blog.blocks ?? undefined,
+    status: params.status,
+    changeSummary: params.changeSummary,
+    version: blog.version,
+    authorName: params.actorName || null,
+    createdAt: new Date(),
+  };
+  const unsaved = await prisma.blogRevision.findFirst({
+    where: { blogId: blog.id, companyId: blog.companyId, authorId: actorId, isAutosave: true, changeSummary: "Unsaved edits" },
+    select: { id: true },
+  });
+  if (unsaved) {
+    return prisma.blogRevision.update({
+      where: { id: unsaved.id },
+      data: { ...data, isAutosave: params.isAutosave },
+    });
+  }
+  return prisma.blogRevision.create({
+    data: { ...data, blogId: blog.id, companyId: blog.companyId, authorId: actorId, isAutosave: params.isAutosave },
+  });
 }
 
 /**
@@ -384,6 +470,25 @@ export async function autosaveBlog(params: {
   }
 
   const nextContent = content !== undefined ? sanitizeArticleHtml(content) : existing.content;
+
+  // Past the draft stage an autosave must not touch the article: readers would see half-finished
+  // edits, and approved text could change without review. Keep one recoverable copy instead.
+  if (LOCKED_STATUSES.includes(existing.status)) {
+    await saveArticleCopy({
+      blog: existing,
+      title,
+      content: nextContent,
+      excerpt,
+      blocks,
+      status: existing.status,
+      changeSummary: "Unsaved edits",
+      isAutosave: true,
+      actorId,
+      actorName,
+    });
+    return { conflict: false, heldAsCopy: true, serverVersion: existing.version, blog: existing };
+  }
+
   const { wordCount, readingTimeMinutes } = computeReadingMetrics(nextContent);
 
   const saved = await prisma.$transaction(async (tx) => {
@@ -438,6 +543,13 @@ export async function restoreBlogRevision(params: {
   });
   if (!revision) {
     throw new Error("Revision not found");
+  }
+  const target = await prisma.blog.findFirst({
+    where: { id: blogId, companyId, isDeleted: false },
+    select: { id: true },
+  });
+  if (!target) {
+    throw new Error("Article not found");
   }
 
   const { wordCount, readingTimeMinutes } = computeReadingMetrics(revision.content);
@@ -541,12 +653,228 @@ export async function duplicateBlog(params: {
   });
 }
 
+/** Card fields only. Never the body or editorial notes: list results reach the browser. */
+export const PUBLIC_CARD_SELECT = {
+  id: true,
+  companyId: true,
+  title: true,
+  slug: true,
+  excerpt: true,
+  coverImage: true,
+  media: true,
+  categories: true,
+  category: true,
+  subCategory: true,
+  tags: true,
+  authorId: true,
+  authorName: true,
+  articleType: true,
+  readingTimeMinutes: true,
+  wordCount: true,
+  isFeature: true,
+  isPremium: true,
+  price: true,
+  currency: true,
+  visibility: true,
+  status: true,
+  publishedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  author: { select: { id: true, name: true, image: true } },
+} satisfies Prisma.BlogSelect;
+
+/** Published categories in use, with counts, merged with the store's own list. Hidden ones are left out. */
+export async function listPublicCategories(companyId: string) {
+  const [records, rows] = await Promise.all([
+    prisma.blogCategory.findMany({
+      where: { companyId },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    }),
+    prisma.blog.findMany({
+      where: publicBlogWhere(companyId),
+      select: { categories: true, category: true },
+      take: 1000,
+    }),
+  ]);
+  const counts = new Map<string, { name: string; count: number }>();
+  for (const row of rows) {
+    const names = new Set([...(row.categories || []), row.category || ""].map((n) => n.trim()).filter(Boolean));
+    for (const name of names) {
+      const key = slugifyTitle(name);
+      const entry = counts.get(key) || { name, count: 0 };
+      entry.count += 1;
+      counts.set(key, entry);
+    }
+  }
+  const known = new Set(records.flatMap((r) => [r.slug, slugifyTitle(r.name)]));
+  const visible = records
+    .filter((r) => r.isVisible)
+    .map((r) => ({
+      name: r.name,
+      slug: r.slug,
+      description: r.description,
+      image: r.image,
+      count: counts.get(slugifyTitle(r.name))?.count || 0,
+    }));
+  const adHoc = Array.from(counts.entries())
+    .filter(([slug]) => !known.has(slug))
+    .map(([slug, c]) => ({ name: c.name, slug, description: null, image: null, count: c.count }))
+    .sort((a, b) => b.count - a.count);
+  return [...visible, ...adHoc];
+}
+
+/** Links carry a category as its name, slug or an old id. Returns the names stored on articles. */
+async function resolveCategoryNames(companyId: string, input: string): Promise<string[]> {
+  const wanted = slugifyTitle(input);
+  const [records, rows] = await Promise.all([
+    prisma.blogCategory.findMany({ where: { companyId }, select: { name: true, slug: true } }),
+    prisma.blog.findMany({
+      where: publicBlogWhere(companyId),
+      select: { categories: true, category: true },
+      take: 1000,
+    }),
+  ]);
+  const names = new Set<string>([input]);
+  const wantedSlugs = new Set([wanted]);
+  for (const r of records) {
+    if (r.slug === wanted || slugifyTitle(r.name) === wanted) {
+      names.add(r.name);
+      wantedSlugs.add(slugifyTitle(r.name));
+    }
+  }
+  for (const row of rows) {
+    for (const n of [...(row.categories || []), row.category || ""]) {
+      if (n && wantedSlugs.has(slugifyTitle(n))) names.add(n);
+    }
+  }
+  return Array.from(names);
+}
+
+/** All-time views (reader telemetry) and likes (stored reactions) for a set of articles. */
+export async function getArticleTotals(companyId: string, blogIds: string[]) {
+  const totals = new Map<string, { views: number; likes: number }>();
+  if (blogIds.length === 0) return totals;
+  const [views, likes] = await Promise.all([
+    prisma.blogDailyMetric.groupBy({
+      by: ["blogId"],
+      where: { companyId, blogId: { in: blogIds } },
+      _sum: { views: true },
+    }),
+    prisma.blogReaction.groupBy({
+      by: ["blogId"],
+      where: { companyId, blogId: { in: blogIds } },
+      _count: { _all: true },
+    }),
+  ]);
+  for (const id of blogIds) totals.set(id, { views: 0, likes: 0 });
+  for (const v of views) totals.get(v.blogId)!.views = v._sum.views || 0;
+  for (const l of likes) totals.get(l.blogId)!.likes = l._count._all;
+  return totals;
+}
+
+export interface AdminBlogFilters {
+  status?: string | null;
+  trashed?: boolean;
+  articleType?: string | null;
+  category?: string | null;
+  authorId?: string | null;
+  search?: string | null;
+  health?: string | null;
+  sort?: string | null;
+  page?: number;
+  limit?: number;
+}
+
+/** One list for the admin page and its API, limited to what the person may see. */
+export async function listAdminBlogs(
+  companyId: string,
+  visibleArticles: Prisma.BlogWhereInput,
+  filters: AdminBlogFilters,
+) {
+  const page = Math.max(1, filters.page || 1);
+  const limit = Math.min(50, Math.max(1, filters.limit || 12));
+  const and: Prisma.BlogWhereInput[] = [visibleArticles];
+
+  if (filters.category) {
+    and.push({ OR: [{ category: filters.category }, { categories: { has: filters.category } }] });
+  }
+  const q = filters.search?.trim();
+  if (q) {
+    and.push({
+      OR: [
+        { title: { contains: literal(q), mode: "insensitive" } },
+        { excerpt: { contains: literal(q), mode: "insensitive" } },
+        { authorName: { contains: literal(q), mode: "insensitive" } },
+      ],
+    });
+  }
+  if (filters.health === "missing-image") {
+    and.push({ status: { not: "ARCHIVED" } }, { OR: [{ coverImage: { isSet: false } }, { coverImage: null }, { coverImage: "" }] });
+  } else if (filters.health === "missing-seo") {
+    and.push(
+      { status: { not: "ARCHIVED" } },
+      {
+        OR: [
+          { seo: { is: null } },
+          { seo: { is: { description: null } } },
+          { seo: { is: { description: "" } } },
+        ],
+      },
+    );
+  } else if (filters.health === "overdue-scheduled") {
+    and.push({ status: "SCHEDULED", scheduledAt: { lte: new Date() } });
+  } else if (filters.health === "pending-review") {
+    and.push({ status: { in: ["SUBMITTED", "UNDER_REVIEW"] } });
+  }
+  const status = filters.status as BlogStatus | undefined;
+  if (!filters.trashed && status && Object.values(BlogStatus).includes(status)) and.push({ status });
+
+  const where: Prisma.BlogWhereInput = {
+    companyId,
+    isDeleted: Boolean(filters.trashed),
+    ...(filters.articleType ? { articleType: filters.articleType } : {}),
+    ...(filters.authorId ? { authorId: filters.authorId } : {}),
+    AND: and,
+  };
+  const include = {
+    seo: true,
+    author: { select: { id: true, name: true, image: true } },
+    _count: { select: { comments: true, revisions: true, editorialComments: true } },
+  } satisfies Prisma.BlogInclude;
+  const skip = (page - 1) * limit;
+  const total = await prisma.blog.count({ where });
+
+  // Views and likes are not columns on Blog, so rank the matching ids by their totals first.
+  if (filters.sort === "views" || filters.sort === "likes") {
+    const key = filters.sort;
+    const ids = (
+      await prisma.blog.findMany({ where, select: { id: true }, orderBy: { updatedAt: "desc" }, take: 2000 })
+    ).map((b) => b.id);
+    const totals = await getArticleTotals(companyId, ids);
+    const pageIds = ids.sort((a, b) => totals.get(b)![key] - totals.get(a)![key]).slice(skip, skip + limit);
+    const rows = await prisma.blog.findMany({ where: { id: { in: pageIds }, companyId }, include });
+    const blogs = pageIds.flatMap((id) => rows.filter((r) => r.id === id));
+    return { blogs: blogs.map((b) => ({ ...b, ...totals.get(b.id)! })), total, page, limit };
+  }
+
+  const rows = await prisma.blog.findMany({
+    where,
+    skip,
+    take: limit,
+    orderBy: filters.sort === "newest" ? { createdAt: "desc" } : { updatedAt: "desc" },
+    include,
+  });
+  const totals = await getArticleTotals(companyId, rows.map((r) => r.id));
+  return { blogs: rows.map((b) => ({ ...b, ...totals.get(b.id)! })), total, page, limit };
+}
+
 export async function queryPublicBlogs(params: {
   companyId: string;
   page?: number;
   limit?: number;
   category?: string | null;
   tag?: string | null;
+  author?: string | null;
   articleType?: string | null;
   search?: string | null;
   featuredOnly?: boolean;
@@ -557,32 +885,40 @@ export async function queryPublicBlogs(params: {
     limit = 10,
     category,
     tag,
+    author,
     articleType,
     search,
     featuredOnly,
   } = params;
 
-  const now = new Date();
   const safeLimit = Math.min(50, Math.max(1, limit));
   const safePage = Math.max(1, page);
   const skip = (safePage - 1) * safeLimit;
 
-  const where: any = {
-    companyId,
-    status: "PUBLISHED",
-    isDeleted: false,
-    visibility: { in: ["PUBLIC", "MEMBERS_ONLY"] },
-    OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-  };
+  const where: any = publicBlogWhere(companyId);
 
   if (category) {
+    const names = await resolveCategoryNames(companyId, category);
     where.AND = [
       ...(where.AND || []),
-      { OR: [{ category }, { categories: { has: category } }] },
+      { OR: [{ category: { in: names } }, { categories: { hasSome: names } }] },
     ];
   }
   if (tag) {
-    where.tags = { has: tag };
+    where.tags = { hasSome: Array.from(new Set([tag, tag.toLowerCase()])) };
+  }
+  if (author) {
+    const name = author.replace(/-/g, " ").trim();
+    where.AND = [
+      ...(where.AND || []),
+      {
+        OR: [
+          { authorName: { equals: literal(author), mode: "insensitive" } },
+          { authorName: { equals: literal(name), mode: "insensitive" } },
+          { author: { is: { name: { equals: literal(name), mode: "insensitive" } } } },
+        ],
+      },
+    ];
   }
   if (articleType) {
     where.articleType = articleType;
@@ -596,10 +932,11 @@ export async function queryPublicBlogs(params: {
       ...(where.AND || []),
       {
         OR: [
-          { title: { contains: q, mode: "insensitive" } },
-          { excerpt: { contains: q, mode: "insensitive" } },
-          { content: { contains: q, mode: "insensitive" } },
-          { tags: { has: q } },
+          { title: { contains: literal(q), mode: "insensitive" } },
+          { excerpt: { contains: literal(q), mode: "insensitive" } },
+          { content: { contains: literal(q), mode: "insensitive" } },
+          { tags: { hasSome: Array.from(new Set([q, q.toLowerCase()])) } },
+          { categories: { hasSome: await resolveCategoryNames(companyId, q) } },
         ],
       },
     ];
@@ -611,10 +948,9 @@ export async function queryPublicBlogs(params: {
       orderBy: [{ isFeature: "desc" }, { publishedAt: "desc" }, { createdAt: "desc" }],
       skip,
       take: safeLimit,
-      include: {
-        seo: true,
-        author: { select: { id: true, name: true, image: true } },
-        _count: { select: { comments: true, reactions: true, bookmarks: true } },
+      select: {
+        ...PUBLIC_CARD_SELECT,
+        _count: { select: { reactions: true } },
       },
     }),
     prisma.blog.count({ where }),

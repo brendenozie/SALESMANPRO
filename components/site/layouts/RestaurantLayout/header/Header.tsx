@@ -15,10 +15,11 @@ import {
   PlusIcon,
   ArrowRightIcon,
 } from '@heroicons/react/24/outline';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { useStateContext } from '@/contexts/ContextProvider';
+import { imageOf, lineOptions } from '@/components/site/restaurant/useRestaurant';
 import { EditableElement } from '@/contexts/EditableContentContext';
 import StoreHeaderSearch from '@/components/search/StoreHeaderSearch';
 import LiveSearchSideBar from './LiveSearchSideBar';
@@ -28,7 +29,7 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
 
 export default function Header() {
   const router = useRouter();
-  const { cart, addToCart, removeFromCart } = useStateContext();
+  const { cart, updateCartQuantity, removeFromCart } = useStateContext();
   const { storeFormData } = useStoreContext();
   const { data: session } = useSession();
   const user = session?.user as { role?: string; name?: string } | undefined;
@@ -38,6 +39,9 @@ export default function Header() {
   const [scrolled, setScrolled] = useState(false);
 
   const [searchOpen, setSearchOpen] = useState(false);
+  // White text needs a dark bar behind it on every page without the full-screen photo.
+  const onHome = !/\/restaurent(\/|$)/.test(usePathname() || '');
+  const solid = scrolled || !onHome;
 
   const {
     name,
@@ -47,6 +51,18 @@ export default function Header() {
   } = storeFormData || {};
 
   const primaryColor = themeSettings?.primaryColor || '#FF5722';
+
+  // The cart lives in this browser, so its count shows only after the page loads.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+
+  // A table's QR code opens the menu with its number, which checkout then fills in.
+  useEffect(() => {
+    try {
+      const table = new URLSearchParams(window.location.search).get('table');
+      if (table) sessionStorage.setItem('restaurant_table', table.slice(0, 20));
+    } catch {}
+  }, []);
 
   // --- Scroll Effect ---
   useEffect(() => {
@@ -78,7 +94,8 @@ export default function Header() {
     { label: 'The Menu', href: `/restaurent/products` },
     { label: 'Our Story', href: `/restaurent/about` },
     { label: 'Gallery', href: `/restaurent/gallery` },
-    { label: 'Find Us', href: `/#contact` },
+    { label: 'Book a Table', href: `/restaurent/reservations` },
+    { label: 'Find Us', href: `/restaurent/contact` },
   ];
 
   return (
@@ -92,7 +109,7 @@ export default function Header() {
       >
         <div 
           className={`max-w-7xl mx-auto transition-all duration-500 rounded-[2rem] border transition-all ${
-            scrolled 
+            solid 
               ? 'bg-zinc-950/95 shadow-sm border-zinc-800/50 shadow-[0_20px_50px_rgba(0,0,0,0.3)] py-2 px-8' 
               : 'bg-transparent border-transparent py-2 px-4'
           }`}
@@ -167,9 +184,9 @@ export default function Header() {
                     className="relative p-3 rounded-full bg-zinc-900/50 text-white border border-zinc-800 hover:bg-zinc-800 transition-all shadow-xl"
                 >
                     <ShoppingBagIcon className="h-5 w-5" />
-                    {cart.length > 0 && (
+                    {ready && cart.length > 0 && (
                         <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-orange-600 text-[10px] font-bold text-white ring-4 ring-zinc-950">
-                            {cart.length}
+                            {cart.reduce((n: number, i: any) => n + (i.quantity || 1), 0)}
                         </span>
                     )}
                 </button>
@@ -180,7 +197,7 @@ export default function Header() {
                     className="hidden md:flex items-center gap-3 pl-4 pr-1 py-1 rounded-full bg-white text-zinc-950 hover:bg-zinc-100 transition-all shadow-xl group"
                 >
                     <span className="text-[10px] font-black uppercase tracking-widest pl-2">
-                        {user ? `Hi, ${user.name?.split(' ')[0]}` : 'Reservations'}
+                        {user ? `Hi, ${user.name?.split(' ')[0]}` : 'Sign in'}
                     </span>
                     <div className="p-2 rounded-full bg-zinc-950 text-white group-hover:rotate-45 transition-transform duration-300">
                         <ArrowRightIcon className="w-4 h-4" />
@@ -272,16 +289,17 @@ export default function Header() {
                         <p className="text-zinc-500 font-medium italic text-center py-20">Your table is empty...</p>
                     ) : (
                         cart.map((item: any) => (
-                            <div key={item.id} className="flex gap-4 group">
+                            <div key={item.cartItemId || item.id} className="flex gap-4 group">
                                 <div className="relative h-20 w-20 rounded-2xl overflow-hidden shrink-0 border border-zinc-800">
-                                    <Image decoding="async" src={item.images?.[0]} alt={item.name} fill className="object-cover" />
+                                    {imageOf(item) && <Image decoding="async" src={imageOf(item)!} alt={item.name} fill unoptimized className="object-cover" />}
                                 </div>
                                 <div className="flex flex-col justify-between py-1">
                                     <h4 className="text-white font-bold">{item.name}</h4>
+                                    {lineOptions(item).length > 0 && <p className="text-xs text-zinc-400">{lineOptions(item).map((o) => o.name).join(', ')}</p>}
                                     <div className="flex items-center gap-3">
-                                        <button onClick={() => removeFromCart(item)} className="text-zinc-500 hover:text-white"><MinusIcon className="w-4 h-4" /></button>
+                                        <button aria-label={`One less ${item.name}`} onClick={() => (item.quantity > 1 ? updateCartQuantity(item.cartItemId || item.id, item.quantity - 1) : removeFromCart(item.cartItemId || item.id))} className="text-zinc-500 hover:text-white"><MinusIcon className="w-4 h-4" /></button>
                                         <span className="text-white text-xs font-black">{item.quantity}</span>
-                                        <button onClick={() => addToCart(item)} className="text-zinc-500 hover:text-white"><PlusIcon className="w-4 h-4" /></button>
+                                        <button aria-label={`One more ${item.name}`} onClick={() => updateCartQuantity(item.cartItemId || item.id, item.quantity + 1)} className="text-zinc-500 hover:text-white"><PlusIcon className="w-4 h-4" /></button>
                                     </div>
                                 </div>
                             </div>
@@ -291,7 +309,7 @@ export default function Header() {
 
                 {cart.length > 0 && (
                     <button 
-                        onClick={() => router.push('/restaurent/checkout')}
+                        onClick={() => { setCartOpen(false); router.push('/restaurent/checkout'); }}
                         className="w-full py-6 rounded-3xl bg-white text-zinc-950 font-black uppercase tracking-widest text-xs hover:bg-orange-500 hover:text-white transition-all mt-8"
                     >
                         Proceed to Checkout

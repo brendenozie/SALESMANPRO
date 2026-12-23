@@ -60,7 +60,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, formatted, "Video album fetched successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { id: "videoAlbum", albumId: "videoAlbum", mediaAssetId: "mediaAsset", videoIds: "video", mediaAssetIds: "mediaAsset" } });
 
 // PUT /api/admin/videos-albums/[id]
 export const PUT = withApiHandler(async (request: Request, context: any) => {
@@ -114,7 +114,7 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, formatted, "Video album updated successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "videoAlbum", albumId: "videoAlbum", mediaAssetId: "mediaAsset", videoIds: "video", mediaAssetIds: "mediaAsset" } });
 
 // DELETE /api/admin/videos-albums/[id]
 export const DELETE = withApiHandler(async (_request: Request, context: any) => {
@@ -148,4 +148,4 @@ export const DELETE = withApiHandler(async (_request: Request, context: any) => 
   } catch (e) {}
 
   return formatResponse(true, null, "Video album deleted successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "videoAlbum", albumId: "videoAlbum", mediaAssetId: "mediaAsset", videoIds: "video", mediaAssetIds: "mediaAsset" } });

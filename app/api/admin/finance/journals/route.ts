@@ -53,7 +53,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to load journals", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { journalEntryId: "journalEntry" } }
 );
 
 export const POST = withApiHandler(
@@ -69,6 +69,10 @@ export const POST = withApiHandler(
       const body = parsed_body.data as any;
 
       // Controlled Reversal of a Posted Journal Entry (never overwrite posted history)
+      const mayApprove = context.permissions?.includes("finance.approve") ?? false;
+      if (body?.action === "REVERSE" && !mayApprove) {
+        return formatResponse(false, null, "Reversing a posted journal needs the approval permission", 403);
+      }
       if (body?.action === "REVERSE") {
         const targetId = body.journalEntryId;
         if (!targetId || !isValidObjectId(targetId)) {
@@ -133,7 +137,9 @@ export const POST = withApiHandler(
       }
 
       // Standard Journal Entry Creation
-      const { date, description, reference, sourceType, lines, postImmediately } = body || {};
+      const { date, description, reference, sourceType, lines } = body || {};
+      // Without the approval permission a journal is saved as a draft for someone else to post.
+      const postImmediately = Boolean(body?.postImmediately) && mayApprove;
       if (!description) {
         return formatResponse(false, null, "Journal description is required", 400);
       }
@@ -210,7 +216,7 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to save journal entry", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { journalEntryId: "journalEntry" } }
 );
 
 export const PATCH = withApiHandler(
@@ -271,5 +277,5 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update journal", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { journalEntryId: "journalEntry" } }
 );

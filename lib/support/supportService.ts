@@ -4,6 +4,7 @@ import { superAdminAIService } from "@/lib/ai/superAdminService";
 import { aiService } from "@/lib/ai/aiService";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { triageTicketInput } from "./supportIntelligence";
+import { isUnset } from "@/lib/isUnset";
 
 export const VALID_TICKET_STATUSES = [
   "NEW",
@@ -242,7 +243,7 @@ export async function ensureDefaultCategoriesAndArticles() {
 export async function getCategoriesWithCounts(storeId?: string) {
   await ensureDefaultCategoriesAndArticles();
 
-  const whereClause: any = storeId ? { storeId } : { storeId: null };
+  const whereClause: any = storeId ? { storeId } : { AND: isUnset("storeId") };
 
   const categories = await prisma.supportCategory.findMany({
     where: whereClause,
@@ -529,7 +530,8 @@ export async function getTickets(params: {
     where.environment = params.environment;
   }
   if (params.assignedToId) {
-    where.assignedToId = params.assignedToId === "UNASSIGNED" ? null : params.assignedToId;
+    if (params.assignedToId === "UNASSIGNED") where.AND = [isUnset("assignedToId")];
+    else where.assignedToId = params.assignedToId;
   }
   if (params.companyId) {
     where.companyId = params.companyId;

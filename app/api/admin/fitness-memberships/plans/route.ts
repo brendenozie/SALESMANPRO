@@ -17,7 +17,7 @@ const portalPayloadSchema = z.object({}).passthrough();
       const plans = await listMembershipPlans(companyId, false);
       return formatResponse(true, plans, "Membership plans fetched successfully", 200);
     },
-    { requireAuth: true, requireTenant: true }
+    { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
   );
 
   export const POST = withApiHandler(
@@ -51,5 +51,5 @@ const portalPayloadSchema = z.object({}).passthrough();
 
   return formatResponse(true, plan, "Membership plan created successfully", 201);
 },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

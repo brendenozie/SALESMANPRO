@@ -62,5 +62,5 @@ async function handlePutOrderItem(req: Request, context: any) {
 
 export const PUT = withApiHandler(handlePutOrderItem, {
   requireAuth: true,
-  requireTenant: true,
+  requireTenant: true, requiredPermissions: ["orders.process"], companyRecords: { id: "customerOrder", orderId: "customerOrder", orderItemId: "orderItem" },
 });

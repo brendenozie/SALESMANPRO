@@ -169,7 +169,7 @@ const OrdersTabContent = ({ orders }: { orders: any[] | undefined }) => (
 
             <div className="flex flex-col items-end">
               <p className="font-bold text-xl text-slate-900">${o.total?.toFixed(2) || '0.00'}</p>
-              <button className="mt-2 text-sm font-medium text-blue-600 hover:underline">View Details</button>
+              <a href={`/restaurent/trackorder?trackingNumber=${encodeURIComponent(o.trackingNumber || o.id)}`} className="mt-2 text-sm font-medium text-blue-600 hover:underline">Track order</a>
             </div>
           </div>
         </div>

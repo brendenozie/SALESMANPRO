@@ -10,7 +10,7 @@ async function fetchStoreCategories(req: Request, context: { companyId?: string 
 
   const { searchParams } = new URL(req.url);
 
-  const companyId = context.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
   // Page is the only relevant pagination parameter in the core logic
   const page = parseInt(searchParams.get("page") || "0", 10);
 
@@ -102,4 +102,4 @@ async function fetchStoreCategories(req: Request, context: { companyId?: string 
 }
 
 // Wrap the core logic with the API handler for robust behavior.
-export const GET = withApiHandler(fetchStoreCategories, { requireTenant: true });
+export const GET = withApiHandler(fetchStoreCategories, { requireTenant: true, requiredPermissions: ["products.view", "products.create", "products.edit"] });

@@ -76,6 +76,13 @@ export default async function PosPage({ params }: PageProps) {
           name: true,
           sellingPrice: true,
           finalPrice: true,
+          discount: true,
+          tax: true,
+          isOnOffer: true,
+          isFlashDeal: true,
+          isDiscounted: true,
+          startDealDate: true,
+          endDealDate: true,
           quantity: true,
           isAvailable: true,
           images: true,
@@ -93,33 +100,7 @@ export default async function PosPage({ params }: PageProps) {
       }),
     ]);
 
-    // Fallback: If store has 0 direct marketplace listings, fall back to global active inventory
-    if (listings.length === 0) {
-      listings = await prisma.marketplaceListings.findMany({
-        where: { isAvailable: true, status: "ACTIVE" },
-        orderBy: { createdAt: "desc" },
-        take: 200,
-        select: {
-          id: true,
-          name: true,
-          sellingPrice: true,
-          finalPrice: true,
-          quantity: true,
-          isAvailable: true,
-          images: true,
-          description: true,
-          productCategory: {
-            select: {
-              id: true,
-              name: true,
-            },
-          },
-          option: true,
-          category: true,
-          productCategoryId: true,
-        },
-      });
-    }
+    // This store's dishes only. An empty menu stays empty.
 
     categoriesData = storeCategories.map((sc) => ({
       id: sc.categoryId || sc.id,

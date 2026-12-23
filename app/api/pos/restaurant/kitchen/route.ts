@@ -1,5 +1,6 @@
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { restaurantApi } from "@/lib/restaurant/api";
 import { sendOrderToKitchen } from "@/lib/pos/restaurantService";
 
 import { z } from "zod";
@@ -26,4 +27,4 @@ async function handlePostKitchen(req: Request, context: HandlerContext) {
   return formatResponse(true, result, "Order sent to kitchen", 200);
 }
 
-export const POST = withApiHandler(handlePostKitchen, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["pos.access", "orders.process", "restaurant.manage"], handlePostKitchen, { requireAuth: true, requireTenant: true });

@@ -16,6 +16,7 @@ import { AgentWorkforceLevel, AgentPermissionLevel } from "@/lib/ai/workforce/ty
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { isUnset } from "@/lib/isUnset";
 
 const payloadSchema = z.object({}).passthrough();
 export async function GET(req: NextRequest) {
@@ -169,7 +170,7 @@ export async function PATCH(req: NextRequest) {
       : await prisma.aIAgent.findFirst({
           where: {
             agentKey: key,
-            companyId: null,
+            AND: isUnset("companyId"),
           },
         });
 

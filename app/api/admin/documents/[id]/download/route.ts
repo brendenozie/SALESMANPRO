@@ -121,5 +121,5 @@ export const GET = withApiHandler(downloadDocument, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.view", "finance.transactions"],
+  requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { id: "document", documentId: "document" },
 });

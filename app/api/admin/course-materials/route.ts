@@ -31,7 +31,7 @@ const CourseMaterialSchema = z
 export const GET = withApiHandler(async (req: Request, context: any) => {
   const { searchParams } = new URL(req.url);
   const courseId = searchParams.get("courseId");
-  const companyId = searchParams.get("companyId") || context?.companyId || context?.user?.companyId;
+  const companyId = context.companyId;
 
   if (!courseId && !companyId) {
     return formatResponse(
@@ -94,10 +94,10 @@ export const GET = withApiHandler(async (req: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, response, null, 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { courseId: "course" } });
 
 export const POST = withApiHandler(async (req: Request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   const auth = await verifyAuth(req);
   if (!auth.success)
     return formatResponse(false, null, auth.error, 401);
@@ -177,4 +177,4 @@ export const POST = withApiHandler(async (req: Request, context: any) => {
     "Created successfully",
     201
   );
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { courseId: "course" } });

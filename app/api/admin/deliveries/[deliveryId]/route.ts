@@ -1,3 +1,4 @@
+import { mayBypassHandoverPin, visibleDeliveries } from "@/lib/logistics/staffAccess";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
@@ -30,7 +31,7 @@ export const GET = withApiHandler(
       }
 
       const delivery = await prisma.delivery.findFirst({
-        where: { id: deliveryId, companyId },
+        where: { id: deliveryId, companyId, AND: [visibleDeliveries(context)] },
         include: {
           rider: { select: { id: true, name: true, email: true, phone: true } },
           vehicle: true,
@@ -54,13 +55,16 @@ export const GET = withApiHandler(
         return json({ success: false, message: "Delivery not found" }, 404);
       }
 
+      if (!mayBypassHandoverPin(context)) {
+        for (const proof of (delivery as any).proofs || []) proof.otpCode = null;
+      }
       return json({ success: true, data: delivery });
     } catch (error) {
       console.error("[DELIVERY_GET_ID]", error);
       return json({ success: false, message: "Failed to fetch delivery" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage"], companyRecords: { deliveryId: "delivery", vehicleId: "transportVehicle", routeId: "transportRoute" } }
 );
 
 // PATCH /api/admin/deliveries/[deliveryId]
@@ -224,7 +228,7 @@ export const PATCH = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"], companyRecords: { deliveryId: "delivery", vehicleId: "transportVehicle", routeId: "transportRoute" } }
 );
 
 // PUT /api/admin/deliveries/[deliveryId] (alias to PATCH)
@@ -296,5 +300,5 @@ export const DELETE = withApiHandler(
       return json({ success: false, message: "Failed to delete delivery" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"], companyRecords: { deliveryId: "delivery", vehicleId: "transportVehicle", routeId: "transportRoute" } }
 );

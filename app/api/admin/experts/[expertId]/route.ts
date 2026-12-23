@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from '@/server/db/prismadb';
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -56,11 +57,11 @@ function formatExpertData(expertData : Expert) {
 // PUT /api/admin/[adminSlug]/experts/[expertId]
 // Updates an existing expert's details.
 async function updateExpert(request: Request, context: any) {
-  const { adminSlug, expertId } = context.params;
+  const { expertId } = context.params;
     if (!isValidObjectId(expertId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || context?.user?.companyId;
+  const companyId = context.companyId;
 
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
@@ -71,10 +72,7 @@ async function updateExpert(request: Request, context: any) {
   } = body;
 
   // 1. Verify company and expert existence
-  const company = await prisma.company.findUnique({
-    where: { slug: adminSlug },
-    select: { id: true },
-  });
+  const company = context.companyId ? { id: context.companyId as string } : null;
 
   if (!company) {
     return formatResponse(false, null, 'Company not found.', 404);
@@ -93,6 +91,10 @@ async function updateExpert(request: Request, context: any) {
   if (!existingExpert.userId) {
     return formatResponse(false, null, 'Associated user not found for this expert.', 404);
   }
+  if (email && existingExpert.user && email !== existingExpert.user.email && !(await mayEditLogin(company.id, existingExpert.user, ['EXPERT']))) {
+    return formatResponse(false, null, 'This person signs in with another account type. Their email is managed in Staff.', 403);
+  }
+
   const userId = existingExpert.userId;
 
   // Use a local try/catch for specific Prisma error codes, allowing withApiHandler to handle generic errors
@@ -153,18 +155,15 @@ async function updateExpert(request: Request, context: any) {
 
 // DELETE /api/admin/[adminSlug]/experts/[expertId]
 // Deletes a specific expert profile.
-async function deleteExpert(request: Request, { params }: Params) {
+async function deleteExpert(_request: Request, context: any) {
   
-  const { adminSlug, expertId } = params;
+  const { expertId } = context.params;
     if (!isValidObjectId(expertId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
 
   // 1. Verify company and expert existence
-  const company = await prisma.company.findUnique({
-    where: { slug: adminSlug },
-    select: { id: true },
-  });
+  const company = context.companyId ? { id: context.companyId as string } : null;
 
   if (!company) {
     return formatResponse(false, null, 'Company not found.', 404);
@@ -208,11 +207,11 @@ export const PUT = withApiHandler(updateExpert, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions", "staff.edit"],
+  requiredPermissions: ["finance.transactions", "staff.edit"], companyRecords: { expertId: "expert" },
 });
 export const DELETE = withApiHandler(deleteExpert, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions", "staff.edit"],
+  requiredPermissions: ["finance.transactions", "staff.edit"], companyRecords: { expertId: "expert" },
 });

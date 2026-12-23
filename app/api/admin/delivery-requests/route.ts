@@ -94,7 +94,7 @@ export const GET = withApiHandler(
       return json({ success: false, message: "Failed to load delivery requests" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage"], companyRecords: { orderId: "customerOrder" } }
 );
 
 // POST /api/admin/delivery-requests: Create an on-demand external rider delivery request
@@ -198,5 +198,5 @@ export const POST = withApiHandler(
       return json({ success: false, message: "Failed to create delivery request" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"], companyRecords: { orderId: "customerOrder" } }
 );

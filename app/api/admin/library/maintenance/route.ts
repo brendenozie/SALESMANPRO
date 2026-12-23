@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
@@ -9,9 +10,9 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 // GET: Fetch all books currently in DAMAGED status
-const getMaintenanceList = async (request: Request) => {
+const getMaintenanceList = async (request: Request, context: { companyId?: string }) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId) return formatResponse(false, null, "Company ID required", 400);
 
@@ -50,11 +51,15 @@ const getMaintenanceList = async (request: Request) => {
 
 // PATCH: Mark a book as repaired
 const repairBook = async (request: Request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
   const { bookId } = body;
+
+  if (!bookId || !(await ownsRecords(companyId, "libraryBook", bookId))) {
+    return formatResponse(false, null, "Book not found", 404);
+  }
 
   const updatedBook = await prisma.libraryBook.update({
     where: { id: bookId },
@@ -68,5 +73,5 @@ const repairBook = async (request: Request, context: any) => {
   return formatResponse(true, updatedBook, "Volume restored to circulation", 200);
 };
 
-export const GET = withApiHandler(getMaintenanceList, { requireAuth: true });
-export const PATCH = withApiHandler(repairBook, { requireAuth: true });
+export const GET = withApiHandler(getMaintenanceList, { requireAuth: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });
+export const PATCH = withApiHandler(repairBook, { requireAuth: true, requiredPermissions: ["school.manage", "inventory.edit"] });

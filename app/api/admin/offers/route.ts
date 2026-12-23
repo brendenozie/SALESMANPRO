@@ -1,3 +1,4 @@
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -190,6 +191,7 @@ async function handlePostOffer(request: Request) {
   const userRole = String((session?.user as any)?.role || "").toUpperCase();
   const isPrivilegedStaff = Boolean(
     session?.user &&
+      (await resolveAuthorizedCompany(session.user, companyId)).authorized &&
     ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(userRole),
   );
 
@@ -241,8 +243,9 @@ async function handlePostOffer(request: Request) {
 }
 
 export const GET = withApiHandler(handleGetOffers, {
+  requiredPermissions: ["customers.view", "orders.view"],
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, companyRecords: { propertyId: "marketplaceListings" },
 });
 export const POST = withApiHandler(handlePostOffer, { requireAuth: false, requireRateLimit: true });

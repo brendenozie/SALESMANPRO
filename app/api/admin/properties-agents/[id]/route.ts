@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -40,6 +41,10 @@ async function putHandler(req: Request, context: HandlerContext) {
         if(!salesAgent) {
           return formatResponse(false, null, "Agent not found", 404);
         }
+
+  if (email && salesAgent.user && email !== salesAgent.user.email && !(await mayEditLogin(companyId, salesAgent.user, ["AGENT"]))) {
+    return formatResponse(false, null, "This person signs in with another account type. Their email is managed in Staff.", 403);
+  }
 
   let updatedUser = salesAgent.user;
         if(salesAgent.userId) {
@@ -120,6 +125,6 @@ async function putHandler(req: Request, context: HandlerContext) {
         }
 
         const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-        export const PUT = withApiHandler(putHandler, handlerOptions);
-        export const PATCH = withApiHandler(putHandler, handlerOptions);
-        export const DELETE = withApiHandler(deleteHandler, handlerOptions);
+        export const PUT = withApiHandler(putHandler, { ...handlerOptions, requiredPermissions: ["staff.edit"] });
+        export const PATCH = withApiHandler(putHandler, { ...handlerOptions, requiredPermissions: ["staff.edit"] });
+        export const DELETE = withApiHandler(deleteHandler, { ...handlerOptions, requiredPermissions: ["staff.delete"] });

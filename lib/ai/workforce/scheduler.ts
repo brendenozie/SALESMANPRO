@@ -16,6 +16,7 @@ import { WorkforceOrchestrator } from "./orchestrator";
 import { WorkforceMemoryManager } from "./memoryManager";
 import { AgentWorkforceLevel, AgentMemoryScope } from "./types";
 import { superAdminAIService } from "@/lib/ai/superAdminService";
+import { isUnset } from "@/lib/isUnset";
 
 const orchestrator = new WorkforceOrchestrator();
 
@@ -53,7 +54,7 @@ export async function triggerDailyStoreBriefings(): Promise<{
   while (hasMore) {
     const batch: any[] = await prisma.company.findMany({
       where: {
-        deletedAt: null,
+        AND: isUnset("deletedAt"),
       },
       select: {
         id: true,
@@ -188,7 +189,7 @@ export async function checkOverdueOrdersAndFulfillmentExceptions(): Promise<{
     where: {
       status: { in: ["PENDING", "PROCESSING"] },
       createdAt: { lt: thirtyMinutesAgo },
-      deletedAt: null,
+      AND: isUnset("deletedAt"),
     },
     select: {
       id: true,
@@ -337,7 +338,7 @@ export async function reconcilePendingPayments(): Promise<{
       paymentStatus: "PENDING",
       createdAt: { gte: oneDayAgo, lte: fifteenMinutesAgo },
       transactionReference: { not: null },
-      deletedAt: null,
+      AND: isUnset("deletedAt"),
     },
     select: {
       id: true,

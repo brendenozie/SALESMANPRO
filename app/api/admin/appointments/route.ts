@@ -33,7 +33,7 @@ function formatServiceBookingAsAppointment(sb: any) {
     date: dateStr,
     time: displayTime,
     status: sb.status,
-    service: sb.marketplaceListing?.title || sb.notes || "Service",
+    service: sb.marketplaceListing?.name || sb.notes || "Service",
     createdAt: sb.createdAt
       ? new Date(sb.createdAt).toISOString().split("T")[0]
       : "N/A",
@@ -170,7 +170,7 @@ export const GET = withApiHandler(async (request, context) => {
         where: sbWhere,
         include: {
           assignedStaff: { select: { user: { select: { name: true } } } },
-          marketplaceListing: { select: { title: true } },
+          marketplaceListing: { select: { name: true } },
         },
         orderBy: { bookingDate: "asc" },
         take: limit,
@@ -220,7 +220,7 @@ export const GET = withApiHandler(async (request, context) => {
       500,
     );
   }
-}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });
+}, { requireAuth: true, requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { doctorId: ["doctor", "user", "staffProfile"], assignedStaffId: "staffProfile", patientId: "patient", consumerId: "consumer" } });
 
 export const POST = withApiHandler(async (request, context) => {
   const { user, companyId: authorizedCompanyId } = context;
@@ -358,4 +358,4 @@ export const POST = withApiHandler(async (request, context) => {
       500,
     );
   }
-}, { requireAuth: true, allowedRoles: HEALTHCARE_STAFF_ROLES });
+}, { requireAuth: true, requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { doctorId: ["doctor", "user", "staffProfile"], assignedStaffId: "staffProfile", patientId: "patient", consumerId: "consumer" } });

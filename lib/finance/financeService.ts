@@ -8,6 +8,7 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { isUnset } from "@/lib/isUnset";
 
 export interface DateRangeFilter {
   startDate?: Date | string | null;
@@ -141,7 +142,7 @@ export async function getIncomeStatement(
     prisma.invoice.findMany({
       where: {
         companyId,
-        orderId: null,
+        AND: isUnset("orderId"),
         issueDate: dateClause,
         status: { notIn: ["CANCELLED", "DRAFT"] },
       },
@@ -352,7 +353,7 @@ export async function getCashFlowStatement(
     prisma.invoice.findMany({
       where: {
         companyId,
-        orderId: null,
+        AND: isUnset("orderId"),
         amountPaid: { gt: 0 },
         status: { not: "CANCELLED" },
         updatedAt: dateClause,
@@ -366,7 +367,7 @@ export async function getCashFlowStatement(
         status: "COMPLETED",
         transactionDate: dateClause,
       },
-      select: { id: true, amount: true, paymentMethod: true, transactionId: true, transactionDate: true },
+      select: { id: true, amount: true, paymentMethod: true, transactionDate: true },
       orderBy: { transactionDate: "desc" },
     }),
   ]);
@@ -395,7 +396,7 @@ export async function getCashFlowStatement(
       amount: round2(amt),
       type: "IN",
       category: "Client Billing",
-      reference: tx.transactionId || tx.id,
+      reference: tx.id,
       date: tx.transactionDate ? new Date(tx.transactionDate).toISOString() : new Date().toISOString(),
     });
   }

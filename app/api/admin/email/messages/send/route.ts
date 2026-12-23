@@ -61,5 +61,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, err?.message || "Failed to process email", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN", "STAFF", "AGENT"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit", "marketing.view", "marketing.manage", "settings.company"], companyRecords: { accountId: "emailAccount", identityId: "emailIdentity", threadId: "emailThread", signatureId: "emailSignature" } }
 );

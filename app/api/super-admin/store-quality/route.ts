@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { requireStoreQualityAdmin } from "@/lib/store-quality/auth";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import { PRIORITY_AUDIT_SLUGS } from "@/lib/store-quality/types";
+import { isUnset } from "@/lib/isUnset";
 
 export async function GET(request: NextRequest) {
   const auth = await requireStoreQualityAdmin();
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
   const sortOrder = searchParams.get("sortOrder") === "asc" ? "asc" : "desc";
 
   try {
-    const where: any = { deletedAt: null };
+    const where: any = { AND: isUnset("deletedAt") };
     if (priorityOnly) {
       where.slug = { in: [...PRIORITY_AUDIT_SLUGS] };
     }

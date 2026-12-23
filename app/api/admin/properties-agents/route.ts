@@ -173,5 +173,5 @@ const portalPayloadSchema = z.object({}).passthrough();
           }
 
           const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-          export const GET = withApiHandler(getHandler, handlerOptions);
-          export const POST = withApiHandler(postHandler, handlerOptions);
+          export const GET = withApiHandler(getHandler, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+          export const POST = withApiHandler(postHandler, { ...handlerOptions, requiredPermissions: ["staff.create"] });

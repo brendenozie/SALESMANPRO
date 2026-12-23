@@ -35,7 +35,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
 return formatResponse(true, item, "Equipment retrieved", 200);
   },
-{ requireAuth: true, requireTenant: true }
+{ requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
 );
 
   export const PUT = withApiHandler(
@@ -60,7 +60,7 @@ return formatResponse(true, item, "Equipment retrieved", 200);
         return formatResponse(false, null, err?.message || "Equipment not found", 404);
       }
     },
-    { requireAuth: true, requireTenant: true }
+    { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
   );
 
   export const DELETE = withApiHandler(
@@ -89,5 +89,5 @@ return formatResponse(true, item, "Equipment retrieved", 200);
 
   return formatResponse(true, { id }, "Equipment deleted successfully", 200);
 },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

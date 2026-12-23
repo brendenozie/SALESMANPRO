@@ -19,7 +19,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
     moduleId,
     title,
@@ -84,4 +84,4 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   } catch {}
 
   return formatResponse(true, created, "Lesson created", 201);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { moduleId: "module", courseId: "course" } });

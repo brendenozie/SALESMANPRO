@@ -100,5 +100,5 @@ return NextResponse.json({
   );
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["orders.process", "customers.edit"], companyRecords: { listingId: "marketplaceListings" } }
 );

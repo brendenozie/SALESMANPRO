@@ -2,6 +2,7 @@
 // app/api/admin/attendees/route.ts
 // =========================================================
 
+import { checkInProblem } from "@/lib/events/checkIn";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
@@ -33,13 +34,17 @@ async function updateAttendeeStatus(request: Request, context: any) {
 
   const existing = await prisma.eventTicketAttendee.findFirst({
     where: { id: targetId, event: { companyId } },
-    select: { id: true },
+    select: { id: true, checkInStatus: true, purchase: { select: { paymentStatus: true } } },
   });
   if (!existing) {
     return formatResponse(false, null, "Attendee not found in your store", 404);
   }
 
   const isCheckedIn = checkInStatus === "CHECKED_IN";
+
+  const problem = isCheckedIn ? checkInProblem(existing) : null;
+
+  if (problem) return formatResponse(false, null, problem, 400);
 
   const updated = await prisma.eventTicketAttendee.update({
     where: { id: targetId },
@@ -56,5 +61,5 @@ async function updateAttendeeStatus(request: Request, context: any) {
   return formatResponse(true, updated, "Attendee check-in status updated", 200);
 }
 
-export const PATCH = withApiHandler(updateAttendeeStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const PUT = withApiHandler(updateAttendeeStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const PATCH = withApiHandler(updateAttendeeStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"] });
+export const PUT = withApiHandler(updateAttendeeStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"] });

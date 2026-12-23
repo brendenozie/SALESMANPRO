@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { StudentLevelStatus, ROLES } from "@prisma/client";
@@ -142,12 +143,12 @@ async function getStudent(req: Request, context: RouteContext) {
 }
 
 // --- PATCH /api/admin/students/[id] ---
-async function updateStudent(req: Request, context: RouteContext) {
+async function updateStudent(req: Request, context: RouteContext & { companyId?: string }) {
   const { id: studentId } = await context.params;
     if (!isValidObjectId(studentId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || (context as any).user?.companyId;
+  const companyId = context.companyId;
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -181,6 +182,13 @@ async function updateStudent(req: Request, context: RouteContext) {
       "Invalid levelStatus value provided.",
       400,
     );
+  }
+
+  if (email !== undefined) {
+    const current = await prisma.student.findUnique({ where: { id: studentId }, include: { user: true } });
+    if (current?.user && email !== current.user.email && !(await mayEditLogin(current.companyId, current.user))) {
+      return formatResponse(false, null, "This person signs in with another account type. Their email is managed there.", 403);
+    }
   }
 
   const finalizedStudent = await prisma.$transaction(async (tx) => {
@@ -292,12 +300,17 @@ async function deleteStudent(req: Request, context: RouteContext) {
 
   const student = await prisma.student.findUnique({
     where: { id: studentId },
-    include: { user: true, Parent: true },
+    include: { user: true },
   });
 
   if (!student) {
     return formatResponse(false, null, "Student not found", 404);
   }
+  // Keep the login when it is also an owner, staff or parent account.
+  const removeLogin =
+    Boolean(student.user) &&
+    (await mayEditLogin(student.companyId, student.user!)) &&
+    (await prisma.parent.count({ where: { userId: student.userId } })) === 0;
 
   await prisma.$transaction(async (tx) => {
     // 1. Clean up linked relation dependencies
@@ -308,11 +321,8 @@ async function deleteStudent(req: Request, context: RouteContext) {
     await tx.student.delete({ where: { id: studentId } });
 
     // 3. Optional Cascade User Account Account purge if no sibling relations match
-    if (student.user) {
-      const isSharedAccount = student.Parent?.length > 0;
-      if (!isSharedAccount) {
-        await tx.user.delete({ where: { id: student.userId } });
-      }
+    if (removeLogin) {
+      await tx.user.delete({ where: { id: student.userId! } });
     }
   });
 
@@ -332,6 +342,6 @@ async function deleteStudent(req: Request, context: RouteContext) {
   );
 }
 
-export const GET = withApiHandler(getStudent);
-export const PATCH = withApiHandler(updateStudent);
-export const DELETE = withApiHandler(deleteStudent);
+export const GET = withApiHandler(getStudent, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "student", parentId: "parent", academicLevelId: "academicLevel", classRoomId: "classroom", studentId: "student" } });
+export const PATCH = withApiHandler(updateStudent, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "student", parentId: "parent", academicLevelId: "academicLevel", classRoomId: "classroom", studentId: "student" } });
+export const DELETE = withApiHandler(deleteStudent, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "student", parentId: "parent", academicLevelId: "academicLevel", classRoomId: "classroom", studentId: "student" } });

@@ -254,6 +254,7 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       videos: Array.isArray(m.videos) ? m.videos : [],
       isAvailable: m.isAvailable,
       isFeatured: m.isFeatured,
+      productCategoryId: m.productCategoryId ?? undefined,
       option: m.option,
       product: m.product
         ? {
@@ -287,18 +288,22 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
         id: b.id,
         title: b.title,
         slug: b.slug,
-        content: b.content,
+        excerpt: b.excerpt ?? "",
         coverImage: b.coverImage ?? "",
         categories: b.categories ?? [],
         tags: b.tags ?? [],
-        author: b.author
+        author: b.author || b.authorName
           ? {
-            name: b.author.name,
-            profileImage: b.author.profileImage,
+            id: b.author?.id,
+            name: b.authorName || b.author?.name,
+            profileImage: b.author?.image,
           }
           : undefined,
+        authorName: b.authorName || b.author?.name,
+        isFeature: Boolean(b.isFeature),
         status: b.status,
         publishedAt: b.publishedAt,
+        createdAt: b.createdAt,
       }))
       : [],
 

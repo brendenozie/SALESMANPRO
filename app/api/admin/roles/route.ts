@@ -6,12 +6,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import {
-  ROLE_TEMPLATES,
-  ROLE_TEMPLATE_MAP,
-  normalizePermissions,
-  recordRbacAuditLog,
-} from "@/lib/rbac";
+import { ROLE_TEMPLATES, ROLE_TEMPLATE_MAP, normalizePermissions, recordRbacAuditLog, grantProblem } from "@/lib/rbac";
 
 const createRoleSchema = z.object({
   name: z.string().trim().min(1, "Role name is required").max(80),
@@ -105,6 +100,9 @@ export const POST = withApiHandler(
         resolvedDescription = resolvedDescription || tpl.description;
         resolvedVertical = resolvedVertical || tpl.vertical;
       }
+
+      const problem = grantProblem(context.authContext, resolvedPermissions);
+      if (problem) return formatResponse(false, null, problem, 403);
 
       const role = await (prisma.role as any).create({
         data: {

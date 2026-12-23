@@ -310,8 +310,11 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       "dashboard.view",
       "restaurant.view", "restaurant.manage",
       "pos.access", "pos.create_sale", "pos.discount", "pos.refund", "pos.open_shift", "pos.close_shift", "pos.print",
-      "inventory.view", "inventory.adjust",
-      "orders.view", "orders.process", "orders.cancel",
+      "products.view", "products.create", "products.edit", "products.publish",
+      "inventory.view", "inventory.create", "inventory.edit", "inventory.adjust",
+      "orders.view", "orders.create", "orders.process", "orders.cancel",
+      "customers.view",
+      "logistics.view", "logistics.manage",
       "staff.view", "staff.edit",
       "reports.sales", "reports.inventory",
     ],
@@ -339,7 +342,8 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     landingSection: "kds",
     permissions: [
       "dashboard.view",
-      "restaurant.view", "restaurant.manage",
+      // Not restaurant.manage: the kitchen works tickets, it does not change menus, tables or recipes.
+      "restaurant.view",
       "orders.view", "orders.process",
     ],
   },
@@ -381,7 +385,13 @@ export function getFallbackPermissionsForLegacyStaff(opts: {
 
   const out = new Set<PermissionId>(["dashboard.view"]);
 
-  if (posRole === "MANAGER" || role === "MANAGER" || title.includes("MANAGER")) {
+  // Editorial accounts first: every staff profile has a POS role by default, which would make a writer a cashier.
+  if (role === "EDITOR" || role === "WRITER" || role === "SOCIAL_MANAGER" || role === "EDITORIAL_MANAGER") {
+    ROLE_TEMPLATE_MAP.get("marketing_officer")?.permissions.forEach((p) => out.add(p));
+  } else if (role === "CONTRIBUTOR" || role === "MODERATOR" || role === "ANALYST") {
+    // Enough to open the Blogs page. lib/blog/permissions.ts decides what each may do there.
+    out.add("cms.view");
+  } else if (posRole === "MANAGER" || role === "MANAGER" || title.includes("MANAGER")) {
     ROLE_TEMPLATE_MAP.get("store_manager")?.permissions.forEach((p) => out.add(p));
   } else if (posRole === "CASHIER" || role === "CASHIER" || title.includes("CASHIER")) {
     ROLE_TEMPLATE_MAP.get("cashier")?.permissions.forEach((p) => out.add(p));
@@ -403,8 +413,6 @@ export function getFallbackPermissionsForLegacyStaff(opts: {
     ROLE_TEMPLATE_MAP.get("healthcare_professional")?.permissions.forEach((p) => out.add(p));
   } else if (role === "AGENT" || title.includes("SALES")) {
     ROLE_TEMPLATE_MAP.get("sales_representative")?.permissions.forEach((p) => out.add(p));
-  } else if (role === "EDITOR" || role === "WRITER" || role === "SOCIAL_MANAGER" || role === "EDITORIAL_MANAGER") {
-    ROLE_TEMPLATE_MAP.get("marketing_officer")?.permissions.forEach((p) => out.add(p));
   } else if (role === "SERVICE_PROVIDER" || title.includes("TECHNICIAN")) {
     ROLE_TEMPLATE_MAP.get("service_technician")?.permissions.forEach((p) => out.add(p));
   } else {

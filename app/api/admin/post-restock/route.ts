@@ -44,7 +44,7 @@ async function handlePost(req: Request, context: any) {
   }
 
   const companyId =
-    parsed.data.companyId || context.companyId || context.user?.companyId;
+    context.companyId;
   if (!companyId) {
     return formatResponse(
       false,
@@ -63,13 +63,12 @@ async function handlePost(req: Request, context: any) {
     supplierId,
     supplierName,
     reason,
-    adminId,
     commissionRate,
     commissionType,
     target,
   } = parsed.data;
 
-  const actorId = adminId || context?.user?.id || "system";
+  const actorId = context?.user?.id || "system";
   const actorName = context?.user?.name || context?.user?.email || "Admin";
 
   // Verify product belongs to tenant company
@@ -404,7 +403,7 @@ async function handlePost(req: Request, context: any) {
             returnedBy: { connect: { id: salesAgentId } },
             quantity,
             reason: reason || "Returned to stock",
-            ...(adminId && { ReturnApprovedBy: { connect: { id: adminId } } }),
+            ...(context?.user?.id && { ReturnApprovedBy: { connect: { id: context.user.id } } }),
           },
         });
 
@@ -462,5 +461,5 @@ async function handlePost(req: Request, context: any) {
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
   requireTenant: true,
-  requireIdempotency: false,
+  requireIdempotency: false, requiredPermissions: ["inventory.adjust"], companyRecords: { productId: "product", salesAgentId: "salesAgent", supplierId: "supplier", inventoryId: "inventoryItem", agentId: "salesAgent", inventoryItemId: "inventoryItem" },
 });

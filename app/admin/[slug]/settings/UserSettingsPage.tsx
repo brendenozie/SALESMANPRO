@@ -29,6 +29,7 @@ import { KraTab } from './components/KraTab';
 import { WhatsAppAiTab } from './components/WhatsAppAiTab';
 import { SeoStrategyTab } from './components/SeoStrategyTab';
 import { BookingPoliciesTab } from './components/BookingPoliciesTab';
+import { RestaurantOrderingTab } from './components/RestaurantOrderingTab';
 import DocumentsPrintingClient from '../document-settings/DocumentsPrintingClient';
 import MascotSettingsClient from './ai-mascot/MascotSettingsClient';
 import FloorPlanManagementClient from './tables/FloorPlanManagementClient';
@@ -174,6 +175,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
             { id: 'seo', label: 'SEO & Search Presence', Icon: GlobeAltIcon, text: 'text-indigo-500' },
             { id: 'documents', label: 'Documents & Printing', Icon: PrinterIcon, text: 'text-emerald-500' },
             { id: 'floorplan', label: 'Tables & Bar Stations', Icon: TableCellsIcon, text: 'text-teal-500' },
+            ...(/restaurant/i.test(`${storeFormData?.category || ''} ${(storeFormData as any)?.variant || ''}`) ? [{ id: 'restaurant-ordering', label: 'Online Ordering', Icon: TableCellsIcon, text: 'text-orange-500' }] : []),
             { id: 'booking-policies', label: 'Booking Policies', Icon: CalendarDaysIcon, text: 'text-cyan-500' },
             { id: 'whatsapp', label: 'WhatsApp AI', Icon: ChatBubbleLeftRightIcon, text: 'text-green-500' },
             { id: 'mascot', label: 'AI Mascot Assistant', Icon: SparklesIcon, text: 'text-sky-500' },
@@ -224,6 +226,7 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
                 </div>
               )}
               {activeTab === 'seo' && <SeoStrategyTab companyId={companyId} showStatus={showStatus} apiBaseUrl={apiBaseUrl} />}
+              {activeTab === 'restaurant-ordering' && <RestaurantOrderingTab companyId={companyId} showStatus={showStatus} />}
               {activeTab === 'booking-policies' && <BookingPoliciesTab companyId={companyId} showStatus={showStatus} />}
               {activeTab === 'kra' && <KraTab companyId={companyId} showStatus={showStatus} apiBaseUrl={apiBaseUrl} />}
               {activeTab === 'whatsapp' && <WhatsAppAiTab companyId={companyId} showStatus={showStatus} apiBaseUrl={apiBaseUrl} />}

@@ -75,6 +75,9 @@ const STATUS_CONFIG: Record<string, { label: string; badge: string; dot: string 
   },
 };
 
+/** The restaurant's own menu, with the table filled in for checkout. */
+const tableMenuUrl = (slug: string, table: string) => `https://${slug}.salesmanpro.store/restaurent/products?table=${encodeURIComponent(table)}`;
+
 export default function FloorPlanManagementClient({ companyId, companySlug, companyName }: Props) {
   const [areas, setAreas] = useState<RestaurantArea[]>([]);
   const [tables, setTables] = useState<RestaurantTable[]>([]);
@@ -89,6 +92,12 @@ export default function FloorPlanManagementClient({ companyId, companySlug, comp
   const [showAreaModal, setShowAreaModal] = useState(false);
   const [editingArea, setEditingArea] = useState<RestaurantArea | null>(null);
   const [qrModalTable, setQrModalTable] = useState<RestaurantTable | null>(null);
+  const [qrImage, setQrImage] = useState<string>('');
+  useEffect(() => {
+    if (!qrModalTable) return;
+    setQrImage('');
+    import('qrcode').then((qr) => qr.toDataURL(tableMenuUrl(companySlug, qrModalTable.tableNumber), { width: 400, margin: 1 })).then(setQrImage).catch(() => null);
+  }, [qrModalTable, companySlug]);
 
   // Form states - Table
   const [formTableNumber, setFormTableNumber] = useState('');
@@ -1206,9 +1215,7 @@ export default function FloorPlanManagementClient({ companyId, companySlug, comp
 
             <div className="bg-white p-6 rounded-3xl shadow-inner mx-auto w-fit">
               <img
-                src={`https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
-                  `https://salesmanpro.store/menu?table=${qrModalTable.tableNumber}&store=${companySlug}`
-                )}`}
+                src={qrImage || undefined}
                 alt={`QR code for ${qrModalTable.tableNumber}`}
                 className="w-48 h-48 mx-auto"
               />
@@ -1222,7 +1229,7 @@ export default function FloorPlanManagementClient({ companyId, companySlug, comp
                 Scan to browse menu and order directly from this station.
               </p>
               <div className="mt-2 text-[11px] font-mono text-indigo-400 break-all bg-slate-950 p-2 rounded-xl">
-                https://salesmanpro.store/menu?table={qrModalTable.tableNumber}&store={companySlug}
+                {tableMenuUrl(companySlug, qrModalTable.tableNumber)}
               </div>
             </div>
 

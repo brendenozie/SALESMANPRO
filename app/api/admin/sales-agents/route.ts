@@ -103,7 +103,7 @@ async function createAgent(req: Request, context: any) {
     const parsed_body = await parseJsonBody(req, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const companyId = context.companyId;
     const {
       name,
       email,
@@ -196,5 +196,5 @@ async function createAgent(req: Request, context: any) {
 }
 
 // ✅ Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(getAgents, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(createAgent, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(getAgents, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.view", "customers.view", "property.view", "services.view", "products.view"] });
+export const POST = withApiHandler(createAgent, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.create"] });

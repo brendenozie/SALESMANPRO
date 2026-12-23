@@ -20,13 +20,13 @@ const CLASSROOM_SELECT = {
 };
 
 // GET /api/classrooms/[id]
-export const GET = withApiHandler(async (req, context: { params: { id: string }, user?: any }) => {
+export const GET = withApiHandler(async (req, context: { params: { id: string }, user?: any; companyId?: string }) => {
   const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const searchParams = new URL(req.url).searchParams;
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId"); // Allow companyId override for flexibility, default to user's company
+  const companyId = context.companyId; // Allow companyId override for flexibility, default to user's company
   
   const cacheKey = buildTenantCacheKey(companyId, "classrooms", {});
 
@@ -51,16 +51,16 @@ export const GET = withApiHandler(async (req, context: { params: { id: string },
   } catch (e) {}  
 
   return formatResponse(true, classroom, "Fetched successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "classroom", academicLevelId: "academicLevel" } });
 
 // PATCH /api/classrooms/[id]
-export const PATCH = withApiHandler(async (request, context: { params: { id: string }, user?: any }) => {
+export const PATCH = withApiHandler(async (request, context: { params: { id: string }, user?: any; companyId?: string }) => {
   const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
    const searchParams = new URL(request.url).searchParams;
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId"); // Allow companyId override for flexibility, default to user's company
+  const companyId = context.companyId; // Allow companyId override for flexibility, default to user's company
   
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
@@ -91,16 +91,16 @@ export const PATCH = withApiHandler(async (request, context: { params: { id: str
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "classroom", academicLevelId: "academicLevel" } });
 
 // DELETE /api/classrooms/[id]
-export const DELETE = withApiHandler(async (request, context: { params: { id: string }, user?: any }) => {
+export const DELETE = withApiHandler(async (request, context: { params: { id: string }, user?: any; companyId?: string }) => {
   const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const searchParams = new URL(request.url).searchParams;
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
 
   try {
     const deleted = await prisma.classroom.delete({ 
@@ -122,5 +122,5 @@ export const DELETE = withApiHandler(async (request, context: { params: { id: st
     }
     return formatResponse(false, null, "Failed to delete classroom", 500);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "classroom", academicLevelId: "academicLevel" } });
 

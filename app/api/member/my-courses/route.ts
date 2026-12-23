@@ -1,41 +1,18 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { getServerSession } from "next-auth/next";
-import { authOptions } from "@/lib/auth";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-export async function GET(req: Request) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+/** The signed-in person's own courses. Ids in the address are ignored. */
+export const GET = withApiHandler(async (_req, context) => {
   try {
-    const { searchParams } = new URL(req.url);
-    const studentId = searchParams.get("studentId");
-    let consumerId = searchParams.get("consumerId");
-    let userId = searchParams.get("userId");
-
-    if (!studentId && !consumerId && !userId) {
-      const session = await getServerSession(authOptions);
-      if (session?.user) {
-        userId = (session.user as any).id;
-      }
-    }
-
-    if (!studentId && !consumerId && !userId) {
-      return NextResponse.json(
-        { success: false, error: "Missing required identification parameter (consumerId, studentId, or userId)." },
-        { status: 400 },
-      );
-    }
+    const userId = context.user!.id;
 
     const courseInclude = {
       CourseEducatorAssignment: {
         include: {
           educator: {
             include: {
-              user: true,
+              user: { select: { name: true } },
             },
           },
         },
@@ -49,19 +26,14 @@ export async function GET(req: Request) {
 
     const courseMap = new Map<string, any>();
 
-    // 1. Query by FitnessEntitlement if userId or consumerId
-    let effectiveConsumerIds: string[] = [];
-    if (consumerId) {
-      effectiveConsumerIds.push(consumerId);
-    } else if (userId) {
-      const consumers = await prisma.consumer.findMany({
-        where: { userId },
-        take: 50,
-        select: { id: true },
-      });
-      effectiveConsumerIds = consumers.map((c) => c.id);
-    }
+    const [consumers, students] = await Promise.all([
+      prisma.consumer.findMany({ where: { userId }, take: 50, select: { id: true } }),
+      prisma.student.findMany({ where: { userId }, take: 50, select: { id: true } }),
+    ]);
+    const effectiveConsumerIds = consumers.map((c) => c.id);
+    const studentIds = students.map((s) => s.id);
 
+    // 1. Courses bought as a fitness entitlement
     if (effectiveConsumerIds.length > 0) {
       const entitlements = await prisma.fitnessEntitlement.findMany({
         where: {
@@ -110,10 +82,9 @@ export async function GET(req: Request) {
       }
     }
 
-    // 2. Query by CourseEnrollment (studentId, userId, or consumerId)
-    const enrollmentOrConditions: any[] = [];
-    if (studentId) enrollmentOrConditions.push({ studentId });
-    if (userId) enrollmentOrConditions.push({ userId });
+    // 2. Courses they are enrolled in
+    const enrollmentOrConditions: any[] = [{ userId }];
+    if (studentIds.length > 0) enrollmentOrConditions.push({ studentId: { in: studentIds } });
     if (effectiveConsumerIds.length > 0) {
       enrollmentOrConditions.push({ consumerId: { in: effectiveConsumerIds } });
     }
@@ -168,4 +139,4 @@ export async function GET(req: Request) {
       { status: 500 },
     );
   }
-}
+}, { requireAuth: true });

@@ -62,5 +62,5 @@ export const POST = withApiHandler(
       return NextResponse.json({ error: "Restock failed" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

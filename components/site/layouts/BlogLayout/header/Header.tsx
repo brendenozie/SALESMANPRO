@@ -6,6 +6,7 @@ import { useStoreContext } from '@/contexts/StoreContext';
 import { useSession, signOut } from 'next-auth/react';
 import { useRouter, usePathname } from 'next/navigation';
 import StoreHeaderSearch from '@/components/search/StoreHeaderSearch';
+import { useBlogHref } from '@/components/blog/useBlogHref';
 
 // --- Icons (Enhanced with generic wrapper for consistency) ---
 const IconWrapper = ({ children, className = "w-5 h-5" }: { children: React.ReactNode, className?: string }) => (
@@ -40,6 +41,7 @@ const Header = () => {
   const { storeFormData } = useStoreContext() || {};
   const router = useRouter();
   const pathname = usePathname();
+  const to = useBlogHref();
 
   // --- Auth State ---
   const { data: session } = useSession();
@@ -47,10 +49,9 @@ const Header = () => {
 
   // --- Store Data ---
   const { name, logoUrl, themeSettings } = storeFormData || {
-    slug: 'my-blog',
-    name: 'GLOBAL INSIGHTS',
-    logoUrl: 'https://placehold.co/40x40/EF4444/FFFFFF?text=GI',
-    themeSettings: { primaryColor: '#EF4444', secondaryColor: '#EC4899' },
+    name: '',
+    logoUrl: '',
+    themeSettings: null,
   };
 
   const primary = themeSettings?.primaryColor || '#f97316';
@@ -90,20 +91,21 @@ const Header = () => {
   const navItems = Array.isArray(configuredNav) && configuredNav.length > 0
     ? configuredNav.map((item: any) => ({
         label: item.label,
-        href: item.url || item.href || "/",
+        href: to(item.url || item.href || "/"),
       }))
     : [
-        { label: 'Home', href: `/` },
-        { label: 'Blog', href: `/blog/listings` },
-        { label: 'About', href: `/blog/about` },
-        { label: 'Contact', href: `/blog/contact` },
+        { label: 'Home', href: to('/') },
+        { label: 'Articles', href: to('/blog/listings') },
+        { label: 'Topics', href: to('/blog/categories') },
+        { label: 'About', href: to('/blog/about') },
+        { label: 'Contact', href: to('/blog/contact') },
       ];
 
   // --- Handlers ---
   const handleUserAction = () => {
     if (!user) return handleGoogleSignIn();
     if (user.role?.toLowerCase() === 'admin') router.push('/dashboards');
-    else router.push(`/blog/profile`);
+    else router.push(to('/blog/profile'));
   };
 
   const handleSignOut = () => signOut({ redirect: true, callbackUrl: "/" });
@@ -123,45 +125,42 @@ const Header = () => {
   return (
     <>
       <motion.header
-        initial={{ y: -100 }}
+        initial={false}
         animate={{ y: 0 }}
         transition={{ type: 'spring', stiffness: 120, damping: 22 }}
         className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 border-b ${
           scrolled
-            ? 'bg-slate-900 border-slate-800 py-3.5 shadow-md'
-            : 'bg-slate-950 border-transparent py-5'
+            ? 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 py-3.5 shadow-md'
+            : 'bg-white dark:bg-slate-950 border-transparent py-5'
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex items-center justify-between">
           
           {/* ===== LEFT: LOGO ===== */}
-          <div
-            className="flex items-center gap-3 cursor-pointer select-none"
-            onClick={() => router.push(`/`)}
-          >
+          <a href={to('/')} className="flex items-center gap-3 select-none">
             <div className="relative">
               {logoUrl ? (
-                <div className="h-9 w-9 rounded-lg overflow-hidden border border-slate-700 bg-slate-800 flex items-center justify-center">
+                <div className="h-9 w-9 rounded-lg overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                   <img src={logoUrl} alt={name} className="h-full w-full object-contain" />
                 </div>
               ) : (
                 <div 
-                  className="w-9 h-9 rounded-lg flex items-center justify-center border border-slate-700"
+                  className="w-9 h-9 rounded-lg flex items-center justify-center border border-slate-300 dark:border-slate-700"
                   style={{ backgroundColor: primary }}
                 >
-                  <span className="text-white font-bold text-sm">{name.charAt(0)}</span>
+                  <span className="font-bold text-sm" style={{ color: '#fff' }}>{name.charAt(0)}</span>
                 </div>
               )}
             </div>
             
-            <span className="text-lg font-semibold tracking-tight text-white hidden sm:block">
+            <span className="text-lg font-semibold tracking-tight text-slate-900 dark:text-white hidden sm:block">
               {name}
             </span>
-          </div>
+          </a>
 
           {/* ===== CENTER: DESKTOP NAV ===== */}
           <nav className="hidden md:block">
-            <ul className="flex items-center gap-1 bg-slate-900 border border-slate-800 rounded-full p-1">
+            <ul className="flex items-center gap-1 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-full p-1">
               {navItems.map(({ label, href }) => {
                 const isActive = pathname === href;
                 return (
@@ -171,7 +170,7 @@ const Header = () => {
                       onMouseEnter={() => setHoveredNav(label)}
                       onMouseLeave={() => setHoveredNav(null)}
                       className={`relative z-10 block px-4 py-1.5 text-xs font-medium transition-colors duration-200 rounded-full ${
-                        isActive ? 'text-white' : 'text-slate-400 hover:text-white'
+                        isActive ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
                       }`}
                     >
                       {label}
@@ -181,7 +180,7 @@ const Header = () => {
                     {hoveredNav === label && (
                       <motion.div
                         layoutId="nav-pill"
-                        className="absolute inset-0 rounded-full bg-slate-800 border border-slate-700"
+                        className="absolute inset-0 rounded-full bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700"
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         exit={{ opacity: 0 }}
@@ -191,7 +190,7 @@ const Header = () => {
                     
                     {/* Active State (Static when not hovered) */}
                     {isActive && !hoveredNav && (
-                      <div className="absolute inset-0 rounded-full bg-slate-800/60 border border-slate-700/50" />
+                      <div className="absolute inset-0 rounded-full bg-slate-100/60 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700/50" />
                     )}
                   </li>
                 );
@@ -204,7 +203,7 @@ const Header = () => {
             {/* Search Button */}
             <StoreHeaderSearch
               variant="button"
-              className="p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg border border-transparent hover:border-slate-700 transition-all"
+              className="p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg border border-transparent hover:border-slate-300 dark:hover:border-slate-700 transition-all"
             />
 
             {/* Profile / Auth Trigger */}
@@ -212,16 +211,16 @@ const Header = () => {
               {user ? (
                 <button 
                   onClick={handleUserAction} 
-                  className="flex items-center gap-2 p-1 pr-3 rounded-full bg-slate-900 border border-slate-800 hover:border-slate-700 transition-colors"
+                  className="flex items-center gap-2 p-1 pr-3 rounded-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 transition-colors"
                 >
                   {user.image ? (
                      <img src={user.image} alt="Profile" className="w-7 h-7 rounded-full object-cover" />
                   ) : (
-                    <div className="p-1 rounded-full bg-slate-800 text-slate-300">
+                    <div className="p-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                       <IconWrapper className="w-4 h-4"><UserIcon /></IconWrapper>
                     </div>
                   )}
-                  <span className="text-xs font-medium text-slate-300 group-hover:text-white max-w-[100px] truncate">
+                  <span className="text-xs font-medium text-slate-700 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white max-w-[100px] truncate">
                     {user.name?.split(' ')[0] || 'Account'}
                   </span>
                 </button>
@@ -239,7 +238,7 @@ const Header = () => {
             {/* Mobile Menu Hamburger */}
             <button
               onClick={() => setMobileMenuOpen(true)}
-              className="md:hidden p-2 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg border border-transparent transition-all"
+              className="md:hidden p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg border border-transparent transition-all"
               aria-label="Open menu"
             >
               <IconWrapper className="w-5 h-5"><Bars3Icon /></IconWrapper>
@@ -256,14 +255,15 @@ const Header = () => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[100] bg-slate-950 md:hidden flex flex-col"
+            className="fixed inset-0 z-[100] bg-white dark:bg-slate-950 md:hidden flex flex-col"
           >
             {/* Overlay Title bar */}
-            <div className="px-4 py-5 flex justify-between items-center border-b border-slate-800 bg-slate-900">
-              <span className="text-base font-semibold text-white tracking-tight">{name}</span>
+            <div className="px-4 py-5 flex justify-between items-center border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
+              <span className="text-base font-semibold text-slate-900 dark:text-white tracking-tight">{name}</span>
               <button 
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2 rounded-lg bg-slate-800 border border-slate-700 text-slate-400 hover:text-white"
+                aria-label="Close menu"
+                className="p-2 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               >
                 <IconWrapper><XMarkIcon /></IconWrapper>
               </button>
@@ -279,8 +279,8 @@ const Header = () => {
                     href={href}
                     className={`block w-full px-4 py-3 rounded-xl text-lg font-medium transition-colors ${
                       isActive 
-                        ? 'bg-slate-900 text-white border-l-2' 
-                        : 'text-slate-400 hover:text-white hover:bg-slate-900/50'
+                        ? 'bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-white border-l-2' 
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50/50 dark:hover:bg-slate-900/50'
                     }`}
                     style={{ borderLeftColor: isActive ? primary : 'transparent' }}
                   >
@@ -291,14 +291,14 @@ const Header = () => {
             </div>
 
             {/* Mobile Interactive Tray / Context Block */}
-            <div className="p-4 border-t border-slate-800 bg-slate-900">
+            <div className="p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900">
               {user ? (
                 <div className="space-y-3">
                   <div className="flex items-center gap-3 px-2 py-1">
-                     {user.image && <img src={user.image} alt="User" className="w-10 h-10 rounded-full border border-slate-700" />}
+                     {user.image && <img src={user.image} alt="User" className="w-10 h-10 rounded-full border border-slate-300 dark:border-slate-700" />}
                      <div>
-                       <p className="text-sm font-semibold text-white">{user.name || 'User'}</p>
-                       <p className="text-xs text-slate-400 tracking-wider font-medium uppercase">{user.role || 'Member'}</p>
+                       <p className="text-sm font-semibold text-slate-900 dark:text-white">{user.name || 'User'}</p>
+                       <p className="text-xs text-slate-600 dark:text-slate-400 tracking-wider font-medium uppercase">{user.role || 'Member'}</p>
                      </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3">
@@ -311,7 +311,7 @@ const Header = () => {
                     </button>
                     <button
                       onClick={handleSignOut}
-                      className="py-3 rounded-xl bg-slate-800 border border-slate-700 text-xs text-slate-300 font-semibold text-center hover:bg-slate-700 transition-colors"
+                      className="py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 font-semibold text-center hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                     >
                       Sign Out
                     </button>
@@ -321,7 +321,7 @@ const Header = () => {
                 <div className="grid grid-cols-2 gap-3">
                   <button
                     onClick={handleGoogleSignIn}
-                    className="py-3 rounded-xl border border-slate-700 bg-slate-800 text-slate-200 text-xs font-semibold hover:bg-slate-700 transition-all"
+                    className="py-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700 transition-all"
                   >
                     Log In
                   </button>

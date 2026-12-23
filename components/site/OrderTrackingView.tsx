@@ -91,6 +91,7 @@ export interface TrackingResultData {
   estimatedDelivery?: string | null;
   deliveredAt?: string | null;
   handoverOtp?: string | null;
+  restaurant?: { stage: string; paid: boolean } | null;
   pricing: {
     subtotal: number;
     discount: number;
@@ -139,6 +140,8 @@ interface OrderTrackingViewProps {
   storeSlug?: string;
   storeName?: string;
   initialTrackingNumber?: string;
+  /** Replaces the parcel wording under the title. */
+  subtitle?: string;
 }
 
 const RECENT_SEARCHES_KEY = "ghuba_recent_tracking_numbers";
@@ -147,6 +150,7 @@ export default function OrderTrackingView({
   storeSlug,
   storeName,
   initialTrackingNumber = "",
+  subtitle,
 }: OrderTrackingViewProps) {
   const searchParams = useSearchParams();
 
@@ -277,6 +281,7 @@ export default function OrderTrackingView({
     if (!trackingData) return;
 
     const isLiveActive =
+      (trackingData.restaurant && !["COMPLETED", "CANCELLED", "REJECTED"].includes(trackingData.restaurant.stage)) ||
       [
         "SEARCHING_FOR_RIDER",
         "OFFERED",
@@ -335,7 +340,7 @@ export default function OrderTrackingView({
     }
   };
 
-  const isPaid = Boolean(
+  const isPaid = trackingData?.restaurant ? trackingData.restaurant.paid : Boolean(
     trackingData?.paymentStatus === "COMPLETED" ||
     trackingData?.status === "PAID" ||
     trackingData?.paymentOption === "cash" ||
@@ -420,7 +425,7 @@ export default function OrderTrackingView({
           </h1>
 
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-            Instant live telemetry, rider assignments, escrow status, and estimated arrival time.
+            {subtitle || "Instant live telemetry, rider assignments, escrow status, and estimated arrival time."}
           </p>
         </motion.div>
 
@@ -583,7 +588,7 @@ export default function OrderTrackingView({
                 <div>
                   <div className="flex items-center gap-2 mb-1">
                     <span className="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border border-indigo-500/20">
-                      Live Telemetry
+                      {trackingData.restaurant ? "Your order" : "Live Telemetry"}
                     </span>
                     {isRefreshing && (
                       <span className="text-[11px] text-indigo-500 flex items-center gap-1 animate-pulse font-medium">
@@ -803,7 +808,7 @@ export default function OrderTrackingView({
             )}
 
             {/* Handover Security PIN Card (Presented to customer to give to rider) */}
-            {trackingData.handoverOtp && trackingData.deliveryStatus !== "DELIVERED" && trackingData.deliveryStatus !== "COMPLETED" && (
+            {trackingData.handoverOtp && trackingData.restaurant?.stage !== "COMPLETED" && trackingData.deliveryStatus !== "DELIVERED" && trackingData.deliveryStatus !== "COMPLETED" && (
               <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-indigo-900/90 via-indigo-950 to-slate-900 border border-indigo-500/40 text-white shadow-xl shadow-indigo-950/30 backdrop-blur-md space-y-3">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                   <div className="space-y-1">
@@ -813,7 +818,7 @@ export default function OrderTrackingView({
                     </div>
                     <h3 className="text-base font-bold text-white">Your Delivery Handover PIN</h3>
                     <p className="text-xs text-slate-300 max-w-md">
-                      Share this 4-digit security code with your courier upon arrival to confirm package receipt and release escrow.
+                      {trackingData.restaurant ? "Give this code to the rider when your food arrives." : "Share this 4-digit security code with your courier upon arrival to confirm package receipt and release escrow."}
                     </p>
                   </div>
                   <div className="flex items-center gap-2 self-start sm:self-center bg-black/40 border border-indigo-500/30 px-5 py-3 rounded-2xl shadow-inner">

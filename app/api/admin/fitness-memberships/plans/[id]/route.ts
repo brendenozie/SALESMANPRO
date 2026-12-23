@@ -28,7 +28,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
   return formatResponse(true, plan, "Membership plan retrieved", 200);
 },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
 );
 
   export const PUT = withApiHandler(
@@ -72,7 +72,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
     return formatResponse(true, updated, "Membership plan updated", 200);
   },
-    { requireAuth: true, requireTenant: true }
+    { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
   );
 
   export const DELETE = withApiHandler(
@@ -101,5 +101,5 @@ const portalPayloadSchema = z.object({}).passthrough();
 
   return formatResponse(true, updated, "Membership plan deactivated", 200);
 },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

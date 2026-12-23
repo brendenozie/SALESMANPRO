@@ -1,3 +1,4 @@
+import { mayBypassHandoverPin, visibleDeliveries } from "@/lib/logistics/staffAccess";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
@@ -52,7 +53,7 @@ export const POST = withApiHandler(
       } = parsed.data;
 
       const delivery = await prisma.delivery.findFirst({
-        where: { id: deliveryId, companyId },
+        where: { id: deliveryId, companyId, AND: [visibleDeliveries(context)] },
         include: {
           proofs: true,
           CustomerOrders: true,
@@ -67,6 +68,9 @@ export const POST = withApiHandler(
       const existingOtpProof = delivery.proofs.find((p) => p.otpCode);
       const expectedOtp = existingOtpProof?.otpCode;
 
+      if (overrideReason && !mayBypassHandoverPin(context)) {
+        return json({ success: false, message: "Ask a delivery manager to complete this without the PIN" }, 403);
+      }
       if (expectedOtp && !overrideReason) {
         if (!otpCode || otpCode.trim() !== expectedOtp.trim()) {
           return json(
@@ -144,5 +148,5 @@ export const POST = withApiHandler(
       return json({ success: false, message: "Failed to verify handover" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage", "orders.process"], companyRecords: { deliveryId: "delivery" } }
 );

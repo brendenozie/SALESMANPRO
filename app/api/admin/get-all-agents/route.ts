@@ -7,10 +7,10 @@ import { withApiHandler } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 
 // Define the logic for fetching sales agents
-const getAgentsLogic = async (req: Request) => {
+const getAgentsLogic = async (req: Request, context: { companyId?: string }) => {
     // 1. Get companyId from search parameters
     const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get('companyId');
+    const companyId = context.companyId;
 
     if (!companyId) {
         // Use formatResponse to return a 400 error
@@ -46,4 +46,4 @@ const getAgentsLogic = async (req: Request) => {
 
 // Export the wrapped GET function
 // Authentication and generic error handling are now centralized by withApiHandler.
-export const GET = withApiHandler(getAgentsLogic);
+export const GET = withApiHandler(getAgentsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["inventory.view", "staff.view", "customers.view"] });

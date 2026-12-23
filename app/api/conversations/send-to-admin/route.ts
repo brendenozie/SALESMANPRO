@@ -6,9 +6,15 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { getCorsHeaders } from "@/lib/cors";
 
 import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { objectIdSchema, parseJsonBody } from "@/lib/api/parseBody";
+import { NotificationService } from "@/lib/notifications/notificationService";
 
-const requestPayloadSchema = z.object({}).passthrough();
+const requestPayloadSchema = z.object({
+  companyId: objectIdSchema,
+  content: z.string().trim().min(1).max(10_000),
+  email: z.string().trim().max(254).optional().nullable(),
+  name: z.string().trim().max(120).optional().nullable(),
+});
 const CORS_HEADERS = {
   ...getCorsHeaders(),
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
@@ -48,13 +54,23 @@ export async function POST(request: Request) {
     const session = await getAuthSession();
     const parsed_body = await parseJsonBody(request, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
-    const body = parsed_body.data as any;
+    const { companyId, content, name } = parsed_body.data;
+    // Most theme forms send the address only inside the message text ("Email: a@b.com").
+    const email = parsed_body.data.email || content.match(/^\s*Email:\s*(\S+@\S+)\s*$/im)?.[1];
 
-    // We now accept name and email from the body for unauthenticated guest contacts
-    const { companyId, content, email, name } = body;
-
-    if (!companyId || !content?.trim()) {
-      return withCors({ message: "Invalid request data" }, 400);
+    // The message goes to this company's own people, never to another tenant's.
+    const company = await prisma.company.findUnique({
+      where: { id: companyId },
+      select: { id: true, slug: true, userId: true, deletedAt: true },
+    });
+    if (!company || company.deletedAt) {
+      return withCors({ message: "Store not found" }, 404);
+    }
+    const admin =
+      (company.userId && (await prisma.user.findUnique({ where: { id: company.userId }, select: { id: true } }))) ||
+      (await prisma.user.findFirst({ where: { role: "ADMIN", companyId, isActive: true }, select: { id: true } }));
+    if (!admin) {
+      return withCors({ message: "No administrator found to receive this message" }, 404);
     }
 
     let targetUserId: string;
@@ -64,7 +80,7 @@ export async function POST(request: Request) {
       targetUserId = session.user.id;
     } else {
       // If no session exists, we require an email to link the conversation
-      if (!email || !email.trim()) {
+      if (!email || !z.string().email().safeParse(email.trim()).success) {
         return withCors(
           { message: "Authentication or email is required to send a message." },
           400,
@@ -98,19 +114,6 @@ export async function POST(request: Request) {
       },
     });
 
-    // 3️⃣ Find the Admin for the company
-    const admin = await prisma.user.findFirst({
-      where: { role: "ADMIN" },
-      select: { id: true },
-    });
-
-    if (!admin) {
-      return withCors(
-        { message: "No administrator found to receive this message" },
-        404,
-      );
-    }
-
     // Prevent administrators from starting a conversation with themselves
     if (targetUserId === admin.id) {
       return withCors(
@@ -123,11 +126,11 @@ export async function POST(request: Request) {
     const existingConversation = await prisma.conversation.findFirst({
       where: {
         companyId,
-        participants: {
-          every: {
-            userId: { in: [targetUserId, admin.id] },
-          },
-        },
+        AND: [
+          { participants: { some: { userId: targetUserId } } },
+          { participants: { some: { userId: admin.id } } },
+          { participants: { every: { userId: { in: [targetUserId, admin.id] } } } },
+        ],
       },
       include: { participants: true },
     });
@@ -163,6 +166,22 @@ export async function POST(request: Request) {
       where: { id: conversationId },
       data: { lastMessageAt: new Date() },
     });
+
+    void NotificationService.publishEvent({
+      eventType: "CUSTOMER_MESSAGE",
+      severity: "INFO",
+      scope: "STORE",
+      companyId,
+      title: "New message from your website",
+      message: message.content.slice(0, 160),
+      actionUrl: `/admin/${company.slug || companyId}/messages`,
+      resourceType: "message",
+      resourceId: conversationId,
+      actorId: targetUserId,
+      recipientPolicy: { type: "COMPANY_ADMINS", excludeUserIds: [targetUserId] },
+      channels: ["IN_APP"],
+      idempotencyKey: `website-message:${message.id}`,
+    }).catch((err) => console.warn("[SEND_TO_ADMIN_NOTIFY]", err));
 
     return withCors(
       { message: "Message sent successfully", conversationId },

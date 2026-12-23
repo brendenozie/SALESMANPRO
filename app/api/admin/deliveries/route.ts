@@ -4,7 +4,9 @@
 // ENTERPRISE DELIVERY API — SalesmanPro Logistics OS
 // ==========================================================
 
+import { mayBypassHandoverPin, visibleDeliveries } from "@/lib/logistics/staffAccess";
 import { NextResponse } from "next/server";
+import { retryOnConflict } from "@/lib/retryOnConflict";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { calculateDeliveryQuote, type LogisticsServiceType, type PricingParams } from "@/lib/logistics-pricing";
@@ -71,7 +73,7 @@ export const GET = withApiHandler(
       const riderId = searchParams.get("riderId");
       const vehicleId = searchParams.get("vehicleId");
 
-      const where: any = { companyId };
+      const where: any = { companyId, AND: [visibleDeliveries(context)] };
 
       if (status && status !== "ALL") {
         where.status = status;
@@ -123,6 +125,10 @@ export const GET = withApiHandler(
         } as any,
       });
 
+      if (!mayBypassHandoverPin(context)) {
+        for (const item of deliveries as any[]) for (const proof of item.proofs || []) proof.otpCode = null;
+      }
+
       const mapped = deliveries.map((item: any) => {
         const otpRecord = item.proofs?.find((p: any) => p.otpCode);
         const verifiedProof = item.proofs?.find(
@@ -141,7 +147,7 @@ export const GET = withApiHandler(
           orderIds: item.CustomerOrders ? item.CustomerOrders.map((x: any) => x.id) : [],
           orderCount: item.CustomerOrders ? item.CustomerOrders.length : 0,
           proof: verifiedProof || item.proofs?.[0] || null,
-          handoverOtp: otpRecord?.otpCode || fallbackOtp,
+          handoverOtp: mayBypassHandoverPin(context) ? otpRecord?.otpCode || fallbackOtp : null,
           latestTracking: item.tracking?.[0] || null,
         };
       });
@@ -156,7 +162,7 @@ export const GET = withApiHandler(
       return json({ success: false, message: "Failed to fetch deliveries" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage"], companyRecords: { orderIds: "customerOrder", vehicleId: "transportVehicle", routeId: "transportRoute", driverProfileId: "transportDriver", consumerId: "consumer", deliveryId: "delivery", orderId: "customerOrder" } }
 );
 
 // ==========================================================
@@ -321,7 +327,7 @@ export const POST = withApiHandler(
       const validOrderIds = validOrders.map((o) => o.id);
 
       // Create delivery record atomically
-      const delivery = await prisma.$transaction(async (tx) => {
+      const delivery = await retryOnConflict(() => prisma.$transaction(async (tx) => {
         const newDel = await tx.delivery.create({
           data: {
             companyId,
@@ -387,8 +393,8 @@ export const POST = withApiHandler(
           await tx.customerOrder.updateMany({
             where: { id: { in: validOrderIds }, companyId },
             data: {
+              // The order keeps its own tracking number: the customer already has it.
               deliveryId: newDel.id,
-              trackingNumber: generatedTracking,
               deliveryStatus: resolvedRiderId ? "Assigned" : "Scheduled",
               delivery: true,
             },
@@ -414,7 +420,7 @@ export const POST = withApiHandler(
         }
 
         return newDel;
-      });
+      }, { maxWait: 10_000, timeout: 20_000 }));
 
       // Automatically notify customer via SMS/WhatsApp with live tracking link and handover PIN
       try {
@@ -446,5 +452,5 @@ export const POST = withApiHandler(
       return json({ success: false, message: "Failed to create delivery" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"], companyRecords: { orderIds: "customerOrder", vehicleId: "transportVehicle", routeId: "transportRoute", driverProfileId: "transportDriver", consumerId: "consumer", deliveryId: "delivery", orderId: "customerOrder" } }
 );

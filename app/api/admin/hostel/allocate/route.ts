@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
@@ -74,7 +75,7 @@ export const GET = withApiHandler(
       return NextResponse.json({ error: "Search failed" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] }
 );
 
 // 2. POST: Create/Find HostelMember and Create Allocation
@@ -92,6 +93,8 @@ export const POST = withApiHandler(
     }
 
       const { roomId, studentId, educatorId, endDate } = parsed.data;
+      const foreign = await findForeignLink(companyId, { student: studentId, educator: educatorId });
+      if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
 
       const hasExactlyOneRecipient = Boolean(studentId) !== Boolean(educatorId);
       if (!hasExactlyOneRecipient) {
@@ -157,7 +160,7 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Internal Server Error", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );
 
 export const PATCH = withApiHandler(
@@ -215,5 +218,5 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Internal Server Error", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

@@ -1,3 +1,5 @@
+import { companyWhere, writableFields } from "@/lib/auth/tenantRecords";
+import { isOwnLocation } from "@/lib/auth/ownLocation";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 
 
@@ -16,7 +18,8 @@ type RouteParams = { params: { id: string } };
 
 // --- GET Handler ---
 
-async function handleGetLocation(request: Request, { params }: RouteParams) {
+async function handleGetLocation(request: Request, context: any) {
+  const { params } = context;
   const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
@@ -26,7 +29,7 @@ async function handleGetLocation(request: Request, { params }: RouteParams) {
   const slug = searchParams.get("slug");
   const adminSlug = searchParams.get("adminSlug");
 
-  const cacheKey = buildTenantCacheKey(slug || adminSlug, "locations", {});
+  const cacheKey = buildTenantCacheKey(context.companyId, "location", { id });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -58,11 +61,15 @@ async function handleGetLocation(request: Request, { params }: RouteParams) {
 
 // --- PATCH Handler ---
 
-async function handlePatchLocation(request: Request, { params }: RouteParams) {
+async function handlePatchLocation(request: Request, context: any) {
+  const { params } = context;
   const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
+  if (!context.authContext?.isSuperAdmin && !(await isOwnLocation(context.companyId, id))) {
+    return formatResponse(false, null, "This is a shared location. Only your own branches can be changed here.", 403);
+  }
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -79,7 +86,7 @@ async function handlePatchLocation(request: Request, { params }: RouteParams) {
     const updatedLocation = await prisma.location.update({
       where: { id },
       data: {
-        ...body,
+        ...(writableFields("location", body) as any),
         // In a real app, updatedBy should come from the authenticated user context provided by withApiHandler
         updatedAt: new Date(),
       },
@@ -100,11 +107,15 @@ async function handlePatchLocation(request: Request, { params }: RouteParams) {
 
 // --- PUT Handler ---
 
-async function handlePutLocation(request: Request, { params }: RouteParams) {
+async function handlePutLocation(request: Request, context: any) {
+  const { params } = context;
   const { id: locationId } = params;
     if (!isValidObjectId(locationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
+  if (!context.authContext?.isSuperAdmin && !(await isOwnLocation(context.companyId, locationId))) {
+    return formatResponse(false, null, "This is a shared location. Only your own branches can be changed here.", 403);
+  }
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -184,11 +195,15 @@ async function handlePutLocation(request: Request, { params }: RouteParams) {
 
 // --- DELETE Handler ---
 
-async function handleDeleteLocation(request: Request, { params }: RouteParams) {
+async function handleDeleteLocation(request: Request, context: any) {
+  const { params } = context;
   const { id: locationId } = params;
     if (!isValidObjectId(locationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
+  if (!context.authContext?.isSuperAdmin && !(await isOwnLocation(context.companyId, locationId))) {
+    return formatResponse(false, null, "This is a shared location. Only your own branches can be changed here.", 403);
+  }
 
   // 1. Verify location exists and check for children
   const existingLocation = await prisma.location.findUnique({
@@ -224,11 +239,11 @@ async function handleDeleteLocation(request: Request, { params }: RouteParams) {
       await cacheDel(`tenant:${locationId}:locations:*`);
       await cacheDel(`admin:locations:*`);
     } catch (e) {}
-    return formatResponse(true, null, "Location deleted successfully", 204);
+    return formatResponse(true, null, "Location deleted successfully", 200);
 }
 
 // --- Export Handlers Wrapped in Middleware ---
-export const GET = withApiHandler(handleGetLocation);
-export const PATCH = withApiHandler(handlePatchLocation);
-export const PUT = withApiHandler(handlePutLocation);
-export const DELETE = withApiHandler(handleDeleteLocation);
+export const GET = withApiHandler(handleGetLocation, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company", "products.view", "services.view", "cms.view"], companyRecords: { id: "location", locationId: "location", parentId: "location" } });
+export const PATCH = withApiHandler(handlePatchLocation, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"], companyRecords: { id: "location", locationId: "location", parentId: "location" } });
+export const PUT = withApiHandler(handlePutLocation, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"], companyRecords: { id: "location", locationId: "location", parentId: "location" } });
+export const DELETE = withApiHandler(handleDeleteLocation, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"], companyRecords: { id: "location", locationId: "location", parentId: "location" } });

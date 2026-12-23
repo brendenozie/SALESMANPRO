@@ -37,7 +37,7 @@ const portalPayloadSchema = z.object({}).passthrough();
   return formatResponse(true, categories, "Categories retrieved successfully", 200);
 };
 
-export const GET = withApiHandler(getCategoriesLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getCategoriesLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });
 
 // POST /api/admin/library/categories
   const postCategoryLogic = async (request: Request, context: { companyId?: string }) => {
@@ -77,4 +77,4 @@ export const GET = withApiHandler(getCategoriesLogic, { requireAuth: true, requi
       return formatResponse(true, newCategory, "Category created successfully", 201);
     };
 
-    export const POST = withApiHandler(postCategoryLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+    export const POST = withApiHandler(postCategoryLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage", "inventory.edit"] });

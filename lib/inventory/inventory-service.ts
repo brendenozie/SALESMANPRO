@@ -175,7 +175,7 @@ export async function syncMarketplaceListingsTx(
   const availableQty = Math.max(0, onHandQty - reservedQty);
   const product = await tx.product.findUnique({
     where: { id: productId },
-    select: { id: true, status: true, isAvailable: true },
+    select: { id: true, status: true, isAvailable: true, trackStock: true },
   });
 
   if (!product) return { syncedCount: 0, availableQty };
@@ -193,7 +193,9 @@ export async function syncMarketplaceListingsTx(
       listing.status === "ACTIVE" &&
       listing.listingSystemStatus !== "INACTIVE";
     const derivedAvailable = Boolean(
-      productActive && listingActive && availableQty > 0,
+      productActive &&
+        listingActive &&
+        (product.trackStock === false ? product.isAvailable !== false : availableQty > 0),
     );
     await tx.marketplaceListings.update({
       where: { id: listing.id },
@@ -867,6 +869,7 @@ export async function restoreOrderInventoryOnCancellation(
               productId: true,
               companyId: true,
               name: true,
+              trackStock: true,
             },
           },
         },
@@ -884,7 +887,8 @@ export async function restoreOrderInventoryOnCancellation(
   await prisma.$transaction(async (tx) => {
     for (const item of order.items) {
       const listing = item.marketplaceListing;
-      if (!listing) continue;
+      // Made to order: nothing was taken from stock.
+      if (!listing || listing.trackStock === false) continue;
       if (companyId && listing.companyId && listing.companyId !== companyId) {
         continue;
       }

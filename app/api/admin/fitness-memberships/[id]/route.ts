@@ -42,7 +42,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
 return formatResponse(true, membership, "Membership retrieved", 200);
   },
-{ requireAuth: true, requireTenant: true }
+{ requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
 );
 
   export const PUT = withApiHandler(
@@ -72,7 +72,7 @@ return formatResponse(true, membership, "Membership retrieved", 200);
   return formatResponse(false, null, err?.message || "Membership not found", 404);
 }
   },
-{ requireAuth: true, requireTenant: true }
+{ requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );
 
   export const DELETE = withApiHandler(
@@ -97,5 +97,5 @@ return formatResponse(true, membership, "Membership retrieved", 200);
     return formatResponse(false, null, err?.message || "Membership not found", 404);
   }
 },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

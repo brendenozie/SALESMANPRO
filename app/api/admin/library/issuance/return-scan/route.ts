@@ -56,7 +56,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
   return formatResponse(true, formatted, "History retrieved", 200);
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] }
 );
 
   const returnScanLogic = async (request: Request, context: { companyId?: string }) => {
@@ -148,4 +148,4 @@ return formatResponse(
 );
 };
 
-export const POST = withApiHandler(returnScanLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const POST = withApiHandler(returnScanLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"] });

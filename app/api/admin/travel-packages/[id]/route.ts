@@ -216,17 +216,17 @@ const slugify = (text: string) =>
     export const GET = withApiHandler(handleGET, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { id: "tourPackage", destinationIds: "destination", tourPackageId: "tourPackage" },
     });
 
     export const PUT = withApiHandler(handlePUT, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { id: "tourPackage", destinationIds: "destination", tourPackageId: "tourPackage" },
     });
 
     export const DELETE = withApiHandler(handleDELETE, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { id: "tourPackage", destinationIds: "destination", tourPackageId: "tourPackage" },
     });

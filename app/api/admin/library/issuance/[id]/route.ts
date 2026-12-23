@@ -19,7 +19,7 @@ const updateIssuanceLogic = async (request: Request, context: any) => {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -55,16 +55,16 @@ const updateIssuanceLogic = async (request: Request, context: any) => {
   return formatResponse(true, updated, "Issuance record updated", 200);
 };
 
-export const PUT = withApiHandler(updateIssuanceLogic, { requireAuth: true });
+export const PUT = withApiHandler(updateIssuanceLogic, { requireAuth: true, requiredPermissions: ["school.manage"] });
 
 // DELETE /api/admin/library/issuance/[id]
-const deleteIssuanceLogic = async (request: Request, { params }: RouteParams) => {
+const deleteIssuanceLogic = async (request: Request, { params, companyId }: RouteParams & { companyId?: string }) => {
   const { id } = await params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  
 
   if (!companyId) return formatResponse(false, null, "Company ID required.", 400);
 
@@ -85,4 +85,4 @@ const deleteIssuanceLogic = async (request: Request, { params }: RouteParams) =>
   return formatResponse(true, null, "Issuance record deleted", 200);
 };
 
-export const DELETE = withApiHandler(deleteIssuanceLogic, { requireAuth: true });
+export const DELETE = withApiHandler(deleteIssuanceLogic, { requireAuth: true, requiredPermissions: ["school.manage"] });

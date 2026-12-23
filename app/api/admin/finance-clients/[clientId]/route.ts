@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
@@ -53,7 +54,7 @@ export const GET = withApiHandler(getClientLogic, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.view", "finance.transactions"],
+  requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { clientId: "client" },
 });
 
 const putClientLogic = async (req: Request, context: { params: any; user?: any }) => {
@@ -87,6 +88,13 @@ const putClientLogic = async (req: Request, context: { params: any; user?: any }
   const body = parsed_body.data as any;
   const { name, email, phone, status, dealStatus, notes } = body;
 
+  const account = await prisma.user.findUnique({ where: { id: existingClient.userId } });
+  const changesLogin =
+    (email !== undefined && String(email).trim().toLowerCase() !== account?.email) || (status !== undefined && status !== account?.status);
+  if (account && changesLogin && !(await mayEditLogin(existingClient.companyId, account))) {
+    return formatResponse(false, null, "This person signs in with another account type. Their sign-in is managed there.", 403);
+  }
+
   await prisma.user.update({
     where: { id: existingClient.userId },
     data: {
@@ -119,7 +127,7 @@ export const PUT = withApiHandler(putClientLogic, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { clientId: "client" },
 });
 
 const deleteClientLogic = async (_req: Request, context: { params: any; user?: any }) => {
@@ -161,5 +169,5 @@ export const DELETE = withApiHandler(deleteClientLogic, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { clientId: "client" },
 });

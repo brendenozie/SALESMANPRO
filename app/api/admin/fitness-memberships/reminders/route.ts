@@ -22,5 +22,5 @@ export const POST = withApiHandler(
     const result = await dispatchExpiringMembershipReminders(companyId, daysAhead);
     return formatResponse(true, result, `Sent ${result.sentCount} expiry reminder(s)`, 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

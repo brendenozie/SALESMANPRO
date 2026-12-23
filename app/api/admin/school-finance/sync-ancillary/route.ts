@@ -24,7 +24,7 @@ const postHandler = async (request: NextRequest, context: any) => {
   const body = parsed_body.data as any;
   const { studentId, bulk, academicYear = "2026", term = "Term 1" } = body;
 
-  const companyId = context.companyId || sessionUser.companyId || body.companyId;
+  const companyId = context.companyId;
   if (!companyId) {
     return formatResponse(false, null, "School companyId is required", 400);
   }
@@ -80,6 +80,6 @@ const postHandler = async (request: NextRequest, context: any) => {
 
 export const POST = withApiHandler(postHandler, {
   requireAuth: true,
-  roles: ["ADMIN", "SUPER_ADMIN", "ACCOUNTANT", "BURSAR"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { studentId: "student" },
 });
 

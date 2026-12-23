@@ -74,10 +74,10 @@ function transformExamResponse(exam: any) {
 // GET /api/exams
 // Fetches all exams with optional filters.
 // =======================================================================
-async function getExams(request: Request) {
+async function getExams(request: Request, context: { companyId?: string }) {
   
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
+  const companyId = context.companyId;
   const courseId = searchParams.get('courseId');
   const createdByEducatorId = searchParams.get('createdByEducatorId');
   const type = searchParams.get('type');
@@ -165,7 +165,7 @@ async function createExam(request: Request, context: any) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
     title, description, courseId, date, startTime, endTime, location,
     notes, type, totalPoints, isPublished, createdByEducatorId, isOnline,
@@ -261,5 +261,5 @@ async function createExam(request: Request, context: any) {
 }
 
 // Export the handlers wrapped in the `withApiHandler` utility.
-export const GET = withApiHandler(getExams);
-export const POST = withApiHandler(createExam);
+export const GET = withApiHandler(getExams, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { courseId: "course", classroomId: "classroom", academicLevelId: "academicLevel", createdByEducatorId: "educator", academicYearId: "academicYear", termId: "term", examCategoryId: "examCategory" } });
+export const POST = withApiHandler(createExam, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { courseId: "course", classroomId: "classroom", academicLevelId: "academicLevel", createdByEducatorId: "educator", academicYearId: "academicYear", termId: "term", examCategoryId: "examCategory" } });

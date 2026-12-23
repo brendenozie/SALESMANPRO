@@ -104,7 +104,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
   return formatResponse(true, enriched, null, 200);
 },
-{ allowedRoles: HEALTHCARE_STAFF_ROLES },
+{ requiredPermissions: ["healthcare.view", "healthcare.manage"] },
 );
 
 // POST /api/admin/patients
@@ -172,5 +172,5 @@ const portalPayloadSchema = z.object({}).passthrough();
     return formatResponse(false, null, "Failed to fetch patients", 500);
           }
 },
-  { allowedRoles: HEALTHCARE_STAFF_ROLES },
+  { requiredPermissions: ["healthcare.manage", "customers.create"] },
 );

@@ -1511,8 +1511,9 @@ Campaign **"${campaign.name}"** has been created in **DRAFT** status!
     if (companyId && companyId !== "platform") {
       try {
         const { upsertBlog } = await import("@/lib/blog/contentService");
-        const { hasEditorialPermission } = await import("@/lib/blog/permissions");
-        if (hasEditorialPermission(userRole, "CREATE_CONTENT")) {
+        const { resolveEditorialAccess } = await import("@/lib/blog/access");
+        const access = userId ? await resolveEditorialAccess({ id: userId, role: userRole }, companyId) : null;
+        if (access?.can("CREATE_CONTENT")) {
           const saved = await upsertBlog({
             companyId,
             title: draftTitle.slice(0, 200),

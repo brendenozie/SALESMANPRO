@@ -43,5 +43,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to load calendar", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.view", "staff.edit"] },
 );

@@ -43,7 +43,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch email templates", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN", "STAFF", "AGENT"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit", "marketing.view", "marketing.manage", "settings.company"] }
 );
 
 export const POST = withApiHandler(
@@ -83,5 +83,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create email template", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );

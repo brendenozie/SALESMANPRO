@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -30,7 +31,11 @@ const portalPayloadSchema = z.object({}).passthrough();
         return NextResponse.json({ error: "Vendor not found for this tenant" }, { status: 404 });
       }
 
-      const poNumber = `PO-${Date.now().toString().slice(-6)}`;
+      if (!(await ownsRecords(companyId, "hostelInventory", items.map((item: any) => item.dbId)))) {
+      return NextResponse.json({ error: "One or more inventory items not found" }, { status: 404 });
+    }
+
+    const poNumber = `PO-${Date.now().toString().slice(-6)}`;
       const totalAmount = items.reduce(
         (sum: number, item: any) => sum + item.orderQty * (item.unitPrice || 0),
         0
@@ -65,5 +70,5 @@ const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(createPO, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.manage"],
 });

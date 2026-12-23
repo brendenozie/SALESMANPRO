@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -44,6 +45,10 @@ async function updateAgent(req: Request, context: any) {
     }
     if (!salesAgent.userId) {
       return formatResponse(false, null, "Agent has no associated user", 400);
+    }
+
+    if (email && salesAgent.user && email !== salesAgent.user.email && !(await mayEditLogin(salesAgent.companyId, salesAgent.user, ["AGENT"]))) {
+      return formatResponse(false, null, "This person signs in with another account type. Their email is managed in Staff.", 403);
     }
 
     const updatedUser = await prisma.user.update({

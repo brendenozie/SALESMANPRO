@@ -5,9 +5,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
-import { findCompanyCached } from "@/lib/company-fetcher";
-import { resolveAuthorizedCompany, isValidObjectId } from "@/lib/auth/tenantScope";
-import { hasEditorialPermission } from "@/lib/blog/permissions";
+import { authorizeBlogAdmin } from "@/lib/blog/access";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { slugifyTitle, invalidateBlogCaches } from "@/lib/blog/contentService";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -36,13 +35,8 @@ export const GET = withApiHandler(
     try {
       const user = context.user as any;
       const { slug } = await context.params;
-      const company = await findCompanyCached(slug, "api");
-      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-      const authRes = await resolveAuthorizedCompany(user, company.id);
-      if (!authRes.authorized || !authRes.companyId) {
-        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-      }
+      const authRes = await authorizeBlogAdmin(user, slug);
+      if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
 
       const [categories, blogs] = await Promise.all([
         prisma.blogCategory.findMany({
@@ -83,17 +77,8 @@ export const POST = withApiHandler(
     try {
       const user = context.user as any;
       const { slug } = await context.params;
-      const company = await findCompanyCached(slug, "api");
-      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-      const authRes = await resolveAuthorizedCompany(user, company.id);
-      if (!authRes.authorized || !authRes.companyId) {
-        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-      }
-
-      if (!hasEditorialPermission(user?.role, "CREATE_CONTENT")) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+      const authRes = await authorizeBlogAdmin(user, slug, "CREATE_CONTENT");
+      if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
 
       const parsed = await parseJsonBody(request, createCategorySchema);
       if (!parsed.success) return parsed.response;
@@ -138,17 +123,8 @@ export const PATCH = withApiHandler(
     try {
       const user = context.user as any;
       const { slug } = await context.params;
-      const company = await findCompanyCached(slug, "api");
-      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-      const authRes = await resolveAuthorizedCompany(user, company.id);
-      if (!authRes.authorized || !authRes.companyId) {
-        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-      }
-
-      if (!hasEditorialPermission(user?.role, "CREATE_CONTENT")) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+      const authRes = await authorizeBlogAdmin(user, slug, "CREATE_CONTENT");
+      if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
 
       const parsed = await parseJsonBody(request, updateCategorySchema);
       if (!parsed.success) return parsed.response;
@@ -196,6 +172,26 @@ export const PATCH = withApiHandler(
         },
       });
 
+      // Articles store the category by name, so a rename has to reach them.
+      if (updated.name !== existing.name) {
+        const articles = await prisma.blog.findMany({
+          where: {
+            companyId: authRes.companyId,
+            OR: [{ category: existing.name }, { categories: { has: existing.name } }],
+          },
+          select: { id: true, category: true, categories: true },
+        });
+        for (const a of articles) {
+          await prisma.blog.update({
+            where: { id: a.id },
+            data: {
+              category: a.category === existing.name ? updated.name : a.category,
+              categories: Array.from(new Set(a.categories.map((n) => (n === existing.name ? updated.name : n)))),
+            },
+          });
+        }
+      }
+
       await invalidateBlogCaches(authRes.companyId, slug);
       return NextResponse.json({ success: true, category: updated });
     } catch (error) {
@@ -211,17 +207,8 @@ export const DELETE = withApiHandler(
     try {
       const user = context.user as any;
       const { slug } = await context.params;
-      const company = await findCompanyCached(slug, "api");
-      if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
-
-      const authRes = await resolveAuthorizedCompany(user, company.id);
-      if (!authRes.authorized || !authRes.companyId) {
-        return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-      }
-
-      if (!hasEditorialPermission(user?.role, "EDIT_ANY")) {
-        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-      }
+      const authRes = await authorizeBlogAdmin(user, slug, "EDIT_ANY");
+      if (!authRes.ok) return NextResponse.json({ error: authRes.error }, { status: authRes.status });
 
       const { searchParams } = new URL(request.url);
       const id = searchParams.get("id");

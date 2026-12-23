@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -39,6 +40,10 @@ const putClientLogic = async (request: Request, context: any) => {
   }
 
     const targetUserId = (existingConsumer?.userId || existingClient?.userId)!;
+    const targetUser = (existingConsumer?.user || existingClient?.user)!;
+    if (email !== undefined && email !== targetUser.email && !(await mayEditLogin(companyId, targetUser))) {
+      return formatResponse(false, null, "This person signs in with another account type. Their email is managed there.", 403);
+    }
 
       const updated = await prisma.$transaction(async (tx) => {
         const updatedUser = await tx.user.update({
@@ -101,7 +106,7 @@ const putClientLogic = async (request: Request, context: any) => {
       return formatResponse(true, formattedUpdatedClient, "Client updated successfully", 200);
     };
 
-    export const PUT = withApiHandler(putClientLogic, { requireAuth: true, requireTenant: true });
+    export const PUT = withApiHandler(putClientLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "customers.edit"] });
 
     const deleteClientLogic = async (_request: Request, context: any) => {
       const companyId = context.companyId as string | undefined;
@@ -146,4 +151,4 @@ const putClientLogic = async (request: Request, context: any) => {
           return formatResponse(true, null, "Client deleted successfully.", 200);
         };
 
-        export const DELETE = withApiHandler(deleteClientLogic, { requireAuth: true, requireTenant: true });
+        export const DELETE = withApiHandler(deleteClientLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "customers.delete"] });

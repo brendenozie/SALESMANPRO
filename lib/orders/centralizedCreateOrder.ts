@@ -8,7 +8,11 @@ import {
   Prisma,
 } from "@prisma/client";
 import crypto from "crypto";
+import { retryOnConflict } from "@/lib/retryOnConflict";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { assertOnlineOrderAllowed } from "@/lib/restaurant/onlineOrder";
+import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
+import { queueOrderUpdate, sendOrderUpdates } from "@/lib/restaurant/orderNotifier";
 
 /* -------------------------------------------------------------------------- */
 /* TYPES                                                                      */
@@ -114,6 +118,10 @@ export interface CreateOrderInput {
   operationId?: string | null;
   storeId?: string | null;
   fulfillmentResponsibility?: "STORE_MANAGED" | "GHUBA_MANAGED" | string | null;
+  /** Restaurants: the delivery area the customer chose. */
+  deliveryZone?: string | null;
+  /** Set for orders customers place themselves: a restaurant's opening, minimum and delivery rules apply. */
+  isCustomerCheckout?: boolean;
 }
 
 export interface CreateOrderResult {
@@ -156,6 +164,17 @@ function generateTrackingNumber(): string {
   const datePart = new Date().toISOString().slice(2, 10).replace(/-/g, "");
   const randomPart = crypto.randomBytes(4).toString("hex").toUpperCase();
   return `TRK-${datePart}-${randomPart}`;
+}
+
+/** Card details must never be stored. Older checkouts still send them. */
+export function withoutCardDetails<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutCardDetails) as any;
+  if (!value || typeof value !== "object" || value instanceof Date) return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, any>)
+      .filter(([key]) => !/^(card_?(number|no|expiry|exp|cvv|cvc|pin)|cvv2?|cvc|expiry(date)?|pan)$/i.test(key))
+      .map(([key, v]) => [key, withoutCardDetails(v)]),
+  ) as any;
 }
 
 function normalizePhone(phone: string): string {
@@ -228,7 +247,7 @@ export async function createOrder(
   // 2. Idempotency Check
   if (input.idempotencyKey) {
     const existingOrder = await prisma.customerOrder.findFirst({
-      where: { idempotencyKey: input.idempotencyKey },
+      where: { idempotencyKey: input.idempotencyKey, ...(companyId ? { companyId } : {}) },
       include: { items: true },
     });
 
@@ -305,6 +324,12 @@ export async function createOrder(
     input.metadata?.channel === "GHUBA"
   );
 
+  const store = await prisma.company.findUnique({
+    where: { id: resolvedCompanyId },
+    select: { name: true, category: true, variant: true, openingHours: true, restaurantOrderPolicies: true },
+  });
+  const isRestaurant = isRestaurantCompany(store);
+
   // 4. Calculate Pricing Authoritatively via calculateOrderPricing Engine
   const pricing = await calculateOrderPricing({
     companyId: resolvedCompanyId,
@@ -325,9 +350,25 @@ export async function createOrder(
     userId: input.userId ?? undefined,
     beneficiaryEmail: email ?? undefined,
     shippingMethod: input.shippingMethod ?? undefined,
+    serviceMode: input.serviceMode ?? undefined,
+    deliveryZone: input.deliveryZone ?? undefined,
     isMarketplace: isMarketplaceOrder,
     isServiceOrder: input.orderType === "SERVICE",
   });
+
+  let tableNumber = input.tableNumber ?? undefined;
+  if (isRestaurant && input.isCustomerCheckout && !isMarketplaceOrder) {
+    tableNumber = await assertOnlineOrderAllowed({
+      companyId: resolvedCompanyId,
+      company: store!,
+      serviceMode: input.serviceMode,
+      tableNumber: input.tableNumber,
+      deliveryZone: input.deliveryZone,
+      shippingAddress: input.shippingAddress,
+      foodTotal: pricing.subtotal - pricing.totalDiscount,
+      paymentOption,
+    });
+  }
 
   // 4b. Atomically reserve applied benefits (coupons, grants, scholarships, automatic offers)
   let activeBenefitReservationId = input.benefitReservationId || null;
@@ -412,12 +453,18 @@ export async function createOrder(
       ? input.metadata.deviceId
       : "POS_TERMINAL");
 
-  const order = await prisma.$transaction(
+  // The same checkout sent twice at once gets the same id, so the database itself refuses a second order.
+  const orderId = input.idempotencyKey
+    ? crypto.createHash("sha256").update(`${resolvedCompanyId}:${input.idempotencyKey}`).digest("hex").slice(0, 24)
+    : undefined;
+
+  const order = await retryOnConflict(() => prisma.$transaction(
     async (tx) => {
+      lowStockWarnings.length = oversellDiscrepancies.length = marketplaceSourcedItems.length = 0;
       // Double-check idempotency inside transaction to prevent concurrent race duplicates
       if (input.idempotencyKey) {
         const concurrentExisting = await tx.customerOrder.findFirst({
-          where: { idempotencyKey: input.idempotencyKey },
+          where: { idempotencyKey: input.idempotencyKey, companyId: resolvedCompanyId },
           include: { items: true },
         });
         if (concurrentExisting) {
@@ -435,7 +482,7 @@ export async function createOrder(
       const existingListings = productItemIds.length > 0
         ? await tx.marketplaceListings.findMany({
             where: { id: { in: productItemIds } },
-            select: { id: true, name: true, quantity: true, isAvailable: true, productId: true },
+            select: { id: true, name: true, quantity: true, isAvailable: true, productId: true, trackStock: true },
           })
         : [];
       const listingStockMap = new Map(existingListings.map((l) => [l.id, l]));
@@ -443,7 +490,7 @@ export async function createOrder(
       if (isMarketplaceOrder) {
         for (const pItem of pricing.items) {
           const l = listingStockMap.get(pItem.marketplaceListingId);
-          if (l && (l.quantity < pItem.quantity || !l.isAvailable)) {
+          if (l && ((l.trackStock !== false && l.quantity < pItem.quantity) || !l.isAvailable)) {
             marketplaceSourcedItems.push({
               listingId: l.id,
               name: l.name,
@@ -457,17 +504,10 @@ export async function createOrder(
 
       let shouldAutoSendToKitchen = Boolean(input.tableId || input.kitchenStatus === "SENT");
       if (!shouldAutoSendToKitchen && !input.isHeld && !input.kitchenStatus) {
-        const companyMeta = await tx.company.findUnique({
-          where: { id: resolvedCompanyId },
-          select: { category: true, variant: true },
-        });
-        const isRestaurantTenant =
-          (companyMeta?.category || "").toLowerCase().includes("restaurant") ||
-          (companyMeta?.variant || "").toLowerCase().includes("restaurant");
         const isImmediateConfirmationPayment =
           computedPaymentStatus === PaymentStatus.COMPLETED ||
           ["cod", "pickupatshop", "cash"].includes(paymentOption);
-        if (isRestaurantTenant && isImmediateConfirmationPayment) {
+        if (isRestaurant && isImmediateConfirmationPayment) {
           shouldAutoSendToKitchen = true;
         }
       }
@@ -476,6 +516,7 @@ export async function createOrder(
 
       const createdOrder = await tx.customerOrder.create({
         data: {
+          ...(orderId ? { id: orderId } : {}),
           consumerId: consumerId ?? undefined,
           companyId: resolvedCompanyId,
           name: customerName,
@@ -492,7 +533,7 @@ export async function createOrder(
             ? "GHUBA_MANAGED"
             : (input.fulfillmentResponsibility || "STORE_MANAGED")) as any,
           channelMetadata: {
-            ...(input.metadata || {}),
+            ...withoutCardDetails(input.metadata || {}),
             channel: input.channel || (input.posSessionId ? "POS" : "WEBSITE"),
             isMarketplace: isMarketplaceOrder,
             marketplace: isMarketplaceOrder ? "GHUBA" : undefined,
@@ -543,15 +584,18 @@ export async function createOrder(
           cashierName: input.cashierName ?? undefined,
           tableId: input.tableId ?? undefined,
           tableSessionId: input.tableSessionId ?? undefined,
-          tableNumber: input.tableNumber ?? undefined,
+          tableNumber,
           guestCount: input.guestCount ?? undefined,
-          serviceMode: input.serviceMode ?? (input.delivery ? "DELIVERY" : "DINE_IN"),
+          serviceMode: input.serviceMode ?? (input.delivery || pricing.requiresDelivery ? "DELIVERY" : "DINE_IN"),
           kitchenStatus: resolvedKitchenStatus,
           kitchenSentAt: resolvedKitchenStatus === "SENT" ? new Date() : undefined,
           isHeld: input.isHeld ?? false,
           heldAt: input.isHeld ? new Date() : undefined,
           heldNote: input.heldNote ?? undefined,
           heldByStaff: input.heldByStaff ?? input.cashierName ?? undefined,
+          ...(isRestaurant && input.isCustomerCheckout && resolvedKitchenStatus === "SENT"
+            ? queueOrderUpdate({ id: "", name: customerName, phone, email, trackingNumber, serviceMode: input.serviceMode }, "RECEIVED", store?.name || "")
+            : {}),
           isWalkIn,
           customerType: input.customerType || (isWalkIn ? "WALK_IN" : "REGISTERED"),
           items: {
@@ -588,8 +632,9 @@ export async function createOrder(
                 date: origItem?.date ?? undefined,
                 timeSlot: origItem?.timeSlot ?? undefined,
                 riderId: origItem?.riderId ?? undefined,
-                ...(origItem?.productId
-                  ? { productId: origItem.productId }
+                // From the listing, so stock, recipes and reports can follow the sale back to the product.
+                ...(listingStockMap.get(pItem.marketplaceListingId)?.productId || origItem?.productId
+                  ? { productId: listingStockMap.get(pItem.marketplaceListingId)?.productId || origItem?.productId }
                   : {}),
                 ...(origItem?.appointmentId
                   ? { appointmentId: origItem.appointmentId }
@@ -621,7 +666,7 @@ export async function createOrder(
           const currentListing = isValidOid
             ? await tx.marketplaceListings.findUnique({
                 where: { id: pItem.marketplaceListingId },
-                select: { id: true, name: true, quantity: true, isAvailable: true, productId: true, option: true },
+                select: { id: true, name: true, quantity: true, isAvailable: true, productId: true, option: true, trackStock: true },
               })
             : null;
 
@@ -630,6 +675,8 @@ export async function createOrder(
               `Item "${pItem.name || pItem.marketplaceListingId}" is not a valid marketplace listing or is no longer available. Please remove it from your cart to proceed.`,
             );
           }
+
+          if (currentListing.trackStock === false) continue; // Made to order
 
           if (currentListing.quantity < pItem.quantity) {
             if (isMarketplaceOrder) {
@@ -836,7 +883,9 @@ export async function createOrder(
       return createdOrder;
     },
     { maxWait: 10_000, timeout: 20_000 },
-  );
+  ));
+
+  if (isRestaurant && !foundInsideTx) void sendOrderUpdates(order.id).catch(() => null);
 
   // Asynchronously dispatch notifications without blocking order response
   (async () => {

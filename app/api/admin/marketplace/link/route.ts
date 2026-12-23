@@ -163,11 +163,11 @@ async function handlePost(req: Request, context: any) {
 export const GET = withApiHandler(handleGet, {
   requireAuth: true,
   requireTenant: true,
-  allowedRoles: ["SUPER_ADMIN", "ADMIN", "COMPANY_ADMIN", "MANAGER"],
+  requiredPermissions: ["products.view", "products.publish"], companyRecords: { productId: "product", listingId: "marketplaceListings" },
 });
 
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
   requireTenant: true,
-  allowedRoles: ["SUPER_ADMIN", "ADMIN", "COMPANY_ADMIN", "MANAGER"],
+  requiredPermissions: ["products.publish"], companyRecords: { productId: "product", listingId: "marketplaceListings" },
 });

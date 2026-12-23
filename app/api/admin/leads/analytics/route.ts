@@ -43,5 +43,5 @@ export const GET = withApiHandler(
       200
     );
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view"] }
 );

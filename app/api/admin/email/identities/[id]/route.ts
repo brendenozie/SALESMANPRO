@@ -54,7 +54,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update email identity", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"], companyRecords: { id: "emailIdentity", signatureId: "emailSignature" } }
 );
 
 export const DELETE = withApiHandler(
@@ -76,5 +76,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete email identity", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"], companyRecords: { id: "emailIdentity", signatureId: "emailSignature" } }
 );

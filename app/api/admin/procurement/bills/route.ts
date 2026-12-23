@@ -53,7 +53,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch bills", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { billId: "supplierBill", supplierId: "supplier" } },
 );
 
 export const POST = withApiHandler(
@@ -76,6 +76,11 @@ export const POST = withApiHandler(
 
       if (!bill) {
         return formatResponse(false, null, "Supplier bill not found", 404);
+      }
+
+      const due = bill.amountDue ?? bill.amount - (bill.amountPaid || 0);
+      if (paymentAmount > due + 0.005) {
+        return formatResponse(false, null, `This bill has only ${due.toLocaleString()} left to pay`, 400);
       }
 
       const result = await prisma.$transaction(async (tx) => {
@@ -121,5 +126,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to record payment", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { billId: "supplierBill", supplierId: "supplier" } },
 );

@@ -15,7 +15,7 @@ export const POST = withApiHandler(async (req: Request, context) => {
     const parsedBody = await parseJsonBody(req, adminPayloadSchema);
     if (!parsedBody.success) return parsedBody.response;
     const body = parsedBody.data as any;
-    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const companyId = context.companyId;
     const {
       id,
       name,
@@ -90,11 +90,11 @@ export const POST = withApiHandler(async (req: Request, context) => {
 
     return NextResponse.json({ error: "Failed to create commission rate" }, { status: 500 });
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["payroll.manage", "finance.transactions"], companyRecords: { id: "commissionRate", productId: "product", targetId: ["product", "productCategory", "salesAgent", "staffProfile", "user"] } });
 
 export const GET = withApiHandler(async (req: Request, context) => {
   const { searchParams } = new URL(req.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId) {
     return NextResponse.json({ error: "Company ID required" }, { status: 400 });
@@ -116,4 +116,4 @@ export const GET = withApiHandler(async (req: Request, context) => {
     console.error("[GET /api/admin/commission-rates] Error:", error);
     return NextResponse.json({ error: "Failed to fetch commission rates" }, { status: 500 });
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "payroll.view", "payroll.manage"], companyRecords: { id: "commissionRate", productId: "product", targetId: ["product", "productCategory", "salesAgent", "staffProfile", "user"] } });

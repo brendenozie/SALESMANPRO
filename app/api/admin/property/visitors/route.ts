@@ -85,5 +85,5 @@ const portalPayloadSchema = z.object({}).passthrough();
       }
 
       const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-      export const GET = withApiHandler(getVisitors, handlerOptions);
-      export const PATCH = withApiHandler(checkoutVisitor, handlerOptions);
+      export const GET = withApiHandler(getVisitors, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+      export const PATCH = withApiHandler(checkoutVisitor, { ...handlerOptions, requiredPermissions: ["property.manage"] });

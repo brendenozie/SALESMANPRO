@@ -66,5 +66,5 @@ export const POST = withApiHandler(
       return json({ success: false, message: "Failed to accept bid" }, 400);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"], companyRecords: { id: "deliveryRequest", deliveryRequestId: "deliveryRequest", bidId: "deliveryBid" } }
 );

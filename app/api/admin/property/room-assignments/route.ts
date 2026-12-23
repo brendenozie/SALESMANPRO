@@ -140,5 +140,5 @@ return formatResponse(true, payload, "Room assignments fetched successfully", 20
 export const GET = withApiHandler(getRoomAssignments, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"],
 });

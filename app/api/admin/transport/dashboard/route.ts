@@ -94,5 +94,5 @@ function json(data: any, status = 200) {
         return json({ success: false, message: "Failed to fetch transport dashboard" }, 500);
       }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage", "school.manage"] }
 );

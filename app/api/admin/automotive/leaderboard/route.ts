@@ -117,5 +117,5 @@ export const GET = withApiHandler(
       data: { results: leaderboard },
     });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.view", "reports.sales"] },
 );

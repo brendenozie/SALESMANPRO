@@ -13,8 +13,6 @@ export const GET = withApiHandler(
   async (request: Request, { companyId }) => {
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
 
-    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
-    if (!parsedBody.success) return parsedBody.response;
     const { searchParams } = new URL(request.url);
     const projectId = searchParams.get("projectId") || undefined;
 
@@ -27,9 +25,9 @@ export const GET = withApiHandler(
     const projectMembers = await prisma.projectMember.findMany({
       where: {
         project: { companyId },
-        take: 200,
         ...(projectId ? { projectId } : {}),
       },
+      take: 200,
       include: {
         project: { select: { id: true, name: true } },
         user: { select: { id: true, name: true, email: true } },
@@ -42,7 +40,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, projectMembers, "Project members fetched successfully", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { projectId: "project", userId: "user" } }
 );
 
 export const POST = withApiHandler(
@@ -50,10 +48,12 @@ export const POST = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "PROJECT_MANAGE")) {
+    if (!hasNonprofitCapability(user, "PROJECT_MANAGE", context.permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
+    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
     const { projectId, userId, role } = parsedBody.data as any;
     if (!projectId || !userId || !role) {
       return formatResponse(false, null, "Missing required fields: projectId, userId, and role are required.", 400);
@@ -90,5 +90,5 @@ export const POST = withApiHandler(
       throw error;
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { projectId: "project", userId: "user" } }
 );

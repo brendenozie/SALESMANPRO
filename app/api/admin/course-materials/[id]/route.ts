@@ -28,7 +28,6 @@ const MATERIAL_SELECT = {
   createdAt: true,
   updatedAt: true,
   course: { select: { title: true } },
-  uploadedBy: { select: { user: { select: { name: true, email: true } } } },
 };
 
 const flattenMaterial = (m: any) => ({
@@ -72,7 +71,7 @@ export const GET = withApiHandler(async (req, context) => {
   } catch (e) { }
 
   return formatResponse(true, flattened);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "courseMaterial", courseId: "course" } });
 
 export const PATCH = withApiHandler(async (req, context) => {
   const { params } = context;
@@ -127,7 +126,7 @@ export const PATCH = withApiHandler(async (req, context) => {
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "courseMaterial", courseId: "course" } });
 
 export const DELETE = withApiHandler(async (req, context) => {
   const { params } = context;
@@ -163,4 +162,4 @@ export const DELETE = withApiHandler(async (req, context) => {
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "courseMaterial", courseId: "course" } });

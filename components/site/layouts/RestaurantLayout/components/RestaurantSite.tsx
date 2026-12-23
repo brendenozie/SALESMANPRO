@@ -4,7 +4,7 @@ import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
-import { PlayIcon, ArrowRightIcon } from "@heroicons/react/24/solid";
+import { ArrowRightIcon } from "@heroicons/react/24/solid";
 import { HeroSlide } from "@/types/typings";
 import { useEditableContent, EditableElement } from "@/contexts/EditableContentContext";
 import { ContentDestination } from "@/types/website-builder";
@@ -59,10 +59,10 @@ export default function RestaurantHero({
     {
       id: "1",
       headline: "The Art of Gourmet Dining",
-      subline: "Experience an explosion of flavors crafted by world-class chefs in the heart of the city.",
+      subline: "Experience an explosion of flavors from our kitchen, prepared to order.",
       imageUrl: "https://images.unsplash.com/photo-1514362545857-3bc16c4c7d1b?q=80&w=2670",
       ctaText: "Reserve a Table",
-      ctaLink: "/restaurent/products",
+      ctaLink: "/restaurent/reservations",
       badgeText: "Experience Excellence",
     },
     {
@@ -86,7 +86,7 @@ export default function RestaurantHero({
           s.subline ||
           s.eyebrow ||
           s.description ||
-          "Experience an explosion of flavors crafted by world-class chefs in the heart of the city.",
+          "Experience an explosion of flavors from our kitchen, prepared to order.",
         imageUrl:
           s.productImageUrl ||
           s.imageUrl ||
@@ -103,7 +103,7 @@ export default function RestaurantHero({
           subline:
             config.subline ||
             config.description ||
-            "Experience an explosion of flavors crafted by world-class chefs in the heart of the city.",
+            "Experience an explosion of flavors from our kitchen, prepared to order.",
           imageUrl:
             config.productImageUrl ||
             config.imageUrl ||
@@ -310,12 +310,9 @@ export default function RestaurantHero({
                 </div>
               </Link>
 
-              <button className="flex items-center gap-4 group">
-                <div className="w-14 h-14 rounded-full border border-white/20 flex items-center justify-center text-white group-hover:bg-white group-hover:text-zinc-950 transition-all">
-                  <PlayIcon className="w-6 h-6" />
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-white">Watch Film</span>
-              </button>
+              <Link href={resolveDestination(null, "/restaurent/products")} className="rounded-full border border-white/30 px-8 py-5 text-[10px] font-black uppercase tracking-widest text-white hover:bg-white hover:text-zinc-950">
+                Order online
+              </Link>
             </motion.div>
           </motion.div>
         </AnimatePresence>

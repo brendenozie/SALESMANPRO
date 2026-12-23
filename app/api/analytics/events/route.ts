@@ -21,7 +21,8 @@ const MAX_PAYLOAD_BYTES = 64 * 1024;
 const MAX_EVENTS_PER_BATCH = 50;
 
 // Events that can only be emitted by authoritative server-side hooks, not raw client endpoints
-const PROTECTED_SERVER_EVENTS = new Set(["ORDER_PAID"]);
+// Content sales are counted from confirmed ContentAccess records, so a browser cannot report one.
+const PROTECTED_SERVER_EVENTS = new Set(["ORDER_PAID", "BLOG_PURCHASE", "PODCAST_PURCHASE"]);
 
 // Rate limiting: max 150 events per minute per IP / visitor
 const clientRateLimitMap = new Map<string, { count: number; resetAt: number }>();

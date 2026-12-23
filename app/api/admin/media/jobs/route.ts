@@ -7,6 +7,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import prisma from "@/server/db/prismadb";
+import { isUnset } from "@/lib/isUnset";
 
     const mediaJobSchema = z.object({
       mediaId: objectIdSchema,
@@ -56,7 +57,7 @@ import prisma from "@/server/db/prismadb";
           prisma.mediaAsset.findMany({
             where: {
               companyId,
-              deletedAt: null,
+              AND: isUnset("deletedAt"),
               OR: [
                 { status: { in: ["FAILED", "PENDING", "UPLOADING", "PROCESSING"] } },
                 { approvalStatus: "PENDING" },
@@ -86,7 +87,7 @@ import prisma from "@/server/db/prismadb";
           attentionAssets,
         });
       },
-      { requireAuth: true, requireTenant: true }
+      { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { mediaId: "mediaAsset" } }
     );
 
     export const POST = withApiHandler(
@@ -148,5 +149,5 @@ return NextResponse.json({
   );
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"], companyRecords: { mediaId: "mediaAsset" } }
 );

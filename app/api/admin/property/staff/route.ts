@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import bcrypt from "bcryptjs";
@@ -63,7 +64,11 @@ async function createStaff(req: Request, context: HandlerContext) {
               return formatResponse(false, null, "Missing required fields: staffId, name", 400);
             }
 
-            const result = await prisma.$transaction(async (tx) => {
+            if (!(await ownsRecords(companyId, "user", userId))) {
+        return formatResponse(false, null, "User not found for this company", 404);
+      }
+
+      const result = await prisma.$transaction(async (tx) => {
               let finalUserId = userId;
 
               if (!finalUserId) {
@@ -121,5 +126,5 @@ async function createStaff(req: Request, context: HandlerContext) {
     }
 
     const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const GET = withApiHandler(getStaff, handlerOptions);
-    export const POST = withApiHandler(createStaff, handlerOptions);
+    export const GET = withApiHandler(getStaff, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+    export const POST = withApiHandler(createStaff, { ...handlerOptions, requiredPermissions: ["staff.create"] });

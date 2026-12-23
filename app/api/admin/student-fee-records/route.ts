@@ -15,15 +15,12 @@ interface Context {
 }
 
 // GET handler – fetch all student fee records
-async function getAllStudentFees(req: Request, context: Context) {
+async function getAllStudentFees(req: Request, context: Context & { companyId?: string }) {
   
   // console.log('Fetching student fee records for company :', context);
 
   // const companySlug = req.params?.slug;
-  const parsedBody = await parseJsonBody(req, portalPayloadSchema);
-  if (!parsedBody.success) return parsedBody.response;
-  const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get('companyId');
+  const companyId = context.companyId;
   
   if (!companyId) {
     return formatResponse(false, null, 'Company slug is required.', 400);
@@ -48,8 +45,11 @@ async function getAllStudentFees(req: Request, context: Context) {
 ``
 // POST handler – create a new student fee record
 async function createStudentFee(req: Request, context: any) {
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   
+  const parsedBody = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
+
   try {
     const body: { studentId: string; academicYear: string; term: string } = parsedBody.data as any;
     const { studentId, academicYear, term } = body;
@@ -82,5 +82,5 @@ async function createStudentFee(req: Request, context: any) {
 }
 
 // Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(getAllStudentFees);
-export const POST = withApiHandler(createStudentFee);
+export const GET = withApiHandler(getAllStudentFees, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { studentId: "student" } });
+export const POST = withApiHandler(createStudentFee, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { studentId: "student" } });

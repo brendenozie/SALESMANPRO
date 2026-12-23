@@ -58,7 +58,7 @@ export const GET = withApiHandler(
   },
   {
     requireAuth: true,
-    requireTenant: true,
+    requireTenant: true, companyFromSlug: true,
     requireRateLimit: true,
     requiredPermissions: ["dashboard.view", "services.view", "services.manage"],
   },

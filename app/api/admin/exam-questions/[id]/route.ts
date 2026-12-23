@@ -217,6 +217,6 @@ async function deleteQuestion(request: Request, { params }: Params) {
 }
 
 // Export the handlers wrapped in the `withApiHandler` utility.
-export const GET = withApiHandler(getQuestion);
-export const PATCH = withApiHandler(updateQuestion);
-export const DELETE = withApiHandler(deleteQuestion);
+export const GET = withApiHandler(getQuestion, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "examQuestion", examId: "exam", courseId: "course" } });
+export const PATCH = withApiHandler(updateQuestion, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "examQuestion", examId: "exam", courseId: "course" } });
+export const DELETE = withApiHandler(deleteQuestion, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "examQuestion", examId: "exam", courseId: "course" } });

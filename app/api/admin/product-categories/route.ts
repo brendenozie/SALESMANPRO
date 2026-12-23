@@ -55,7 +55,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, categories, "Categories fetched successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.create", "products.edit"] },
 );
 
 // POST: Create a new product category
@@ -118,16 +118,24 @@ export const POST = withApiHandler(
         slug,
         icon: icon || null,
         image: image || null,
-        description: description || null,
-        longDescription: longDescription || null,
-        seoTitle: seoTitle || null,
-        seoDescription: seoDescription || null,
+        description: description || "",
+        longDescription: longDescription || "",
+        seoTitle: seoTitle || name,
+        seoDescription: seoDescription || description || name,
         metaKeywords: metaKeywords || [],
         sortOrder,
         visible,
         isFeatured,
         showInHomepage,
         companyId,
+        createdBy: context.user!.id,
+        updatedBy: context.user!.id,
+        status: "ACTIVE",
+        localization: {},
+        attributes: {},
+        subcategories: {},
+        imageAlt: name,
+        productCount: 0,
       },
     });
 
@@ -137,5 +145,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, category, "Category created successfully", 201);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit"] },
 );

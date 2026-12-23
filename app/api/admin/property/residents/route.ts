@@ -90,5 +90,5 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
   export const GET = withApiHandler(getResidents, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"],
   });

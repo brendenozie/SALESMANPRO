@@ -31,6 +31,10 @@ export const POST = withApiHandler(
         return formatResponse(false, null, "Invoice not found.", 404);
       }
 
+      if (!(await prisma.kraConfiguration.findUnique({ where: { companyId }, select: { id: true } }))) {
+        return formatResponse(false, null, "Set up KRA eTIMS before sending invoices.", 400);
+      }
+
       const result = await etimsService.retryInvoiceSubmission(id);
 
       return formatResponse(
@@ -46,5 +50,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to retry invoice submission.", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "eTIMSInvoice" } }
 );

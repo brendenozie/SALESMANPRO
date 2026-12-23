@@ -10,6 +10,7 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { isUnset } from "@/lib/isUnset";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -243,7 +244,7 @@ export async function getPrincipalActionableInsights(
   const [markingBacklogCount, classrooms, todayAttendanceRecords, grades, feeRecords] =
     await Promise.all([
       prisma.assignmentSubmission.count({
-        where: { course: { companyId }, grade: null },
+        where: { course: { companyId }, AND: isUnset("grade") },
       }),
       prisma.classroom.findMany({
         where: { companyId },
@@ -354,7 +355,7 @@ export async function getTeacherWorkload(
       where: {
         courseId: { in: courseIds },
         companyId,
-        grade: null,
+        AND: isUnset("grade"),
       },
     }),
 
@@ -1067,7 +1068,7 @@ export async function getPrincipalDashboardData(
     prisma.student.count({
       where: {
         ...studentWhere,
-        OR: [{ parentId: null }, { currentClass: null }, { currentClass: "" }],
+        OR: [{ parentId: { isSet: false } }, { parentId: null }, { currentClass: { isSet: false } }, { currentClass: null }, { currentClass: "" }],
       },
     }),
     prisma.student.findMany({
@@ -1108,7 +1109,7 @@ export async function getPrincipalDashboardData(
       select: { date: true },
     }),
     prisma.assignmentSubmission.count({
-      where: { course: { companyId }, grade: null },
+      where: { course: { companyId }, AND: isUnset("grade") },
     }),
     prisma.examSubmission.count({
       where: { exam: { companyId }, score: null },

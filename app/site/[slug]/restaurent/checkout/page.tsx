@@ -1,865 +1,331 @@
-'use client';
+"use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import Section from '@/components/site/Section/Section';
-import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
-import Confetti from 'react-confetti';
-import {
-  CreditCardIcon,
-  TruckIcon,
-  TrashIcon,
-  CheckCircleIcon,
-  CalendarIcon,
-  XCircleIcon,
-  ArrowLeftIcon,
-  BuildingLibraryIcon,
-  TagIcon,
-  MapPinIcon,
-  UserCircleIcon,
-  PlusIcon,
-  MinusIcon,
-  BanknotesIcon,
-} from '@heroicons/react/24/outline';
-import { useStateContext } from '@/contexts/ContextProvider';
-import { useStore } from '@/contexts/StoreContext';
-import { useSession } from 'next-auth/react';
-import { useRouter } from 'next/navigation';
-import ShippingAddress from '@/components/shippingAddress';
-import { formatCreditCardNumber, formatExpirationDate, formatCVC } from '@/data/cardFormatter';
-import { useStoreContext } from '@/contexts/StoreContext';
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import dynamic from "next/dynamic";
+import { useSearchParams } from "next/navigation";
+import { useSession } from "next-auth/react";
+import CartLines from "@/components/site/restaurant/CartLines";
+import { lineOptions, money, useRestaurantInfo, type MealMode } from "@/components/site/restaurant/useRestaurant";
+import { useStateContext } from "@/contexts/ContextProvider";
+import { useStoreContext } from "@/contexts/StoreContext";
 
-const STEPS = ['Billing', 'Shipping', 'Payment', 'Review'] as const;
-type StepIndex = 0 | 1 | 2 | 3;
+const MapPicker = dynamic(() => import("@/components/shippingAddress"), { ssr: false });
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+const MODES: Record<MealMode, { title: string; hint: string }> = {
+  DELIVERY: { title: "Delivery", hint: "Brought to you" },
+  TAKEAWAY: { title: "Takeaway", hint: "Collect it yourself" },
+  DINE_IN: { title: "Dine in", hint: "Served at your table" },
+};
+const ONLINE: Record<string, { option: string; label: string }> = {
+  mpesa: { option: "mpesa", label: "M-Pesa" },
+  card: { option: "card", label: "Card" },
+  paypal: { option: "paypal", label: "PayPal" },
+};
+const input = "w-full rounded-xl border border-zinc-300 bg-white px-3.5 py-2.5 text-base outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/30 dark:border-zinc-700 dark:bg-zinc-950";
+const card = "rounded-2xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900";
 
-export default function CheckoutPage(): JSX.Element {
+function Field({ id, label, error, children }: { id: string; label: string; error?: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={id} className="mb-1.5 block text-sm font-medium">{label}</label>
+      {children}
+      {error && <p role="alert" className="mt-1 text-sm text-rose-600 dark:text-rose-400">{error}</p>}
+    </div>
+  );
+}
+
+export default function RestaurantCheckoutPage() {
   const { data: session } = useSession();
-  const router = useRouter();
-  const store = useStore();
-  const { cart = [], clearCart, updateCartQuantity, removeFromCart } = useStateContext() as any;
-  const { storeFormData } = useStoreContext();
+  const { storeFormData } = useStoreContext() as any;
+  const { cart, clearCart } = useStateContext() as any;
+  const info = useRestaurantInfo();
+  const tableFromLink = useSearchParams()?.get("table") || "";
+  const companyId = info?.companyId || storeFormData?.id;
+  const currency = info?.currency || "KES";
 
-  // --- Split state into focused slices (reduces re-renders & avoids focus jumping) ---
-  const [currentStep, setCurrentStep] = useState<StepIndex>(0);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isOrderPlaced, setIsOrderPlaced] = useState(false);
-  const [trackingNumber, setTrackingNumber] = useState<string>('');
-  const [submitError, setSubmitError] = useState<string>('');
-
-  // Billing
-  const [billing, setBilling] = useState({
-    name: session?.user?.name || '',
-    email: session?.user?.email || '',
-    phone: session?.user?.phone || '',
+  const [form, setForm] = useState({
+    name: "", email: "", phone: "", mode: (tableFromLink ? "DINE_IN" : "DELIVERY") as MealMode, table: tableFromLink, pickupTime: "",
+    address: "", lat: 0, lng: 0, zone: "", directions: "", notes: "", speed: "Standard", promo: "", pay: "", mpesaPhone: "",
   });
-
-  // Shipping & Service Mode
-  const [shipping, setShipping] = useState({
-    serviceMode: 'DELIVERY' as 'DINE_IN' | 'TAKEAWAY' | 'DELIVERY',
-    tableNumber: '',
-    pickupTime: '',
-    display_name: '',
-    lat: 0,
-    lng: 0,
-    method: 'Standard', // 'Standard' | 'Express' | 'AT SHOP'
-  });
-
-  // Payment
-  const [payment, setPayment] = useState({
-    method: 'paystack', // 'paystack' | 'mpesa' | 'card' | 'cod' | 'pickupatshop'
-    cardNumber: session?.user?.cardNumber || '',
-    cardExpiry: session?.user?.cardExpiry || '',
-    cvv: '',
-    mpesaPhone: session?.user?.phone || '',
-  });
-  const [mpesaStatusNote, setMpesaStatusNote] = useState('');
-
-  // Promo / backend pricing
-  const [promoCode, setPromoCode] = useState('');
-  const [promoMessage, setPromoMessage] = useState('');
-  const [backendQuote, setBackendQuote] = useState<{
-    subtotal: number;
-    shipping: number;
-    totalDiscount: number;
-    total: number;
-  } | null>(null);
-
-  // Errors per-step
+  const set = (patch: Partial<typeof form>) => setForm((f) => ({ ...f, ...patch }));
+  const [showMap, setShowMap] = useState(false);
+  const [online, setOnline] = useState<string[]>([]);
+  const [quote, setQuote] = useState<any>(null);
+  const [quoteError, setQuoteError] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
-
-  // confetti sizing
-  const [windowSize, setWindowSize] = useState({ width: 0, height: 0 });
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [placed, setPlaced] = useState<{ trackingNumber: string; note: string; paid: boolean } | null>(null);
+  const [ready, setReady] = useState(false);
+  // One key per attempt at this order, so a double tap or a retry can never place it twice.
+  const orderKey = useRef("");
+  const inFlight = useRef(false);
 
   useEffect(() => {
-    const update = () => setWindowSize({ width: window.innerWidth, height: window.innerHeight });
-    window.addEventListener('resize', update);
-    update();
-    return () => window.removeEventListener('resize', update);
+    setReady(true);
+    try {
+      setForm((f) => ({ ...f, table: f.table || sessionStorage.getItem("restaurant_table") || "", mode: f.table || sessionStorage.getItem("restaurant_table") ? "DINE_IN" : f.mode }));
+    } catch {}
   }, []);
-
-  // Totals (backed by /api/shop/pricing when available)
-  const localSubtotal = useMemo(() => cart.reduce((s: number, i: any) => s + (i.finalPrice || 0) * (i.quantity || 0), 0), [cart]);
-  const subtotal = backendQuote?.subtotal ?? localSubtotal;
-  const shippingCost = shipping.serviceMode !== 'DELIVERY' ? 0 : (backendQuote?.shipping ?? (shipping.method === 'Express' ? 1000 : shipping.method === 'Standard' ? 500 : 0));
-  const discountAmount = backendQuote?.totalDiscount ?? 0;
-  const total = backendQuote?.total ?? Math.max(0, subtotal + shippingCost - discountAmount);
-
-  // Authoritative backend pricing & promo quote
   useEffect(() => {
-    if (!storeFormData?.id || !cart.length) {
-      setBackendQuote(null);
-      return;
-    }
+    const u = session?.user as any;
+    if (u) setForm((f) => ({ ...f, name: f.name || u.name || "", email: f.email || u.email || "", phone: f.phone || u.phone || "" }));
+  }, [session?.user]);
+  useEffect(() => {
+    if (!companyId) return;
+    fetch(`/api/shop/payment-methods?storeId=${companyId}`)
+      .then((r) => r.json())
+      .then((j) => setOnline((j?.availableMethods || []).map((m: any) => m.id).filter((id: string) => ONLINE[id])))
+      .catch(() => null);
+  }, [companyId]);
+  useEffect(() => {
+    if (info && !info.modes.includes(form.mode) && info.modes[0]) set({ mode: info.modes[0] });
+  }, [info, form.mode]);
+
+  const payChoices = useMemo(() => {
+    const later = form.mode === "DELIVERY" ? { option: "cod", label: "Cash to the rider" } : { option: "pickupatshop", label: "Pay at the restaurant" };
+    return [...online.map((id) => ONLINE[id]), ...(info?.payLater === false ? [] : [later])];
+  }, [online, form.mode, info?.payLater]);
+  useEffect(() => {
+    if (payChoices.length && !payChoices.some((p) => p.option === form.pay)) set({ pay: payChoices[0].option });
+  }, [payChoices, form.pay]);
+
+  const items = useMemo(() => cart.map((i: any) => ({ marketplaceListingId: i.id, quantity: i.quantity, selectedOptions: lineOptions(i) })), [cart]);
+  const shippingMethod = form.mode === "DELIVERY" ? form.speed : "pickup";
+  const request = JSON.stringify({ companyId, items, promoCode: form.promo.trim() || undefined, shippingMethod, serviceMode: form.mode, deliveryZone: form.zone || undefined });
+
+  // The server's own total, so the customer sees exactly what will be charged.
+  useEffect(() => {
+    if (!companyId || items.length === 0) return;
+    let live = true;
     const t = setTimeout(async () => {
       try {
-        const res = await fetch('/api/shop/pricing', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            companyId: storeFormData.id,
-            promoCode: promoCode.trim() || undefined,
-            shippingMethod: shipping.serviceMode === 'DELIVERY' ? shipping.method : 'AT SHOP',
-            shippingAddress: shipping.display_name ? { display_name: shipping.display_name, lat: shipping.lat, lng: shipping.lng } : undefined,
-            items: cart.map((i: any) => ({
-              marketplaceListingId: i.id,
-              quantity: i.quantity || 1,
-            })),
-          }),
-        });
+        const res = await fetch("/api/shop/pricing", { method: "POST", headers: { "Content-Type": "application/json" }, body: request });
         const json = await res.json();
-        if (res.ok && json?.success && json?.data) {
-          setBackendQuote({
-            subtotal: json.data.subtotal ?? localSubtotal,
-            shipping: json.data.shipping ?? 0,
-            totalDiscount: json.data.totalDiscount ?? 0,
-            total: json.data.total ?? localSubtotal,
-          });
-          if (promoCode.trim()) {
-            setPromoMessage(
-              (json.data.totalDiscount ?? 0) > 0
-                ? `🎉 Promo applied (-${(json.data.totalDiscount || 0).toLocaleString()})`
-                : '❌ Promo code not valid or minimum order not met.'
-            );
-          } else {
-            setPromoMessage('');
-          }
-        }
-      } catch {
-        // Keep fallback totals if offline
+        if (!live) return;
+        if (!res.ok || !json?.success) throw new Error(typeof json?.error === "string" ? json.error : json?.error?.message || json?.message || "We could not work out the total.");
+        setQuote(json.data);
+        setQuoteError("");
+      } catch (e: any) {
+        if (live) { setQuote(null); setQuoteError(e.message); }
       }
-    }, 350);
-    return () => clearTimeout(t);
-  }, [promoCode, cart, storeFormData?.id, shipping.serviceMode, shipping.method, shipping.display_name, shipping.lat, shipping.lng, localSubtotal]);
+    }, 300);
+    return () => { live = false; clearTimeout(t); };
+  }, [request, companyId, items.length]);
+  // A changed order is a new order.
+  useEffect(() => { orderKey.current = ""; }, [request, form.pay, form.address, form.table, form.phone]);
 
-  // Helper: update slices
-  const updateBilling = useCallback((patch: Partial<typeof billing>) => setBilling((s) => ({ ...s, ...patch })), []);
-  const updateShipping = useCallback((patch: Partial<typeof shipping>) => setShipping((s) => ({ ...s, ...patch })), []);
-  const updatePayment = useCallback((patch: Partial<typeof payment>) => setPayment((s) => ({ ...s, ...patch })), []);
+  const belowMinimum = form.mode === "DELIVERY" && info && quote && quote.subtotal - quote.totalDiscount < info.minDeliveryOrder;
 
-  // Address select (from ShippingAddress child)
-  const handleAddressSelect = (address: string, coords: { lat: number; lng: number }) => {
-    updateShipping({ display_name: address, lat: coords.lat, lng: coords.lng });
-    setErrors((e) => ({ ...e, shippingAddress: '' }));
+  const validate = () => {
+    const e: Record<string, string> = {};
+    if (form.name.trim().length < 2) e.name = "Enter your name.";
+    if (form.phone.replace(/\D/g, "").length < 9) e.phone = "Enter a phone number we can reach you on.";
+    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email)) e.email = "Check this email address.";
+    if (form.pay === "card" && !form.email) e.email = "Card payments need an email address for the receipt.";
+    if (form.mode === "DELIVERY" && form.address.trim().length < 5) e.address = "Enter where we should bring it.";
+    if (form.mode === "DELIVERY" && info?.deliveryZones.length && !form.zone) e.zone = "Choose your area.";
+    if (form.mode === "DINE_IN" && !form.table.trim()) e.table = "Enter the number on your table.";
+    if (form.pay === "mpesa" && (form.mpesaPhone || form.phone).replace(/\D/g, "").length < 9) e.mpesaPhone = "Enter your M-Pesa number.";
+    if (!form.pay) e.pay = "Choose how to pay.";
+    setErrors(e);
+    const first = Object.keys(e)[0];
+    if (first) document.getElementById(`f-${first}`)?.focus();
+    return !first;
   };
 
-  // Quantity handlers forwarded to context
-  const handleQuantityChange = (itemId: string, delta: number) => {
-    const item = cart.find((i: any) => i.id === itemId);
-    if (!item) return;
-    const newQty = item.quantity + delta;
-    if (newQty <= 0) removeFromCart?.(itemId);
-    else updateCartQuantity?.(itemId, newQty);
-  };
-
-  // Form validations (only run when moving forward / submitting)
-  const validateStep = useCallback(
-    (step = currentStep) => {
-      const errs: Record<string, string> = {};
-      if (step === 0) {
-        if (!billing.name?.trim()) errs.name = 'Full name is required';
-        if (!billing.email?.trim() || !/^\S+@\S+\.\S+$/.test(billing.email)) errs.email = 'Valid email required';
-        if (!billing.phone?.trim() || billing.phone.replace(/\D/g, '').length < 9) errs.phone = 'Valid phone required';
-      }
-      if (step === 1) {
-        if (shipping.serviceMode === 'DELIVERY' && !shipping.display_name) {
-          errs.shippingAddress = 'Select a delivery location';
-        }
-        if (shipping.serviceMode === 'DINE_IN' && !shipping.tableNumber?.trim()) {
-          errs.tableNumber = 'Enter your table number';
-        }
-      }
-      if (step === 2) {
-        if (payment.method === 'card') {
-          const num = (payment.cardNumber || '').replace(/\s/g, '');
-          if (!num || num.length < 15) errs.cardNumber = 'Invalid card number';
-          if (!payment.cardExpiry || payment.cardExpiry.length !== 5) errs.cardExpiry = 'MM/YY';
-          if (!payment.cvv || payment.cvv.length < 3) errs.cvv = 'Invalid CVV';
-        }
-        if (payment.method === 'mpesa') {
-          const p = payment.mpesaPhone?.replace(/\D/g, '');
-          if (!p || p.length < 12) errs.mpesaPhone = 'Use format 2547XXXXXXXX';
-        }
-      }
-      setErrors(errs);
-      return Object.keys(errs).length === 0;
-    },
-    [billing, payment, shipping, currentStep]
-  );
-
-  // Step navigation
-  const next = useCallback(() => {
-    if (!validateStep(currentStep)) return;
-    // setCurrentStep((s) => Math.min(s + 1, (STEPS.length - 1) as StepIndex));
-    setCurrentStep((s) => {
-      const nextIdx = Math.min(s + 1, STEPS.length - 1);
-      return nextIdx as StepIndex;
-    });
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, [currentStep, validateStep]);
-
-  const prev = useCallback(() => {
-    setCurrentStep((s) => Math.max(s - 1, 0) as StepIndex);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  // Input handlers (formatters applied only for relevant fields)
-  const onInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    if (name === 'cardNumber') return updatePayment({ cardNumber: formatCreditCardNumber(value) });
-    if (name === 'cardExpiry') return updatePayment({ cardExpiry: formatExpirationDate(value) });
-    if (name === 'cvv') return updatePayment({ cvv: formatCVC(value) });
-    if (name === 'mpesaPhone') return updatePayment({ mpesaPhone: value.replace(/\D/g, '') });
-    if (name === 'name' || name === 'email' || name === 'phone') return updateBilling({ [name]: value } as any);
-    if (name === 'promoCode') return setPromoCode(value);
-    if (name === 'shippingMethod') return updateShipping({ method: value });
-    if (name === 'paymentMethod') return updatePayment({ method: value });
-  };
-
-  // Submit handler
-  const handleSubmit = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    // final validate all steps
-    for (let s = 0; s < STEPS.length; s++) {
-      if (!validateStep(s as StepIndex)) {
-        setCurrentStep(s as StepIndex);
-        return;
-      }
-    }
-
-    setIsSubmitting(true);
-    setSubmitError('');
-
+  const submit = async (ev: React.FormEvent) => {
+    ev.preventDefault();
+    if (inFlight.current || !validate()) return;
+    inFlight.current = true;
+    setSending(true);
+    setProblem("");
+    orderKey.current ||= crypto.randomUUID();
     try {
-      const normalizeItemOptions = (i: any) => {
-        if (Array.isArray(i.selectedOptions)) {
-          return i.selectedOptions.filter((o: any) => o && o.category && o.name);
-        }
-        if (i.selectedOptions && typeof i.selectedOptions === 'object') {
-          return Object.entries(i.selectedOptions)
-            .filter(([category, name]) => Boolean(category) && Boolean(name))
-            .map(([category, name]) => ({ category, name: String(name) }));
-        }
-        if (i.selectedOption && typeof i.selectedOption === 'object' && i.selectedOption.name) {
-          return [{
-            category: i.selectedOption.category || 'Option',
-            name: i.selectedOption.name,
-            extraPrice: i.selectedOption.extraPrice || 0,
-          }];
-        }
-        return [];
-      };
-
-      const payload = {
-        consumerId: session?.user?.id,
-        companyId: storeFormData?.id,
-        name: billing.name,
-        email: billing.email,
-        phone: billing.phone,
-        promoCode,
-        serviceMode: shipping.serviceMode,
-        tableNumber: shipping.serviceMode === 'DINE_IN' ? shipping.tableNumber.trim() : undefined,
-        deliveryTimeSlot: shipping.serviceMode === 'TAKEAWAY' ? shipping.pickupTime || undefined : undefined,
-        items: cart.map((i: any) => ({
-          marketplaceListingId: i.id,
-          quantity: i.quantity,
-          price: i.finalPrice,
-          totalPrice: i.finalPrice * i.quantity,
-          selectedOptions: normalizeItemOptions(i),
-        })),
-        shippingAddress: {
-          display_name: shipping.serviceMode === 'DELIVERY' ? shipping.display_name : (shipping.serviceMode === 'DINE_IN' ? `Table ${shipping.tableNumber}` : 'Takeaway Counter'),
-          lat: shipping.lat,
-          lng: shipping.lng,
-        },
-        shippingMethod: shipping.serviceMode === 'DELIVERY' ? shipping.method : 'AT SHOP',
-        paymentOption: payment.method,
-        delivery: shipping.serviceMode === 'DELIVERY',
-        totalPrice: parseFloat(total.toFixed(2)),
-        paymentData: {
-          cardNumber: (payment.cardNumber || '').replace(/\s/g, ''),
-          cardExpiry: payment.cardExpiry,
-          cvv: payment.cvv,
-          mpesaPhone: payment.mpesaPhone,
-        },
-      };
-
-      const res = await fetch(`/api/shop/orders`, {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-api-key': process.env.NEXT_PUBLIC_API_SECRET_KEY || '',
-        },
-        body: JSON.stringify(payload),
+      const res = await fetch("/api/shop/orders", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...JSON.parse(request),
+          idempotencyKey: orderKey.current,
+          consumerId: (session?.user as any)?.id,
+          name: form.name.trim(), email: form.email.trim() || undefined, phone: form.phone.trim(),
+          tableNumber: form.mode === "DINE_IN" ? form.table.trim() : undefined,
+          deliveryTimeSlot: form.mode === "TAKEAWAY" ? form.pickupTime || undefined : undefined,
+          shippingAddress: form.mode === "DELIVERY" ? { display_name: [form.address.trim(), form.zone].filter(Boolean).join(", "), lat: form.lat || undefined, lng: form.lng || undefined } : undefined,
+          deliveryInstructions: form.mode === "DELIVERY" ? form.directions.trim() || undefined : undefined,
+          notes: form.notes.trim() || undefined,
+          paymentOption: form.pay,
+          mpesaPhone: form.pay === "mpesa" ? form.mpesaPhone || form.phone : undefined,
+        }),
       });
-
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        const message = body?.message || body?.data || res.statusText;
-        throw new Error(message || 'Order submission failed');
-      }
-
-      const { data: orderResponse } = await res.json();
-
-      // Payment flows
-      switch (payment.method) {
-        case 'paystack':
-        case 'ghuba':
-        case 'paypal':
-        case 'stripe': {
-          const authUrl =
-            orderResponse?.authorizationUrl ||
-            orderResponse?.payment?.authorizationUrl ||
-            orderResponse?.approveLink ||
-            orderResponse?.checkoutUrl;
-          if (authUrl) {
-            window.location.href = authUrl;
-            return;
-          }
-          break;
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.success) throw new Error(typeof json.error === "string" ? json.error : json.message || "We could not place your order. Please try again.");
+      const { trackingNumber, authorizationUrl, approveLink } = json.data;
+      const payUrl = authorizationUrl || approveLink;
+      if (payUrl) { window.location.href = payUrl; return; }
+      let paid = false;
+      let note = form.mode === "DELIVERY" ? "Please have cash ready for the rider." : form.mode === "TAKEAWAY" ? "Pay when you collect it." : "Pay at the restaurant when you are done.";
+      if (form.pay === "mpesa") {
+        setProblem("");
+        setPlaced({ trackingNumber, paid: false, note: "Check your phone and enter your M-Pesa PIN. Waiting for confirmation..." });
+        for (let i = 0; i < 20 && !paid; i++) {
+          await new Promise((r) => setTimeout(r, 3000));
+          const s = await fetch(`/api/shop/orders/status?trackingNumber=${encodeURIComponent(trackingNumber)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+          if (s?.isPaid) paid = true;
+          else if (s?.isFailed || s?.isCancelled) { setPlaced(null); throw new Error("The M-Pesa payment did not go through. You can try again."); }
         }
-        case 'mpesa': {
-          if (orderResponse?.trackingNumber) {
-            setMpesaStatusNote('M-Pesa STK prompt sent. Waiting for PIN confirmation...');
-            let confirmed = false;
-            for (let attempt = 0; attempt < 15; attempt++) {
-              await new Promise((r) => setTimeout(r, 3000));
-              try {
-                const statusRes = await fetch(
-                  `/api/shop/orders/status?trackingNumber=${encodeURIComponent(orderResponse.trackingNumber)}`,
-                  { cache: 'no-store' }
-                );
-                const statusJson = await statusRes.json();
-                const pStatus = (statusJson?.data?.paymentStatus || statusJson?.paymentStatus || '').toUpperCase();
-                if (pStatus === 'COMPLETED') {
-                  confirmed = true;
-                  setMpesaStatusNote('M-Pesa payment confirmed!');
-                  break;
-                }
-                if (pStatus === 'FAILED' || pStatus === 'CANCELLED') {
-                  throw new Error('M-Pesa payment was cancelled or failed. Please retry.');
-                }
-              } catch (pollErr: any) {
-                if (pollErr?.message?.includes('cancelled or failed')) throw pollErr;
-              }
-            }
-            if (!confirmed) {
-              setMpesaStatusNote('Payment confirmation pending — check your order tracker for updates.');
-            }
-          }
-          break;
-        }
-        case 'card':
-          // Backend charged directly or returned result
-          break;
-        case 'cod':
-        case 'pickupatshop':
-          break;
-        default:
-          break;
+        note = paid ? "Payment received. The kitchen has your order." : "We have not seen your payment yet. Your order goes to the kitchen as soon as it arrives.";
       }
-
-      if (!orderResponse?.trackingNumber) throw new Error('Server did not return a tracking number');
-
-      clearCart();
-      setTrackingNumber(orderResponse.trackingNumber);
-      setIsOrderPlaced(true);
-    } catch (err: any) {
-      console.error('Submit error', err);
-      setSubmitError(err.message || 'Order failed. Please try again.');
+      clearCart(false);
+      setPlaced({ trackingNumber, note, paid });
+      window.scrollTo({ top: 0 });
+    } catch (e: any) {
+      // The key is kept: trying again continues this order instead of placing a second one.
+      setProblem(e.message);
     } finally {
-      setIsSubmitting(false);
+      inFlight.current = false;
+      setSending(false);
     }
   };
 
-  // If order placed, show status with confetti
-  if (isOrderPlaced) {
+  if (placed) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-50 to-white p-6">
-        <Confetti width={windowSize.width} height={windowSize.height} recycle={false} numberOfPieces={400} />
-        <motion.div initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring' }} className="bg-white rounded-3xl p-10 shadow-2xl max-w-lg w-full border border-gray-100 text-center">
-          <div className="mx-auto bg-green-100 rounded-full p-4 w-24 h-24 flex items-center justify-center mb-4">
-            <CheckCircleIcon className="w-16 h-16 text-green-600" />
-          </div>
-          <h2 className="text-3xl font-extrabold text-gray-800">Order Placed!</h2>
-          <p className="mt-2 text-gray-600">Thanks — your order is confirmed.</p>
-          <p className="mt-2 text-indigo-600 font-medium">Tracking Number: <span className="font-semibold">{trackingNumber}</span></p>
-          {payment.method === 'mpesa' && (
-            <div className="mt-3 p-3 bg-green-50 border border-green-200 rounded-xl text-xs text-green-700 font-medium text-center">
-              📱 {mpesaStatusNote || `An M-Pesa prompt has been sent to your phone (${payment.mpesaPhone || billing.phone}). Please enter your PIN to complete payment.`}
-            </div>
-          )}
-          {payment.method === 'cod' && (
-            <div className="mt-3 p-3 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-600 font-medium text-center">
-              💵 Cash on Delivery: Please have the exact payment ready when your items are delivered.
-            </div>
-          )}
-          <div className="mt-6 grid gap-3">
-            <button onClick={() => router.push(`/shop/orderTracking?trackingnumber=${trackingNumber}`)} className="w-full bg-indigo-600 text-white py-3 rounded-xl font-bold hover:bg-indigo-700 transition">
-              Track Your Order
-            </button>
-            <button onClick={() => router.push('/')} className="w-full bg-gray-100 text-gray-800 py-3 rounded-xl font-semibold hover:bg-gray-200 transition flex items-center justify-center gap-2">
-              <ArrowLeftIcon className="w-5 h-5" /> Continue Shopping
-            </button>
-          </div>
-        </motion.div>
-      </div>
+      <main className="min-h-screen bg-zinc-50 px-4 pb-20 pt-32 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <div className={`${card} mx-auto max-w-lg text-center`} role="status">
+          <h1 className="text-2xl font-bold">{form.pay === "mpesa" && !placed.paid ? "Almost there" : "Order received"}</h1>
+          <p className="mt-2 text-zinc-600 dark:text-zinc-300">{placed.note}</p>
+          <p className="mt-5 text-sm text-zinc-500 dark:text-zinc-400">Your order number</p>
+          <p className="font-mono text-lg font-semibold">{placed.trackingNumber}</p>
+          <Link href={`/restaurent/trackorder?trackingNumber=${encodeURIComponent(placed.trackingNumber)}`} className="mt-6 block rounded-xl bg-orange-600 px-6 py-3 font-semibold text-white hover:bg-orange-700">Follow your order</Link>
+          <Link href="/restaurent/products" className="mt-3 block rounded-xl border border-zinc-300 px-6 py-3 font-semibold dark:border-zinc-700">Back to the menu</Link>
+        </div>
+      </main>
+    );
+  }
+  if (ready && cart.length === 0) {
+    return (
+      <main className="min-h-screen bg-zinc-50 px-4 pt-32 text-center text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <h1 className="text-2xl font-bold">Your order is empty</h1>
+        <Link href="/restaurent/products" className="mt-5 inline-block rounded-xl bg-orange-600 px-6 py-3 font-semibold text-white">See the menu</Link>
+      </main>
     );
   }
 
   return (
-    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="min-h-screen bg-gray-50 p-6 md:p-12">
-      <Section title="🛒 Checkout " >
-        <div className="max-w-6xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
-            <ProgressHeader currentStep={currentStep} />
-            <div className="text-sm text-gray-500">Step {currentStep + 1} of {STEPS.length}</div>
-          </div>
+    <main className="min-h-screen bg-zinc-50 px-4 pb-24 pt-32 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <form onSubmit={submit} noValidate className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-[1fr_22rem]">
+        <div className="space-y-6">
+          <h1 className="text-3xl font-bold">Checkout</h1>
+          {info && !info.open && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200">{info.reason}</p>}
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            {/* Left: Form (large column) */}
-            <div className="lg:col-span-8 space-y-6">
-              <motion.form onSubmit={handleSubmit} className="bg-white rounded-3xl p-6 shadow-lg border border-gray-100 space-y-6" onKeyDown={(e: React.KeyboardEvent<HTMLFormElement>) => { if (e.key === 'Enter') e.stopPropagation(); }}>
-                {/* Steps area: render all steps, only visually active one receives focus */}
-                <div className="relative min-h-[360px]">
-                  {/* We'll keep all steps mounted to avoid focus loss; animate their visibility */}
-                  <StepWrapper active={currentStep === 0}>
-                    <BillingStep billing={billing} onChange={updateBilling} errors={errors} />
-                  </StepWrapper>
-
-                  <StepWrapper active={currentStep === 1}>
-                    <ShippingStep shipping={shipping} onChange={updateShipping} onSelect={handleAddressSelect} errors={errors} />
-                  </StepWrapper>
-
-                  <StepWrapper active={currentStep === 2}>
-                    <PaymentStep payment={payment} onChange={updatePayment} errors={errors} />
-                    {/* Promo */}
-                    <div className="mt-6 bg-yellow-50 p-4 rounded-lg border border-yellow-100">
-                      <div className="flex items-center gap-3">
-                        <TagIcon className="w-5 h-5 text-yellow-600" />
-                        <div className="flex-1">
-                          <label htmlFor="promoCode" className="sr-only">Promo code</label>
-                          <div className="flex gap-3">
-                            <input id="promoCode" name="promoCode" value={promoCode} onChange={onInputChange} placeholder="Enter promo (eg. SAVE10)" className="w-full p-3 rounded-xl border border-yellow-200 focus:outline-none focus:ring-2 focus:ring-yellow-200" />
-                            <button type="button" onClick={() => { /* promo is auto-applied by effect */ }} className="px-4 py-2 rounded-xl bg-yellow-600 text-white font-semibold">Apply</button>
-                          </div>
-                          {promoMessage && <p className={`mt-2 text-sm ${promoMessage.startsWith('❌') ? 'text-red-600' : 'text-green-700'}`}>{promoMessage}</p>}
-                        </div>
-                      </div>
-                    </div>
-                  </StepWrapper>
-
-                  <StepWrapper active={currentStep === 3}>
-                    <ReviewStep billing={billing} shipping={shipping} payment={payment} total={total} subtotal={subtotal} shippingCost={shippingCost} discountAmount={discountAmount} />
-                  </StepWrapper>
-                </div>
-
-                {/* Navigation */}
-                <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-                  <div>
-                    {currentStep > 0 ? (
-                      <button type="button" onClick={prev} className="flex items-center gap-2 px-4 py-2 rounded-full bg-gray-100 hover:bg-gray-200 transition">
-                        <ArrowLeftIcon className="w-4 h-4" /> Back
-                      </button>
-                    ) : (
-                      <div />
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-3">
-                    {currentStep < (STEPS.length - 1) ? (
-                      <button type="button" onClick={next} className="px-6 py-3 rounded-full bg-indigo-600 text-white font-bold shadow hover:bg-indigo-700 transition">
-                        Continue
-                      </button>
-                    ) : (
-                      <button type="submit" disabled={isSubmitting} className={`px-6 py-3 rounded-full font-bold shadow ${isSubmitting ? 'bg-gray-400 text-white cursor-not-allowed' : 'bg-green-600 text-white hover:bg-green-700'}`}>
-                        {isSubmitting ? 'Processing…' : 'Place Order'}
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                {submitError && <div className="text-red-600 rounded-md bg-red-50 p-3 text-center">{submitError}</div>}
-              </motion.form>
-
-              <NewsletterSection />
-            </div>
-
-            {/* Right: Order Summary (sticky) */}
-            <div className="lg:col-span-4">
-              <MemoizedOrderSummary
-                cart={cart}
-                subtotal={subtotal}
-                shippingCost={shippingCost}
-                discountAmount={discountAmount}
-                total={total}
-                estimatedDelivery={estimateDeliveryText(shipping.method)}
-                onInc={(id: string) => handleQuantityChange(id, 1)}
-                onDec={(id: string) => handleQuantityChange(id, -1)}
-                onRemove={(id: string) => removeFromCart?.(id)}
-              />
-            </div>
-          </div>
-        </div>
-      </Section>
-    </motion.div>
-  );
-}
-
-/* ------------------------------
-   Small presentational / step components inside single file
-   (Keeps single-file requirement but modular)
-   ------------------------------ */
-
-function StepWrapper({ children, active }: { children: React.ReactNode; active: boolean }) {
-  return (
-    <AnimatePresence mode="wait">
-      {active && (
-        <motion.div
-          key="step"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.28 }}
-          className="w-full"
-        >
-          {children}
-        </motion.div>
-      )}
-    </AnimatePresence>
-  );
-}
-
-
-function ProgressHeader({ currentStep }: { currentStep: number }) {
-  return (
-    <div className="flex items-center gap-6">
-      {STEPS.map((label, i) => {
-        const isActive = currentStep === i;
-        const isDone = currentStep > i;
-        return (
-          <div key={label} className="flex items-center gap-3">
-            <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold ${isDone ? 'bg-green-500 text-white' : isActive ? 'bg-indigo-600 text-white' : 'bg-white text-gray-500 border border-gray-200'}`}>
-              {i + 1}
-            </div>
-            <div className="hidden md:block">
-              <div className={`text-sm ${isActive ? 'text-indigo-600 font-semibold' : 'text-gray-600'}`}>{label}</div>
-            </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ------------------------------
-   Billing Step
-   ------------------------------ */
-function BillingStep({ billing, onChange, errors }: any) {
-  return (
-    <div className="space-y-4 p-4 md:p-6">
-      <h3 className="text-2xl font-extrabold text-gray-900">Billing Information</h3>
-      <p className="text-sm text-gray-600">Enter your contact details for order updates.</p>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-        <div className="space-y-1">
-          <label className="text-sm font-medium text-gray-700">Full name</label>
-          <input name="name" value={billing.name} onChange={(e) => onChange({ name: e.target.value })} className={`w-full p-3 rounded-xl border ${errors.name ? 'border-red-400' : 'border-gray-200'} focus:ring-2 focus:ring-indigo-100`} />
-          {errors.name && <p className="text-xs text-red-600">{errors.name}</p>}
-        </div>
-
-        <div className="space-y-1">
-          <label className="text-sm font-medium text-gray-700">Email</label>
-          <input name="email" value={billing.email} onChange={(e) => onChange({ email: e.target.value })} className={`w-full p-3 rounded-xl border ${errors.email ? 'border-red-400' : 'border-gray-200'} focus:ring-2 focus:ring-indigo-100`} />
-          {errors.email && <p className="text-xs text-red-600">{errors.email}</p>}
-        </div>
-
-        <div className="md:col-span-2 space-y-1">
-          <label className="text-sm font-medium text-gray-700">Phone</label>
-          <input name="phone" value={billing.phone} onChange={(e) => onChange({ phone: e.target.value })} className={`w-full p-3 rounded-xl border ${errors.phone ? 'border-red-400' : 'border-gray-200'} focus:ring-2 focus:ring-indigo-100`} />
-          {errors.phone && <p className="text-xs text-red-600">{errors.phone}</p>}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------
-   Shipping Step
-   ------------------------------ */
-function ShippingStep({ shipping, onChange, onSelect, errors }: any) {
-  return (
-    <div className="space-y-5 p-4 md:p-6">
-      <h3 className="text-2xl font-extrabold text-gray-900">Dining & Fulfillment</h3>
-      <p className="text-sm text-gray-600">Choose how you would like to receive your order.</p>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        {[
-          { id: 'DELIVERY', title: 'Delivery', subtitle: 'Delivered to your address' },
-          { id: 'TAKEAWAY', title: 'Takeaway / Pickup', subtitle: 'Collect at the counter' },
-          { id: 'DINE_IN', title: 'Dine-In', subtitle: 'Served at your table' },
-        ].map((mode) => (
-          <button
-            key={mode.id}
-            type="button"
-            onClick={() => onChange({ serviceMode: mode.id, method: mode.id === 'DELIVERY' ? (shipping.method === 'AT SHOP' ? 'Standard' : shipping.method) : 'AT SHOP' })}
-            className={`p-3.5 rounded-xl border text-left transition ${
-              shipping.serviceMode === mode.id
-                ? 'border-indigo-600 bg-indigo-50 shadow'
-                : 'border-gray-200 hover:border-indigo-300'
-            }`}
-          >
-            <div className="font-semibold text-gray-900">{mode.title}</div>
-            <div className="text-xs text-gray-500">{mode.subtitle}</div>
-          </button>
-        ))}
-      </div>
-
-      {shipping.serviceMode === 'DINE_IN' && (
-        <div className="space-y-1">
-          <label className="text-sm font-medium text-gray-700">Table Number</label>
-          <input
-            placeholder="e.g. T4 or Terrace 2"
-            value={shipping.tableNumber || ''}
-            onChange={(e) => onChange({ tableNumber: e.target.value })}
-            className={`w-full p-3 rounded-xl border ${errors.tableNumber ? 'border-red-400' : 'border-gray-200'}`}
-          />
-          {errors.tableNumber && <p className="text-xs text-red-600">{errors.tableNumber}</p>}
-        </div>
-      )}
-
-      {shipping.serviceMode === 'TAKEAWAY' && (
-        <div className="space-y-1">
-          <label className="text-sm font-medium text-gray-700">Preferred Pickup Time (Optional)</label>
-          <input
-            type="time"
-            value={shipping.pickupTime || ''}
-            onChange={(e) => onChange({ pickupTime: e.target.value })}
-            className="w-full p-3 rounded-xl border border-gray-200"
-          />
-        </div>
-      )}
-
-      {shipping.serviceMode === 'DELIVERY' && (
-        <>
-          <div className="mt-4">
-            <label className="text-sm font-medium text-gray-700">Search or pick a delivery address</label>
-            <div className="mt-2">
-              <ShippingAddress onAddressSelect={(addr: string, coords: any) => onSelect(addr, coords)} />
-              {errors.shippingAddress && <p className="mt-2 text-xs text-red-600">{errors.shippingAddress}</p>}
-            </div>
-          </div>
-
-          <div className="mt-4">
-            <label className="text-sm font-medium text-gray-700">Delivery Speed</label>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-3">
-              {[
-                { id: 'Standard', title: 'Standard Delivery', subtitle: 'Estimated 35-45 mins' },
-                { id: 'Express', title: 'Express Priority', subtitle: 'Estimated 20-30 mins' },
-              ].map((m) => (
-                <label key={m.id} className={`p-3 rounded-xl border ${shipping.method === m.id ? 'border-indigo-600 bg-indigo-50 shadow' : 'border-gray-200 hover:border-indigo-300'} cursor-pointer`}>
-                  <input className="sr-only" type="radio" name="shippingMethod" value={m.id} checked={shipping.method === m.id} onChange={(e) => onChange({ method: e.target.value })} />
-                  <div className="font-semibold">{m.title}</div>
-                  <div className="text-sm text-gray-500">{m.subtitle}</div>
-                </label>
+          <section className={card}>
+            <h2 className="mb-4 font-semibold">How would you like it?</h2>
+            <div className="grid gap-3 sm:grid-cols-3" role="radiogroup" aria-label="How would you like it?">
+              {(info?.modes || (["DELIVERY", "TAKEAWAY", "DINE_IN"] as MealMode[])).map((m) => (
+                <button key={m} type="button" role="radio" aria-checked={form.mode === m} onClick={() => set({ mode: m })} className={`rounded-xl border p-3 text-left ${form.mode === m ? "border-orange-600 bg-orange-50 dark:bg-orange-950/40" : "border-zinc-300 dark:border-zinc-700"}`}>
+                  <span className="block font-semibold">{MODES[m].title}</span>
+                  <span className="text-sm text-zinc-500 dark:text-zinc-400">{MODES[m].hint}</span>
+                </button>
               ))}
             </div>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
-
-/* ------------------------------
-   Payment Step
-   ------------------------------ */
-function PaymentStep({ payment, onChange, errors }: any) {
-  return (
-    <div className="space-y-4 p-4 md:p-6">
-      <h3 className="text-2xl font-extrabold text-gray-900">Payment</h3>
-      <p className="text-sm text-gray-600">Choose how you want to pay.</p>
-
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-4">
-        {[
-          { value: 'paystack', label: 'Paystack', Icon: BanknotesIcon },
-          { value: 'mpesa', label: 'M-Pesa', Icon: TagIcon },
-          { value: 'card', label: 'Card', Icon: CreditCardIcon },
-          { value: 'cod', label: 'Cash on Delivery', Icon: TruckIcon },
-        ].map(({ value, label, Icon }) => (
-          <label key={value} className={`p-3 rounded-xl border cursor-pointer text-center ${payment.method === value ? 'border-indigo-600 bg-indigo-50 shadow' : 'border-gray-200 hover:border-indigo-300'}`}>
-            <input className="sr-only" type="radio" name="paymentMethod" value={value} checked={payment.method === value} onChange={(e) => onChange({ method: e.target.value })} />
-            <div className="flex flex-col items-center gap-2">
-              <Icon className="w-7 h-7 text-indigo-600" />
-              <div className="text-sm font-medium">{label}</div>
+            <div className="mt-5 space-y-4">
+              {form.mode === "DELIVERY" && (
+                <>
+                  {!!info?.deliveryZones.length && (
+                    <Field id="f-zone" label="Your area" error={errors.zone}>
+                      <select id="f-zone" className={input} value={form.zone} onChange={(e) => set({ zone: e.target.value })}>
+                        <option value="">Choose your area</option>
+                        {info.deliveryZones.map((z) => <option key={z.name} value={z.name}>{z.name} ({z.fee ? money(z.fee, currency) : "free delivery"})</option>)}
+                      </select>
+                    </Field>
+                  )}
+                  <Field id="f-address" label="Delivery address" error={errors.address}>
+                    <input id="f-address" className={input} value={form.address} autoComplete="street-address" placeholder="Building, street, estate" onChange={(e) => set({ address: e.target.value })} />
+                  </Field>
+                  <button type="button" className="text-sm font-medium text-orange-700 underline dark:text-orange-400" onClick={() => setShowMap((v) => !v)}>{showMap ? "Hide the map" : "Find it on a map"}</button>
+                  {showMap && <MapPicker onAddressSelect={(address: string, c: any) => set({ address, lat: c.lat, lng: c.lng })} />}
+                  <Field id="f-directions" label="Directions for the rider (optional)">
+                    <input id="f-directions" className={input} value={form.directions} maxLength={500} placeholder="Gate code, floor, landmark" onChange={(e) => set({ directions: e.target.value })} />
+                  </Field>
+                  {info?.expressDelivery && (
+                    <Field id="f-speed" label="Delivery speed">
+                      <select id="f-speed" className={input} value={form.speed} onChange={(e) => set({ speed: e.target.value })}><option value="Standard">Standard</option><option value="Express">Express</option></select>
+                    </Field>
+                  )}
+                </>
+              )}
+              {form.mode === "TAKEAWAY" && (
+                <>
+                  {(info?.address || info?.pickupInstructions) && <p className="text-sm text-zinc-600 dark:text-zinc-300">Collect from {info.address || "the restaurant"}. {info.pickupInstructions}</p>}
+                  <Field id="f-pickup" label="When will you collect it? (optional)">
+                    <input id="f-pickup" type="time" className={input} value={form.pickupTime} onChange={(e) => set({ pickupTime: e.target.value })} />
+                  </Field>
+                </>
+              )}
+              {form.mode === "DINE_IN" && (
+                <Field id="f-table" label="Table number" error={errors.table}>
+                  <input id="f-table" className={input} value={form.table} placeholder="The number on your table" onChange={(e) => set({ table: e.target.value })} />
+                </Field>
+              )}
+              <Field id="f-notes" label="Note for the kitchen (optional)">
+                <textarea id="f-notes" rows={2} maxLength={1000} className={input} value={form.notes} placeholder="Allergies, no onions, extra spicy" onChange={(e) => set({ notes: e.target.value })} />
+              </Field>
             </div>
-          </label>
-        ))}
-      </div>
+          </section>
 
-      {/* Payment details conditional */}
-      <div className="mt-4">
-        {payment.method === 'card' && (
-          <div className="bg-white p-4 rounded-xl border border-gray-100">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-sm font-medium text-gray-700">Card number</label>
-                <input name="cardNumber" value={payment.cardNumber} onChange={(e) => onChange({ cardNumber: formatCreditCardNumber(e.target.value) })} maxLength={19} className={`w-full p-3 rounded-xl border ${errors.cardNumber ? 'border-red-400' : 'border-gray-200'}`} />
-                {errors.cardNumber && <p className="text-xs text-red-600">{errors.cardNumber}</p>}
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-sm font-medium text-gray-700">Expiry (MM/YY)</label>
-                <input name="cardExpiry" value={payment.cardExpiry} onChange={(e) => onChange({ cardExpiry: formatExpirationDate(e.target.value) })} maxLength={5} className={`w-full p-3 rounded-xl border ${errors.cardExpiry ? 'border-red-400' : 'border-gray-200'}`} />
-                {errors.cardExpiry && <p className="text-xs text-red-600">{errors.cardExpiry}</p>}
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-sm font-medium text-gray-700">CVC</label>
-                <input name="cvv" value={payment.cvv} onChange={(e) => onChange({ cvv: formatCVC(e.target.value) })} maxLength={4} className={`w-full p-3 rounded-xl border ${errors.cvv ? 'border-red-400' : 'border-gray-200'}`} />
-                {errors.cvv && <p className="text-xs text-red-600">{errors.cvv}</p>}
-              </div>
+          <section className={card}>
+            <h2 className="mb-4 font-semibold">Your details</h2>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field id="f-name" label="Name" error={errors.name}><input id="f-name" className={input} autoComplete="name" value={form.name} onChange={(e) => set({ name: e.target.value })} /></Field>
+              <Field id="f-phone" label="Phone" error={errors.phone}><input id="f-phone" type="tel" className={input} autoComplete="tel" placeholder="0712 345 678" value={form.phone} onChange={(e) => set({ phone: e.target.value })} /></Field>
+              <div className="sm:col-span-2"><Field id="f-email" label="Email (optional, for updates)" error={errors.email}><input id="f-email" type="email" className={input} autoComplete="email" value={form.email} onChange={(e) => set({ email: e.target.value })} /></Field></div>
             </div>
-            <p className="mt-3 text-xs text-gray-500">Card payments are securely processed by your payment provider.</p>
-          </div>
-        )}
+          </section>
 
-        {payment.method === 'mpesa' && (
-          <div className="bg-green-50 p-4 rounded-xl border border-green-100">
-            <label className="text-sm font-medium text-gray-700">M-Pesa Number</label>
-            <input name="mpesaPhone" value={payment.mpesaPhone} onChange={(e) => onChange({ mpesaPhone: e.target.value.replace(/\D/g, '') })} placeholder="2547XXXXXXXX" className={`w-full p-3 rounded-xl border ${errors.mpesaPhone ? 'border-red-400' : 'border-gray-200'}`} />
-            {errors.mpesaPhone && <p className="text-xs text-red-600">{errors.mpesaPhone}</p>}
-            <p className="mt-2 text-xs text-gray-500">You will receive a payment prompt on this number after placing the order.</p>
-          </div>
-        )}
-
-        {payment.method === 'paystack' && (
-          <div className="bg-yellow-50 p-4 rounded-xl border border-yellow-100">
-            <div className="font-medium text-yellow-700">Pay via Paystack</div>
-            <p className="text-sm text-gray-600 mt-1">You'll be securely redirected to complete payment (card, bank, USSD).</p>
-          </div>
-        )}
-
-        {payment.method === 'cod' && (
-          <div className="bg-blue-50 p-4 rounded-xl border border-blue-100">
-            <div className="font-medium text-blue-700">Cash on Delivery</div>
-            <p className="text-sm text-gray-600 mt-1">Pay the courier when your order arrives. Please have exact change ready.</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------
-   Review Step
-   ------------------------------ */
-function ReviewStep({ billing, shipping, payment, total, subtotal, shippingCost, discountAmount }: any) {
-  return (
-    <div className="space-y-4 p-4 md:p-6">
-      <h3 className="text-2xl font-extrabold text-gray-900">Review & Confirm</h3>
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4 bg-gray-50 p-4 rounded-xl border border-gray-100">
-        <div>
-          <h4 className="font-semibold text-indigo-600 flex items-center gap-2"><UserCircleIcon className="w-5 h-5" /> Billing</h4>
-          <p className="mt-2 text-gray-700"><strong>Name:</strong> {billing.name}</p>
-          <p className="text-gray-700"><strong>Email:</strong> {billing.email}</p>
-          <p className="text-gray-700"><strong>Phone:</strong> {billing.phone}</p>
+          <section className={card}>
+            <h2 className="mb-4 font-semibold">Payment</h2>
+            <div className="space-y-2" id="f-pay" tabIndex={-1}>
+              {payChoices.map((p) => (
+                <label key={p.option} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${form.pay === p.option ? "border-orange-600 bg-orange-50 dark:bg-orange-950/40" : "border-zinc-300 dark:border-zinc-700"}`}>
+                  <input type="radio" name="pay" className="accent-orange-600" checked={form.pay === p.option} onChange={() => set({ pay: p.option })} />
+                  <span className="font-medium">{p.label}</span>
+                </label>
+              ))}
+              {payChoices.length === 0 && <p className="text-sm text-zinc-500">This restaurant has not set up online payment yet. Please contact them.</p>}
+              {errors.pay && <p role="alert" className="text-sm text-rose-600">{errors.pay}</p>}
+            </div>
+            {form.pay === "mpesa" && (
+              <div className="mt-4"><Field id="f-mpesaPhone" label="M-Pesa number" error={errors.mpesaPhone}><input id="f-mpesaPhone" type="tel" className={input} value={form.mpesaPhone} placeholder={form.phone || "0712 345 678"} onChange={(e) => set({ mpesaPhone: e.target.value })} /></Field></div>
+            )}
+            {form.pay === "card" && <p className="mt-3 text-sm text-zinc-500 dark:text-zinc-400">You enter your card details on the payment provider&apos;s secure page.</p>}
+          </section>
         </div>
 
-        <div>
-          <h4 className="font-semibold text-indigo-600 flex items-center gap-2"><MapPinIcon className="w-5 h-5" /> Shipping</h4>
-          <p className="mt-2 text-gray-700"><strong>Address:</strong> {shipping.display_name || 'N/A'}</p>
-          <p className="text-gray-700"><strong>Method:</strong> {shipping.method}</p>
-          <p className="text-gray-700"><strong>Payment:</strong> {payment.method.toUpperCase()}</p>
-          {payment.method === 'mpesa' && <p className="text-gray-700"><strong>M-Pesa:</strong> {payment.mpesaPhone}</p>}
-        </div>
-      </div>
-
-      <div className="p-4 rounded-xl bg-indigo-50 border border-indigo-100">
-        <div className="flex justify-between font-extrabold text-2xl"><span>Final Total</span><span>{total.toFixed(2)}</span></div>
-        <p className="text-sm text-indigo-700 mt-2">By placing the order you agree to our terms & conditions.</p>
-      </div>
-    </div>
+        <aside className="lg:sticky lg:top-28 lg:self-start">
+          <div className={card}>
+            <h2 className="font-semibold">Your order</h2>
+            <CartLines currency={currency} />
+            <Field id="f-promo" label="Promo code (optional)"><input id="f-promo" className={input} value={form.promo} onChange={(e) => set({ promo: e.target.value })} /></Field>
+            <dl className="mt-4 space-y-1.5 border-t border-zinc-200 pt-4 text-sm dark:border-zinc-800">
+              <div className="flex justify-between"><dt>Food</dt><dd className="tabular-nums">{quote ? money(quote.subtotal, currency) : "..."}</dd></div>
+              {quote?.totalDiscount > 0 && <div className="flex justify-between text-emerald-700 dark:text-emerald-400"><dt>Discount</dt><dd className="tabular-nums">-{money(quote.totalDiscount, currency)}</dd></div>}
+              {form.promo.trim() && quote && !(quote.promoDiscount > 0) && <p className="text-rose-600 dark:text-rose-400">That code does not apply to this order.</p>}
+              {quote?.tax > 0 && <div className="flex justify-between"><dt>Tax</dt><dd className="tabular-nums">{money(quote.tax, currency)}</dd></div>}
+              {form.mode === "DELIVERY" && quote && <div className="flex justify-between"><dt>Delivery</dt><dd className="tabular-nums">{info?.deliveryZones.length && !form.zone ? "Choose your area" : quote.shipping > 0 ? money(quote.shipping, currency) : "Free"}</dd></div>}
+              <div className="flex justify-between pt-2 text-lg font-bold"><dt>Total</dt><dd className="tabular-nums">{quote ? money(quote.total, currency) : "..."}</dd></div>
+            </dl>
+            {info?.prepMinutes && <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">Usually ready in about {info.prepMinutes} minutes.</p>}
+            {belowMinimum && <p role="status" className="mt-3 text-sm text-amber-700 dark:text-amber-300">The smallest delivery order is {money(info!.minDeliveryOrder, currency)}.</p>}
+            {(problem || quoteError) && <p role="alert" className="mt-3 rounded-xl bg-rose-50 p-3 text-sm text-rose-700 dark:bg-rose-950/50 dark:text-rose-300">{problem || quoteError}</p>}
+            <button type="submit" disabled={sending || !quote || info?.open === false || Boolean(belowMinimum)} className="mt-4 w-full rounded-xl bg-orange-600 px-6 py-3.5 font-semibold text-white hover:bg-orange-700 disabled:cursor-not-allowed disabled:opacity-50">
+              {sending ? "Placing your order..." : quote ? `Place order (${money(quote.total, currency)})` : "Place order"}
+            </button>
+          </div>
+        </aside>
+      </form>
+    </main>
   );
-}
-
-/* ------------------------------
-   Memoized OrderSummary
-   ------------------------------ */
-const OrderSummary = ({ cart, subtotal, shippingCost, discountAmount, total, estimatedDelivery, onInc, onDec, onRemove }: any) => {
-  return (
-    <div className="bg-white rounded-3xl p-5 shadow-lg border border-gray-100 sticky top-20">
-      <h4 className="text-lg font-extrabold mb-4">Your Cart</h4>
-
-      <div className="space-y-3 max-h-64 overflow-y-auto pr-2">
-        {cart.length === 0 ? (
-          <div className="text-gray-500 italic py-8 text-center">Cart is empty</div>
-        ) : (
-          cart.map((item: any) => (
-            <div key={item.id} className="flex items-start justify-between gap-3 p-3 rounded-xl border border-gray-50">
-              <div className="flex-1">
-                <div className="font-semibold text-gray-800">{item.title || item.name}</div>
-                <div className="text-sm text-gray-500">KES {((item.finalPrice || 0)).toFixed(2)} • Qty: {item.quantity}</div>
-              </div>
-
-              <div className="flex flex-col items-end gap-2">
-                <div className="font-extrabold">KES {(((item.finalPrice || 0) * item.quantity)).toFixed(2)}</div>
-                <div className="flex items-center gap-2">
-                  <button onClick={() => onDec(item.id)} className="p-1 rounded-md bg-gray-100 hover:bg-gray-200"><MinusIcon className="w-4 h-4" /></button>
-                  <div className="text-sm font-semibold">{item.quantity}</div>
-                  <button onClick={() => onInc(item.id)} className="p-1 rounded-md bg-gray-100 hover:bg-gray-200"><PlusIcon className="w-4 h-4" /></button>
-                </div>
-                <button onClick={() => onRemove(item.id)} className="text-sm text-red-500 mt-1">Remove</button>
-              </div>
-            </div>
-          ))
-        )}
-      </div>
-
-      <div className="mt-4 border-t pt-4 space-y-2 text-gray-600">
-        <div className="flex justify-between"><span>Subtotal</span><span>KES {subtotal.toFixed(2)}</span></div>
-        <div className="flex justify-between"><span>Shipping</span><span>{shippingCost > 0 ? `KES ${shippingCost.toFixed(2)}` : '0'}</span></div>
-        <div className="flex justify-between text-green-600 font-semibold"><span>Discount</span><span>- KES {discountAmount.toFixed(2)}</span></div>
-        <div className="flex justify-between font-extrabold text-xl mt-3"><span>Total</span><span>KES {total.toFixed(2)}</span></div>
-      </div>
-
-      <div className="mt-4 bg-indigo-50 p-3 rounded-lg flex items-center gap-3">
-        <CalendarIcon className="w-5 h-5 text-indigo-600" />
-        <div className="text-sm">Estimated Delivery: <span className="font-semibold">{estimatedDelivery}</span></div>
-      </div>
-    </div>
-  );
-};
-
-const MemoizedOrderSummary = React.memo(OrderSummary);
-
-/* ------------------------------
-   Utility
-   ------------------------------ */
-function estimateDeliveryText(method: string) {
-  if (method === 'Express') return new Date(Date.now() + 2 * 24 * 3600 * 1000).toDateString();
-  if (method === 'Standard') return new Date(Date.now() + 5 * 24 * 3600 * 1000).toDateString();
-  return 'Pickup';
 }

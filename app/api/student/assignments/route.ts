@@ -75,6 +75,7 @@ const getAssignments = async (req: Request) => {
             // status: "Published",
             OR: [
               { classroomId: classRoomId }, // Room-specific homework
+              { classroomId: { isSet: false } },
               { classroomId: null },        // General course-wide assignments
               { status: "Upcoming" },      // New filter for upcoming assignments
               { status: "Published" },     // Include published assignments regardless of room

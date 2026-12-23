@@ -44,5 +44,5 @@ export const POST = withApiHandler(
       return NextResponse.json({ error: "Failed to set freeze period" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.edit"] },
 );

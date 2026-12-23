@@ -1,4 +1,5 @@
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
+import { retryOnConflict } from "@/lib/retryOnConflict";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -18,6 +19,8 @@ type RouteParams = {
 };
 
 type HandlerContext = {
+  /** The company this person is signed in to. */
+  companyId?: string;
   params: RouteParams;
   user?: {
     id: string;
@@ -54,7 +57,7 @@ async function getCompanyIdBySlug(slug: string): Promise<string | null> {
 
 async function handleGet(
   request: Request,
-  { params }: HandlerContext
+  { params, companyId: ownCompanyId }: HandlerContext
 ): Promise<NextResponse> {
   const { adminSlug, orderId } = params;
     if (!isValidObjectId(orderId)) {
@@ -62,7 +65,8 @@ async function handleGet(
     }
 
   const companyId = await getCompanyIdBySlug(adminSlug);
-  if (!companyId) {
+  // The address names a store, but only the signed-in company's orders may be used.
+  if (!companyId || companyId !== ownCompanyId) {
     return NextResponse.json({ message: "Company not found" }, { status: 404 });
   }
 
@@ -128,7 +132,7 @@ async function handleGet(
 
 async function handlePut(
   request: Request,
-  { params }: HandlerContext
+  { params, companyId: ownCompanyId }: HandlerContext
 ): Promise<NextResponse> {
   const { adminSlug, orderId } = params;
     if (!isValidObjectId(orderId)) {
@@ -146,11 +150,12 @@ async function handlePut(
   }
 
   const companyId = await getCompanyIdBySlug(adminSlug);
-  if (!companyId) {
+  // The address names a store, but only the signed-in company's orders may be used.
+  if (!companyId || companyId !== ownCompanyId) {
     return NextResponse.json({ message: "Company not found" }, { status: 404 });
   }
 
-  const updatedOrder = await prisma.$transaction(async tx => {
+  const updatedOrder = await retryOnConflict(() => prisma.$transaction(async tx => {
     const order = await tx.customerOrder.update({
       where: {
         id: orderId,
@@ -189,7 +194,7 @@ async function handlePut(
     }
 
     return order;
-  });
+  }));
 
   return NextResponse.json(
     {

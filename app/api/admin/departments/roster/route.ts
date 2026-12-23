@@ -4,9 +4,9 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-export async function GET(request: Request) {
+async function getRoster(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const department = searchParams.get("department");
 
   if (!companyId || !department) {
@@ -15,7 +15,7 @@ export async function GET(request: Request) {
 
   try {
 
-    const cacheKey = buildTenantCacheKey(companyId, "roster", {});
+    const cacheKey = buildTenantCacheKey(companyId, "roster", { department });
 
     try {
       const cached = await cacheGet(cacheKey);
@@ -27,7 +27,8 @@ export async function GET(request: Request) {
         companyId,
         department: department,
       },
-      include: {
+      select: {
+        id: true, userId: true, jobTitle: true, department: true, employmentStatus: true, startDate: true,
         user: {
           select: {
             name: true,
@@ -51,3 +52,4 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Failed to fetch roster" }, { status: 500 });
   }
 }
+export const GET = withApiHandler(getRoster, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.view", "staff.edit"] });

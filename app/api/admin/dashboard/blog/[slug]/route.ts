@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { resolveEditorialAccess } from "@/lib/blog/access";
 
 export const GET = withApiHandler(
   async (_request, { params, user }) => {
@@ -30,6 +31,10 @@ export const GET = withApiHandler(
 
     const companyId = authRes.companyId;
     const userId = user?.id;
+    const access = await resolveEditorialAccess(user, companyId);
+    if (!access.can("VIEW_ANALYTICS")) {
+      return formatResponse(false, null, "You do not have permission to view this dashboard", 403);
+    }
 
     try {
       const now = new Date();
@@ -37,7 +42,7 @@ export const GET = withApiHandler(
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
       const startDateStr = thirtyDaysAgo.toISOString().slice(0, 10);
 
-      const cacheKey = buildTenantCacheKey(companyId, "blog-dashboard", {});
+      const cacheKey = buildTenantCacheKey(companyId, "blog-dashboard", { userId });
       try {
         const cached = await cacheGet(cacheKey);
         if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
@@ -61,7 +66,7 @@ export const GET = withApiHandler(
           where: {
             companyId,
             isDeleted: false,
-            status: { in: ["SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED"] },
+            status: { in: ["SUBMITTED", "UNDER_REVIEW"] },
           },
         }),
         prisma.blog.count({ where: { companyId, isDeleted: false, status: "SCHEDULED" } }),

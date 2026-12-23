@@ -41,7 +41,12 @@ const SKIP_DIRS = new Set([
   "storage",
 ]);
 
-const GUEST_BOOKING_PAGES = new Set(["/site/[slug]/service-provider/checkout", "/site/[slug]/bookings/checkout"]);
+const GUEST_CHECKOUT_PAGES = new Set([
+  "/site/[slug]/service-provider/checkout",
+  "/site/[slug]/bookings/checkout",
+  "/site/[slug]/restaurent/checkout",
+  "/site/[slug]/restaurent/checkoutFlow",
+]);
 const PUBLIC_ADMIN_FORM_PATHS = new Set([
   "POST:/api/admin/contact",
   "POST:/api/admin/inquiries",
@@ -349,7 +354,7 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
 } {
   const authMechanisms: string[] = [];
 
-  const usesWah = /\bwithApiHandler\b/.test(sourceText);
+  const usesWah = /\b(withApiHandler|restaurantApi)\b/.test(sourceText);
   const wahDisablesAuth = /requireAuth\s*:\s*false/.test(sourceText);
   const wahDisablesTenant = /requireTenant\s*:\s*false/.test(sourceText);
 
@@ -395,7 +400,7 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
 
   const tenantProtected =
     (usesWah && !wahDisablesTenant && (pattern.startsWith("/api/admin") || /requireTenant\s*:\s*true/.test(sourceText))) ||
-    /resolveAuthorizedCompany|canAccessCompanyAdmin|resolveAIAuth|resolveSchoolActorContext|resolveAgentContext|assertAgentApiAccess|MascotContextResolver/.test(
+    /resolveAuthorizedCompany|authorizeBlogAdmin|canAccessCompanyAdmin|resolveAIAuth|resolveSchoolActorContext|resolveAgentContext|assertAgentApiAccess|MascotContextResolver/.test(
       sourceText
     );
 
@@ -553,8 +558,8 @@ function classifyRoute(params: {
       (p) => pattern === p || pattern.startsWith(`${p}/`)
     )
   ) {
-    // Guests can book a service, as /api/services/bookings and /api/shop/serviceOrders allow.
-    if (GUEST_BOOKING_PAGES.has(pattern)) return "PUBLIC";
+    // Guests can book a service or order a meal, as the APIs behind these pages allow.
+    if (GUEST_CHECKOUT_PAGES.has(pattern)) return "PUBLIC";
     if (pattern.includes("/checkout") || pattern.includes("/orders") || pattern.includes("/seller") || pattern.includes("/profile") || pattern.includes("/rider")) {
       return routeType === "API" ? "API" : "STORE_TENANT";
     }

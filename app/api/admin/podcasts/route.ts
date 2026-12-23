@@ -13,13 +13,13 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/podcasts
-const getPodcasts = async (request: Request) => {
+const getPodcasts = async (request: Request, context: { companyId?: string }) => {
   const searchParams = new URL(request.url).searchParams;
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
-  const whereClause: { creatorId?: string } = {};
+  const whereClause: { companyId?: string } = {};
   if (companyId) {
-    whereClause.creatorId = companyId;
+    whereClause.companyId = companyId;
   }
 
   const cacheKey = buildTenantCacheKey(companyId, "podcasts", {});
@@ -56,7 +56,7 @@ const createPodcast = async (request: Request, context: any) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.creatorId || body.companyId;
+  const companyId = context.companyId;
   const {
     title,
     description,
@@ -129,7 +129,7 @@ const createPodcast = async (request: Request, context: any) => {
       isPremium: isPremium !== undefined ? !!isPremium : false,
       price: price !== undefined ? parseFloat(price) : 0,
       currency: currency || "KES",
-      previewDuration: previewDuration !== undefined ? parseInt(previewDuration, 10) : null,
+      previewDuration: previewDuration ? parseInt(previewDuration, 10) : undefined,
       media: media || undefined,
       company: {
         connect: { id: companyId },
@@ -157,5 +157,5 @@ const createPodcast = async (request: Request, context: any) => {
 };
 
 // Wrap handlers withApiHandler for consistent error handling
-export const GET = withApiHandler(getPodcasts);
-export const POST = withApiHandler(createPodcast);
+export const GET = withApiHandler(getPodcasts, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { categories: "productCategory", podcastId: "podcast" } });
+export const POST = withApiHandler(createPodcast, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { categories: "productCategory", podcastId: "podcast" } });

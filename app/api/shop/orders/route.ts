@@ -1,7 +1,10 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { unifiedOrderSchema } from "@/lib/orders/orderSchemas";
-import { createOrder } from "@/lib/orders/centralizedCreateOrder";
+import { createOrder, withoutCardDetails } from "@/lib/orders/centralizedCreateOrder";
+import { PricingError } from "@/lib/pricing";
+import { OrderRefusedError } from "@/lib/restaurant/orderPolicies";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { PosPaymentError, preparePosMpesaPayment, settlePosMpesaPayment } from "@/lib/pos/posMpesaSettlement";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -24,11 +27,26 @@ const CORS_HEADERS = {
   "Access-Control-Max-Age": "86400",
 };
 
+/** Only staff of the store may set these. From anyone else they are dropped. */
+const STAFF_FIELDS = [
+  "posSessionId", "operatorId", "cashierName", "tableId", "tableSessionId", "kitchenStatus", "isHeld", "heldNote", "customerType",
+] as const;
+
 function response(body: unknown, status = 200) {
   return NextResponse.json(body, {
     status,
     headers: CORS_HEADERS,
   });
+}
+
+/** What to answer for an order that was already placed, or null when its payment should be started again. */
+function repeatedPayment(order: any) {
+  const status = String(order.paymentStatus || "").toUpperCase();
+  const option = String(order.paymentOption || "").toLowerCase();
+  if (status === "COMPLETED") return { success: true, status, method: option, message: "This order is already paid." };
+  if (["cod", "pickupatshop", "pending"].includes(option)) return { success: true, status: "PENDING", method: option };
+  const promptIsLive = option === "mpesa" && status === "INITIATED" && Date.now() - new Date(order.updatedAt).getTime() < 90_000;
+  return promptIsLive ? { success: true, status, method: option, checkoutRequestId: order.transactionReference } : null;
 }
 
 export function OPTIONS() {
@@ -42,7 +60,7 @@ export const POST = withApiHandler(
   async (req, context: any) => {
     const companyId = context.companyId || context.user?.companyId;
     try {
-      const incoming = await req.json();
+      const incoming = withoutCardDetails(await req.json());
 
       /**
        * --------------------------------------------------
@@ -117,6 +135,7 @@ export const POST = withApiHandler(
             date: item.date ?? null,
             timeSlot: item.timeSlot ?? null,
             serviceNotes: item.serviceNotes ?? null,
+            course: item.course ?? null,
             productId: item.productId,
             appointmentId: item.appointmentId,
             itemType: item.itemType,
@@ -143,14 +162,24 @@ export const POST = withApiHandler(
       const data = parsed.data;
       const optCheck = String(data.paymentOption || "").toLowerCase();
       let staffUser: VerifiedUser | undefined;
-      if (optCheck === "cash" || optCheck === "split" || String(data.source || "").toUpperCase() === "POS" || incoming.posMpesa) {
+      const isCounterSale = optCheck === "cash" || optCheck === "split" || String(data.source || "").toUpperCase() === "POS" || Boolean(incoming.posMpesa);
+      const usesStaffFields = data.channel === "POS" || STAFF_FIELDS.some((f) => data[f] !== undefined && data[f] !== null);
+      let isStaffOrder = false;
+      if (isCounterSale || usesStaffFields) {
         // This route also serves guests, so the wrapper does not load the signed-in user.
         staffUser = context?.user ?? (await verifyAuth(req)).user;
         const callerRole = String(staffUser?.role || "").toUpperCase();
         const isStaffCaller = ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "STAFF", "STAFF_MEMBER", "EDUCATOR", "SERVICE_PROVIDER"].includes(callerRole);
-        if (!staffUser?.id || !isStaffCaller) {
+        const scope = staffUser?.id && isStaffCaller ? await resolveAuthorizedCompany(staffUser, data.companyId) : null;
+        isStaffOrder = Boolean(scope?.authorized && scope.companyId && scope.companyId === data.companyId);
+        if (isCounterSale && !isStaffOrder) {
           return response({ success: false, error: "Staff authentication required for counter/POS immediate payment." }, 403);
         }
+      }
+      if (!isStaffOrder) {
+        for (const field of STAFF_FIELDS) delete (data as any)[field];
+        if (data.channel === "POS") data.channel = "WEBSITE";
+        data.actorType = "CUSTOMER";
       }
 
       const posMpesa =
@@ -188,6 +217,10 @@ export const POST = withApiHandler(
         benefitReservationId: (incoming as any).benefitReservationId || undefined,
         userId: context?.user?.id || data.consumerId || undefined,
         notes: data.notes,
+        deliveryInstructions: data.deliveryInstructions,
+        deliveryTimeSlot: data.deliveryTimeSlot,
+        deliveryZone: data.deliveryZone,
+        isCustomerCheckout: !isStaffOrder,
         trackingNumber: data.trackingNumber,
         idempotencyKey: data.idempotencyKey,
         posSessionId: data.posSessionId,
@@ -225,7 +258,11 @@ export const POST = withApiHandler(
        * PAYMENT PROCESSING
        * --------------------------------------------------
        */
-      const payment: any = posMpesa
+      // A double click sends the same order twice. It must not ask the customer's phone to pay twice.
+      const repeated = result.alreadyExists ? repeatedPayment(result.order) : null;
+      const payment: any = repeated
+        ? repeated
+        : posMpesa
         ? await settlePosMpesaPayment(result.order, posMpesa)
         : await processOrderPayment({
             order: result.order,
@@ -368,8 +405,11 @@ export const POST = withApiHandler(
       );
 
     } catch (error: any) {
-      if (error instanceof PosPaymentError) {
+      if (error instanceof PosPaymentError || error instanceof PricingError || error instanceof OrderRefusedError) {
         return response({ success: false, error: error.message }, error.status);
+      }
+      if (/^Insufficient stock|no longer available/i.test(String(error?.message))) {
+        return response({ success: false, error: error.message }, 409);
       }
       console.error("[SHOP_ORDER_ERROR]", error);
 

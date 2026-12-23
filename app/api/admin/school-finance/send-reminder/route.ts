@@ -57,5 +57,5 @@ import { sendStudentFeeReminder } from "@/lib/school/whatsappSchoolService";
             );
           }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { studentId: "student" } }
 );

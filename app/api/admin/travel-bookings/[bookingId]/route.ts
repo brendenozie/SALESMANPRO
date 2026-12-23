@@ -1,3 +1,4 @@
+import { hasAnyPermission } from "@/lib/rbac";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -60,6 +61,30 @@ const formatDate = (date?: Date | string | null) =>
 
         const nextTotalPrice =
           totalPrice !== undefined ? parseFloat(totalPrice) : existingBooking.totalPrice ?? 0;
+
+        if (Number(recordPaymentAmount) > 0 && !hasAnyPermission(context.authContext, ["finance.transactions", "pos.create_sale"])) {
+
+          return formatResponse(false, null, "Recording a payment needs the finance or sales permission", 403);
+
+        }
+
+        if (Number(refundAmount) > 0) {
+
+          if (!hasAnyPermission(context.authContext, ["orders.refund", "finance.transactions"])) {
+
+            return formatResponse(false, null, "Recording a refund needs the refund permission", 403);
+
+          }
+
+          const refundable = (existingBooking.amountPaid ?? 0) - (existingBooking.refundAmount ?? 0);
+
+          if (Number(refundAmount) > refundable) {
+
+            return formatResponse(false, null, `Only ${refundable.toLocaleString()} can be refunded on this booking`, 400);
+
+          }
+
+        }
 
         let nextAmountPaid = existingBooking.amountPaid ?? 0;
         if (recordPaymentAmount !== undefined && Number(recordPaymentAmount) > 0) {
@@ -317,11 +342,11 @@ const formatDate = (date?: Date | string | null) =>
   export const PUT = withApiHandler(handlePUT, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { bookingId: "booking", clientId: "client", tourPackageId: "tourPackage", destinationId: "destination", departureId: "tourDeparture" },
   });
 
   export const DELETE = withApiHandler(handleDELETE, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { bookingId: "booking", clientId: "client", tourPackageId: "tourPackage", destinationId: "destination", departureId: "tourDeparture" },
   });

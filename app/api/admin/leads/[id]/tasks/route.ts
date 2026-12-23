@@ -53,7 +53,7 @@ export const GET = withApiHandler(
     });
     return formatResponse(true, tasks, "Tasks retrieved", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view"], companyRecords: { id: "lead", taskId: "leadTask", assignedToUserId: "user", leadId: "lead" } }
 );
 
 export const POST = withApiHandler(
@@ -104,7 +104,7 @@ export const POST = withApiHandler(
 
     return formatResponse(true, task, "Task created", 201);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { id: "lead", taskId: "leadTask", assignedToUserId: "user", leadId: "lead" } }
 );
 
 export const PATCH = withApiHandler(
@@ -142,5 +142,5 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, task, "Task updated", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { id: "lead", taskId: "leadTask", assignedToUserId: "user", leadId: "lead" } }
 );

@@ -77,5 +77,5 @@ import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
           return formatResponse(false, null, "Transfer failed", 500);
         }
     },
-      { requireAuth: true, requireTenant: true, requireRateLimit: true }
+      { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
     );

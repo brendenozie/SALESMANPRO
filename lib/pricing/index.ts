@@ -1,6 +1,8 @@
 // lib/pricing/index.ts
 
 import prisma from "@/server/db/prismadb";
+import { isRestaurantCompany, normalizeOrderPolicies } from "@/lib/restaurant/orderPolicies";
+import { splitDishOptions } from "@/lib/restaurant/dishOptions";
 
 import {
   PricingError,
@@ -45,6 +47,8 @@ type ListingRecord = {
   tax: number | null;
 
   shippingCost: number | null;
+  /** false = made to order, so quantity is not counted. */
+  trackStock?: boolean | null;
 
   quantity: number;
 
@@ -437,6 +441,7 @@ async function getListings(
       quantity: true,
 
       isAvailable: true,
+      trackStock: true,
 
       isOnOffer: true,
       isFlashDeal: true,
@@ -547,6 +552,7 @@ function validateListingAvailability(
 
   if (
     mode === "PRODUCT" &&
+    listing.trackStock !== false &&
     listing.quantity >= 0 &&
     quantity > listing.quantity
   ) {
@@ -562,6 +568,10 @@ function validateListingAvailability(
   }
 }
 
+/** Methods that mean the customer comes to the store. Checkouts also send "AT SHOP". */
+const isPickupMethod = (method?: string | null) =>
+  /^(pick ?up|pickupatshop|at ?shop|takeaway|dine[_ ]?in)$/i.test(String(method ?? "").trim());
+
 async function getCompanyShippingSettings(companyId: string) {
   try {
     const company = await prisma.company.findUnique({
@@ -569,9 +579,12 @@ async function getCompanyShippingSettings(companyId: string) {
       select: {
         id: true,
         ShippingSettings: true,
+        category: true,
+        variant: true,
+        restaurantOrderPolicies: true,
       },
     });
-    return company?.ShippingSettings ?? null;
+    return company;
   } catch (e) {
     return null;
   }
@@ -587,8 +600,7 @@ function calculateItemShipping(
 
   if (
     !shippingMethod ||
-    shippingMethod === "pickup" ||
-    shippingMethod === "pickupatshop"
+    isPickupMethod(shippingMethod)
   ) {
     return 0;
   }
@@ -692,7 +704,8 @@ export async function calculateOrderPricing(
       listingMap.set((listing as any).productId, listing);
     }
   }
-  const shippingSettings = await getCompanyShippingSettings(request.companyId);
+  const company = await getCompanyShippingSettings(request.companyId);
+  const shippingSettings = company?.ShippingSettings ?? null;
 
   const resultItems: PricingItemResult[] = [];
   const requestedVariantQtyTotals = new Map<string, number>();
@@ -773,9 +786,22 @@ export async function calculateOrderPricing(
     if (mode === "PRODUCT" || mode === "VEHICLE" || mode === "DIGITAL") {
       validateListingAvailability(listing, item.quantity, mode, request.isMarketplace);
 
+      // A restaurant's add-ons are optional and can be combined, so they are priced apart from the dish's variant.
+      const dish = isRestaurantCompany(company) ? splitDishOptions(listing.option, item.selectedOptions ?? []) : null;
+      if (dish?.unknown) throw new InvalidOptionError(`Option "${dish.unknown}" is not available for "${listing.name}".`);
+      const extrasPrice = roundMoney((dish?.extras ?? []).reduce((sum, o) => sum + positiveNumber(o.extraPrice), 0));
+      const madeToOrder = listing.trackStock === false;
+      const variantSource = dish || madeToOrder
+        ? {
+            ...listing,
+            option: (dish ? dish.core : Array.isArray(listing.option) ? listing.option : []).map((o: any) => (madeToOrder && o && typeof o === "object" ? { ...o, quantity: undefined, stock: undefined } : o)),
+            ...(madeToOrder ? { quantity: Number.MAX_SAFE_INTEGER } : {}),
+          }
+        : listing;
+
       const resolved = resolveVariantSelection(
-        listing as any,
-        item.selectedOptions ?? [],
+        variantSource as any,
+        dish ? dish.coreSelected : item.selectedOptions ?? [],
         item.quantity,
         {
           strictApiValidation: true,
@@ -796,6 +822,7 @@ export async function calculateOrderPricing(
 
       if (
         mode === "PRODUCT" &&
+        !madeToOrder &&
         !request.isMarketplace &&
         (!resolved.isAvailable || nextAggQty > availableForVariant)
       ) {
@@ -808,10 +835,10 @@ export async function calculateOrderPricing(
 
       const baseUnitPrice = resolved.pricing.baseSellingPrice;
       const optionsTotal = roundMoney(
-        Math.max(0, resolved.pricing.regularUnitPrice - resolved.pricing.baseSellingPrice)
+        Math.max(0, resolved.pricing.regularUnitPrice - resolved.pricing.baseSellingPrice) + extrasPrice
       );
-      const unitPriceWithOptions = resolved.pricing.regularUnitPrice;
-      const lineSubtotal = resolved.pricing.lineRegularTotal;
+      const unitPriceWithOptions = roundMoney(resolved.pricing.regularUnitPrice + extrasPrice);
+      const lineSubtotal = roundMoney(resolved.pricing.lineRegularTotal + extrasPrice * item.quantity);
       const lineDiscount = resolved.pricing.lineDiscountTotal;
       const taxableAmount = Math.max(0, roundMoney(lineSubtotal - lineDiscount));
       const lineTax = calculateTax(taxableAmount, positiveNumber(listing.tax));
@@ -839,7 +866,10 @@ export async function calculateOrderPricing(
         tax: lineTax,
         shipping: lineShipping,
         total: lineTotal,
-        selectedOptions: resolved.selectedOptions as PricingOption[],
+        selectedOptions: [
+          ...resolved.selectedOptions,
+          ...(dish?.extras ?? []).map((o) => ({ category: String(o.category), name: String(o.name), extraPrice: positiveNumber(o.extraPrice) })),
+        ] as PricingOption[],
         variantId: resolved.variantId,
         sku: resolved.sku,
         variantLabel: resolved.variantLabel,
@@ -945,12 +975,22 @@ export async function calculateOrderPricing(
 
   // Determine authoritative shipping: store settings take precedence if configured
   let shipping = 0;
-  const isPickup =
-    request.shippingMethod === "pickup" ||
-    request.shippingMethod === "pickupatshop";
+  // A restaurant delivers the order, not the dish: how the customer wants it decides, not each dish's own setting.
+  const mealMode = isRestaurantCompany(company) ? String(request.serviceMode ?? "").toUpperCase() : "";
+  if (mealMode === "DELIVERY") requiresDelivery = true;
+  if (mealMode === "TAKEAWAY" || mealMode === "DINE_IN") requiresDelivery = false;
+  const zone =
+    mealMode === "DELIVERY" && request.deliveryZone
+      ? normalizeOrderPolicies(company?.restaurantOrderPolicies).deliveryZones.find(
+          (z) => z.name.toLowerCase() === String(request.deliveryZone).trim().toLowerCase(),
+        )
+      : undefined;
+  const isPickup = isPickupMethod(request.shippingMethod);
 
   if (!isPickup && requiresDelivery) {
-    if (shippingSettings) {
+    if (zone) {
+      shipping = roundMoney(zone.fee);
+    } else if (shippingSettings) {
       const isExpress = request.shippingMethod === "express" || request.shippingMethod === "Express";
       const configuredRate = isExpress
         ? positiveNumber(shippingSettings.expressRate)

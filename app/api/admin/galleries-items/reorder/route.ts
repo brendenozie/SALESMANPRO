@@ -58,4 +58,4 @@ export const PATCH = withApiHandler(async (request, context) => {
     await cacheDel(`admin:galleries:${companyId}`);
   } catch {}
   return formatResponse(true, null, "Order updated", 200);
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"], companyRecords: { galleryId: "gallery" } });

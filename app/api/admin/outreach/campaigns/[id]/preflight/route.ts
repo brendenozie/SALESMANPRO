@@ -35,5 +35,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, err.message || "Preflight check failed", 400);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.view", "marketing.manage"], companyRecords: { id: "outreachCampaign" } }
 );

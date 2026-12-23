@@ -99,7 +99,7 @@ async function handleUpdateService(
         name,
         description,
         price: price !== undefined ? parseFloat(price) : undefined,
-        duration,
+        duration: duration === undefined ? undefined : String(duration),
         status,
       },
     });
@@ -159,6 +159,6 @@ async function handleDeleteService(
   return formatResponse(true, null, "Service deleted successfully", 200);
 }
 
-export const GET = withApiHandler(handleGetService, { allowedRoles: HEALTHCARE_STAFF_ROLES });
-export const PUT = withApiHandler(handleUpdateService, { allowedRoles: SERVICE_ADMIN_ROLES });
-export const DELETE = withApiHandler(handleDeleteService, { allowedRoles: SERVICE_ADMIN_ROLES });
+export const GET = withApiHandler(handleGetService, { requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { id: "service" } });
+export const PUT = withApiHandler(handleUpdateService, { requiredPermissions: ["healthcare.manage"], companyRecords: { id: "service" } });
+export const DELETE = withApiHandler(handleDeleteService, { requiredPermissions: ["healthcare.manage"], companyRecords: { id: "service" } });

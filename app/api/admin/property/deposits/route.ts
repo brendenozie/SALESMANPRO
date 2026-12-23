@@ -84,5 +84,5 @@ async function settleDeposit(req: Request, context: HandlerContext) {
 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getDeposits, handlerOptions);
-export const PATCH = withApiHandler(settleDeposit, handlerOptions);
+export const GET = withApiHandler(getDeposits, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const PATCH = withApiHandler(settleDeposit, { ...handlerOptions, requiredPermissions: ["property.manage"] });

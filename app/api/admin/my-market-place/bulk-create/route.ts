@@ -1,3 +1,4 @@
+import { ownsRecords, writableFields } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -19,10 +20,10 @@ type RouteParams = { params: {} };
 // =============== GET — Paginated Listings =============
 // =====================================================
 
-async function handleGetListings(req: Request, { params }: RouteParams) {
+async function handleGetListings(req: Request, { params, companyId }: RouteParams & { companyId?: string }) {
   const { searchParams } = new URL(req.url);
 
-  const companyId = searchParams.get("companyId");
+  
   const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const page = parseInt(searchParams.get("page") || "1", 10);
   const offset = (page - 1) * limit;
@@ -87,7 +88,7 @@ async function handleGetListings(req: Request, { params }: RouteParams) {
   );
 }
 
-export const GET = withApiHandler(handleGetListings, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(handleGetListings, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.publish"], companyRecords: { productId: "product", productCategoryId: "productCategory", locationId: "location", collectionId: "collection" } });
 
 
 
@@ -100,11 +101,13 @@ export const GET = withApiHandler(handleGetListings, { requireAuth: true, requir
 // ============== POST — BULK UPSERT ENDPOINT ==========
 // =====================================================
 
+const LISTING_LINKS = ["productId", "productCategoryId", "propertyTypeId", "locationId", "collectionId"];
+
 async function handleBulkCreate(req: Request, context: any) {
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const { listings, isUpdate } = body; // Added isUpdate flag
 
   if (!companyId) return formatResponse(false, null, "companyId is required.", 400);
@@ -125,6 +128,11 @@ async function handleBulkCreate(req: Request, context: any) {
   }
 
   // --- Authoritative Quota Enforcement: Check New Creations Batch Size ---
+  // An id outside this company would move that listing here.
+  if (!(await ownsRecords(companyId, "marketplaceListings", listings.map((item: any) => item?.id)))) {
+    return formatResponse(false, null, "A listing was not found for this company.", 404);
+  }
+
   const newCreationsCount = listings.filter((item: any) => !item.id).length;
   if (newCreationsCount > 0) {
     const itemLimitCheck = await enforceMarketplaceItemLimit(companyId, newCreationsCount);
@@ -144,7 +152,8 @@ async function handleBulkCreate(req: Request, context: any) {
 
   try {
     const operations = listings.map((item: any) => {
-      const { id, productCategory, ...data } = item;
+      const { id } = item;
+      const data = writableFields("marketplaceListings", item, LISTING_LINKS) as any;
       
       // If we have an ID, we UPSERT (Update or Create)
       if (id) {
@@ -247,4 +256,4 @@ async function handleBulkCreatev1(req: Request) {
   }
 }
 
-export const POST = withApiHandler(handleBulkCreate, { requireAuth: true, requireTenant: true });
+export const POST = withApiHandler(handleBulkCreate, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.publish"], companyRecords: { productId: "product", productCategoryId: "productCategory", locationId: "location", collectionId: "collection" } });

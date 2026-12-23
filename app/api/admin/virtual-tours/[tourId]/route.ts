@@ -1,44 +1,52 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/admin/[adminSlug]/virtual-tours/[tourId]/route.ts
-import prisma from '@/server/db/prismadb';
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
-import { formatResponse } from '@/lib/formatResponse';
+import prisma from "@/server/db/prismadb";
+import { cacheDel } from "@/lib/cache";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
+import { ownsRecords } from "@/lib/auth/tenantRecords";
+import { parseJsonBody } from "@/lib/api/parseBody";
+import { z } from "zod";
 
-import { isValidObjectId } from "@/lib/auth/tenantScope";
-// PUT /api/admin/[adminSlug]/virtual-tours/[tourId]
-export const PUT = withApiHandler(async (request, context: any) => {
-  const { companyId: paramCompanyId, tourId } = context.params;
-    if (!isValidObjectId(tourId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
+const tourSchema = z
+  .object({
+    title: z.string().min(1),
+    location: z.string(),
+    duration: z.union([z.string(), z.number()]),
+    category: z.string(),
+    videoUrl: z.string().min(1),
+    thumbnailUrl: z.string(),
+    description: z.string().nullable(),
+    published: z.boolean(),
+  })
+  .partial();
+
+const clearCache = (companyId: string) => cacheDel(`tenant:${companyId}:virtual-tours:*`).catch(() => {});
+
+export const PUT = withApiHandler(
+  async (request, { params, companyId }) => {
+    if (!(await ownsRecords(companyId, "content", params.tourId))) {
+      return formatResponse(false, null, "Virtual tour not found", 404);
     }
-  const companyId = context.companyId || context.user?.companyId || paramCompanyId;
+    const parsed = await parseJsonBody(request, tourSchema);
+    if (!parsed.success) return parsed.response;
+    const { videoUrl, duration, ...data } = parsed.data;
+    const tour = await prisma.content.update({
+      where: { id: params.tourId },
+      data: { ...data, contentUrl: videoUrl, duration: duration === undefined ? undefined : parseFloat(String(duration)) || null },
+    });
+    await clearCache(companyId!);
+    return formatResponse(true, { ...tour, videoUrl: tour.contentUrl }, "Virtual tour updated successfully.", 200);
+  },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "property.manage"] },
+);
 
-  const company = await prisma.company.findUnique({
-    where: { id: companyId },
-    select: { id: true },
-  });
-
-  if (!company) {
-    return formatResponse(false, null, 'Company not found.', 404);
-  }
-
-  const tourToDelete = await prisma.content.findUnique({
-    where: { id: tourId },
-    select: { companyId: true },
-  });
-
-  if (!tourToDelete || tourToDelete.companyId !== company.id) {
-    return formatResponse(false, null, 'Virtual tour not found or does not belong to this company.', 404);
-  }
-
-  await prisma.content.delete({
-    where: { id: tourId },
-  });
-
-  
-    try {
-      await cacheDel(`tenant:${companyId}:virtual-tours:*`);
-      await cacheDel(`admin:virtual-tours:*`);
-    } catch (e) {}
-    return formatResponse(true, null, 'Virtual tour deleted successfully.', 200);
-});
+export const DELETE = withApiHandler(
+  async (_request, { params, companyId }) => {
+    if (!(await ownsRecords(companyId, "content", params.tourId))) {
+      return formatResponse(false, null, "Virtual tour not found", 404);
+    }
+    await prisma.content.delete({ where: { id: params.tourId } });
+    await clearCache(companyId!);
+    return formatResponse(true, null, "Virtual tour deleted successfully.", 200);
+  },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "property.manage"] },
+);

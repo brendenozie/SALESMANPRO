@@ -66,5 +66,5 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Internal Server Error", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

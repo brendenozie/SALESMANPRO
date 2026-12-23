@@ -1,3 +1,4 @@
+import { hasPermission } from "@/lib/rbac";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -34,7 +35,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to retrieve purchase order", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.view", "inventory.edit", "inventory.adjust"], companyRecords: { productId: "product", supplierId: "supplier", inventoryId: "inventoryItem", marketplaceListingId: "marketplaceListings", purchaseOrderId: "purchaseOrder" } },
 );
 
 export const PATCH = withApiHandler(
@@ -60,6 +61,9 @@ export const PATCH = withApiHandler(
       }
 
       // 1. Approval action
+      if (body.action === "APPROVE" && !hasPermission(context.authContext, "finance.approve")) {
+        return formatResponse(false, null, "You need the approval permission to approve a purchase order", 403);
+      }
       if (body.action === "APPROVE") {
         const updated = await prisma.purchaseOrder.update({
           where: { id },
@@ -189,7 +193,7 @@ export const PATCH = withApiHandler(
             // 4. Increment marketplace listing if attached
             if (item.marketplaceListingId) {
               await tx.marketplaceListings.update({
-                where: { id: item.marketplaceListingId },
+                where: { id: item.marketplaceListingId, companyId: existing.companyId },
                 data: {
                   quantity: { increment: item.quantityOrdered },
                   isAvailable: true,
@@ -255,7 +259,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update purchase order", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.edit"], companyRecords: { productId: "product", supplierId: "supplier", inventoryId: "inventoryItem", marketplaceListingId: "marketplaceListings", purchaseOrderId: "purchaseOrder" } },
 );
 
 export const DELETE = withApiHandler(
@@ -279,5 +283,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete purchase order", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.delete"], companyRecords: { productId: "product", supplierId: "supplier", inventoryId: "inventoryItem", marketplaceListingId: "marketplaceListings", purchaseOrderId: "purchaseOrder" } },
 );

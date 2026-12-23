@@ -46,6 +46,7 @@ import {
 } from "@/lib/media/cloudAssetReferenceEngine";
 import { cacheDel } from "@/lib/cache";
 import crypto from "crypto";
+import { isUnset } from "@/lib/isUnset";
 
 export interface ConfiguredS3Bucket {
   id: string;
@@ -511,7 +512,7 @@ export async function queryCloudAssetRegistry(params: QueryCloudAssetsParams) {
 
   if (companyId && companyId !== "ALL") {
     if (companyId === "UNASSIGNED") {
-      where.companyId = null;
+      where.AND = [isUnset("companyId")];
     } else if (/^[0-9a-fA-F]{24}$/.test(companyId)) {
       where.companyId = companyId;
     }
@@ -578,7 +579,7 @@ export async function queryCloudAssetRegistry(params: QueryCloudAssetsParams) {
       searchOr.push({ id: q }, { companyId: q }, { ownerId: q }, { entityId: q });
     }
     if (where.OR) {
-      where.AND = [{ OR: where.OR }, { OR: searchOr }];
+      where.AND = [...(where.AND || []), { OR: where.OR }, { OR: searchOr }];
       delete where.OR;
     } else {
       where.OR = searchOr;

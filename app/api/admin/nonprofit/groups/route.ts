@@ -36,9 +36,9 @@ const groupActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export const GET = withApiHandler(
-  async (_request: Request, { companyId, user }) => {
+  async (_request: Request, { companyId, user, permissions }) => {
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(user, "COMMUNITY_MODERATE")) {
+    if (!hasNonprofitCapability(user, "COMMUNITY_MODERATE", permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -54,7 +54,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { data: groups }, null, 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view", "services.view"], companyRecords: { groupId: "communityGroup" } }
 );
 
 export const POST = withApiHandler(
@@ -62,7 +62,7 @@ export const POST = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "COMMUNITY_MODERATE")) {
+    if (!hasNonprofitCapability(user, "COMMUNITY_MODERATE", context.permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -137,5 +137,5 @@ export const POST = withApiHandler(
 
     return formatResponse(false, null, "Unsupported action", 400);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage", "customers.edit"], companyRecords: { groupId: "communityGroup" } }
 );

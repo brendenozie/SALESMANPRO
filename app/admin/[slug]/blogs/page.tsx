@@ -3,9 +3,14 @@ import BlogsClient from "./BlogsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
+import { resolveEditorialAccess } from "@/lib/blog/access";
+import { listAdminBlogs } from "@/lib/blog/contentService";
+import { EDITORIAL_ACTIONS } from "@/lib/blog/permissions";
 
 export type BlogItem = {
   id: string;
+  authorId?: string | null;
+  assignedToId?: string | null;
   companyId: string;
   title: string;
   slug: string;
@@ -68,67 +73,23 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
 
   const companyId = company.id;
 
-  const andClauses: any[] = [];
-  if (categoryParam) {
-    andClauses.push({ OR: [{ category: categoryParam }, { categories: { has: categoryParam } }] });
-  }
-  if (searchParam.trim()) {
-    const q = searchParam.trim();
-    andClauses.push({
-      OR: [
-        { title: { contains: q, mode: "insensitive" } },
-        { excerpt: { contains: q, mode: "insensitive" } },
-        { authorName: { contains: q, mode: "insensitive" } },
-      ],
-    });
-  }
-  if (healthParam === "missing-image") {
-    andClauses.push({ status: { not: "ARCHIVED" } });
-    andClauses.push({ OR: [{ coverImage: null }, { coverImage: "" }] });
-  } else if (healthParam === "missing-seo") {
-    andClauses.push({ status: { not: "ARCHIVED" } });
-    andClauses.push({
-      OR: [
-        { seo: { is: null } },
-        { seo: { is: { description: null } } },
-        { seo: { is: { description: "" } } },
-      ],
-    });
-  } else if (healthParam === "overdue-scheduled") {
-    andClauses.push({ status: "SCHEDULED" });
-    andClauses.push({ scheduledAt: { lte: new Date() } });
-  } else if (healthParam === "pending-review") {
-    andClauses.push({ status: { in: ["SUBMITTED", "UNDER_REVIEW", "REVISION_REQUESTED"] } });
+  const access = await resolveEditorialAccess(session?.user, companyId);
+  if (access.role === "NONE") {
+    return <div className="p-8 text-center text-gray-500 dark:text-gray-400">You do not have access to articles.</div>;
   }
 
-  const whereClause: any = {
-    companyId,
-    isDeleted: isTrash,
-    ...(statusParam && statusParam !== "ALL" && !isTrash ? { status: statusParam } : {}),
-    ...(andClauses.length ? { AND: andClauses } : {}),
-  };
-
-  const orderByClause: any =
-    sortParam === "newest"
-      ? { createdAt: "desc" }
-      : sortParam === "views"
-        ? { views: "desc" }
-        : sortParam === "likes"
-          ? { likes: "desc" }
-          : { updatedAt: "desc" };
-
-  const [rawBlogs, totalItems, rawCategories, rawBlogCategories] = await Promise.all([
-    prisma.blog.findMany({
-      where: whereClause,
-      orderBy: orderByClause,
-      skip: (page - 1) * limit,
-      take: limit,
-      include: {
-        seo: true,
-        author: { select: { name: true, image: true } },
-      },
+  const [{ blogs: rawBlogs, total: totalItems }, rawCategories, rawBlogCategories] = await Promise.all([
+    listAdminBlogs(companyId, access.visibleArticles, {
+      status: statusParam,
+      trashed: isTrash,
+      category: categoryParam,
+      search: searchParam,
+      health: healthParam,
+      sort: sortParam,
+      authorId: resolvedSearchParams.mine === "true" ? access.userId : null,
+      page,
+      limit,
     }),
-    prisma.blog.count({ where: whereClause }),
     prisma.storeCategory.findMany({
       where: { companyId },
       orderBy: { sortOrder: "asc" },
@@ -186,6 +147,8 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
 
   const blogsData: BlogItem[] = rawBlogs.map((b: any) => ({
     id: b.id,
+    authorId: b.authorId ?? null,
+    assignedToId: b.assignedToId ?? null,
     companyId: b.companyId,
     title: b.title,
     slug: b.slug,
@@ -195,10 +158,9 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
     category: b.category ?? null,
     subCategory: b.subCategory ?? null,
     tags: b.tags ?? [],
-    author: b.author
-      ? { name: b.author.name || b.authorName || "Staff", profileImage: b.author.image || undefined }
-      : b.authorName
-        ? { name: b.authorName }
+    author:
+      b.authorName || b.author
+        ? { name: b.authorName || b.author?.name || "Staff", profileImage: b.author?.image || undefined }
         : null,
     status: b.status,
     articleType: b.articleType ?? "STANDARD",
@@ -225,6 +187,18 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
 
   const totalPages = Math.max(1, Math.ceil(totalItems / limit));
 
+  const teamRows = access.can("EDIT_ANY")
+    ? await prisma.staffProfile.findMany({
+        where: { companyId, employmentStatus: "ACTIVE" },
+        select: { userId: true, jobTitle: true, user: { select: { name: true } } },
+        orderBy: { createdAt: "asc" },
+        take: 200,
+      })
+    : [];
+  const team = teamRows
+    .filter((t) => t.userId)
+    .map((t) => ({ id: t.userId as string, name: t.user?.name || "Unnamed", jobTitle: t.jobTitle || "" }));
+
   return (
     <BlogsClient
       companyId={companyId}
@@ -235,6 +209,9 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
       totalPages={totalPages}
       currentPage={page}
       perPage={limit}
+      can={EDITORIAL_ACTIONS.filter(access.can)}
+      team={team}
+      userId={access.userId}
     />
   );
 }

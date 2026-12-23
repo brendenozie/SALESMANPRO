@@ -24,6 +24,7 @@ import {
 } from "@/lib/learning-engine/activityEngine";
 import { saveLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 import crypto from "crypto";
+import { isUnset } from "@/lib/isUnset";
 
 export interface SchoolTaskApprovalResult {
   taskId: string;
@@ -215,7 +216,7 @@ export class SchoolOperationsService {
       }),
       prisma.assignmentSubmission.findMany({
         where: {
-          grade: null,
+          AND: isUnset("grade"),
           assignment: {
             course: {
               companyId: ctx.companyId,

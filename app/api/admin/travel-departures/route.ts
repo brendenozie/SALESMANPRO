@@ -117,11 +117,11 @@ async function handlePOST(request: Request, context: HandlerContext) {
 export const GET = withApiHandler(handleGET, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { tourPackageId: "tourPackage" },
 });
 
 export const POST = withApiHandler(handlePOST, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { tourPackageId: "tourPackage" },
 });

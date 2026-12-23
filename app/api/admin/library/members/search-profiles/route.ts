@@ -3,10 +3,10 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-const searchProfilesLogic = async (request: Request) => {
+const searchProfilesLogic = async (request: Request, context: { companyId?: string }) => {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get("q") || "";
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const type = searchParams.get("type"); // "STUDENT" or "EDUCATOR"
 
   if (!companyId) return formatResponse(false, null, "Company ID is required.", 400);
@@ -71,4 +71,4 @@ const searchProfilesLogic = async (request: Request) => {
   return formatResponse(true, results, "Profiles found", 200);
 };
 
-export const GET = withApiHandler(searchProfilesLogic, { requireAuth: true });
+export const GET = withApiHandler(searchProfilesLogic, { requireAuth: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });

@@ -1,6 +1,8 @@
 // app/admin/[slug]/orders/page.tsx
 import React from "react";
 import OrdersClient from "./OrdersClient";
+import RestaurantOrdersBoard from "@/components/admin/restaurant/RestaurantOrdersBoard";
+import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
 import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
@@ -64,6 +66,10 @@ export default async function OrdersPage({ params }: PageProps) {
 
   if (!company) {
     return <div>Company not found</div>;
+  }
+
+  if (isRestaurantCompany(company as any)) {
+    return <RestaurantOrdersBoard companyId={company.id} slug={company.slug || slug} currency={(company as any).currency || "KES"} />;
   }
 
   let ordersData: CustomerOrder[] = [];

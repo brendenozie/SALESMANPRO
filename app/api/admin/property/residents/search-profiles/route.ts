@@ -94,5 +94,5 @@ import { formatResponse } from "@/lib/formatResponse";
       export const GET = withApiHandler(searchProfilesLogic, {
         requireAuth: true,
         requireTenant: true,
-        requireRateLimit: true,
+        requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"],
       });

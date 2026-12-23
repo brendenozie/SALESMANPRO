@@ -112,7 +112,7 @@ export const GET = withApiHandler(async (request: Request) => {
   } catch (e) {}
 
   return formatResponse(true, courses.map(mapCourse), null, 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { departmentId: "department", academicLevelIds: "academicLevel", educatorIds: "educator", academicLevelId: "academicLevel", educatorId: "educator" } });
 
 
 // Scoped to context.companyId
@@ -178,7 +178,7 @@ export const POST = withApiHandler(async (request: Request) => {
     }
     throw error;
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { departmentId: "department", academicLevelIds: "academicLevel", educatorIds: "educator", academicLevelId: "academicLevel", educatorId: "educator" } });
 
 
 //   const response = courses.map((course) => {

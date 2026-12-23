@@ -54,7 +54,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, shifts, "Shifts retrieved successfully", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage", "school.manage"], companyRecords: { routeId: "transportRoute", driverId: "transportDriver", vehicleId: "transportVehicle" } },
 );
 
 export const POST = withApiHandler(
@@ -120,5 +120,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create shift", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { routeId: "transportRoute", driverId: "transportDriver", vehicleId: "transportVehicle" } },
 );

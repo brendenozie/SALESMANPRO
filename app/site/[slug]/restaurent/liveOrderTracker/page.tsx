@@ -20,8 +20,8 @@ export default async function LiveOrderTrackerPage({ params }: LiveOrderTrackerP
   const { raw } = await loadStore(slug);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
-      <OrderTrackingView storeSlug={slug} storeName={raw?.name} />
+    <div className="min-h-screen px-4 pb-24 pt-32 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100">
+      <OrderTrackingView storeSlug={slug} storeName={raw?.name} subtitle="See how your order is coming along." />
     </div>
   );
 }

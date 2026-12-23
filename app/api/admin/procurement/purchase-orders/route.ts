@@ -70,7 +70,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch purchase orders", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.view", "inventory.edit", "inventory.adjust"], companyRecords: { supplierId: "supplier", productId: "product", marketplaceListingId: "marketplaceListings" } },
 );
 
 export const POST = withApiHandler(
@@ -144,5 +144,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create purchase order", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.create", "inventory.edit"], companyRecords: { supplierId: "supplier", productId: "product", marketplaceListingId: "marketplaceListings" } },
 );

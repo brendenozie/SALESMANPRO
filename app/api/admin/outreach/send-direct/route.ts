@@ -94,5 +94,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Communication dispatch failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage", "customers.edit"], companyRecords: { leadId: "lead", campaignId: "outreachCampaign" } }
 );

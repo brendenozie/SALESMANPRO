@@ -9,6 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { getUserBlogs } from "@/lib/db";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import { mapToBlogDTO, BlogListDTO } from "@/types/dto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
@@ -52,7 +53,10 @@ export async function GET(
       sort: (searchParams.get("sort") || "desc") as "asc" | "desc",
     };
 
-    const blogs = await getUserBlogs(userId, slug, filters);
+    const company = await findCompanyCached(slug, "lean");
+    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
+
+    const blogs = await getUserBlogs(userId, company.id, filters);
     
     const blogDTOs = blogs.map(mapToBlogDTO);
     

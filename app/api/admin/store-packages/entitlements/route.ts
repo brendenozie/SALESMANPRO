@@ -109,17 +109,17 @@ async function handlePatch(request: Request, context: any) {
 export const GET = withApiHandler(handleGet, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["orders.view"],
+  requiredPermissions: ["orders.view"], companyRecords: { customerPackageId: "customerPackage", serviceBookingId: "serviceBooking" },
 });
 
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["orders.process"],
+  requiredPermissions: ["orders.process"], companyRecords: { customerPackageId: "customerPackage", serviceBookingId: "serviceBooking" },
 });
 
 export const PATCH = withApiHandler(handlePatch, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["orders.refund"],
+  requiredPermissions: ["orders.refund"], companyRecords: { customerPackageId: "customerPackage", serviceBookingId: "serviceBooking" },
 });

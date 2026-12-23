@@ -38,7 +38,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, logs, "Fuel logs retrieved", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage", "school.manage"], companyRecords: { vehicleId: "transportVehicle" } },
 );
 
 export const POST = withApiHandler(
@@ -84,5 +84,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to record refuel event", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { vehicleId: "transportVehicle" } },
 );

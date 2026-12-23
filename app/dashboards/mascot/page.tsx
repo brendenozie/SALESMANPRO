@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
+import { isUnset } from "@/lib/isUnset";
 
 export default async function MascotDashboardSmartRedirect() {
   const session = await getAuthSession();
@@ -19,7 +20,7 @@ export default async function MascotDashboardSmartRedirect() {
   let companyId = user.companyId;
   if (!companyId) {
     const owned = await prisma.company.findFirst({
-      where: { userId: user.id, deletedAt: null },
+      where: { userId: user.id, AND: isUnset("deletedAt") },
       select: { id: true, slug: true },
     });
     if (owned) {

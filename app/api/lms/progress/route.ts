@@ -7,6 +7,7 @@ import { recordActivityOutcome } from "@/lib/learning-engine/engagementAndMaster
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { isUnset } from "@/lib/isUnset";
 
 const payloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(async (request: Request, context: any) => {
@@ -147,7 +148,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   if (overallProgress >= 100 && totalLessons > 0) {
     try {
       const existingCert = await prisma.courseCertificate.findFirst({
-        where: { companyId, courseId, userId, revokedAt: null },
+        where: { companyId, courseId, userId, AND: isUnset("revokedAt") },
       });
       if (existingCert) {
         issuedCertificate = existingCert;

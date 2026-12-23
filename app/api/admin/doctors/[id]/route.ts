@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -49,11 +50,11 @@ async function getDoctor(
   _req: Request,
   context: { params: { id: string }; companyId?: string; user?: any },
 ) {
-  const { id } = params;
+  const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
+  const isSuperAdmin = context.user?.role?.toUpperCase() === "SUPER_ADMIN";
   const companyId = context.companyId || context.user?.companyId;
   const tenantId = companyId || "global";
 
@@ -93,11 +94,12 @@ async function updateDoctor(
   req: Request,
   context: { params: { id: string }; companyId?: string; user?: any },
 ) {
-  const { id } = params;
+  const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
+  const isSuperAdmin = context.user?.role?.toUpperCase() === "SUPER_ADMIN";
+  const companyId = context.companyId || context.user?.companyId;
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -178,11 +180,12 @@ async function deleteDoctor(
   _req: Request,
   context: { params: { id: string }; companyId?: string; user?: any },
 ) {
-  const { id } = params;
+  const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
+  const isSuperAdmin = context.user?.role?.toUpperCase() === "SUPER_ADMIN";
+  const companyId = context.companyId || context.user?.companyId;
 
   const doctor = await prisma.doctor.findUnique({
     where: { id },
@@ -208,7 +211,8 @@ async function deleteDoctor(
 
     if (doctor.userId) {
       const userLinks = await prisma.doctor.count({ where: { userId: doctor.userId } });
-      if (userLinks === 0) {
+      const account = await prisma.user.findUnique({ where: { id: doctor.userId } });
+    if (userLinks === 0 && account && (await mayEditLogin(doctor.companyId, account, ["DOCTOR"]))) {
         await prisma.user.delete({ where: { id: doctor.userId } });
       }
     }
@@ -222,6 +226,6 @@ async function deleteDoctor(
     return formatResponse(true, { deletedId: id }, "Doctor deleted successfully", 200);
   }
 
-  export const GET = withApiHandler(getDoctor, { allowedRoles: HEALTHCARE_STAFF_ROLES });
-  export const PUT = withApiHandler(updateDoctor, { allowedRoles: DOCTOR_ADMIN_ROLES });
-  export const DELETE = withApiHandler(deleteDoctor, { allowedRoles: DOCTOR_ADMIN_ROLES });
+  export const GET = withApiHandler(getDoctor, { requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { id: "doctor" } });
+  export const PUT = withApiHandler(updateDoctor, { requiredPermissions: ["staff.edit"], companyRecords: { id: "doctor" } });
+  export const DELETE = withApiHandler(deleteDoctor, { requiredPermissions: ["staff.delete"], companyRecords: { id: "doctor" } });

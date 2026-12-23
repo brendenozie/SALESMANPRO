@@ -140,7 +140,7 @@ import { z } from "zod";
           return formatResponse(false, null, "Failed to fetch quotations", 500);
         }
       },
-      { requireAuth: true, requireTenant: true, requireRateLimit: true }
+      { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["orders.view", "orders.create"], companyRecords: { productId: "product", marketplaceListingId: "marketplaceListings", clientId: "client", consumerId: "consumer", bookingId: "serviceBooking", jobCardId: "serviceJobCard" } }
 );
 
       export const POST = withApiHandler(
@@ -243,5 +243,5 @@ import { z } from "zod";
       return formatResponse(false, null, "Failed to create quotation", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["orders.create"], companyRecords: { productId: "product", marketplaceListingId: "marketplaceListings", clientId: "client", consumerId: "consumer", bookingId: "serviceBooking", jobCardId: "serviceJobCard" } }
 );

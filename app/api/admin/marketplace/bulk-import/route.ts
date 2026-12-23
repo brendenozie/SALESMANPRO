@@ -111,12 +111,12 @@ export const GET = withApiHandler(handleGet, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  allowedRoles: ["SUPER_ADMIN", "ADMIN", "COMPANY_ADMIN", "MANAGER", "STAFF"],
+  requiredPermissions: ["products.publish"],
 });
 
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
   requireTenant: true,
-  allowedRoles: ["SUPER_ADMIN", "ADMIN", "COMPANY_ADMIN", "MANAGER"],
+  requiredPermissions: ["products.publish"],
   timeoutMs: 60_000, // 60s for batch processing
 });

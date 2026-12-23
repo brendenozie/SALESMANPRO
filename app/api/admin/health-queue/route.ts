@@ -112,7 +112,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, queue, "Queue fetched successfully", 200);
   },
-  { allowedRoles: HEALTHCARE_STAFF_ROLES },
+  { requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { appointmentIds: "appointment", appointmentId: "appointment", patientId: "patient", doctorId: ["doctor", "user", "staffProfile"] } },
 );
 
 export const PATCH = withApiHandler(
@@ -151,5 +151,5 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, updated, "Queue status updated", 200);
   },
-  { allowedRoles: HEALTHCARE_STAFF_ROLES },
+  { requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { appointmentIds: "appointment", appointmentId: "appointment", patientId: "patient", doctorId: ["doctor", "user", "staffProfile"] } },
 );

@@ -101,11 +101,11 @@ return formatResponse(true, { data: destinations }, null, 200);
     export const GET = withApiHandler(getDestinations, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { locationId: "location" },
     });
 
     export const POST = withApiHandler(createDestination, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { locationId: "location" },
     });

@@ -29,12 +29,12 @@ async function fetchCompanySettings(companyId: string) {
       openingHours: true,
       themeSettings: true,
       AnalyticsConfig: {
-        select: { isActive: true, googleTag: true, facebookTag: true, hotjarSiteId: true },
+        select: { isActive: true, googleAnalyticsId: true, facebookPixelId: true, hotjarSiteId: true },
       },
       PaymentSettings: {
         select: { mpesaShortcode: true },
       },
-      SocialLink: {
+      socialLinks: {
         select: { channel: true, url: true },
       },
     },
@@ -55,7 +55,7 @@ function formatSettings(company: Awaited<ReturnType<typeof fetchCompanySettings>
     paymentSettings: {
       mpesaShortcode: company.PaymentSettings?.mpesaShortcode || "",
     },
-    socialLinks: company.SocialLink || [],
+    socialLinks: company.socialLinks || [],
   };
 }
 
@@ -211,5 +211,5 @@ async function handleUpdateSettings(
   );
 }
 
-export const GET = withApiHandler(handleGetSettings, { allowedRoles: HEALTHCARE_STAFF_ROLES });
-export const PUT = withApiHandler(handleUpdateSettings, { allowedRoles: SETTINGS_ADMIN_ROLES });
+export const GET = withApiHandler(handleGetSettings, { requiredPermissions: ["settings.company", "settings.store"] });
+export const PUT = withApiHandler(handleUpdateSettings, { requiredPermissions: ["settings.company"] });

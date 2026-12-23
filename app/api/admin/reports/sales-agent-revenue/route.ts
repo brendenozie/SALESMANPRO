@@ -6,14 +6,14 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-async function getSalesAgentRevenue(req: Request) {
+async function getSalesAgentRevenue(req: Request, context: { companyId?: string }) {
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
   const { searchParams } = new URL(req.url);
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!startDate || !endDate) {
     return formatResponse(false, null, "startDate and endDate are required", 400);
@@ -56,8 +56,8 @@ async function getSalesAgentRevenue(req: Request) {
   const agents = await prisma.salesAgent.findMany({
     where: {
       id: { in: agentIds },
-      take: 200,
     },
+    take: 200,
     select: {
       id: true,
       user: {
@@ -84,4 +84,4 @@ async function getSalesAgentRevenue(req: Request) {
   return formatResponse(true, formattedRevenue, "Sales agent revenue fetched successfully");
 }
 
-export const GET = withApiHandler(getSalesAgentRevenue);
+export const GET = withApiHandler(getSalesAgentRevenue, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.reports", "reports.finance", "reports.sales"], companyRecords: { salesAgentId: "salesAgent" } });

@@ -124,5 +124,5 @@ async function deleteSubmission(request: Request, { params }: Params) {
 }
 
 // Export the handlers wrapped in the `withApiHandler` utility.
-export const PATCH = withApiHandler(updateSubmission);
-export const DELETE = withApiHandler(deleteSubmission);
+export const PATCH = withApiHandler(updateSubmission, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "examSubmission", examId: "exam", studentId: "student" } });
+export const DELETE = withApiHandler(deleteSubmission, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "examSubmission", examId: "exam", studentId: "student" } });

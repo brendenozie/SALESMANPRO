@@ -59,10 +59,10 @@ async function checkoutResident(req: Request, context: HandlerContext) {
 export const PATCH = withApiHandler(checkoutResident, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.manage"],
 });
 export const POST = withApiHandler(checkoutResident, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["property.manage"],
 });

@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatDistanceToNow } from "date-fns";
@@ -77,7 +78,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch tickets", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"] },
 );
 
 export const POST = withApiHandler(
@@ -90,6 +91,8 @@ export const POST = withApiHandler(
       if (!parsed.success) return parsed.response;
 
       const { roomId, category, priority, description, reportedBy: bodyReporter } = parsed.data;
+      const foreign = await findForeignLink(companyId, { user: bodyReporter });
+      if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
       const reportedBy = bodyReporter || context.user?.id;
 
       if (!reportedBy) {
@@ -151,5 +154,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create maintenance ticket", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] },
 );

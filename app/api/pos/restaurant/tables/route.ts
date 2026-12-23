@@ -1,5 +1,6 @@
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { restaurantApi } from "@/lib/restaurant/api";
 import {
   listRestaurantTables,
   createRestaurantTable,
@@ -48,6 +49,12 @@ async function handlePostTables(req: Request, context: HandlerContext) {
   if (tableId && status) {
     const updated = await updateTableStatus(companyId, tableId, status as TableStatus);
     return formatResponse(true, updated, "Table status updated", 200);
+  }
+
+  // Whoever serves tables may change a table's status. Laying out the floor needs more.
+  const staff = context.authContext;
+  if (!staff?.isSuperAdmin && !staff?.isCompanyOwner && !["restaurant.manage", "settings.store"].some((p) => (staff?.permissions as string[])?.includes(p))) {
+    return formatResponse(false, null, "You do not have permission to change the floor plan.", 403);
   }
 
   if (Array.isArray(batch) && batch.length > 0) {
@@ -133,7 +140,7 @@ async function handleDeleteTables(req: Request, context: HandlerContext) {
   return formatResponse(true, null, "Table deleted successfully", 200);
 }
 
-export const GET = withApiHandler(handleGetTables, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(handlePostTables, { requireAuth: true, requireTenant: true });
-export const PUT = withApiHandler(handlePutTables, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(handleDeleteTables, { requireAuth: true, requireTenant: true });
+export const GET = restaurantApi(["restaurant.view", "restaurant.manage", "pos.access"], handleGetTables, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["restaurant.manage", "settings.store", "pos.access"], handlePostTables, { requireAuth: true, requireTenant: true });
+export const PUT = restaurantApi(["restaurant.manage", "settings.store"], handlePutTables, { requireAuth: true, requireTenant: true });
+export const DELETE = restaurantApi(["restaurant.manage", "settings.store"], handleDeleteTables, { requireAuth: true, requireTenant: true });

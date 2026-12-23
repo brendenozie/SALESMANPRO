@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -488,6 +488,10 @@ export default function TenantStoreBottomNav() {
   const { storeFormData } = useStoreContext();
   const { cart } = useStateContext();
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  // The cart lives in this browser, so its count shows only after the page loads.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  const cartCount = ready ? cart?.length || 0 : 0;
 
   const slug = storeFormData?.slug;
   const storeName = storeFormData?.name || "Store";
@@ -548,9 +552,9 @@ export default function TenantStoreBottomNav() {
     { name: "Home", icon: HomeIcon, href: baseRoute || "/" },
     { name: shopLabel, icon: ShopIcon, href: `${baseRoute}/${basePath}/${shopPath}` },
     { name: "Search", icon: MagnifyingGlassIcon, isAction: true },
-    ...(hasCart ? [{ name: "Cart", icon: ShoppingCartIcon, href: `${baseRoute}/${basePath}/checkout`, badge: cart?.length || 0 }] : []),
+    ...(hasCart ? [{ name: "Cart", icon: ShoppingCartIcon, href: `${baseRoute}/${basePath}/checkout`, badge: cartCount }] : []),
     { name: "Account", icon: UserIcon, href: `${baseRoute}/${basePath}/profile` },
-  ], [baseRoute, basePath, shopPath, shopLabel, ShopIcon, hasCart, cart?.length]);
+  ], [baseRoute, basePath, shopPath, shopLabel, ShopIcon, hasCart, cartCount]);
 
   return (
     <>

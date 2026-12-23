@@ -220,7 +220,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch attendance", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "staff.view"], companyRecords: { studentId: "student", classroomId: "classroom", academicLevelId: "academicLevel", recordedById: "educator", attendanceRecordId: "attendanceRecord" } }
 );
 
 export const POST = withApiHandler(
@@ -394,5 +394,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to update attendance", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage", "staff.edit"], companyRecords: { studentId: "student", classroomId: "classroom", academicLevelId: "academicLevel", recordedById: "educator", attendanceRecordId: "attendanceRecord" } }
 );

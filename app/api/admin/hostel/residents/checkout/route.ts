@@ -88,5 +88,5 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to process checkout", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] }
 );

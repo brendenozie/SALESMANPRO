@@ -15,7 +15,7 @@ async function promoteStudent(req: Request, context: any) {
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   try {
     const studentId = params.id;
     if (!isValidObjectId(studentId)) {
@@ -107,4 +107,4 @@ async function promoteStudent(req: Request, context: any) {
   }
 }
 
-export const POST = withApiHandler(promoteStudent);
+export const POST = withApiHandler(promoteStudent, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "student", studentId: "student", academicLevelId: "academicLevel", classRoomId: "classroom" } });

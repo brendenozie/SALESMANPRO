@@ -16,6 +16,7 @@ import prisma from "@/server/db/prismadb";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { getAuthSession } from "@/lib/auth";
 import crypto from "crypto";
+import { isUnset } from "@/lib/isUnset";
 
 export type AuthorizedStorageAdminRole = "SUPER_ADMIN" | "GHUBA_ADMIN";
 
@@ -148,7 +149,7 @@ export async function evaluateGlobalStorageRole(user: {
       const ghubaCompany = await prisma.company.findFirst({
         where: {
           OR: [{ slug: "ghuba" }, { domain: "ghuba.shop" }],
-          deletedAt: null,
+          AND: isUnset("deletedAt"),
         },
         select: { id: true, userId: true },
       });

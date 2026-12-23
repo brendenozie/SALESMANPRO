@@ -46,7 +46,7 @@ const portalPayloadSchema = z.object({}).passthrough();
       return formatResponse(false, null, "Failed to retrieve quotation", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["orders.view", "orders.create"], companyRecords: { quotationId: "quotation", clientId: "client", consumerId: "consumer", productId: "product", marketplaceListingId: "marketplaceListings" } }
 );
 
 export const PATCH = withApiHandler(
@@ -237,7 +237,7 @@ export const PATCH = withApiHandler(
             return formatResponse(false, null, "Failed to update quotation", 500);
           }
         },
-        { requireAuth: true, requireTenant: true, requireRateLimit: true }
+        { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["orders.create", "orders.process"], companyRecords: { quotationId: "quotation", clientId: "client", consumerId: "consumer", productId: "product", marketplaceListingId: "marketplaceListings" } }
 );
 
 export const DELETE = withApiHandler(
@@ -270,5 +270,5 @@ return formatResponse(true, null, "Quotation deleted successfully", 200);
   return formatResponse(false, null, "Failed to delete quotation", 500);
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["orders.cancel"], companyRecords: { quotationId: "quotation", clientId: "client", consumerId: "consumer", productId: "product", marketplaceListingId: "marketplaceListings" } }
 );

@@ -8,6 +8,7 @@ import * as crypto from "crypto";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { isUnset } from "@/lib/isUnset";
 
 const payloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (request: Request, context: any) => {
@@ -42,7 +43,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     where: {
       ...(companyId ? { companyId } : {}),
       ...(userId ? { userId } : {}),
-      revokedAt: null,
+      AND: isUnset("revokedAt"),
     },
     orderBy: { issuedAt: "desc" },
     take: 100,
@@ -183,7 +184,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     where: {
       companyId,
       courseId,
-      revokedAt: null,
+      AND: isUnset("revokedAt"),
       OR: [
         ...(targetUserId ? [{ userId: targetUserId }] : []),
         ...(studentId ? [{ studentId }] : []),

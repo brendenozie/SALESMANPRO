@@ -5,12 +5,12 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-async function getRequests(req: Request) {
+async function getRequests(req: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(req.url);
 
   // 1. Unified Filter Construction
   const agentId = searchParams.get("agentId");
-  const companyId = searchParams.get("companyId"); // Optional company filter for multi-tenant support
+  const companyId = context.companyId; // Optional company filter for multi-tenant support
   const limit = Math.min(parseInt(searchParams.get("limit") || "10", 10), 100); // Cap limit at 100
   const offset = Math.max(parseInt(searchParams.get("offset") || "0", 10), 0);
 
@@ -88,4 +88,4 @@ async function getRequests(req: Request) {
   }
 }
 
-export const GET = withApiHandler(getRequests, { requireAuth: true });
+export const GET = withApiHandler(getRequests, { requireAuth: true, requiredPermissions: ["orders.view", "orders.process"], companyRecords: { productId: "product", requestId: "request", salesAgentId: "salesAgent" } });

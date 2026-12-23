@@ -1,3 +1,4 @@
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -16,6 +17,8 @@ const portalPayloadSchema = z.object({}).passthrough();
       if (!parsed_body.success) return parsed_body.response;
       const body = parsed_body.data as any;
       const { name, role, phoneNumber, staffId, shiftLabel, userId } = body;
+      const foreign = await findForeignLink(companyId, { user: userId });
+      if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
 
         if (!name || !staffId) {
           return formatResponse(false, null, "Missing required fields: name, staffId", 400);
@@ -59,5 +62,5 @@ const portalPayloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(onboardStaff, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["property.manage"],
     });

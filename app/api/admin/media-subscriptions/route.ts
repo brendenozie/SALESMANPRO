@@ -160,7 +160,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
     "Media subscription plans fetched",
     200
   );
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish", "finance.view"] });
 
 export const POST = withApiHandler(async (request: Request, context: any) => {
   const companyId = context.companyId;
@@ -211,7 +211,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   });
 
   return formatResponse(true, plan, "Media subscription plan created", 201);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"] });
 
 export const PATCH = withApiHandler(async (request: Request, context: any) => {
   const companyId = context.companyId;
@@ -248,4 +248,4 @@ export const PATCH = withApiHandler(async (request: Request, context: any) => {
   });
 
   return formatResponse(true, updated, "Media subscription plan updated", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"] });

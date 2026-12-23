@@ -98,7 +98,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch performance data", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.view", "staff.edit"], companyRecords: { employeeId: ["user", "staffProfile"], staffId: ["user", "staffProfile"], reviewerId: ["user", "staffProfile"] } },
 );
 
 export const POST = withApiHandler(
@@ -177,5 +177,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Appraisal submission failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.edit"], companyRecords: { employeeId: ["user", "staffProfile"], staffId: ["user", "staffProfile"], reviewerId: ["user", "staffProfile"] } },
 );

@@ -1,5 +1,6 @@
 "use client";
 
+import { formatArticleDate } from "@/components/blog/formatDate";
 import React, { useState, useMemo } from "react";
 import toast, { Toaster } from "react-hot-toast";
 import {
@@ -102,7 +103,7 @@ const WriterCard: React.FC<{
   };
 
   const formattedLastArticleDate = writer.lastArticleDate
-    ? new Date(writer.lastArticleDate).toLocaleDateString()
+    ? formatArticleDate(writer.lastArticleDate)
     : "N/A";
 
   const statusColor =
@@ -222,7 +223,6 @@ const AddEditWriterModal: React.FC<{
             ...writer,
             name: writer.user.name || "",
             email: writer.user.email || "",
-            lastArticleDate: writer.lastArticleDate ? new Date(writer.lastArticleDate).toISOString().split('T')[0] : '',
           }
         : {
             name: "",
@@ -232,9 +232,6 @@ const AddEditWriterModal: React.FC<{
             bio: "",
             address: "",
             profilePicture: "",
-            totalArticles: 0,
-            articlesThisMonth: 0,
-            lastArticleDate: '',
             status: 'Active',
           }
     );
@@ -254,7 +251,7 @@ const AddEditWriterModal: React.FC<{
     <Modal title={''} isOpen={isOpen} onClose={onClose}>
       <div className="bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 p-8 rounded-2xl shadow-2xl w-full max-w-lg mx-auto border border-gray-100 dark:border-gray-700">
         <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6 text-center">
-          {writer ? "Edit Writer Details" : "Onboard New Writer"}
+          {writer ? "Edit Writer Details" : "Add writer"}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -281,7 +278,10 @@ const AddEditWriterModal: React.FC<{
                 name="password" 
                 value={formData.password || ""} 
                 onChange={handleChange} 
-                placeholder="Password (Optional)" 
+                placeholder="Password (8 or more characters)" 
+                minLength={8}
+                autoComplete="new-password"
+                required
                 Icon={KeyIcon}
                 className="col-span-1 md:col-span-2"
               />
@@ -321,35 +321,6 @@ const AddEditWriterModal: React.FC<{
           />
 
           <div className="grid grid-cols-2 gap-4 pt-4 border-t border-gray-100 dark:border-gray-700">
-            <InputWithIcon 
-              type="number" 
-              name="totalArticles" 
-              value={formData.totalArticles || 0} 
-              onChange={handleChange} 
-              placeholder="Total Articles" 
-              Icon={BookOpenIcon}
-              min="0"
-            />
-            <InputWithIcon 
-              type="number" 
-              name="articlesThisMonth" 
-              value={formData.articlesThisMonth || 0} 
-              onChange={handleChange} 
-              placeholder="Articles This Month" 
-              Icon={CalendarDaysIcon}
-              min="0"
-            />
-            <div className="col-span-1">
-              <label htmlFor="lastArticleDate" className="block text-gray-400 text-xs font-semibold mb-1">Last Article Date</label>
-              <input
-                type="date"
-                name="lastArticleDate"
-                id="lastArticleDate"
-                value={formData.lastArticleDate || ''}
-                onChange={handleChange}
-                className="w-full p-2.5 rounded-xl bg-gray-50 dark:bg-gray-700 border border-gray-200 dark:border-gray-600 text-gray-900 dark:text-white text-sm outline-none"
-              />
-            </div>
             <div className="col-span-1">
               <label htmlFor="status" className="block text-gray-400 text-xs font-semibold mb-1">Status</label>
               <select
@@ -420,14 +391,14 @@ const DeleteConfirmationModal: React.FC<{
   <Modal title="" isOpen={isOpen} onClose={onClose}>
     <div className="bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 p-6 rounded-2xl shadow-2xl w-full max-w-sm mx-auto text-center border border-gray-100 dark:border-gray-700">
       <ExclamationTriangleIcon className="h-14 w-14 text-rose-500 mx-auto mb-4" />
-      <h2 className="text-xl font-bold text-gray-950 dark:text-white mb-2">Remove Content Creator</h2>
+      <h2 className="text-xl font-bold text-gray-950 dark:text-white mb-2">Remove writer</h2>
       <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
-        Are you sure you want to drop <span className="font-semibold text-gray-900 dark:text-white">"{writerName}"</span>? This step is permanent.
+        Remove <span className="font-semibold text-gray-900 dark:text-white">{writerName}</span> from the writers list? Their articles stay.
       </p>
       <div className="flex justify-center space-x-3">
         <button onClick={onClose} className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-white rounded-xl transition font-medium text-sm">Cancel</button>
         <button onClick={onConfirm} className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl transition font-medium text-sm flex items-center">
-          <TrashIcon className="h-4 w-4 mr-1.5" /> Delete Account
+          <TrashIcon className="h-4 w-4 mr-1.5" /> Remove
         </button>
       </div>
     </div>
@@ -487,7 +458,7 @@ const WritersClient: React.FC<ClientProps> = ({ writersData, companyId }) => {
 
   const handleSaveWriter = async (formData: Partial<Writer & { name?: string; email?: string }>) => {
     setIsSubmitting(true);
-    const toastId = toast.loading(editingWriter ? 'Updating roster...' : 'Onboarding creator...');
+    const toastId = toast.loading(editingWriter ? 'Saving...' : 'Adding writer...');
 
     try {
       const endpoint = editingWriter ? `${apiBaseUrl}/admin/writers/${editingWriter.id}` : `${apiBaseUrl}/admin/writers`;
@@ -501,12 +472,8 @@ const WritersClient: React.FC<ClientProps> = ({ writersData, companyId }) => {
         bio: formData.bio,
         address: formData.address,
         profilePicture: formData.profilePicture,
-        loginCode: formData.loginCode,
-        totalArticles: formData.totalArticles,
-        articlesThisMonth: formData.articlesThisMonth,
-        lastArticleDate: formData.lastArticleDate,
         status: formData.status,
-        password: formData.password,
+        ...(editingWriter ? {} : { password: formData.password }),
       };
 
       const response = await fetch(endpoint, {
@@ -517,14 +484,15 @@ const WritersClient: React.FC<ClientProps> = ({ writersData, companyId }) => {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || 'Roster update failed.');
+        throw new Error(errorData.message || 'Could not save this writer.');
       }
 
-      const freshDataRes = await fetch(`${apiBaseUrl}/admin/writers?companyId=${companyId}`, { next: { revalidate: 60 } });
-      const updatedWriters: Writer[] = await freshDataRes.json();
-      
-      setWriters(updatedWriters);
-      toast.success(editingWriter ? 'Writer detailed altered.' : 'New talent synced! 🚀', { id: toastId });
+      const freshDataRes = await fetch(`${apiBaseUrl}/admin/writers?companyId=${companyId}`, { cache: 'no-store' });
+      const fresh = await freshDataRes.json();
+      if (!freshDataRes.ok || !Array.isArray(fresh.data)) throw new Error('Saved, but the list could not be refreshed. Reload the page.');
+
+      setWriters(fresh.data);
+      toast.success(editingWriter ? 'Writer updated.' : 'Writer added. They can sign in with this email and password.', { id: toastId });
       setShowAddEditModal(false);
     } catch (error: any) {
       toast.error(error.message, { id: toastId });
@@ -541,13 +509,13 @@ const WritersClient: React.FC<ClientProps> = ({ writersData, companyId }) => {
   const confirmDeleteWriter = async () => {
     if (!writerToDelete) return;
     setIsSubmitting(true);
-    const toastId = toast.loading('Removing credentials...');
+    const toastId = toast.loading('Removing...');
 
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/writers/${writerToDelete}`, { method: 'DELETE' });
-      if (!response.ok) throw new Error('Could not detach writer identity.');
+      const response = await fetch(`${apiBaseUrl}/admin/writers/${writerToDelete}?companyId=${companyId}`, { method: 'DELETE' });
+      if (!response.ok) throw new Error((await response.json().catch(() => ({}))).message || 'Could not remove this writer.');
       setWriters(writers.filter((w) => w.id !== writerToDelete));
-      toast.success('Roster profile removed.', { id: toastId });
+      toast.success('Writer removed. Their login is managed in Staff.', { id: toastId });
       setShowDeleteConfirmModal(false);
     } catch (error: any) {
       toast.error(error.message, { id: toastId });
@@ -565,10 +533,10 @@ const WritersClient: React.FC<ClientProps> = ({ writersData, companyId }) => {
         {/* Header Element */}
         <div className="flex flex-col sm:flex-row justify-between items-center mb-10 border-b border-gray-200/60 dark:border-gray-700/60 pb-6 gap-4">
           <h1 className="text-3xl font-extrabold tracking-tight text-gray-900 dark:text-white">
-            Writers & Roster Management
+            Writers
           </h1>
           <button onClick={handleAddWriter} className="flex items-center px-4 py-2.5 bg-indigo-600 text-white rounded-xl shadow-md hover:bg-indigo-700 transition-all font-semibold text-sm">
-            <PlusCircleIcon className="h-5 w-5 mr-1.5" /> Onboard Creator
+            <PlusCircleIcon className="h-5 w-5 mr-1.5" /> Add writer
           </button>
         </div>
 
@@ -601,21 +569,21 @@ const WritersClient: React.FC<ClientProps> = ({ writersData, companyId }) => {
         <section className="mb-12">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
             <SummaryCard 
-              title="Active Rosters" 
+              title="Writers" 
               value={totalWriters} 
               icon={UsersIcon} 
               gradientClass="bg-gradient-to-br from-indigo-600 to-indigo-700 dark:from-indigo-900/60 dark:to-indigo-950/40"
               hoverClass="hover:shadow-indigo-500/5 dark:hover:shadow-none"
             />
             <SummaryCard 
-              title="Combined Ledger" 
+              title="Published articles" 
               value={totalArticlesOverall} 
               icon={BookOpenIcon} 
               gradientClass="bg-gradient-to-br from-slate-700 to-slate-800 dark:from-gray-800 dark:to-gray-800/50"
               hoverClass="hover:shadow-slate-500/5 dark:hover:shadow-none"
             />
             <SummaryCard 
-              title="Volume This Month" 
+              title="Published this month" 
               value={articlesThisMonthOverall} 
               icon={CalendarDaysIcon} 
               gradientClass="bg-gradient-to-br from-emerald-600 to-emerald-700 dark:from-emerald-950/40 dark:to-emerald-950/20"
@@ -628,7 +596,7 @@ const WritersClient: React.FC<ClientProps> = ({ writersData, companyId }) => {
         <section className="mb-10">
           {paginatedWriters.length === 0 ? (
             <div className="bg-white dark:bg-gray-800/50 p-12 rounded-2xl text-center border border-dashed border-gray-200 dark:border-gray-700">
-              <p className="text-lg text-gray-400 dark:text-gray-500 font-medium">No results match your lookup logic.</p>
+              <p className="text-lg text-gray-400 dark:text-gray-500 font-medium">No writers found.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">

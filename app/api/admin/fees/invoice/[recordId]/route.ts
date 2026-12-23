@@ -59,5 +59,5 @@ export const GET = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { recordId: "studentFeeRecord" } }
 );

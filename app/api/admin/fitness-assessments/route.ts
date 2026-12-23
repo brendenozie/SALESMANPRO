@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
@@ -30,12 +31,12 @@ export const GET = withApiHandler(
 
     return formatResponse(true, assessments, "Assessments fetched", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
 );
 
 export const POST = withApiHandler(
   async (request, context: any) => {
-    const companyId = context.companyId || context.user?.companyId;
+    const companyId = context.companyId;
     const user = context.user;
     if (!companyId) {
       return formatResponse(false, null, "Authorized tenant companyId is required", 403);
@@ -57,6 +58,9 @@ export const POST = withApiHandler(
     }
 
     let trainerId = body.trainerId || null;
+    if (!(await ownsRecords(companyId, "educator", trainerId))) {
+      return formatResponse(false, null, "Trainer not found for this company", 404);
+    }
     if (!trainerId && user?.id) {
       const ed = await prisma.educator.findFirst({
         where: { companyId, userId: user.id },
@@ -86,5 +90,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, assessment, "Fitness assessment recorded", 201);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

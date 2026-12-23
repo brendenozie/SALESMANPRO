@@ -2,9 +2,9 @@
 
 import React, { useMemo } from "react";
 import { motion } from "framer-motion";
-import { useStoreContext } from "@/contexts/StoreContext";
-import { IStoreCategory } from "@/types/typings";
-import { EditableElement } from "@/components/site/EditableElement";
+import { useBlogHref } from "@/components/blog/useBlogHref";
+import { sectionText } from "../sectionText";
+import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 // ---------------------------------------------------------
 // 1. ICON MAPPING UTILITIES
@@ -65,44 +65,29 @@ const resolveCategoryStyle = (name: string, index: number) => {
 };
 
 interface FeaturedCategoriesSectionProps {
-  StoreCategory: IStoreCategory[];
+  blogs?: any[];
+  title?: string;
+  subtitle?: string;
 }
 
-const FeaturedCategoriesSection = ({ StoreCategory }: FeaturedCategoriesSectionProps) => {
-  const { storeFormData } = useStoreContext() || {};
-  const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f97316";
+const FeaturedCategoriesSection = ({ blogs = [], title, subtitle }: FeaturedCategoriesSectionProps) => {
+  const href = useBlogHref();
+  const { isEditorMode } = useEditableContent();
+  const heading = sectionText(title === "Explore by Category" ? "" : title, "Browse by topic");
+  const intro = sectionText(subtitle, "Pick a subject and see everything we have written about it.");
 
+  // Topics that have published articles, with real counts.
   const itemsToShow = useMemo(() => {
-    let rawItems: any[] = [];
-    
-    if (Array.isArray(StoreCategory) && StoreCategory.length > 0) {
-      if (StoreCategory.length < 5) {
-        rawItems = StoreCategory.flatMap((cat) => cat.subcategories || []).map(sub => ({
-          displayName: sub.name,
-          count: null
-        }));
-      } else {
-        rawItems = StoreCategory.map((cat) => ({
-          displayName: cat.displayName,
-          count: ""
-        }));
-      }
-    } else {
-      rawItems = [
-        { displayName: "Technology", count: 120 },
-        { displayName: "Fashion", count: 85 },
-        { displayName: "Home & Garden", count: 40 },
-        { displayName: "Health", count: 32 },
-        { displayName: "Books", count: 15 },
-        { displayName: "Art", count: 9 },
-      ];
+    const counts = new Map<string, number>();
+    for (const blog of blogs) {
+      const names = new Set<string>([...(blog.categories || []), blog.category].filter(Boolean));
+      for (const name of names) counts.set(name, (counts.get(name) || 0) + 1);
     }
-
-    return rawItems.slice(0, 12).map((item, idx) => {
-      const { icon } = resolveCategoryStyle(item.displayName || "", idx);
-      return { ...item, icon };
-    });
-  }, [StoreCategory]);
+    return Array.from(counts, ([displayName, count]) => ({ displayName, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 12)
+      .map((item, idx) => ({ ...item, icon: resolveCategoryStyle(item.displayName, idx).icon }));
+  }, [blogs]);
 
   const containerVariants = {
     hidden: { opacity: 0 },
@@ -121,31 +106,34 @@ const FeaturedCategoriesSection = ({ StoreCategory }: FeaturedCategoriesSectionP
     },
   };
 
+  // The builder keeps the heading visible so it can still be edited.
+  if (itemsToShow.length === 0 && !isEditorMode) return null;
+
   return (
-    <section className="w-full bg-slate-950 py-24 px-4 sm:px-6 lg:px-8 border-b border-slate-900 font-sans relative">
+    <section className="w-full bg-white dark:bg-slate-950 py-24 px-4 sm:px-6 lg:px-8 border-b border-slate-200 dark:border-slate-900 font-sans relative">
       <div className="max-w-7xl mx-auto">
         
         {/* ===== TOP DESCRIPTIVE HEADER ===== */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 pb-6 border-b border-slate-900">
+        <div className="flex flex-col md:flex-row md:items-end justify-between mb-12 pb-6 border-b border-slate-200 dark:border-slate-900">
           <div className="max-w-xl">
             <EditableElement targetId="home.categories.title" label="Section Title" inline>
-              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-white uppercase mb-2">
-                Browse Collections
+              <h2 className="text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white mb-2">
+                {heading}
               </h2>
             </EditableElement>
             <EditableElement targetId="home.categories.subtitle" label="Section Subtitle" inline>
-              <p className="text-sm text-slate-400 font-normal">
-                Select a specialized category to filter premium available assets and inventories.
+              <p className="text-sm text-slate-600 dark:text-slate-400 font-normal">
+                {intro}
               </p>
             </EditableElement>
           </div>
           <div className="mt-4 md:mt-0">
             <a 
-              href="/blog/categories" 
-              className="inline-flex items-center text-xs font-semibold uppercase tracking-wider text-slate-400 hover:text-white transition-colors"
+              href={href("/blog/categories")}
+              className="inline-flex items-center text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               <EditableElement targetId="home.categories.ctaText" label="CTA Text" inline>
-                <span>View All Categories</span>
+                <span>All topics</span>
               </EditableElement>
               <svg className="w-3.5 h-3.5 ml-1" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                 <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
@@ -156,27 +144,24 @@ const FeaturedCategoriesSection = ({ StoreCategory }: FeaturedCategoriesSectionP
 
         {/* ===== CATEGORIES GRID INTERFACE ===== */}
         <motion.div
-          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-px bg-slate-900 border border-slate-900 rounded-lg overflow-hidden"
+          className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-px bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-900 rounded-lg overflow-hidden"
           variants={containerVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={{ once: true, margin: "-20px" }}
+          initial={false}
+          animate="visible"
         >
           {itemsToShow.map((item, idx) => {
             return (
               <motion.div
                 key={idx}
                 variants={itemVariants}
-                className="bg-slate-950 p-6 flex flex-col items-start justify-between min-h-[160px] relative transition-colors duration-200 group cursor-pointer border-b-2 border-transparent hover:border-orange-500 -mb-[2px]"
+                className="bg-white dark:bg-slate-950 p-6 flex flex-col items-start justify-between min-h-[160px] relative transition-colors duration-200 group cursor-pointer border-b-2 border-transparent hover:border-orange-500 -mb-[2px]"
                 onClick={() => {
-                    const categorySlug = item.category?.id || item.categoryId || item.displayName?.toLowerCase().replace(/\s+/g, '-');
-                    window.location.href = `/blog/listings?category=${categorySlug}`;
-                  }
-                }
+                  window.location.href = href(`/blog/listings?category=${encodeURIComponent(item.displayName)}`);
+                }}
               >
                 {/* Upper Metric and Frame Action Icon Wrapper */}
-                <div className="w-full flex items-center justify-between text-slate-400 group-hover:text-white transition-colors">
-                  <div className="p-2 rounded bg-slate-900 border border-slate-800 text-slate-300">
+                <div className="w-full flex items-center justify-between text-slate-600 dark:text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
+                  <div className="p-2 rounded bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300">
                     {item.icon}
                   </div>
                   <svg className="w-4 h-4 opacity-0 group-hover:opacity-100 transition-all transform translate-x-[-4px] group-hover:translate-x-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
@@ -186,27 +171,15 @@ const FeaturedCategoriesSection = ({ StoreCategory }: FeaturedCategoriesSectionP
 
                 {/* Lower Identity Text Blocks */}
                 <div className="mt-6 w-full">
-                  <EditableElement
-                    targetId={`home.categories.items.${idx}.name`}
-                    componentKey="FeaturedCategoriesSection"
-                    elementKey="name"
-                    label={`Category #${idx + 1} Name`}
-                    defaultValue={item.displayName}
-                    inline
-                  >
-                    <h3 className="font-semibold text-slate-200 text-sm tracking-wide group-hover:text-white transition-colors truncate">
+                  <h3 className="font-semibold text-slate-800 dark:text-slate-200 text-sm tracking-wide group-hover:text-slate-900 dark:group-hover:text-white transition-colors truncate">
                       {item.displayName}
                     </h3>
-                  </EditableElement>
-                  {item.count ? (
-                    <span className="block text-xs font-mono text-slate-500 mt-1 uppercase tracking-tight">
-                      {item.count} Items
-                    </span>
-                  ) : (
-                    <span className="block text-xs font-mono text-slate-500 mt-1 uppercase tracking-tight">
-                      Explore
-                    </span>
-                  )}
+                  <a
+                    href={href(`/blog/listings?category=${encodeURIComponent(item.displayName)}`)}
+                    className="block text-xs text-slate-500 dark:text-slate-400 mt-1"
+                  >
+                    {item.count} {item.count === 1 ? "article" : "articles"}
+                  </a>
                 </div>
               </motion.div>
             );

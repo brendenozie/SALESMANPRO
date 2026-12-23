@@ -52,5 +52,5 @@ export const GET = withApiHandler(
 
     return formatResponse(true, workload, "Teacher dashboard data retrieved", 200);
   },
-  { requireAuth: true }
+  { requireAuth: true, requireTenant: true, companyFromSlug: true },
 );

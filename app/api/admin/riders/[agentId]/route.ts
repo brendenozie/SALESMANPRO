@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import { NextRequest } from "next/server";
 import { z } from "zod";
@@ -37,6 +38,14 @@ import { formatResponse } from "@/lib/formatResponse";
                 return formatResponse(false, null, "Agent not found", 404);
               }
 
+    const account = existingAgent.userId ? await prisma.user.findUnique({ where: { id: existingAgent.userId } }) : null;
+
+    if (email && account && email !== account.email && !(await mayEditLogin(companyId, account, ["RIDER", "AGENT"]))) {
+
+      return formatResponse(false, null, "This person signs in with another account type. Their email is managed in Staff.", 403);
+
+    }
+
     const updatedAgent = await prisma.salesAgent.update({
                 where: { id: agentId },
                 data: {
@@ -62,7 +71,7 @@ import { formatResponse } from "@/lib/formatResponse";
   } catch (e) { }
   return formatResponse(true, updatedAgent, "Agent updated successfully", 200);
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.edit"], companyRecords: { agentId: "salesAgent" } }
 );
 
   // DELETE /api/admin/riders/[agentId]
@@ -82,9 +91,15 @@ import { formatResponse } from "@/lib/formatResponse";
         return formatResponse(false, null, "Agent not found", 404);
       }
 
+      const account = agentToDelete.userId ? await prisma.user.findUnique({ where: { id: agentToDelete.userId } }) : null;
+
+      // Keep the login when it is also an owner, admin or other staff account.
+
+      const removeLogin = Boolean(account) && (await mayEditLogin(companyId, account!, ["RIDER", "AGENT"]));
+
       await prisma.$transaction([
         prisma.salesAgent.delete({ where: { id: agentId } }),
-        ...(agentToDelete.userId ? [prisma.user.delete({ where: { id: agentToDelete.userId } })] : []),
+        ...(removeLogin && agentToDelete.userId ? [prisma.user.delete({ where: { id: agentToDelete.userId } })] : []),
       ]);
 
 
@@ -94,5 +109,5 @@ import { formatResponse } from "@/lib/formatResponse";
       } catch (e) { }
       return formatResponse(true, { deletedId: agentId }, "Agent deleted successfully", 200);
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.delete"], companyRecords: { agentId: "salesAgent" } }
 );

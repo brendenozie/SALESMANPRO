@@ -1,3 +1,4 @@
+import { writableFields } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -6,10 +7,11 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
+const TARGET_LINKS = ["targetAcademicLevelIds", "targetCourseIds", "targetEducatorIds", "targetStudentIds", "targetDepartmentIds", "targetParentIds"];
 const portalPayloadSchema = z.object({}).passthrough();
-export const GET = withApiHandler(async (request) => {
+export const GET = withApiHandler(async (request, context) => {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId)
     return formatResponse(false, null, "Company ID is required", 400);
@@ -89,14 +91,14 @@ export const GET = withApiHandler(async (request) => {
   } catch (error) {
     return formatResponse(false, null, "Failed to retrieve announcements", 500);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { targetAcademicLevelIds: "academicLevel", targetCourseIds: "course", targetEducatorIds: "educator", targetStudentIds: "student", targetDepartmentIds: "department", targetParentIds: "parent" } });
 
 export const POST = withApiHandler(async (request, context) => {
   try {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const companyId = context.companyId;
     const { title, publishedAt, authorId } = body;
 
     if (!companyId || !title || !publishedAt || !authorId) {
@@ -105,7 +107,8 @@ export const POST = withApiHandler(async (request, context) => {
 
     const newAnnouncement = await prisma.announcement.create({
       data: {
-        ...body,
+        ...writableFields("announcement", body, ["authorId", ...TARGET_LINKS]),
+        companyId,
         publishedAt: new Date(publishedAt),
         expiresAt: body.expiresAt ? new Date(body.expiresAt) : null,
       },
@@ -140,4 +143,4 @@ export const POST = withApiHandler(async (request, context) => {
       500,
     );
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { targetAcademicLevelIds: "academicLevel", targetCourseIds: "course", targetEducatorIds: "educator", targetStudentIds: "student", targetDepartmentIds: "department", targetParentIds: "parent" } });

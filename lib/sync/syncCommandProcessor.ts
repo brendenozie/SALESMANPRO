@@ -1,6 +1,9 @@
 import { createAuthoritativeServiceBooking, SlotConflictError } from "@/lib/services/serviceLifecycle";
 import { businessNow, normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
 import prisma from "@/server/db/prismadb";
+import { OrderStatus } from "@prisma/client";
+import { actionForStatus, transitionRestaurantOrder } from "@/lib/restaurant/orderLifecycle";
+import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
 import { createOrder } from "@/lib/orders/centralizedCreateOrder";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { createPOSCustomer } from "@/lib/pos/posCustomerService";
@@ -959,11 +962,26 @@ export async function processSyncOperationsBatch(params: {
           throw new Error("orderId and orderStatus are required for ORDER_STATUS_UPDATE");
         }
 
-        const updatedOrder = await runWithoutSyncHook(() =>
-          prisma.customerOrder.update({
-            where: { id: targetOrderId },
-            data: { orderStatus: newStatus },
-          })
+        const existingOrder = await prisma.customerOrder.findFirst({
+          where: { id: String(targetOrderId), companyId },
+          select: { id: true, Company: { select: { category: true, variant: true } } },
+        });
+        if (!existingOrder) throw new Error("Order not found for this company");
+        const restaurantAction = isRestaurantCompany(existingOrder.Company) ? actionForStatus(newStatus) : null;
+        if (!restaurantAction && !(newStatus.toUpperCase() in OrderStatus)) throw new Error(`Unknown order status: ${newStatus}`);
+        const updatedOrder: any = await runWithoutSyncHook(async () =>
+          restaurantAction
+            ? (await transitionRestaurantOrder({
+                companyId,
+                orderId: existingOrder.id,
+                action: restaurantAction,
+                actor: { id: effectiveActorId, name: "Desktop", role: "STAFF" },
+                reason: p.reason || "Updated on the desktop app",
+              })).order
+            : prisma.customerOrder.update({
+                where: { id: existingOrder.id },
+                data: { status: newStatus.toUpperCase() as OrderStatus },
+              })
         );
 
         const changeEntry = await appendSyncChange({
@@ -972,7 +990,7 @@ export async function processSyncOperationsBatch(params: {
           entityType: "ORDER",
           entityId: updatedOrder.id,
           changeType: "UPDATED",
-          payload: { id: updatedOrder.id, orderStatus: updatedOrder.orderStatus },
+          payload: { id: updatedOrder.id, orderStatus: updatedOrder.status },
           sourceDeviceId: opDeviceId,
           sourceOperationId: operationId,
           actorId: effectiveActorId,

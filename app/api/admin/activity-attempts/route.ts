@@ -239,7 +239,7 @@ export const POST = withApiHandler(
           activityId,
           companyId,
           isActive: true,
-          OR: [{ studentId }, { studentId: null }],
+          OR: [{ studentId }, { studentId: { isSet: false } }, { studentId: null }],
         },
       });
 

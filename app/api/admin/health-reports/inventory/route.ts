@@ -97,4 +97,4 @@ async function getInventoryReport(request: Request, context: { companyId?: strin
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(getInventoryReport, { allowedRoles: HEALTHCARE_STAFF_ROLES });
+export const GET = withApiHandler(getInventoryReport, { requiredPermissions: ["healthcare.manage", "reports.sales", "reports.inventory", "reports.staff"] });

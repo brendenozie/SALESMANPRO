@@ -268,7 +268,7 @@ async function safeFind(
     for (const tenantField of ["companyId", "schoolId", "storeId"] as const) {
       const where =
         spec.includeGlobal && tenantField === "companyId"
-          ? { OR: [{ companyId }, { companyId: null }] }
+          ? { OR: [{ companyId }, { companyId: { isSet: false } }, { companyId: null }] }
           : { [tenantField]: companyId };
       try {
         const [rows, totalCount] = await Promise.all([

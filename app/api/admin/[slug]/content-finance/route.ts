@@ -1,3 +1,4 @@
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
@@ -19,6 +20,11 @@ export const GET = withApiHandler(
       const authRes = await resolveAuthorizedCompany(user, company.id);
       if (!authRes.authorized) {
         return NextResponse.json({ error: authRes.error }, { status: authRes.status });
+      }
+
+      const access = await resolveAuthorizationContext(user, company.id);
+      if (!hasAnyPermission(access, ["finance.view", "finance.transactions"])) {
+        return NextResponse.json({ error: "Forbidden: Missing required permission" }, { status: 403 });
       }
 
       const { searchParams } = new URL(request.url);

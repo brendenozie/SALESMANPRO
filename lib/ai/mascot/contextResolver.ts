@@ -15,6 +15,7 @@ import { MascotSettingsService } from "./settingsService";
 import { creditLedger } from "@/lib/ai/creditLedger";
 import { canAccessCompanyAdmin, isConsumerOnlyAccount, normalizeRole } from "@/lib/auth/authorization";
 import { getCategoryMenus } from "@/constant/CATEGORY_MENUS";
+import { isUnset } from "@/lib/isUnset";
 
 export class MascotAccessDeniedError extends Error {
   constructor(
@@ -118,7 +119,7 @@ export class MascotContextResolver {
     // If still no companyId, find any company owned by user
     if (!targetCompanyId) {
       const ownedCompany = await prisma.company.findFirst({
-        where: { userId: user.id, deletedAt: null },
+        where: { userId: user.id, AND: isUnset("deletedAt") },
         select: { id: true },
       });
       if (ownedCompany) {

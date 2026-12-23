@@ -14,9 +14,9 @@ const createDepartmentSchema = z.object({
 
 // --- GET /api/departments ---
 // Fetch all departments by companyId
-async function getDepartments(request: Request) {
+async function getDepartments(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "companyId is required", 400);
@@ -64,7 +64,7 @@ async function getDepartments(request: Request) {
 // Create a new department
 async function createDepartment(request: Request, context: any) {
   const body = await request.json();
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const companyId = context.companyId;
 
   const parsed = createDepartmentSchema.safeParse(body);
 
@@ -92,5 +92,5 @@ async function createDepartment(request: Request, context: any) {
 }
 
 // Export handlers with standardized wrapper
-export const GET = withApiHandler(getDepartments);
-export const POST = withApiHandler(createDepartment);
+export const GET = withApiHandler(getDepartments, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage", "staff.view"], companyRecords: { headId: "educator" } });
+export const POST = withApiHandler(createDepartment, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage", "staff.edit"], companyRecords: { headId: "educator" } });

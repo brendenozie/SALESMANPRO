@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -17,11 +18,17 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
     try {
       const userToDelete = await prisma.user.findUnique({
         where: { id: userId },
-        select: { companyId: true },
+        select: { id: true, role: true, companyId: true },
       });
 
         if (!userToDelete || userToDelete.companyId !== companyId) {
           return formatResponse(false, null, "User not found or does not belong to this company", 404);
+        }
+
+        if (!(await mayEditLogin(companyId, userToDelete))) {
+
+          return formatResponse(false, null, "Only traveller accounts can be deleted here. Staff are managed in Staff.", 403);
+
         }
 
         await prisma.user.delete({ where: { id: userId } });
@@ -45,5 +52,5 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
   export const DELETE = withApiHandler(handleDELETE, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["customers.delete"], companyRecords: { userId: "user" },
   });

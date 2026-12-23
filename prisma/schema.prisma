@@ -679,6 +679,7 @@ model Company {
   serviceQueueTickets    ServiceQueueTicket[]
   serviceRecurrenceRules ServiceRecurrenceRule[]
   serviceBookingPolicies Json? // Configurable booking rules per company
+  restaurantOrderPolicies Json? // Online ordering rules for restaurants (lib/restaurant/orderPolicies.ts)
   websiteRevisions       WebsiteRevision[]
   websitePages           WebsitePage[]
   websiteSections        WebsiteSection[]
@@ -2962,6 +2963,7 @@ model Product {
 
   // Flags
   isAvailable  Boolean @default(true)
+  trackStock   Boolean? // false = made to order: quantity is not counted. Unset means counted
   isNewArrival Boolean @default(false)
   isFeatured   Boolean @default(false)
 
@@ -4597,6 +4599,7 @@ model marketplaceListings {
 
   // Deal Flags (Mirroring Product Model)
   isAvailable  Boolean @default(true)
+  trackStock   Boolean? // false = made to order: quantity is not counted. Unset means counted
   isOnOffer    Boolean @default(false)
   isFlashDeal  Boolean @default(false)
   isNewArrival Boolean @default(false)
@@ -5448,6 +5451,8 @@ model CustomerOrder {
   isWalkIn          Boolean        @default(false)
   customerType      String?        @default("WALK_IN") // WALK_IN, REGISTERED, VIP
   orderAudits       Json?
+  customerUpdates     Json? // Messages owed to the customer and their delivery state (lib/restaurant/orderNotifier.ts)
+  customerUpdateDueAt DateTime? // Set while an update still has to be sent
   inventoryDeducted Boolean        @default(false)
 
   // Ghuba Marketplace Fulfilment & Coordination
@@ -5494,6 +5499,7 @@ model CustomerOrder {
   @@index([transactionReference])
   @@index([phone])
   @@index([posSessionId])
+  @@index([customerUpdateDueAt])
   @@index([operatorId])
 }
 
@@ -10635,6 +10641,9 @@ model CompanySettings {
   // Fitness & Wellness Targets
   monthlyMembershipGoal  Int     @default(50)
   monthlyRevenueGoal     Float   @default(0)
+
+  // Blog comments that wait for a moderator: NONE | GUESTS | ALL. Unset means GUESTS (lib/blog/comments.ts)
+  blogCommentPolicy String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

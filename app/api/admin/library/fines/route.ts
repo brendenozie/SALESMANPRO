@@ -86,5 +86,5 @@ return formatResponse(true, fines, "Fine ledger retrieved", 200);
       return formatResponse(true, updatedFine, "Fine settled successfully", 200);
     };
 
-    export const GET = withApiHandler(getFinesLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-    export const PATCH = withApiHandler(patchFineLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+    export const GET = withApiHandler(getFinesLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });
+    export const PATCH = withApiHandler(patchFineLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"] });

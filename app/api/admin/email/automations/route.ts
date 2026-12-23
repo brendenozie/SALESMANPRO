@@ -57,7 +57,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch email automations", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"], companyRecords: { identityId: "emailIdentity", templateId: "emailTemplate" } }
 );
 
 export const POST = withApiHandler(
@@ -89,5 +89,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create automation rule", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"], companyRecords: { identityId: "emailIdentity", templateId: "emailTemplate" } }
 );

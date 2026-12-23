@@ -289,8 +289,8 @@ export const createStudentFeeRecord = async (
         // },
       ],
       AND: [
-        { OR: [{ academicYear: null }, { academicYear }] },
-        { OR: [{ term: null }, { term }] },
+        { OR: [{ academicYear: { isSet: false } }, { academicYear: null }, { academicYear }] },
+        { OR: [{ term: { isSet: false } }, { term: null }, { term }] },
       ],
     },
   });

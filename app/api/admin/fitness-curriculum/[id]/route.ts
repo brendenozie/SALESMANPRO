@@ -1,3 +1,4 @@
+import { findForeignLink, ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
@@ -63,14 +64,14 @@ const mapCourseResponse = (course: any) => ({
 
 export const GET = withApiHandler(async (_req, { params, companyId }) => {
   
-  const cacheKey = buildTenantCacheKey(params.id, "courses", {});
+  const cacheKey = `tenant:${companyId}:courses:${params.id}`;
 
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) {}
 
-  const course = await prisma.course.findFirst({ where: { id: params.id, ...(companyId ? { companyId } : {}) }, select: COURSE_SELECT });
+  const course = await prisma.course.findFirst({ where: { id: params.id, companyId: companyId! }, select: COURSE_SELECT });
 
   if (!course) return formatResponse(false, null, "Course not found", 404);
 
@@ -78,7 +79,7 @@ export const GET = withApiHandler(async (_req, { params, companyId }) => {
       await cacheSet(cacheKey, mapCourseResponse(course), 60);
   } catch (e) {}
 
-  return formatResponse(true, mapCourseResponse(course), null, 200); }, { requireAuth: true, requireTenant: true });
+  return formatResponse(true, mapCourseResponse(course), null, 200); }, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] });
 
 
 export const PATCH = withApiHandler(async (req, context) => {
@@ -86,11 +87,17 @@ export const PATCH = withApiHandler(async (req, context) => {
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || context?.user?.companyId;
+  const companyId = context.companyId;
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const { academicLevelIds, educatorIds, ...data } = body;
+  const { academicLevelIds, educatorIds, id: _id, companyId: _companyId, title, description, imageUrl, code, credits, rating, departmentId } = body;
+  const data = { title, description, imageUrl, code, credits, rating, departmentId };
+  if (!(await ownsRecords(context.companyId, "course", id))) {
+    return formatResponse(false, null, "Course not found", 404);
+  }
+  const foreign = await findForeignLink(context.companyId, { department: departmentId, academicLevel: academicLevelIds, educator: educatorIds });
+  if (foreign) return formatResponse(false, null, `The selected ${foreign} was not found for this company`, 404);
 
   try {
     const updatedCourse = await prisma.$transaction(async (tx) => {
@@ -118,7 +125,7 @@ export const PATCH = withApiHandler(async (req, context) => {
     });
 
       try {
-        await cacheDel(`tenant:${id}:courses:*`);
+        await cacheDel(`tenant:${companyId}:courses:*`);
         await cacheDel(`admin:courses:*`);
       } catch (e) {}
 
@@ -129,22 +136,23 @@ export const PATCH = withApiHandler(async (req, context) => {
       if (error.code === 'P2025') return formatResponse(false, null, "Course not found", 404);
     }
     throw error;   }
-}, { requireAuth: true, requireTenant: true });
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });
 
 
 export const DELETE = withApiHandler(async (_, { params, companyId }) => {
+  if (!(await ownsRecords(companyId, "course", params.id))) return formatResponse(false, null, "Course not found", 404);
   try {
     await prisma.course.delete({ where: { id: params.id } });
     
     try {
-      await cacheDel(`tenant:${params.id}:courses:*`);
+      await cacheDel(`tenant:${companyId}:courses:*`);
       await cacheDel(`admin:courses:*`);
     } catch (e) {}
     
     return formatResponse(true, null, "Course deleted", 200);
   } catch (error) {
     return formatResponse(false, null, "Course not found or has active dependencies", 404);   }
-}, { requireAuth: true, requireTenant: true });
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] });
 
 
 //   if (!course) throw new Error("Course not found");

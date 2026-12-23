@@ -5,6 +5,7 @@ import { evaluateMediaRights, MediaRightsMetadata } from "@/lib/media/rights";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { isUnset } from "@/lib/isUnset";
 
 const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (_request: Request, context: any) => {
@@ -14,7 +15,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
   }
 
   const assets = await prisma.mediaAsset.findMany({
-    where: { companyId, deletedAt: null },
+    where: { companyId, AND: isUnset("deletedAt") },
     select: {
       id: true,
       originalName: true,
@@ -44,7 +45,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
   });
 
   return formatResponse(true, formatted, "Media rights fetched", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { mediaAssetId: "mediaAsset" } });
 
 export const PUT = withApiHandler(async (request: Request, context: any) => {
   const companyId = context.companyId;
@@ -115,4 +116,4 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
     "Media rights updated",
     200
   );
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { mediaAssetId: "mediaAsset" } });

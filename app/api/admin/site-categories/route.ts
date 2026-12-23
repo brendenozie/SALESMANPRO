@@ -39,7 +39,7 @@ export const GET = withApiHandler(async (request) => {
   } catch (e) {}
 
   return formatResponse(true, categories, "Fetched", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.edit", "settings.company"] });
 
 export const POST = withApiHandler(async (request, context) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -74,4 +74,7 @@ export const POST = withApiHandler(async (request, context) => {
   } catch (e) {}
   
   return formatResponse(true, category, "Category Created", 201);
+}, {
+  // The industry list is shared by every store, so only the platform team changes it.
+  allowedRoles: ["SUPER_ADMIN"],
 });

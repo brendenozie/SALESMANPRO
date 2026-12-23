@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { requireRouteAccessSuperAdmin, RouteAccessAdminError } from "@/lib/route-access/adminAuth";
 import { getRouteAccessRepository } from "@/lib/route-access/repository";
+import { isUnset } from "@/lib/isUnset";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function GET(req: NextRequest) {
     const search = (searchParams.get("search") || "").trim();
     const superAdminOnly = searchParams.get("superAdminOnly") === "true";
 
-    const where: any = { deletedAt: null };
+    const where: any = { AND: isUnset("deletedAt") };
     if (search) {
       where.OR = [
         { name: { contains: search, mode: "insensitive" } },

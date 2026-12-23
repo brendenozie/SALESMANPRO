@@ -3,6 +3,8 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { z } from "zod";
+import { applyRestaurantStatus } from "@/lib/restaurant/statusRequest";
+import { OrderRefusedError } from "@/lib/restaurant/orderPolicies";
 import { OrderStatus, Prisma } from "@prisma/client";
 import { NotificationService } from "@/lib/notifications/notificationService";
 
@@ -89,7 +91,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, order, "Order fetched successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["orders.view", "orders.process"] },
 );
 
 export const PUT = withApiHandler(
@@ -132,17 +134,25 @@ export const PUT = withApiHandler(
       return formatResponse(false, null, "Order not found", 404);
     }
 
+    let handled = false;
+    try {
+      handled = await applyRestaurantStatus({ companyId, orderId, status: parsed.data.status, reason: body.reason, context });
+    } catch (e) {
+      if (e instanceof OrderRefusedError) return formatResponse(false, null, e.message, e.status);
+      throw e;
+    }
+
     try {
       const updatedOrder = await prisma.customerOrder.update({
         where: { id: orderId },
-        data: parsed.data,
+        data: handled ? { ...parsed.data, status: undefined } : parsed.data,
         select: ORDER_SELECT,
       });
 
       // Restore deducted stock if order transitioned to CANCELLED from a non-cancelled status
       const prevStatusUpper = String(existing.status || "").toUpperCase();
       const nextStatusUpper = String(updatedOrder.status || "").toUpperCase();
-      if (prevStatusUpper !== "CANCELLED" && nextStatusUpper === "CANCELLED") {
+      if (!handled && prevStatusUpper !== "CANCELLED" && nextStatusUpper === "CANCELLED") {
         try {
           const { restoreOrderInventoryOnCancellation } = await import(
             "@/lib/inventory/inventory-service"
@@ -221,7 +231,7 @@ export const PUT = withApiHandler(
       throw error;
     }
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["orders.process", "orders.cancel"] },
 );
 
 export const DELETE = withApiHandler(
@@ -283,5 +293,5 @@ export const DELETE = withApiHandler(
       throw error;
     }
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["orders.cancel"] },
 );

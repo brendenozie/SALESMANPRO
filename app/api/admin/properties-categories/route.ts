@@ -83,5 +83,5 @@ const getCategories = async (_request: Request, context: HandlerContext) => {
     };
 
     const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const GET = withApiHandler(getCategories, handlerOptions);
-    export const POST = withApiHandler(createCategory, handlerOptions);
+    export const GET = withApiHandler(getCategories, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+    export const POST = withApiHandler(createCategory, { ...handlerOptions, requiredPermissions: ["settings.company"] });

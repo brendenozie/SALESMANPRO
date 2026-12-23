@@ -1,3 +1,4 @@
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -68,6 +69,10 @@ const portalPayloadSchema = z.object({}).passthrough();
           return formatResponse(false, null, "Missing or invalid required fields", 400);
         }
 
+        if (!(await ownsRecords(companyId, type === "STUDENT" ? "student" : "educator", profileId))) {
+          return formatResponse(false, null, "Profile not found", 404);
+        }
+
         const cacheKey = buildTenantCacheKey(companyId, "libraryMembers", { type });
 
         const existingMember = await prisma.libraryMember.findFirst({
@@ -120,5 +125,5 @@ const portalPayloadSchema = z.object({}).passthrough();
         return formatResponse(true, newMember, "Member successfully onboarded", 201);
       };
 
-      export const GET = withApiHandler(getMembersLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-      export const POST = withApiHandler(postMemberLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+      export const GET = withApiHandler(getMembersLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage", "inventory.view"] });
+      export const POST = withApiHandler(postMemberLogic, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"] });

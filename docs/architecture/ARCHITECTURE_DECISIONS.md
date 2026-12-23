@@ -158,3 +158,57 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: A separate limit for website services, which would bill for something that costs the marketplace nothing.
 - **Affects**: `lib/marketplace/websiteOnly.ts`, the listing write routes, Ghuba feeds and the route inventory.
 - **Migration**: Sync the route access registry where policies are stored in the database, or the old gate still applies.
+
+## ADR-018: Signed-off articles change only through someone who can publish
+
+- **Date**: 2026-12-23
+- **Decision**: Editing an approved, scheduled, live or archived article without the matching right stores a proposed revision and tells the reviewers. The article stays as it was. Autosave follows the same rule for everyone.
+- **Reason**: Autosave wrote to live articles every few seconds, and a contributor could rewrite approved text without review.
+- **Alternatives**: Unpublishing on edit, which takes the page away from readers. A separate draft copy per article, which needs a new model when `BlogRevision` already holds one.
+- **Affects**: `lib/blog/lifecycle.ts`, `lib/blog/contentService.ts`, the article editor.
+- **Migration**: None. A proposal covers title, text and summary; other fields are changed by an editor.
+
+## ADR-019: Staff reach an admin API only when it is listed
+
+- **Date**: 2026-12-23
+- **Decision**: The route access engine lets staff call an `/api/admin` route when `STAFF_API_POLICIES` in `lib/rbac/routePolicies.ts` lists it and their role holds the permission given there. Extends ADR-016, which covered pages only.
+- **Reason**: Every admin API carried the ADMIN, SUPER_ADMIN and MANAGER list, so writers and editors could open the Blogs page but every save was refused.
+- **Alternatives**: Opening every admin API at once, without checking each handler against staff permissions.
+- **Affects**: `lib/route-access/evaluator.ts`. Listed now: article, writer, newsletter and enquiry APIs.
+- **Migration**: Before listing a route, make its handler check permission and company itself.
+
+## ADR-020: Routes declare the records they accept, and staff access follows the route pattern
+
+- **Date**: 2026-12-23
+- **Decision**: `withApiHandler` takes `companyRecords`, which maps request fields to models and answers 404 when an id is not the authorized company's. `STAFF_API_POLICIES` holds exact route patterns instead of regular expressions. Extends ADR-019.
+- **Reason**: Authorizing the company says nothing about the ids in a request, and each handler checked them differently. A regular expression could open a new sibling route by accident.
+- **Alternatives**: A check written by hand in every handler, which is easy to leave out and hard to test.
+- **Affects**: `lib/hooks/withApiHandler.ts`, `lib/auth/tenantRecords.ts`, `lib/rbac/routePolicies.ts`, `lib/route-access/evaluator.ts`. The check skips SUPER_ADMIN, who works across companies.
+- **Migration**: Declare `requiredPermissions` and `companyRecords` on a route before listing it, then add it to `tests/staff-admin-api-access.test.ts`.
+
+## ADR-021: A restaurant order's stage is derived, not stored
+
+- **Date**: 2026-12-23
+- **Decision**: One lifecycle (`lib/restaurant/orderLifecycle.ts`) moves restaurant orders and reads their stage from the existing `status`, `storeConfirmationStatus` and `kitchenStatus`. General order APIs and desktop sync send their status changes through it. Other verticals are unchanged.
+- **Reason**: The kitchen, admin, delivery and payment code each wrote different fields, so an order could be paid and never cooked, or delivered and still pending. A new status enum would have broken the desktop app and every shared order screen.
+- **Alternatives**: Adding PREPARING and similar to `OrderStatus`; a separate restaurant order model.
+- **Affects**: `/api/pos/kds`, `/api/pos/restaurant/orders`, `/api/admin/customer-orders`, `/api/admin/orders/[id]`, `lib/payments/syncPayment.ts`, `lib/delivery-lifecycle.ts`, `lib/sync/syncCommandProcessor.ts`.
+- **Migration**: None. Existing orders get a stage from the fields they have. Never write a restaurant order's status directly.
+
+## ADR-022: Made-to-order items are marked on the item
+
+- **Date**: 2026-12-23
+- **Decision**: `trackStock: false` turns off quantity checks, deductions and restores for that product and its listings.
+- **Reason**: A dish was saved with quantity 1, so it went off the menu after one sale. A restaurant also sells counted items, such as bottled drinks, so the choice belongs to the item, not the business type.
+- **Alternatives**: Skipping stock for every restaurant; storing a very large quantity.
+- **Affects**: `lib/pricing/index.ts`, `lib/orders/centralizedCreateOrder.ts`, `lib/marketplace/publicationService.ts`, `lib/inventory/inventory-service.ts`, the menu screen.
+- **Migration**: Older dishes keep counting until changed. `scripts/set-dishes-made-to-order.ts` lists them, and changes them with `--apply`.
+
+## ADR-023: Staff can only pass on rights they hold
+
+- **Date**: 2026-12-23
+- **Decision**: Creating or editing a role, inviting, adding or editing staff is refused when it would give a permission or store access the person making the change does not have. The comparison uses the resulting rights, because job title and POS role also grant some when no role is assigned. Staff cannot change their own access, pay or employment, or decide their own leave. Email and PIN changes need at least the target's rights, since either lets you sign in as them.
+- **Reason**: Opening the staff, role and payroll APIs to staff would otherwise let `staff.edit` or `roles.manage` lead to every other permission.
+- **Alternatives**: Keeping these APIs for owners and admins, which leaves the Staff pages unusable for the roles meant to run them.
+- **Affects**: `lib/rbac/delegation.ts` and the staff, role, invitation, login code, salary and leave APIs. Company admins hold every permission, so only the owner's own account is newly out of their reach.
+- **Migration**: None. A new API that changes someone's rights or sign-in must call the same helpers.

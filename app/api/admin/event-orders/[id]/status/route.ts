@@ -2,6 +2,7 @@
 // app/api/admin/event-orders/[id]/status/route.ts
 // =========================================================
 
+import { hasAnyPermission } from "@/lib/rbac";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
@@ -57,6 +58,30 @@ async function updateOrderStatus(request: Request, context: any) {
     return formatResponse(false, null, "Order not found in your store", 404);
   }
 
+  const may = (...ids: string[]) => hasAnyPermission(context.authContext, ids);
+
+  if (prismaStatus === "PAID" && purchase.paymentStatus !== "PAID" && !may("finance.transactions")) {
+
+    return formatResponse(false, null, "Recording a payment needs the finance permission", 403);
+
+  }
+
+  if (prismaStatus === "REFUNDED" && !may("orders.refund", "finance.transactions")) {
+
+    return formatResponse(false, null, "Recording a refund needs the refund permission", 403);
+
+  }
+
+  // Its places have been released and may be sold again.
+
+  if (["REFUNDED", "CANCELLED"].includes(String(purchase.paymentStatus)) && ["PAID", "PENDING"].includes(prismaStatus)) {
+
+    return formatResponse(false, null, "A cancelled or refunded order cannot be reopened. Create a new one.", 409);
+
+  }
+
+  
+
   const isTransitioningToCancelled =
     (prismaStatus === "REFUNDED" || prismaStatus === "CANCELLED") &&
     purchase.paymentStatus !== "REFUNDED" &&
@@ -108,11 +133,11 @@ export const PUT = withApiHandler(updateOrderStatus, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["orders.refund", "orders.cancel", "finance.transactions", "services.manage"],
+  requiredPermissions: ["orders.refund", "orders.cancel", "finance.transactions", "services.manage"], companyRecords: { id: "eventTicketPurchase", ticketId: "eventTicket", purchaseId: "eventTicketPurchase" },
 });
 export const PATCH = withApiHandler(updateOrderStatus, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["orders.refund", "orders.cancel", "finance.transactions", "services.manage"],
+  requiredPermissions: ["orders.refund", "orders.cancel", "finance.transactions", "services.manage"], companyRecords: { id: "eventTicketPurchase", ticketId: "eventTicket", purchaseId: "eventTicketPurchase" },
 });

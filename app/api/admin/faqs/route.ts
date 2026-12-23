@@ -17,10 +17,10 @@ const prisma = new PrismaClient();
 // GET /api/faqs
 // Fetches all FAQs, filtered by companyId.
 // =======================================================================
-async function getFaqs(request: Request) {
+async function getFaqs(request: Request, context: { companyId?: string }) {
   
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
+  const companyId = context.companyId;
   // Note: The original 'status' param was present but not used, so I'm omitting it here.
 
   if (!companyId) {
@@ -60,7 +60,7 @@ async function createFaq(request: Request, context: any) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const { question, answer } = body;
 
   if (!question || !answer || !companyId) {
@@ -85,5 +85,5 @@ async function createFaq(request: Request, context: any) {
 }
 
 // Export the refactored handlers wrapped in withApiHandler
-export const GET = withApiHandler(getFaqs);
-export const POST = withApiHandler(createFaq);
+export const GET = withApiHandler(getFaqs, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish", "finance.view"] });
+export const POST = withApiHandler(createFaq, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish", "finance.transactions"] });

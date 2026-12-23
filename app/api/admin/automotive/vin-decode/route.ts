@@ -110,5 +110,5 @@ export const GET = withApiHandler(
       },
     });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["products.view", "inventory.view"] },
 );

@@ -8,6 +8,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { AIPlatformError } from "./types";
+import { isUnset } from "@/lib/isUnset";
 
 export interface AuthenticatedAIContext {
   userId: string;
@@ -58,7 +59,7 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
         prisma.company.findFirst({
           where: {
             id: requestedCompanyId,
-            deletedAt: null,
+            AND: isUnset("deletedAt"),
             OR: [
               { userId: user.id },
               { id: user.companyId || "" },
@@ -94,7 +95,7 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
     // Attempt to find any active company owned by user, or where user is active staff / sales agent
     const [ownedCompany, staffProfile, salesAgent] = await Promise.all([
       prisma.company.findFirst({
-        where: { userId: user.id, deletedAt: null },
+        where: { userId: user.id, AND: isUnset("deletedAt") },
         select: { id: true, name: true },
       }),
       prisma.staffProfile.findFirst({
@@ -116,7 +117,7 @@ export async function resolveAIAuth(req?: Request): Promise<AuthenticatedAIConte
     } else {
       // Check if user has zero active stores - allow free first store onboarding
       const ownedCount = await prisma.company.count({
-        where: { userId: user.id, deletedAt: null },
+        where: { userId: user.id, AND: isUnset("deletedAt") },
       });
 
       if (ownedCount === 0) {

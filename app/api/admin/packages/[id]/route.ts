@@ -11,7 +11,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
 async function handleGetPackage(request: Request, context: any) {
   const { id } = context.params || {};
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!isValidObjectId(id)) {
     return formatResponse(false, null, "Invalid ID format", 400);
@@ -43,7 +43,7 @@ async function handleGetPackage(request: Request, context: any) {
 
 async function handlePutPackage(request: Request, context: any) {
   const { id } = context.params || {};
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!isValidObjectId(id)) {
     return formatResponse(false, null, "Invalid ID format", 400);
@@ -72,7 +72,7 @@ async function handlePutPackage(request: Request, context: any) {
       where: { id: existing.id },
       data: {
         title,
-        price,
+        price: price === undefined ? undefined : String(price),
         frequency,
         features,
         status,
@@ -97,7 +97,7 @@ async function handlePutPackage(request: Request, context: any) {
 
 async function handleDeletePackage(request: Request, context: any) {
   const { id } = context.params || {};
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!isValidObjectId(id)) {
     return formatResponse(false, null, "Invalid ID format", 400);
@@ -138,15 +138,15 @@ async function handleDeletePackage(request: Request, context: any) {
 export const GET = withApiHandler(handleGetPackage, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["products.view"],
+  requiredPermissions: ["products.view"], companyRecords: { id: "package" },
 });
 export const PUT = withApiHandler(handlePutPackage, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["products.edit"],
+  requiredPermissions: ["products.edit"], companyRecords: { id: "package" },
 });
 export const DELETE = withApiHandler(handleDeletePackage, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["products.delete"],
+  requiredPermissions: ["products.delete"], companyRecords: { id: "package" },
 });

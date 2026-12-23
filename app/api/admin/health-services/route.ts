@@ -100,7 +100,7 @@ async function handleCreateService(request: Request, context: { companyId?: stri
         name,
         description,
         price: parseFloat(price),
-        duration,
+        duration: String(duration),
         status: (status || "ACTIVE") as ServiceStatus,
       },
     });
@@ -126,5 +126,5 @@ async function handleCreateService(request: Request, context: { companyId?: stri
   }
 }
 
-export const GET = withApiHandler(handleGetServices, { allowedRoles: HEALTHCARE_STAFF_ROLES });
-export const POST = withApiHandler(handleCreateService, { allowedRoles: SERVICE_ADMIN_ROLES });
+export const GET = withApiHandler(handleGetServices, { requiredPermissions: ["healthcare.view", "healthcare.manage"] });
+export const POST = withApiHandler(handleCreateService, { requiredPermissions: ["healthcare.manage"] });

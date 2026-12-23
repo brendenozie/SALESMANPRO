@@ -1,7 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
-import { deductRecipeInventoryForOrder } from "@/lib/pos/restaurantInventoryService";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { createOrder } from "@/lib/orders/centralizedCreateOrder";
+import { PricingError } from "@/lib/pricing";
+import { actorOf, restaurantApi } from "@/lib/restaurant/api";
+import { awaitsPayment, getOrderStage, isDeliveryOrder, isPaid, transitionRestaurantOrder, type OrderAction } from "@/lib/restaurant/orderLifecycle";
+import { OrderRefusedError } from "@/lib/restaurant/orderPolicies";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -11,7 +15,7 @@ export const dynamic = "force-dynamic";
 
 function deriveOrderKitchenStatus(itemStatuses: string[]): string {
   if (itemStatuses.length === 0) return "SENT";
-  const normalized = itemStatuses.map((s) => (s || "PENDING").toUpperCase());
+  const normalized = itemStatuses.map((s) => ((s || "PENDING").toUpperCase() === "COOKING" ? "PREPARING" : (s || "PENDING").toUpperCase()));
   if (normalized.every((s) => s === "SERVED")) return "SERVED";
   if (normalized.every((s) => s === "READY" || s === "SERVED")) return "READY";
   if (normalized.some((s) => s === "PREPARING" || s === "READY" || s === "SERVED")) {
@@ -45,7 +49,9 @@ async function handleGetKds(req: NextRequest, context: HandlerContext) {
     where: {
       companyId,
       kitchenStatus: statusFilter,
-      status: { notIn: ["CANCELLED", "FAILED"] },
+      status: { notIn: ["CANCELLED", "FAILED", "REFUNDED"] },
+      // Tickets nobody bumped yesterday must not push today's off the screen.
+      kitchenSentAt: { gte: new Date(Date.now() - (showCompleted ? 6 : 24) * 60 * 60_000) },
     },
     include: {
       items: {
@@ -62,10 +68,8 @@ async function handleGetKds(req: NextRequest, context: HandlerContext) {
         },
       },
     },
-    orderBy: {
-      createdAt: "asc",
-    },
-    take: 60,
+    orderBy: { kitchenSentAt: showCompleted ? "desc" : "asc" },
+    take: 100,
   });
 
   const now = Date.now();
@@ -98,7 +102,7 @@ async function handleGetKds(req: NextRequest, context: HandlerContext) {
         name: item.marketplaceListing?.name || "Kitchen Item",
         quantity: item.quantity,
         course: item.course || "Mains",
-        kitchenStatus: item.kitchenStatus || "PENDING",
+        kitchenStatus: STATUS[(item.kitchenStatus || "PENDING").toUpperCase()] || "SENT",
         notes: item.serviceNotes || undefined,
         options: item.selectedOptions as any,
         station: isBar ? "BAR" : "KITCHEN",
@@ -110,6 +114,9 @@ async function handleGetKds(req: NextRequest, context: HandlerContext) {
       orderNumber: ord.trackingNumber || ord.id.slice(-6).toUpperCase(),
       tableNumber: ord.tableNumber || (ord.serviceMode === "DELIVERY" ? "Delivery" : ord.serviceMode === "TAKEAWAY" ? "Takeaway" : "Counter"),
       guestCount: ord.guestCount || 1,
+      notes: ord.notes || undefined,
+      accepted: ord.storeConfirmationStatus === "ACCEPTED" || Boolean(ord.tableId),
+      channel: ord.channel,
       serviceMode: ord.serviceMode || "DINE_IN",
       cashierName: ord.cashierName || "Staff",
       kitchenStatus: ord.kitchenStatus || "SENT",
@@ -124,7 +131,9 @@ async function handleGetKds(req: NextRequest, context: HandlerContext) {
   const filteredTickets =
     station === "ALL" || station === "EXPO"
       ? tickets
-      : tickets.filter((t) => t.items.some((i) => i.station === station));
+      : tickets
+          .map((t) => ({ ...t, items: t.items.filter((i) => i.station === station) }))
+          .filter((t) => t.items.length > 0);
 
   return NextResponse.json({
     success: true,
@@ -134,229 +143,132 @@ async function handleGetKds(req: NextRequest, context: HandlerContext) {
   });
 }
 
+/** What screens call each step, old names included. */
+const STATUS: Record<string, "SENT" | "PREPARING" | "READY" | "SERVED"> = {
+  PENDING: "SENT", SENT: "SENT", COOKING: "PREPARING", PREPARING: "PREPARING", READY: "READY", SERVED: "SERVED", BUMPED: "SERVED",
+};
+
 /**
  * PATCH /api/pos/kds
- * Updates kitchen ticket or item status (e.g. SENT -> PREPARING -> READY -> SERVED).
+ * Moves a ticket, or one dish on it. The order follows its dishes, through the shared order lifecycle.
  */
 async function handlePatchKds(req: NextRequest, context: HandlerContext) {
-  const companyId = context.companyId;
-  if (!companyId) {
-    return NextResponse.json(
-      { success: false, error: "Authorized companyId is required" },
-      { status: 403 }
-    );
-  }
-
+  const companyId = context.companyId!;
   const parsedBody = await parseJsonBody(req, posBodySchema);
   if (!parsedBody.success) return parsedBody.response;
-  const body = parsedBody.data as any;
-  const { orderId, itemId, status } = body;
-
-  if (!orderId || !status) {
-    return NextResponse.json(
-      { success: false, error: "orderId and status are required" },
-      { status: 400 }
-    );
+  const { orderId, itemId, status } = parsedBody.data as any;
+  const next = STATUS[String(status || "").toUpperCase()];
+  if (!orderId || !next) {
+    return NextResponse.json({ success: false, error: "orderId and a valid status are required" }, { status: 400 });
+  }
+  const order: any = /^[0-9a-f]{24}$/i.test(String(orderId))
+    ? await prisma.customerOrder.findFirst({ where: { id: orderId, companyId }, include: { items: { select: { id: true, kitchenStatus: true } } } })
+    : null;
+  if (!order) return NextResponse.json({ success: false, error: "Order not found for this restaurant" }, { status: 404 });
+  if (itemId && !order.items.some((i: any) => i.id === itemId)) {
+    return NextResponse.json({ success: false, error: "Order item not found on this ticket" }, { status: 404 });
+  }
+  if (awaitsPayment(order)) return NextResponse.json({ success: false, error: "The customer has not paid yet." }, { status: 409 });
+  if (["CANCELLED", "COMPLETED", "REFUNDED", "OUT_FOR_DELIVERY"].includes(order.status)) {
+    return NextResponse.json({ success: false, error: "This order is already closed." }, { status: 409 });
   }
 
-  const validStatuses = ["SENT", "PREPARING", "READY", "SERVED", "BUMPED"];
-  if (!validStatuses.includes(status)) {
-    return NextResponse.json(
-      { success: false, error: `Invalid status. Must be one of: ${validStatuses.join(", ")}` },
-      { status: 400 }
-    );
-  }
-
-  const existingOrder = await prisma.customerOrder.findFirst({
-    where: { id: orderId, companyId },
-    select: { id: true, readyForPickupAt: true },
-  });
-
-  if (!existingOrder) {
-    return NextResponse.json(
-      { success: false, error: "Order not found for this restaurant" },
-      { status: 404 }
-    );
-  }
-
-  const normalizedStatus = status === "BUMPED" ? "SERVED" : status;
-
+  let target = next;
   if (itemId) {
-    const existingItem = await prisma.orderItem.findFirst({
-      where: { id: itemId, orderId },
-      select: { id: true },
-    });
-    if (!existingItem) {
-      return NextResponse.json(
-        { success: false, error: "Order item not found on this ticket" },
-        { status: 404 }
-      );
+    await prisma.orderItem.update({ where: { id: itemId }, data: { kitchenStatus: next } });
+    target = deriveOrderKitchenStatus(order.items.map((i: any) => (i.id === itemId ? next : i.kitchenStatus))) as typeof next;
+  }
+  const actor = actorOf(context);
+  const stage = getOrderStage(order);
+  const move = (action: OrderAction) => transitionRestaurantOrder({ companyId, orderId, action, actor });
+
+  try {
+    if (target === "PREPARING" && stage !== "PREPARING") {
+      await move("START");
+      // Starting one dish does not start the others.
+      if (itemId) await restoreItems(order.items, itemId, next);
     }
-
-    await prisma.orderItem.update({
-      where: { id: itemId },
-      data: { kitchenStatus: normalizedStatus },
-    });
-
-    const siblingItems = await prisma.orderItem.findMany({
-      where: { orderId },
-      select: { kitchenStatus: true },
-    });
-    const derivedOrderStatus = deriveOrderKitchenStatus(
-      siblingItems.map((i) => i.kitchenStatus || "PENDING")
-    );
-
-    await prisma.customerOrder.update({
-      where: { id: orderId },
-      data: {
-        kitchenStatus: derivedOrderStatus,
-        ...(derivedOrderStatus === "READY" && !existingOrder.readyForPickupAt
-          ? { readyForPickupAt: new Date() }
-          : {}),
-      },
-    });
-  } else {
-    await prisma.$transaction([
-      prisma.customerOrder.update({
-        where: { id: orderId },
-        data: {
-          kitchenStatus: normalizedStatus,
-          ...(normalizedStatus === "READY" && !existingOrder.readyForPickupAt
-            ? { readyForPickupAt: new Date() }
-            : {}),
-        },
-      }),
-      prisma.orderItem.updateMany({
-        where: { orderId },
-        data: { kitchenStatus: normalizedStatus },
-      }),
-    ]);
+    if (target === "READY" && stage !== "READY") await move("READY");
+    if (target === "SERVED") {
+      if (stage !== "READY") await move("READY");
+      // A paid order is finished once served. An unpaid one waits for the cashier, and a delivery for its rider.
+      if (isPaid(order) && !isDeliveryOrder(order)) await move("COMPLETE");
+      else {
+        await prisma.customerOrder.update({ where: { id: orderId }, data: { kitchenStatus: "SERVED" } });
+        await prisma.orderItem.updateMany({ where: { orderId }, data: { kitchenStatus: "SERVED" } });
+      }
+    }
+  } catch (e: any) {
+    if (e instanceof OrderRefusedError) return NextResponse.json({ success: false, error: e.message }, { status: e.status });
+    throw e;
   }
+  return NextResponse.json({ success: true, message: `Status updated to ${next}`, orderId, itemId, status: next, orderStatus: target });
+}
 
-  if (normalizedStatus === "PREPARING" || normalizedStatus === "READY" || normalizedStatus === "SERVED") {
-    deductRecipeInventoryForOrder(companyId, orderId, context.user?.name).catch((err) =>
-      console.error("[KDS_RECIPE_DEDUCTION_WARN]", err)
-    );
-  }
-
-  return NextResponse.json({
-    success: true,
-    message: `Status updated to ${normalizedStatus}`,
-    orderId,
-    itemId,
-    status: normalizedStatus,
-  });
+async function restoreItems(items: any[], changedId: string, next: string) {
+  await Promise.all(items.map((i) => prisma.orderItem.update({ where: { id: i.id }, data: { kitchenStatus: i.id === changedId ? next : i.kitchenStatus } })));
 }
 
 /**
  * POST /api/pos/kds
- * Fires a new kitchen order ticket from the POS or Table session.
+ * Fires a ticket from the register. Prices, stock and the table all go through createOrder, and the order is
+ * unpaid until the register takes payment for it.
  */
 async function handlePostKds(req: NextRequest, context: HandlerContext) {
-  const companyId = context.companyId;
-  if (!companyId) {
-    return NextResponse.json(
-      { success: false, error: "Authorized companyId is required" },
-      { status: 403 }
-    );
-  }
-
+  const companyId = context.companyId!;
   const parsedBody = await parseJsonBody(req, posBodySchema);
   if (!parsedBody.success) return parsedBody.response;
-  const body = parsedBody.data as any;
-  const { tableNumber, items, cashierName, notes } = body;
-
-  if (!Array.isArray(items) || items.length === 0) {
-    return NextResponse.json(
-      { success: false, error: "items are required to fire order" },
-      { status: 400 }
-    );
+  const { tableNumber, items, cashierName, notes, idempotencyKey } = parsedBody.data as any;
+  const idOf = (it: any) => it.marketplaceListingId || it.id || it.productId;
+  if (!Array.isArray(items) || items.length === 0 || items.some((it) => !idOf(it))) {
+    return NextResponse.json({ success: false, error: "items are required to fire order" }, { status: 400 });
   }
+  const table = tableNumber
+    ? await prisma.restaurantTable.findFirst({ where: { companyId, tableNumber: String(tableNumber), isActive: true }, select: { id: true, tableNumber: true, currentSessionId: true } })
+    : null;
+  if (tableNumber && !table) return NextResponse.json({ success: false, error: `Table ${tableNumber} was not found.` }, { status: 404 });
 
-  const orderNumber = `KOT-${Math.floor(100000 + Math.random() * 900000)}`;
-  const totalAmount = items.reduce(
-    (sum: number, it: any) => sum + Number(it.price || it.finalPrice || 0) * (it.quantity || 1),
-    0
-  );
-
-  const newOrder = await prisma.customerOrder.create({
-    data: {
+  try {
+    const { order } = await createOrder({
       companyId,
-      trackingNumber: orderNumber,
-      totalPrice: totalAmount,
-      totalFinalPrice: totalAmount,
+      name: table ? `Table ${table.tableNumber}` : "Walk-in Guest",
+      email: "", phone: "",
+      paymentOption: "pending",
       orderSource: "IN_PERSON",
-      status: "PENDING",
+      channel: "POS",
+      actorType: "STAFF",
+      isWalkIn: true,
+      items: items.map((it: any) => ({
+        marketplaceListingId: String(idOf(it)),
+        quantity: Math.max(1, parseInt(it.quantity, 10) || 1),
+        course: it.course || "Mains",
+        serviceNotes: it.serviceNotes || it.notes || null,
+        selectedOptions: Array.isArray(it.selectedOptions) ? it.selectedOptions.filter((o: any) => o?.category && o?.name) : [],
+      })),
+      tableId: table?.id, tableNumber: table?.tableNumber, tableSessionId: table?.currentSessionId || undefined,
+      serviceMode: table ? "DINE_IN" : "TAKEAWAY",
       kitchenStatus: "SENT",
-      kitchenSentAt: new Date(),
-      tableNumber: tableNumber ? String(tableNumber) : undefined,
       cashierName: cashierName || context.user?.name || "Staff",
-      serviceMode: "DINE_IN",
-      name: tableNumber ? `Table ${tableNumber}` : cashierName ? `${cashierName}'s Order` : "Walk-in Guest",
+      operatorId: context.user?.id,
       notes: notes || undefined,
-      items: {
-        create: items.map((it: any) => {
-          const rawListingId = it.marketplaceListingId || it.id || it.productId;
-          const validListingId =
-            typeof rawListingId === "string" && /^[0-9a-fA-F]{24}$/.test(rawListingId)
-              ? rawListingId
-              : undefined;
-
-          const qty = Math.max(1, parseInt(it.quantity, 10) || 1);
-          const unitPrice = Number(it.price || it.finalPrice || 0);
-
-          return {
-            marketplaceListingId: validListingId,
-            quantity: qty,
-            price: unitPrice,
-            totalPrice: unitPrice * qty,
-            course: it.course || "Mains",
-            serviceNotes: it.notes || it.serviceNotes || undefined,
-            status: "PENDING",
-            kitchenStatus: "PREPARING",
-            selectedOptions: it.selectedOptions || (it.notes ? [{ category: "Note", name: it.notes }] : undefined),
-          };
-        }),
+      idempotencyKey: idempotencyKey || undefined,
+    });
+    return NextResponse.json({
+      success: true,
+      message: `Order #${order.trackingNumber} fired to kitchen successfully`,
+      order: {
+        id: order.id, orderNumber: order.trackingNumber, trackingNumber: order.trackingNumber, tableNumber: order.tableNumber,
+        total: order.totalFinalPrice, kitchenStatus: "SENT", kitchenSentAt: order.kitchenSentAt, itemsCount: items.length,
       },
-    },
-    include: {
-      items: {
-        include: {
-          marketplaceListing: {
-            select: { id: true, name: true },
-          },
-        },
-      },
-    },
-  });
-
-  if (tableNumber) {
-    await prisma.restaurantTable
-      .updateMany({
-        where: { companyId, tableNumber: String(tableNumber) },
-        data: {
-          status: "OCCUPIED" as any,
-          currentOrderId: newOrder.id,
-        },
-      })
-      .catch(() => null);
+    });
+  } catch (e: any) {
+    if (e instanceof PricingError || /^Insufficient stock|no longer available/i.test(String(e?.message))) {
+      return NextResponse.json({ success: false, error: e.message }, { status: (e as any).status || 409 });
+    }
+    throw e;
   }
-
-  return NextResponse.json({
-    success: true,
-    message: `Order #${orderNumber} fired to kitchen successfully`,
-    order: {
-      id: newOrder.id,
-      orderNumber,
-      trackingNumber: orderNumber,
-      tableNumber,
-      kitchenStatus: "SENT",
-      kitchenSentAt: newOrder.kitchenSentAt,
-      itemsCount: items.length,
-    },
-  });
 }
 
-export const GET = withApiHandler(handleGetKds, { requireAuth: true, requireTenant: true });
-export const PATCH = withApiHandler(handlePatchKds, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(handlePostKds, { requireAuth: true, requireTenant: true });
+export const GET = restaurantApi(["restaurant.view", "restaurant.manage", "orders.process", "pos.access"], handleGetKds, { requireAuth: true, requireTenant: true });
+export const PATCH = restaurantApi(["restaurant.manage", "orders.process", "pos.access"], handlePatchKds, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["pos.create_sale", "orders.create"], handlePostKds, { requireAuth: true, requireTenant: true });

@@ -48,6 +48,15 @@ export async function sendCustomerDispatchNotification(payload: DeliveryNotifica
       dropoffAddress,
     } = payload;
 
+    // The message must come from this store's own WhatsApp number, never another store's.
+    const owner = deliveryId
+      ? await prisma.delivery.findUnique({ where: { id: deliveryId }, select: { companyId: true } })
+      : orderId
+        ? await prisma.customerOrder.findUnique({ where: { id: orderId }, select: { companyId: true } })
+        : deliveryRequestId
+          ? await prisma.deliveryRequest.findUnique({ where: { id: deliveryRequestId }, select: { companyId: true } })
+          : null;
+
     // 1. Resolve missing parameters from database if needed
     if (!customerPhone || !handoverOtp || !storeName) {
       if (deliveryId) {
@@ -177,9 +186,9 @@ export async function sendCustomerDispatchNotification(payload: DeliveryNotifica
     // 3. Dispatch via Meta WhatsApp Cloud API (if configured)
     try {
       const normalizedWA = normalizePhoneNumber(customerPhone);
-      if (normalizedWA) {
+      if (normalizedWA && owner?.companyId) {
         const waAccount = await prisma.whatsAppAccount.findFirst({
-          where: { isActive: true },
+          where: { isActive: true, companyId: owner.companyId },
           orderBy: { createdAt: "desc" },
         });
 

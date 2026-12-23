@@ -60,7 +60,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to load email thread", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN", "STAFF", "AGENT"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit", "marketing.view", "marketing.manage", "settings.company"], companyRecords: { id: "emailThread", threadId: "emailThread" } }
 );
 
 export const PATCH = withApiHandler(
@@ -97,7 +97,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update email thread", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN", "STAFF", "AGENT"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit", "marketing.view", "marketing.manage", "settings.company"], companyRecords: { id: "emailThread", threadId: "emailThread" } }
 );
 
 export const DELETE = withApiHandler(
@@ -127,5 +127,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete email thread", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN", "STAFF", "AGENT"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit", "marketing.view", "marketing.manage", "settings.company"], companyRecords: { id: "emailThread", threadId: "emailThread" } }
 );

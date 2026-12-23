@@ -72,7 +72,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch WhatsApp templates", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.view", "marketing.manage", "customers.edit"] }
 );
 
 export const POST = withApiHandler(
@@ -129,5 +129,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create template", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage"] }
 );

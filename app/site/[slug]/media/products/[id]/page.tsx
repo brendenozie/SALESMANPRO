@@ -2,6 +2,7 @@ import React from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
+import { publicBlogWhere } from "@/lib/blog/contentService";
 import { getTenantProductDetail, getTenantProductMetadata } from "@/lib/tenant-product-service";
 import { extractListingId } from "@/lib/ghuba-slug";
 import { findCompanyCached } from "@/lib/company-fetcher";
@@ -66,7 +67,7 @@ async function resolveMediaEntity(slug: string, rawId: string) {
       companyId,
       AND: [
         { OR: [{ published: true }, { status: "Published" }] },
-        { OR: [{ publishDate: null }, { publishDate: { lte: now } }] },
+        { OR: [{ publishDate: { isSet: false } }, { publishDate: null }, { publishDate: { lte: now } }] },
       ],
     },
     include: {
@@ -101,12 +102,7 @@ async function resolveMediaEntity(slug: string, rawId: string) {
 
   // 3. Check Blog / Article
   const blog = await prisma.blog.findFirst({
-    where: {
-      id: rawId,
-      companyId,
-      status: "PUBLISHED",
-      OR: [{ scheduledAt: null }, { scheduledAt: { lte: now } }],
-    },
+    where: { ...publicBlogWhere(companyId), id: rawId },
   });
   if (blog) {
     return {

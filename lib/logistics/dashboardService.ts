@@ -13,6 +13,7 @@ import {
   bucketOf,
   successRate,
 } from "@/lib/logistics/deliveryStatusGroups";
+import { isUnset } from "@/lib/isUnset";
 
 /**
  * Delivery & Logistics operations control-centre data.
@@ -249,7 +250,7 @@ export async function getLogisticsControlCentreData(
     safe(
       "queue",
       prisma.delivery.findMany({
-        where: { ...scope, status: { in: AWAITING_ASSIGNMENT }, riderId: null, driverProfileId: null },
+        where: { ...scope, status: { in: AWAITING_ASSIGNMENT }, AND: [isUnset("riderId"), isUnset("driverProfileId")] },
         select: {
           id: true,
           trackingNumber: true,

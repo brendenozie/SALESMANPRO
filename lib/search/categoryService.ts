@@ -327,7 +327,7 @@ export class CategoryService {
     } catch {}
 
     const where: any = companyId
-      ? { OR: [{ companyId }, { companyId: null }] }
+      ? { OR: [{ companyId }, { companyId: { isSet: false } }, { companyId: null }] }
       : { visible: true };
 
     const categories = await prisma.productCategory.findMany({

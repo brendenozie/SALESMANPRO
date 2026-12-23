@@ -6,14 +6,14 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
-async function getTotalRevenue(req: Request) {
+async function getTotalRevenue(req: Request, context: { companyId?: string }) {
   
   try {
     
     const { searchParams } = new URL(req.url);
     const startDate = searchParams.get("startDate");
     const endDate = searchParams.get("endDate");
-    const companyId = searchParams.get("companyId");
+    const companyId = context.companyId;
 
     if (!startDate || !endDate) {
       return formatResponse(false, null, "startDate and endDate are required.", 400);
@@ -61,4 +61,4 @@ async function getTotalRevenue(req: Request) {
   }
 }
 
-export const GET = withApiHandler(getTotalRevenue);
+export const GET = withApiHandler(getTotalRevenue, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.reports", "reports.finance", "reports.sales"] });

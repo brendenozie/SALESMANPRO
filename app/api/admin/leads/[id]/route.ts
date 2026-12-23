@@ -190,17 +190,17 @@ async function archiveLead(_req: Request, context: any) {
 export const GET = withApiHandler(getLeadById, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["customers.view"], companyRecords: { id: "lead", leadId: "lead", assignedToUserId: "user" },
 });
 
 export const PUT = withApiHandler(updateLead, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { id: "lead", leadId: "lead", assignedToUserId: "user" },
 });
 
 export const DELETE = withApiHandler(archiveLead, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["customers.delete"], companyRecords: { id: "lead", leadId: "lead", assignedToUserId: "user" },
 });

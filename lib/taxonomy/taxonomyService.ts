@@ -71,7 +71,7 @@ export class TaxonomyService {
     } catch {}
 
     const where: any = companyId
-      ? { OR: [{ companyId }, { companyId: null }] }
+      ? { OR: [{ companyId }, { companyId: { isSet: false } }, { companyId: null }] }
       : { visible: true };
 
     const records = await prisma.productCategory.findMany({

@@ -179,7 +179,7 @@ async function createTicket(request: Request, context: any) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context?.user?.companyId || body.companyId;
+  const companyId = context.companyId;
   const {
 
     name,
@@ -380,12 +380,12 @@ export const GET = withApiHandler(getTickets, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.view", "services.manage"],
+  requiredPermissions: ["services.view", "services.manage"], companyRecords: { id: "event", eventId: "event" },
 });
 
 export const POST = withApiHandler(createTicket, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { id: "event", eventId: "event" },
 });

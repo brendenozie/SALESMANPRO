@@ -52,7 +52,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, academicYears, "Fetched academic years", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage"] },
 );
 
 export const POST = withApiHandler(
@@ -91,5 +91,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, academicYear, "Academic year created", 201);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.manage"] },
 );

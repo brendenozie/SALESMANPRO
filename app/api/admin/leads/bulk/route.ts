@@ -177,5 +177,5 @@ export const POST = withApiHandler(
       200
     );
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { leadIds: "lead", leadId: "lead", assignedToUserId: "user" } }
 );

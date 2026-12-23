@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useRef, useEffect } from "react";
+import { formatArticleDate } from "@/components/blog/formatDate";
 import { 
   PlayIcon, 
   PauseIcon, 
@@ -264,33 +265,33 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-400 pb-32 font-sans relative selection:bg-slate-900 selection:text-white">
+    <div className="min-h-screen bg-white dark:bg-slate-950 text-slate-600 dark:text-slate-400 pb-32 font-sans relative selection:bg-slate-50 dark:selection:bg-slate-900 selection:text-slate-900 dark:selection:text-white">
       {/* Nav Context Bar */}
-      <nav className="w-full border-b border-slate-900 bg-slate-950/80 backdrop-blur sticky top-0 z-40 px-4 sm:px-6 lg:px-8">
+      <nav className="w-full border-b border-slate-200 dark:border-slate-900 bg-white/80 dark:bg-slate-950/80 backdrop-blur sticky top-0 z-40 px-4 sm:px-6 lg:px-8">
         <div className="max-w-4xl mx-auto h-14 flex items-center justify-between">
           <Link
             href="/blog/podcasts"
-            className="flex items-center gap-1.5 text-xs font-mono text-slate-500 hover:text-slate-200 transition-colors uppercase tracking-wider group"
+            className="flex items-center gap-1.5 text-xs font-mono text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors uppercase tracking-wider group"
           >
             <ChevronLeftIcon className="h-3.5 w-3.5 group-hover:-translate-x-0.5 transition-transform" />
             Audio Archive
           </Link>
           <div className="flex items-center gap-4 text-xs font-mono">
             {isPremium && (
-              <span className="flex items-center gap-1 text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 text-[10px] uppercase font-bold">
+              <span className="flex items-center gap-1 text-amber-700 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20 text-[10px] uppercase font-bold">
                 <SparklesIcon className="w-3 h-3" /> Premium Episode
               </span>
             )}
             <button
               onClick={handleBookmark}
               className={`flex items-center gap-1 transition-colors ${
-                hasBookmarked ? "text-amber-400 font-bold" : "hover:text-white"
+                hasBookmarked ? "text-amber-700 dark:text-amber-400 font-bold" : "hover:text-slate-900 dark:hover:text-white"
               }`}
             >
               <BookmarkIcon className={`w-3.5 h-3.5 ${hasBookmarked ? "fill-amber-400" : ""}`} />
               {hasBookmarked ? "Saved" : "Save"}
             </button>
-            <button onClick={handleShare} className="flex items-center gap-1 hover:text-white transition-colors">
+            <button onClick={handleShare} className="flex items-center gap-1 hover:text-slate-900 dark:hover:text-white transition-colors">
               <ShareIcon className="w-3.5 h-3.5" /> Share
             </button>
           </div>
@@ -298,9 +299,9 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
       </nav>
 
       {/* Integrated Media Player Bay */}
-      <div className="max-w-4xl mx-auto px-4 pt-16 sm:pt-24 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-center pb-12 border-b border-slate-900">
+      <div className="max-w-4xl mx-auto px-4 pt-16 sm:pt-24 grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12 items-center pb-12 border-b border-slate-200 dark:border-slate-900">
         {/* Cover Art Frame */}
-        <div className="md:col-span-4 aspect-square max-w-[260px] md:max-w-none mx-auto w-full bg-slate-900 border border-slate-800 rounded-xl overflow-hidden relative group shadow-2xl">
+        <div className="md:col-span-4 aspect-square max-w-[260px] md:max-w-none mx-auto w-full bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden relative group shadow-2xl">
           <img
             src={media.coverUrl}
             alt={episode.title}
@@ -311,7 +312,7 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
             }}
           />
           {isPlaying && (
-            <div className="absolute bottom-3 right-3 bg-slate-950/85 backdrop-blur-md border border-slate-800 p-2.5 rounded-full shadow-lg">
+            <div className="absolute bottom-3 right-3 bg-white/85 dark:bg-slate-950/85 backdrop-blur-md border border-slate-200 dark:border-slate-800 p-2.5 rounded-full shadow-lg">
               <SpeakerWaveIcon className="h-4 w-4 animate-pulse text-amber-500" />
             </div>
           )}
@@ -319,28 +320,24 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
 
         {/* Player Stream Control Panel */}
         <div className="md:col-span-8 flex flex-col justify-center items-start w-full">
-          <div className="flex items-center gap-2 mb-2 text-[10px] font-mono text-slate-500 tracking-wider">
+          <div className="flex items-center gap-2 mb-2 text-[10px] font-mono text-slate-500 dark:text-slate-400 tracking-wider">
             <span>EPISODE {episode.episodeNumber || "01"}</span>
             {episode.seasonNumber && <span>• SEASON {episode.seasonNumber}</span>}
             {!hasAccess && (
-              <span className="text-amber-400 font-bold ml-2">
+              <span className="text-amber-700 dark:text-amber-400 font-bold ml-2">
                 [FREE PREVIEW: {previewLimit}s]
               </span>
             )}
           </div>
 
-          <h1 className="text-xl sm:text-2xl font-bold text-white uppercase tracking-tight leading-tight mb-4">
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white uppercase tracking-tight leading-tight mb-4">
             {episode.title}
           </h1>
 
-          <div className="flex flex-wrap items-center gap-4 text-[10px] font-mono text-slate-500 mb-6 w-full">
+          <div className="flex flex-wrap items-center gap-4 text-[10px] font-mono text-slate-500 dark:text-slate-400 mb-6 w-full">
             <span className="flex items-center gap-1">
               <CalendarIcon className="h-3.5 w-3.5" />
-              {new Date(episode.publishedAt || episode.createdAt).toLocaleDateString(undefined, {
-                month: "short",
-                day: "numeric",
-                year: "numeric",
-              }).toUpperCase()}
+              {formatArticleDate(episode.publishedAt || episode.createdAt)}
             </span>
             <span className="flex items-center gap-1">
               <ClockIcon className="h-3.5 w-3.5" />
@@ -349,12 +346,12 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
           </div>
 
           {/* Interactive Player Console */}
-          <div className="w-full space-y-3 bg-slate-900/50 border border-slate-800/80 rounded-2xl p-5 shadow-xl">
+          <div className="w-full space-y-3 bg-slate-50/50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800/80 rounded-2xl p-5 shadow-xl">
             <div className="flex items-center gap-4">
               {/* Backward 15s */}
               <button
                 onClick={() => seekRelative(-15)}
-                className="p-2 text-slate-400 hover:text-white transition-colors"
+                className="p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
                 title="Rewind 15s"
               >
                 <BackwardIcon className="w-5 h-5" />
@@ -375,7 +372,7 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
               {/* Forward 15s */}
               <button
                 onClick={() => seekRelative(15)}
-                className="p-2 text-slate-400 hover:text-white transition-colors"
+                className="p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
                 title="Forward 15s"
               >
                 <ForwardIcon className="w-5 h-5" />
@@ -389,14 +386,14 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
                   max={duration || 100}
                   value={currentTime}
                   onChange={handleScrub}
-                  className="w-full h-1.5 bg-slate-800 accent-amber-500 rounded-lg appearance-none cursor-pointer focus:outline-none"
+                  className="w-full h-1.5 bg-slate-100 dark:bg-slate-800 accent-amber-500 rounded-lg appearance-none cursor-pointer focus:outline-none"
                   style={{
                     background: `linear-gradient(to right, #f59e0b 0%, #f59e0b ${
                       (currentTime / (duration || 1)) * 100
                     }%, #1e293b ${(currentTime / (duration || 1)) * 100}%, #1e293b 100%)`,
                   }}
                 />
-                <div className="flex justify-between text-[11px] font-mono text-slate-500">
+                <div className="flex justify-between text-[11px] font-mono text-slate-500 dark:text-slate-400">
                   <span>{formatAudioDuration(currentTime)}</span>
                   <span>{formatAudioDuration(duration)}</span>
                 </div>
@@ -405,7 +402,7 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
               {/* Speed Rate Switcher */}
               <button
                 onClick={cyclePlaybackRate}
-                className="px-2.5 py-1 rounded bg-slate-800 border border-slate-700 text-xs font-mono font-bold text-slate-300 hover:text-white transition-colors"
+                className="px-2.5 py-1 rounded bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-mono font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
               >
                 {playbackRate}x
               </button>
@@ -417,14 +414,14 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
       {/* Paywall Modal Card */}
       {paywallTriggered && !hasAccess && (
         <div className="max-w-4xl mx-auto px-4 mt-8">
-          <div className="bg-slate-900/90 border border-amber-500/40 rounded-2xl p-8 text-center shadow-2xl relative overflow-hidden backdrop-blur-xl">
-            <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto mb-4 text-amber-400">
+          <div className="bg-slate-50/90 dark:bg-slate-900/90 border border-amber-500/40 rounded-2xl p-8 text-center shadow-2xl relative overflow-hidden backdrop-blur-xl">
+            <div className="w-12 h-12 bg-amber-500/10 border border-amber-500/30 rounded-full flex items-center justify-center mx-auto mb-4 text-amber-700 dark:text-amber-400">
               <LockClosedIcon className="w-6 h-6" />
             </div>
-            <h3 className="text-xl font-bold text-white mb-2">Full Episode Locked</h3>
-            <p className="text-xs text-slate-400 max-w-md mx-auto mb-6">
+            <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">Full Episode Locked</h3>
+            <p className="text-xs text-slate-600 dark:text-slate-400 max-w-md mx-auto mb-6">
               You've finished the free {previewLimit}s preview. Unlock complete uninterrupted access to this episode for{" "}
-              <strong className="text-amber-400">
+              <strong className="text-amber-700 dark:text-amber-400">
                 {episode.currency || "KES"} {(episode.price || 0).toLocaleString()}
               </strong>
               .
@@ -437,7 +434,7 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                   placeholder="M-Pesa Number (e.g. 0712345678)"
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg px-3 py-2.5 text-xs text-white placeholder-slate-600 focus:outline-none focus:border-amber-500"
+                  className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg px-3 py-2.5 text-xs text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 focus:outline-none focus:border-amber-500"
                 />
               </div>
 
@@ -456,7 +453,7 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
               </button>
 
               {purchaseMessage && (
-                <p className="text-xs font-mono text-amber-400 pt-2">{purchaseMessage}</p>
+                <p className="text-xs font-mono text-amber-700 dark:text-amber-400 pt-2">{purchaseMessage}</p>
               )}
             </form>
           </div>
@@ -465,23 +462,23 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
 
       {/* Episode Digest & Transcript */}
       <main className="max-w-3xl mx-auto px-4 pt-12">
-        <h2 className="text-xs font-mono uppercase tracking-widest text-slate-500 mb-4 border-b border-slate-900 pb-2 flex items-center justify-between">
+        <h2 className="text-xs font-mono uppercase tracking-widest text-slate-500 dark:text-slate-400 mb-4 border-b border-slate-200 dark:border-slate-900 pb-2 flex items-center justify-between">
           <span>Program Breakdown & Synopsis</span>
           <button
             onClick={handleLike}
             className={`flex items-center gap-1.5 text-[11px] font-mono transition-colors ${
-              hasLiked ? "text-amber-400 font-bold" : "text-slate-500 hover:text-slate-300"
+              hasLiked ? "text-amber-700 dark:text-amber-400 font-bold" : "text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300"
             }`}
           >
             <HandThumbUpIcon className="w-3.5 h-3.5" /> {likesCount} Likes
           </button>
         </h2>
 
-        <div className="text-sm text-slate-300 leading-relaxed space-y-6">
+        <div className="text-sm text-slate-700 dark:text-slate-300 leading-relaxed space-y-6">
           {episode.description ? (
             <p className="whitespace-pre-wrap">{episode.description}</p>
           ) : (
-            <p className="text-xs font-mono text-slate-600 italic">
+            <p className="text-xs font-mono text-slate-500 dark:text-slate-400 italic">
               No supplementary notes provided for this broadcast.
             </p>
           )}

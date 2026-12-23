@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 import OrderDetailClient from "./OrderDetailClient";
+import RestaurantOrdersBoard from "@/components/admin/restaurant/RestaurantOrdersBoard";
+import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
 
 interface PageProps {
   params: Promise<{
@@ -16,6 +18,10 @@ export default async function OrderDetailPage(props: PageProps) {
   const company = await findCompanyCached(slug, "page");
   if (!company) {
     notFound();
+  }
+
+  if (isRestaurantCompany(company as any) && /^[0-9a-f]{24}$/i.test(orderId)) {
+    return <RestaurantOrdersBoard companyId={company.id} slug={company.slug || slug} currency={(company as any).currency || "KES"} orderId={orderId} />;
   }
 
   const order = await prisma.customerOrder.findFirst({
