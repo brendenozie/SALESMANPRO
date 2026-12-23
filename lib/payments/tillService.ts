@@ -31,6 +31,19 @@ import prisma from "@/server/db/prismadb";
 import { computeRenewalDate } from "@/lib/subscriptions/subscription-plans";
 import { syncAuthoritativePayment } from "./syncPayment";
 import { PaymentMethodType, PaymentStatus } from "@prisma/client";
+import { mayDecideSubscription } from "@/lib/subscriptions/approval";
+
+/** A store reviews payments for its own plans only. Platform reviewers pass no company. */
+async function assertMayReviewSubscription(subscriptionId: string, expectedCompanyId?: string) {
+  if (!expectedCompanyId) return;
+  const sub = await prisma.subscriptionCompany.findUnique({
+    where: { id: subscriptionId },
+    select: { plan: { select: { name: true, companyId: true } } },
+  });
+  if (!sub || !mayDecideSubscription({ companyId: expectedCompanyId }, sub.plan)) {
+    throw new Error("FORBIDDEN_PLATFORM_SUBSCRIPTION");
+  }
+}
 
 export interface SubmitTillPaymentInput {
   orderId?: string;
@@ -237,6 +250,7 @@ export class TillPaymentService {
     }
 
     if (subscriptionId) {
+      await assertMayReviewSubscription(subscriptionId, expectedCompanyId);
       const payment = await prisma.subscriptionPayment.findFirst({
         where: { subscriptionId, status: "PENDING", gateway: "MPESA_TILL" },
       });
@@ -411,6 +425,7 @@ export class TillPaymentService {
     }
 
     if (subscriptionId) {
+      await assertMayReviewSubscription(subscriptionId, expectedCompanyId);
       const payment = await prisma.subscriptionPayment.findFirst({
         where: { subscriptionId, status: "PENDING", gateway: "MPESA_TILL" },
       });

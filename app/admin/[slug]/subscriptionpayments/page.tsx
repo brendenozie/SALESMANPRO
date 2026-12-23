@@ -3,6 +3,7 @@ import SubscriptionPaymentsClient from "./SubscriptionPaymentsClient";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { mayDecideSubscription } from "@/lib/subscriptions/approval";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -42,6 +43,7 @@ export default async function SubscriptionPaymentsPage({ params }: PageProps) {
           select: {
             id: true,
             name: true,
+            companyId: true,
             priceMonthly: true,
             currency: true,
           },
@@ -53,7 +55,10 @@ export default async function SubscriptionPaymentsPage({ params }: PageProps) {
       },
       orderBy: { createdAt: "desc" },
     });
-    paymentsData = JSON.parse(JSON.stringify(rawSubs));
+    const who = { role: (session?.user as any)?.role, companyId: company.id };
+    paymentsData = JSON.parse(
+      JSON.stringify(rawSubs.map((s) => ({ ...s, canDecide: mayDecideSubscription(who, s.plan) }))),
+    );
   } catch (err: any) {
     console.error("[SubscriptionPaymentsPage] Error:", err.message);
   }

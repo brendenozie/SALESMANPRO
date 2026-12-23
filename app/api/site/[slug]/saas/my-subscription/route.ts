@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { isPlatformPlan, PLATFORM_APPROVAL_ONLY } from "@/lib/subscriptions/approval";
 
 const selfServiceActionSchema = z.object({
   subscriptionId: objectIdSchema,
@@ -199,6 +200,10 @@ export async function POST(
     });
     if (!targetPlan) {
       return NextResponse.json({ success: false, message: "Target plan not found" }, { status: 404 });
+    }
+    // A platform plan changes with a payment or a super admin, not by request.
+    if (isPlatformPlan(sub.plan) || isPlatformPlan(targetPlan)) {
+      return NextResponse.json({ success: false, message: PLATFORM_APPROVAL_ONLY }, { status: 403 });
     }
 
     const cycle = billingCycle || (sub.billingCycle as "MONTHLY" | "ANNUALLY") || "MONTHLY";

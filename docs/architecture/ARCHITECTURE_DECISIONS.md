@@ -212,3 +212,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Keeping these APIs for owners and admins, which leaves the Staff pages unusable for the roles meant to run them.
 - **Affects**: `lib/rbac/delegation.ts` and the staff, role, invitation, login code, salary and leave APIs. Company admins hold every permission, so only the owner's own account is newly out of their reach.
 - **Migration**: None. A new API that changes someone's rights or sign-in must call the same helpers.
+
+## ADR-024: Only a super admin approves a store's platform subscription
+
+- **Date**: 2026-12-23
+- **Decision**: Approving, rejecting, reactivating, extending or re-pricing a subscription on a platform plan needs SUPER_ADMIN. A store may still pause or cancel its own, and its admin runs subscriptions its customers hold on the store's own plans. A plan is a platform plan when it belongs to the platform company or carries a platform plan name; a subscription without a plan counts as one.
+- **Reason**: `SubscriptionCompany` holds both store activation and a software store's customers, so matching `companyId` alone cannot tell them apart.
+- **Alternatives**: Closing the routes to every store admin, which would stop software stores from serving their customers.
+- **Affects**: `lib/subscriptions/approval.ts`, the subscription approval, action, create and update APIs, till review and the self-service plan switch.
+- **Migration**: None. Gateway callbacks activate a subscription as before.

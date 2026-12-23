@@ -80,6 +80,13 @@ import * as calendarApi from "../app/api/admin/calendar-services/route";
 import * as storeAnalyticsApi from "../app/api/admin/[slug]/analytics/route";
 import * as myCoursesApi from "../app/api/member/my-courses/route";
 import * as myProgramsApi from "../app/api/member/my-programs/route";
+import * as subApproveApi from "../app/api/admin/subscriptions-payments/[id]/approve/route";
+import * as subRejectApi from "../app/api/admin/subscriptions-payments/[id]/reject/route";
+import * as subActionsApi from "../app/api/admin/subscriptions-companies/[id]/actions/route";
+import * as subCreateApi from "../app/api/admin/subscriptions-companies/route";
+import * as storePaymentApi from "../app/api/admin/checkout-store-payments/[id]/route";
+import { TillPaymentService } from "../lib/payments/tillService";
+import { PLATFORM_COMPANY_ID } from "../lib/subscriptions/approval";
 import * as rosterApi from "../app/api/admin/departments/roster/route";
 
 // Plan limits are not under test.
@@ -568,6 +575,63 @@ async function main() {
       const own = await ask(ann.token, query);
       assert.ok(own.text.includes("TRACK-CUSTOMER") && own.text.includes("TRACK-ACCOUNT"), own.text);
     }
+  });
+
+  await check("subscriptions: only a super admin activates a store, and a store still runs its own customers", async () => {
+    const boss = await person(s.id, "SUPER_ADMIN");
+    const admin = await person(s.id, "ADMIN");
+    const buyer = await person(s.id, "CLIENT");
+    await prisma.$runCommandRaw({ update: "Company", updates: [{ q: { _id: { $oid: PLATFORM_COMPANY_ID } }, u: { $set: { name: "Platform", slug: "platform", category: "Software" } }, upsert: true }] } as any);
+    const plan = async (companyId: string) => (await prisma.plan.create({ data: { name: `Plan ${oid()}`, description: "D", features: [], currency: "KES", priceMonthly: 100, companyId } as any })).id;
+    const [platform, own] = [await plan(PLATFORM_COMPANY_ID), await plan(s.id)];
+    const pending = async (planId: string | null, userId = admin.user) => {
+      const sub = await prisma.subscriptionCompany.create({ data: { companyId: s.id, userId, planId, status: "PENDING", amountPaid: 100 } as any });
+      await prisma.subscriptionPayment.create({ data: { subscriptionId: sub.id, amount: 100, status: "PENDING", type: "INITIAL", gateway: "MPESA_TILL" } });
+      return sub.id;
+    };
+    const status = async (id: string) => (await prisma.subscriptionCompany.findUnique({ where: { id } }))!.status;
+    const approve = (who: any, id: string) => call(subApproveApi.POST, "POST", `subscriptions-payments/${id}/approve`, who, {}, id);
+    const reject = (who: any, id: string) => call(subRejectApi.POST, "POST", `subscriptions-payments/${id}/reject`, who, {}, id);
+    const act = (who: any, id: string, body: any) => call(subActionsApi.POST, "POST", `subscriptions-companies/${id}/actions`, who, body, id);
+    const put = (who: any, id: string, body: any) => call(storePaymentApi.PUT, "PUT", `checkout-store-payments/${id}`, who, body, id);
+    const create = (who: any, planId: string) => call(subCreateApi.POST, "POST", "subscriptions-companies", who, { userId: buyer.user, planId, amountPaid: 100, status: "ACTIVE" });
+
+    for (const id of [await pending(platform), await pending(null)]) {
+      for (const who of [admin, s.owner]) {
+        assert.equal((await approve(who, id)).status, 403);
+        assert.equal((await reject(who, id)).status, 403);
+        for (const body of [{ action: "REACTIVATE" }, { action: "RESUME" }, { action: "EXTEND_TRIAL" }, { action: "UPGRADE_DOWNGRADE", targetPlanId: platform }]) {
+          assert.equal((await act(who, id, body)).status, 403, body.action);
+        }
+        assert.equal((await put(who, id, { status: "ACTIVE" })).status, 403);
+        assert.equal((await put(who, id, { renewalDate: "2099-01-01" })).status, 403);
+      }
+      for (const review of ["adminConfirmPayment", "rejectPayment"] as const) {
+        await assert.rejects((TillPaymentService as any)[review]({ subscriptionId: id, adminUserId: admin.user, reviewerUserId: admin.user, reason: "No", expectedCompanyId: s.id }), /FORBIDDEN_PLATFORM/);
+      }
+      assert.equal(await status(id), "PENDING");
+      const done = await approve(boss, id);
+      assert.equal(done.status, 200, done.text);
+      assert.equal(await status(id), "ACTIVE");
+    }
+    assert.equal((await create(admin, platform)).status, 403);
+
+    // The store's own customers
+    const customer = await pending(own, buyer.user);
+    assert.equal((await act(admin, customer, { action: "UPGRADE_DOWNGRADE", targetPlanId: platform })).status, 403, "a customer cannot be moved to a platform plan");
+    assert.equal((await put(admin, customer, { status: "ACTIVE", planId: platform })).status, 403);
+    assert.equal((await approve(other.owner, customer)).status, 403, "another store");
+    await assert.rejects(TillPaymentService.rejectPayment({ subscriptionId: customer, reviewerUserId: other.owner.user, reason: "No", expectedCompanyId: other.id } as any), /FORBIDDEN_PLATFORM/);
+    const ok = await approve(admin, customer);
+    assert.equal(ok.status, 200, ok.text);
+    assert.equal((await act(admin, customer, { action: "EXTEND_TRIAL" })).status, 200);
+    assert.equal((await reject(admin, await pending(own, buyer.user))).status, 200);
+    const made = await create(admin, own);
+    assert.equal(made.status, 201, made.text);
+
+    // Stopping its own platform subscription stays with the store
+    assert.equal((await act(admin, await pending(platform), { action: "CANCEL" })).status, 200);
+    assert.equal((await put(admin, await pending(platform), { status: "CANCELLED" })).status, 200);
   });
 
   console.log(`\n${passed} passed, ${failed} failed`);

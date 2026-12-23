@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { mayDecideSubscription, PLATFORM_APPROVAL_ONLY } from "@/lib/subscriptions/approval";
 
 const rejectSchema = z.object({
   reason: z.string().trim().optional(),
@@ -31,11 +32,11 @@ export const POST = withApiHandler(
       const result = await prisma.$transaction(async (tx) => {
         const sub = await tx.subscriptionCompany.findUnique({
           where: { id: subscriptionId },
-          include: { payments: { where: { status: "PENDING" } } },
+          include: { plan: { select: { name: true, companyId: true } }, payments: { where: { status: "PENDING" } } },
         });
 
         if (!sub) throw new Error("NOT_FOUND");
-        if (role !== "SUPER_ADMIN" && sub.companyId !== context.companyId) {
+        if (!mayDecideSubscription({ role, companyId: context.companyId }, sub.plan)) {
           throw new Error("FORBIDDEN");
         }
 
@@ -76,7 +77,7 @@ export const POST = withApiHandler(
         return NextResponse.json({ success: false, error: "Subscription not found" }, { status: 404 });
       }
       if (error?.message === "FORBIDDEN") {
-        return NextResponse.json({ success: false, error: "Forbidden: Tenant access denied" }, { status: 403 });
+        return NextResponse.json({ success: false, error: PLATFORM_APPROVAL_ONLY }, { status: 403 });
       }
       console.error("[SUBSCRIPTION_REJECT_ERROR]", error);
       return NextResponse.json({ success: false, error: "Failed to reject subscription" }, { status: 500 });
