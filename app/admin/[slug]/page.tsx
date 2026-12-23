@@ -958,7 +958,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         [BlogDashboardClient, () => getBlogDashboardData(companyId)],
         [HealthcareDashboardClient, () => getHealthcareDashboardData(companyId)],
         [RestaurantDashboardClient, () => getRestaurantDashboardData(companyId)],
-        [RealEstateDashboardClient, () => getRealEstateDashboardData(companyId, currentUserId)],
+        [RealEstateDashboardClient, async () => getRealEstateDashboardData(companyId, currentUserId, await resolveAuthorizationContext(session.user as any, companyId))],
         [AutomotiveDashboardClient, () => getAutomotiveDashboardData(companyId, currentUserId)],
         [FinanceDashboardClient, () => getFinanceLegalDashboardData(companyId, currentUserId)],
         [FitnessDashboardClient, () => getFitnessDashboardData(companyId)],

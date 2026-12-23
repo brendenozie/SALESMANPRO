@@ -3,7 +3,7 @@
 import React, { useState } from 'react'; // Ensure useState is imported
 import { motion, AnimatePresence } from 'framer-motion'; // Added AnimatePresence for smooth exit animations
 import { ChevronDownIcon, QuestionMarkCircleIcon } from '@heroicons/react/24/solid'; // New icons for better visuals
-import { EditableElement } from "@/contexts/EditableContentContext";
+import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 // Custom loader is not directly used in this component, but keeping it for context
 const customLoader = ({ src, width, quality }:any) => {
@@ -48,7 +48,8 @@ const answerVariants = {
 //──────────────────────────────────────────────────────────────────────────────
 // FAQSection
 //──────────────────────────────────────────────────────────────────────────────
-export default function FAQSection({ faqs }: any) {
+export default function FAQSection({ faqs, sectionContent }: any) {
+  const { isEditorMode } = useEditableContent();
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   const toggle = (index: number) => {
@@ -57,6 +58,7 @@ export default function FAQSection({ faqs }: any) {
 
   // Handle empty FAQs array gracefully
   if (!faqs || faqs.length === 0) {
+    if (!isEditorMode) return null;
     return (
       <section className="bg-gradient-to-t from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 py-16 sm:py-24 text-center text-gray-700 dark:text-gray-300">
         <p className="text-xl">No frequently asked questions available at the moment.</p>
@@ -77,10 +79,10 @@ export default function FAQSection({ faqs }: any) {
           componentKey="FAQSection"
           elementKey="title"
           label="Section Title"
-          defaultValue="Frequently Asked Questions"
+          defaultValue={sectionContent?.title || "Frequently Asked Questions"}
           type="text"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.title; return (
             <motion.h2
               className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 dark:text-gray-50 text-center mb-16 relative"
               initial={{ opacity: 0, y: -30 }}
@@ -97,7 +99,7 @@ export default function FAQSection({ faqs }: any) {
               )}
               <span className="block w-36 h-1 bg-amber-500 mx-auto mt-4 rounded-full" /> {/* Accent line */}
             </motion.h2>
-          )}
+          ); }}
         </EditableElement>
 
         <div className="space-y-6"> {/* Increased space-y for better visual separation */}

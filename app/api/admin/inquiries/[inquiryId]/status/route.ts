@@ -4,6 +4,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { InquiryStatus } from "@prisma/client";
+import { leadEvent, visibleLeads } from "@/lib/properties/leads";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -34,7 +35,7 @@ async function handlePatchInquiryStatus(request: Request, context: HandlerContex
     }
 
     const existing = await prisma.inquiry.findFirst({
-      where: { id: inquiryId, companyId: context.companyId },
+      where: { id: inquiryId, companyId: context.companyId, ...visibleLeads(context, "inquiry") },
       select: { id: true, companyId: true },
     });
 
@@ -44,7 +45,7 @@ async function handlePatchInquiryStatus(request: Request, context: HandlerContex
 
     const updatedInquiry = await prisma.inquiry.update({
       where: { id: inquiryId },
-      data: { status },
+      data: { status, activity: { push: leadEvent("STATUS", `Marked ${status}`, { by: context.user?.name || context.user?.email }) as any } },
     });
 
     try {

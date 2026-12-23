@@ -4,121 +4,101 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { InquiryStatus } from "@prisma/client";
+import { findLeadCompany, findTeamMember, leadEvent, notifyTeam, seesOwnLeadsOnly, visibleLeads } from "@/lib/properties/leads";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const portalPayloadSchema = z.object({}).passthrough();
-async function resolveParamId(context: HandlerContext): Promise<string | null> {
-  const params = await context.params;
-  return params?.inquiryId || null;
+const updateSchema = z.object({
+  status: z.enum(["New", "Read", "Responded", "Archived"]).optional(),
+  assignedToAgentId: z.string().max(60).optional().nullable(),
+  note: z.string().trim().max(2000).optional(),
+  message: z.string().max(10_000).optional(),
+  clientPhone: z.string().max(40).optional().nullable(),
+  clientEmail: z.string().max(254).optional(),
+  clientName: z.string().max(150).optional(),
+}).passthrough();
+
+async function findInquiry(context: HandlerContext) {
+  const inquiryId = (await context.params)?.inquiryId;
+  if (!context.companyId || !isValidObjectId(inquiryId)) return null;
+  return prisma.inquiry.findFirst({
+    where: { id: inquiryId, companyId: context.companyId, ...visibleLeads(context, "inquiry") },
+    include: { company: { select: { id: true, name: true, slug: true, logoUrl: true } } },
+  });
 }
 
-  async function handleGetInquiry(_req: Request, context: HandlerContext) {
-    const companyId = context.companyId;
-    if (!companyId) {
-      return formatResponse(false, null, "Tenant context is required", 403);
-    }
+async function clearCache(companyId: string) {
+  try {
+    await cacheDel(`tenant:${companyId}:inquiries:*`);
+    await cacheDel(`admin:inquiries:*`);
+  } catch (e) { }
+}
 
-    const inquiryId = await resolveParamId(context);
-      if (!isValidObjectId(inquiryId)) {
-        return formatResponse(false, null, "Invalid Inquiry ID", 400);
-      }
-
-        const inquiry = await prisma.inquiry.findFirst({
-          where: { id: inquiryId!, companyId },
-          include: { company: { select: { id: true, name: true, slug: true, logoUrl: true } } },
-        });
-
-        if(!inquiry) {
-          return formatResponse(false, null, "Inquiry not found", 404);
-        }
-
+async function handleGetInquiry(_req: Request, context: HandlerContext) {
+  const inquiry = await findInquiry(context);
+  if (!inquiry) return formatResponse(false, null, "Inquiry not found", 404);
   return formatResponse(true, inquiry, "Inquiry fetched successfully", 200);
-      }
+}
 
 async function handleUpdateInquiry(req: Request, context: HandlerContext) {
-          const companyId = context.companyId;
-          if (!companyId) {
-            return formatResponse(false, null, "Tenant context is required", 403);
-          }
+  const existing = await findInquiry(context);
+  if (!existing) return formatResponse(false, null, "Inquiry not found", 404);
 
-          const inquiryId = await resolveParamId(context);
-            if (!isValidObjectId(inquiryId)) {
-              return formatResponse(false, null, "Invalid Inquiry ID", 400);
-            }
+  const parsed_body = await parseJsonBody(req, updateSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const { status, assignedToAgentId, note, message, clientPhone, clientEmail, clientName } = parsed_body.data;
+  const by = context.user?.name || context.user?.email;
+  const events: any[] = [];
+  const data: any = {};
 
-            const existing = await prisma.inquiry.findFirst({
-              where: { id: inquiryId!, companyId },
-              select: { id: true },
-            });
-            if (!existing) {
-              return formatResponse(false, null, "Inquiry not found", 404);
-            }
+  if (status && status !== existing.status) {
+    data.status = status as InquiryStatus;
+    events.push(leadEvent("STATUS", `Marked ${status}`, { by }));
+  }
+  let agent: { id: string; name: string } | null = null;
+  if (assignedToAgentId !== undefined && (assignedToAgentId || null) !== (existing.assignedToAgentId || null)) {
+    if (seesOwnLeadsOnly(context.authContext)) return formatResponse(false, null, "Only a manager can reassign an inquiry", 403);
+    agent = assignedToAgentId ? await findTeamMember(existing.companyId, assignedToAgentId) : null;
+    if (assignedToAgentId && !agent) return formatResponse(false, null, "Agent not found", 404);
+    data.assignedToAgentId = agent?.id ?? null;
+    data.assignedToAgentName = agent?.name ?? null;
+    events.push(leadEvent("ASSIGNED", agent ? `Assigned to ${agent.name}` : "Unassigned", { by }));
+  }
+  if (note) events.push(leadEvent("NOTE", note, { by }));
+  if (message !== undefined) data.message = message;
+  if (clientPhone !== undefined) data.clientPhone = clientPhone;
+  if (clientEmail !== undefined) data.clientEmail = clientEmail;
+  if (clientName !== undefined) data.clientName = clientName;
+  if (events.length) data.activity = { push: events };
 
-            const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-            if (!parsed_body.success) return parsed_body.response;
-            const body = parsed_body.data as any;
-            const { status, assignedToAgentId, assignedToAgentName, message, clientPhone, clientEmail, clientName } = body;
+  const updated = await prisma.inquiry.update({ where: { id: existing.id }, data });
+  await clearCache(existing.companyId);
 
-            const validStatuses: InquiryStatus[] = ["New", "Read", "Responded", "Archived"] as InquiryStatus[];
-            if (status && !validStatuses.includes(status)) {
-              return formatResponse(false, null, `Invalid status. Must be one of: ${validStatuses.join(", ")}`, 400);
-            }
+  if (agent) {
+    const company = await findLeadCompany(existing.companyId);
+    if (company) {
+      notifyTeam({
+        company, model: "inquiry", id: existing.id, key: `assigned-${agent.id}`, agentId: agent.id, onlyAgent: true,
+        title: "An inquiry was assigned to you",
+        message: `${existing.clientName}${existing.propertyName ? ` - ${existing.propertyName}` : ""}: ${existing.message}`,
+      });
+    }
+  }
+  return formatResponse(true, updated, "Inquiry updated successfully", 200);
+}
 
-            const updateData: any = {};
-            if (status !== undefined) updateData.status = status;
-            if (assignedToAgentId !== undefined) updateData.assignedToAgentId = assignedToAgentId;
-            if (assignedToAgentName !== undefined) updateData.assignedToAgentName = assignedToAgentName;
-            if (message !== undefined) updateData.message = message;
-            if (clientPhone !== undefined) updateData.clientPhone = clientPhone;
-            if (clientEmail !== undefined) updateData.clientEmail = clientEmail;
-            if (clientName !== undefined) updateData.clientName = clientName;
+async function handleDeleteInquiry(_req: Request, context: HandlerContext) {
+  const existing = await findInquiry(context);
+  if (!existing) return formatResponse(false, null, "Inquiry not found", 404);
+  if (seesOwnLeadsOnly(context.authContext)) return formatResponse(false, null, "Archive the inquiry instead of deleting it", 403);
+  await prisma.inquiry.delete({ where: { id: existing.id } });
+  await clearCache(existing.companyId);
+  return formatResponse(true, null, "Inquiry deleted successfully", 200);
+}
 
-            const updated = await prisma.inquiry.update({
-              where: { id: inquiryId! },
-              data: updateData,
-            });
-
-            try {
-              await cacheDel(`tenant:${companyId}:inquiries:*`);
-              await cacheDel(`admin:inquiries:*`);
-            } catch (e) { }
-
-            return formatResponse(true, updated, "Inquiry updated successfully", 200);
-          }
-
-          async function handleDeleteInquiry(_req: Request, context: HandlerContext) {
-            const companyId = context.companyId;
-            if (!companyId) {
-              return formatResponse(false, null, "Tenant context is required", 403);
-            }
-
-            const inquiryId = await resolveParamId(context);
-              if (!isValidObjectId(inquiryId)) {
-                return formatResponse(false, null, "Invalid Inquiry ID", 400);
-              }
-
-              const existing = await prisma.inquiry.findFirst({
-                where: { id: inquiryId!, companyId },
-                select: { id: true },
-              });
-              if (!existing) {
-                return formatResponse(false, null, "Inquiry not found", 404);
-              }
-
-              await prisma.inquiry.delete({ where: { id: inquiryId! } });
-
-              try {
-                await cacheDel(`tenant:${companyId}:inquiries:*`);
-                await cacheDel(`admin:inquiries:*`);
-              } catch (e) { }
-
-            return formatResponse(true, null, "Inquiry deleted successfully", 200);
-          }
-
-          const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view" as const] };
-          export const GET = withApiHandler(handleGetInquiry, handlerOptions);
-          export const PATCH = withApiHandler(handleUpdateInquiry, handlerOptions);
-          export const PUT = withApiHandler(handleUpdateInquiry, handlerOptions);
-          export const DELETE = withApiHandler(handleDeleteInquiry, handlerOptions);
+const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view" as const] };
+export const GET = withApiHandler(handleGetInquiry, handlerOptions);
+export const PATCH = withApiHandler(handleUpdateInquiry, handlerOptions);
+export const PUT = withApiHandler(handleUpdateInquiry, handlerOptions);
+export const DELETE = withApiHandler(handleDeleteInquiry, handlerOptions);

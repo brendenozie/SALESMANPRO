@@ -57,7 +57,7 @@ const SelectField: React.FC<{
             <option value="" disabled>{options.length === 0 ? `Loading ${label} list failed.` : placeholder}</option>
             {options.length > 0 && options.map((option) => (
                 <option key={option.id} value={option.id}>
-                    {option.name} (ID: {option.id})
+                    {option.name}
                 </option>
             ))}
         </select>
@@ -80,6 +80,12 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
   const isEditMode = !!offer;
   const modalTitle = isEditMode ? 'Edit Property Offer' : 'Create New Offer';
   const submitButtonText = isEditMode ? 'Save Changes' : 'Create Offer';
+
+  // The people already on the offer may not be in the lists: a guest who applied, or an owner without an agent profile.
+  const withCurrent = (list: SelectOption[], id?: string, name?: string) =>
+    id && !list.some((o) => o.id === id) ? [{ id, name: name || "Current" }, ...list] : list;
+  const clients = withCurrent(allClients, offer?.clientId, offer?.clientName);
+  const agents = withCurrent(allAgents, offer?.agentId, offer?.agentName);
 
   // State now tracks IDs only for select fields
   const [selectedPropertyId, setSelectedPropertyId] = useState(offer?.propertyId || '');
@@ -121,8 +127,8 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
 
     // Look up names based on selected IDs (MANDATORY STEP)
     const property = allProperties.find(p => p.id === selectedPropertyId);
-    const client = allClients.find(c => c.id === selectedClientId);
-    const agent = allAgents.find(a => a.id === selectedAgentId);
+    const client = clients.find(c => c.id === selectedClientId);
+    const agent = agents.find(a => a.id === selectedAgentId);
 
     // Client-side validation for required fields
     if (!property || !client || !agent || !offerAmount || !offerDate) {
@@ -194,7 +200,7 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
             Icon={UserIcon}
             value={selectedClientId}
             onChange={setSelectedClientId}
-            options={allClients}
+            options={clients}
             placeholder="Select a client"
             disabled={isLoading}
           />
@@ -205,7 +211,7 @@ export const OfferFormModal: React.FC<OfferFormModalProps> = ({
             Icon={BriefcaseIcon}
             value={selectedAgentId}
             onChange={setSelectedAgentId}
-            options={allAgents}
+            options={agents}
             placeholder="Select an agent"
             disabled={isLoading}
           />

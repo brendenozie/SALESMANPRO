@@ -7,37 +7,29 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
 import { sendTenantWhatsAppNotification } from "@/lib/whatsapp/outbound";
+import {
+  afterwards, findCustomerContact, findLeadCompany, findListingAgent, findTeamMember, formatViewingTime, isPropertyBusiness, notifyTeam, resolveLeadListing, tellCustomer, visibleLeads,
+} from "@/lib/properties/leads";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-async function resolvePublicCompanyId(idOrSlug: string): Promise<string | null> {
-  if (isValidObjectId(idOrSlug)) {
-    const comp = await prisma.company.findUnique({ where: { id: idOrSlug }, select: { id: true } });
-    return comp?.id || null;
-  }
-  const comp = await prisma.company.findFirst({
-    where: { slug: idOrSlug },
-    select: { id: true },
-  });
-  return comp?.id || null;
-}
-
 async function getShowings(_req: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) {
     return formatResponse(false, null, "Tenant context is required", 403);
   }
 
-  const cacheKey = buildTenantCacheKey(companyId, "showings", {});
+  const own = visibleLeads(context, "showing");
+  const cacheKey = buildTenantCacheKey(companyId, "showings", own);
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) { }
 
   const showings = await prisma.showing.findMany({
-    where: { companyId },
+    where: { companyId, ...own },
     include: {
       agent: { select: { id: true, name: true, email: true, phone: true, image: true } },
     },
@@ -64,27 +56,30 @@ async function createShowing(req: Request) {
       propertyName,
       clientId: rawClientId,
       clientName: rawClientName,
+      clientEmail: rawClientEmail,
       clientPhone: rawClientPhone,
       agentId,
-      agentName,
       dateTime,
+      website,
       status,
       notes,
       consumerId: rawConsumerId,
     } = body;
 
-    const consumerId = rawConsumerId || (session?.user as any)?.id || undefined;
-    const clientId = rawClientId || (session?.user as any)?.id || undefined;
-    const clientName = rawClientName || session?.user?.name || undefined;
+    // Only a bot fills in the hidden field. Answer as if it worked.
+    if (website) return formatResponse(true, null, "Showing created successfully", 201);
 
-    if (!rawCompanyId || !propertyId || !propertyName || !clientName || !dateTime) {
+    const clientName = rawClientName || session?.user?.name || undefined;
+    if (!rawCompanyId || !propertyId || !clientName || !dateTime) {
       return formatResponse(false, null, "Missing required fields", 400);
     }
 
-    const companyId = await resolvePublicCompanyId(rawCompanyId);
-    if (!companyId) {
+    const company = await findLeadCompany(rawCompanyId);
+    if (!company) {
       return formatResponse(false, null, "Company not found", 404);
     }
+    const companyId = company.id;
+    const propertyBusiness = isPropertyBusiness(company);
 
     if (isNaN(new Date(dateTime).getTime())) {
       return formatResponse(false, null, "Invalid dateTime format. Must be a valid date string.", 400);
@@ -97,43 +92,60 @@ async function createShowing(req: Request) {
       ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(userRole),
     );
 
-    const validStatuses: ShowingStatus[] = [
-      ShowingStatus.Scheduled,
-      ShowingStatus.Completed,
-      ShowingStatus.Canceled,
-    ];
+    const validStatuses = Object.values(ShowingStatus);
     if (isPrivilegedStaff && status && !validStatuses.includes(status as ShowingStatus)) {
       return formatResponse(false, null, `Invalid status. Must be one of: ${validStatuses.join(", ")}`, 400);
     }
 
-    const safeStatus: ShowingStatus =
-      isPrivilegedStaff && status ? (status as ShowingStatus) : ShowingStatus.Scheduled;
-
-    let resolvedClientId: string | undefined =
-      (consumerId && isValidObjectId(consumerId) ? consumerId : undefined) ||
-      (clientId && isValidObjectId(clientId) ? clientId : undefined);
-
-    if (!resolvedClientId) {
-      const companyOwner = await prisma.company.findUnique({
-        where: { id: companyId },
-        select: { userId: true },
-      });
-      resolvedClientId = companyOwner?.userId ?? undefined;
+    const { listing, problem } = await resolveLeadListing(company, propertyId);
+    if (problem && !isPrivilegedStaff) return formatResponse(false, null, problem.message, problem.status);
+    const viewedName = listing?.name || propertyName;
+    if (!isValidObjectId(propertyId) || !viewedName) {
+      return formatResponse(false, null, "Missing required fields", 400);
     }
 
-    if (!resolvedClientId) {
-      return formatResponse(false, null, "Could not resolve valid client reference for showing.", 400);
-    }
+    // On a property website a visitor asks and the business confirms. Other verticals book directly.
+    const asksOnly = propertyBusiness && !isPrivilegedStaff;
+    const safeStatus: ShowingStatus = isPrivilegedStaff && status
+      ? (status as ShowingStatus)
+      : asksOnly ? ShowingStatus.Requested : ShowingStatus.Scheduled;
+
+    // Visitors do not choose whose account a viewing lands in. A guest's has none: it is not the owner's.
+    const sessionUserId = (session?.user as any)?.id as string | undefined;
+    const chosenClient = isPrivilegedStaff ? [rawConsumerId, rawClientId].find((id) => isValidObjectId(id)) : sessionUserId;
+    const contact = {
+      email: String(rawClientEmail || (isPrivilegedStaff ? "" : session?.user?.email) || "").trim().slice(0, 254) || null,
+      phone: String(rawClientPhone || "").trim().slice(0, 40) || null,
+    };
+    if (isPrivilegedStaff && !contact.email && !contact.phone) Object.assign(contact, await findCustomerContact(companyId, chosenClient));
+
+    const agent = isPrivilegedStaff && agentId
+      ? await findTeamMember(companyId, agentId)
+      : (await findListingAgent(companyId, listing)) || (propertyBusiness ? null : await findTeamMember(companyId, agentId));
+    if (isPrivilegedStaff && agentId && !agent) return formatResponse(false, null, "Agent not found", 404);
 
     const requestedTime = new Date(dateTime);
+    if (asksOnly && requestedTime.getTime() <= Date.now()) {
+      return formatResponse(false, null, "Choose a date and time in the future", 400);
+    }
+    if (asksOnly) {
+      const repeat = await prisma.showing.findFirst({
+        where: {
+          companyId, propertyId, dateTime: requestedTime, status: { in: ["Requested", "Scheduled"] },
+          OR: [...(contact.email ? [{ clientEmail: contact.email }] : []), ...(contact.phone ? [{ clientPhone: contact.phone }] : [])],
+        },
+        select: { id: true, status: true },
+      });
+      if (repeat) return formatResponse(true, repeat, "We already have this request", 200);
+    }
     const windowStart = new Date(requestedTime.getTime() - 30 * 60 * 1000);
     const windowEnd = new Date(requestedTime.getTime() + 30 * 60 * 1000);
 
-    if (agentId && isValidObjectId(agentId)) {
+    if (agent && safeStatus === ShowingStatus.Scheduled) {
       const existingAgentShowing = await prisma.showing.findFirst({
         where: {
           companyId,
-          agentId,
+          agentId: agent.id,
           status: ShowingStatus.Scheduled,
           dateTime: { gte: windowStart, lte: windowEnd },
         },
@@ -152,14 +164,16 @@ async function createShowing(req: Request) {
       data: {
         companyId,
         propertyId: String(propertyId),
-        propertyName: String(propertyName),
-        clientId: resolvedClientId,
-        clientName: String(clientName),
-        agentId: agentId && isValidObjectId(agentId) ? String(agentId) : null,
-        agentName: agentName ? String(agentName) : null,
+        propertyName: String(viewedName),
+        clientId: chosenClient || null,
+        clientName: String(clientName).slice(0, 150),
+        clientEmail: contact.email,
+        clientPhone: contact.phone,
+        agentId: agent?.id ?? null,
+        agentName: agent?.name ?? null,
         dateTime: requestedTime,
         status: safeStatus,
-        notes: notes ? String(notes) : null,
+        notes: notes ? String(notes).slice(0, 4000) : null,
       },
     });
 
@@ -168,11 +182,32 @@ async function createShowing(req: Request) {
       await cacheDel(`admin:showings:*`);
     } catch (e) { }
 
-    if (rawClientPhone && safeStatus === ShowingStatus.Scheduled) {
+    const when = formatViewingTime(requestedTime);
+    if (!isPrivilegedStaff) {
+      notifyTeam({
+        company, model: "showing", id: newShowing.id, key: "new", agentId: agent?.id,
+        title: `${asksOnly ? "Viewing requested by" : "New appointment with"} ${clientName}`,
+        message: `${viewedName}, ${when}`,
+      });
+    } else if (agent) {
+      notifyTeam({
+        company, model: "showing", id: newShowing.id, key: `assigned-${agent.id}`, agentId: agent.id, onlyAgent: true,
+        title: "A viewing was assigned to you", message: `${viewedName}, ${when}, with ${clientName}`,
+      });
+    }
+    if (propertyBusiness && (contact.email || contact.phone) && ["Requested", "Scheduled"].includes(safeStatus)) {
+      afterwards(tellCustomer({
+        company, model: "showing", id: newShowing.id, key: safeStatus, name: String(clientName), ...contact,
+        subject: `${asksOnly ? "Viewing request received" : "Viewing confirmed"}: ${viewedName}`,
+        text: asksOnly
+          ? `We have received your request to view ${viewedName} on ${when}. We will confirm the time shortly.`
+          : `Your viewing of ${viewedName} on ${when} is confirmed.`,
+      }));
+    } else if (!propertyBusiness && rawClientPhone && safeStatus === ShowingStatus.Scheduled) {
       void sendTenantWhatsAppNotification({
         companyId,
         to: String(rawClientPhone),
-        text: `Hello ${clientName}, your test drive / viewing for ${propertyName} is confirmed for ${requestedTime.toLocaleString()}.`,
+        text: `Hello ${clientName}, your test drive / viewing for ${viewedName} is confirmed for ${requestedTime.toLocaleString()}.`,
       }).catch(() => {});
     }
 

@@ -3,6 +3,7 @@ import { DocumentTextIcon } from "@heroicons/react/24/outline";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
+import { leadPageScope } from "@/lib/properties/pageAccess";
 import OffersClientPage, { OfferContract, SelectOption } from "./OffersClientPage";
 
 interface OffersPageProps {
@@ -22,6 +23,7 @@ export default async function OffersPage({ params }: OffersPageProps) {
   }
 
   const companyId = company.id;
+  const scope = await leadPageScope(session?.user, companyId, "offerContract");
 
   let initialOffers: OfferContract[] = [];
   let allProperties: SelectOption[] = [];
@@ -33,7 +35,7 @@ export default async function OffersPage({ params }: OffersPageProps) {
   try {
     const [offersRaw, listingsRaw, clientsRaw, consumersRaw, agentsRaw] = await Promise.all([
       prisma.offerContract.findMany({
-        where: { companyId },
+        where: { companyId, ...scope.where },
         orderBy: { offerDate: "desc" },
         take: 200,
         include: {
@@ -78,6 +80,9 @@ export default async function OffersPage({ params }: OffersPageProps) {
       offerDate: offer.offerDate.toISOString(),
       closureDate: offer.closureDate?.toISOString() || undefined,
       notes: offer.notes || undefined,
+      clientEmail: offer.clientEmail || undefined,
+      clientPhone: offer.clientPhone || undefined,
+      activity: offer.activity as unknown as OfferContract["activity"],
       contractUrl: offer.contractUrl || undefined,
       createdAt: offer.createdAt.toISOString(),
       updatedAt: offer.updatedAt.toISOString(),

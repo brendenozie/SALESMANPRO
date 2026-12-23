@@ -8332,6 +8332,7 @@ model Inquiry {
   receivedAt          DateTime      @default(now())
   assignedToAgentId   String?       @db.ObjectId // Optional: Link to a User (Agent)
   assignedToAgentName String? // Denormalized agent name
+  activity            Json[] // History: notes, replies, assignments, status changes, messages sent (lib/properties/leads.ts)
 
   // Optional: Define relations if you have corresponding models
   company Company? @relation(fields: [companyId], references: [id])
@@ -8361,13 +8362,17 @@ model Showing {
   companyId    String        @db.ObjectId // Link to the company
   propertyId   String        @db.ObjectId // Foreign key to a Property/Listing model (if you have one)
   propertyName String // Denormalized property name for quick display
-  clientId     String        @db.ObjectId // Foreign key to a Client or User model (if you have one)
+  clientId     String?       @db.ObjectId // The customer's account. Unset for a visitor without one
   clientName   String // Denormalized client name
+  clientEmail  String?
+  clientPhone  String?
   agentId      String?       @db.ObjectId // Foreign key to a User (Agent) model
   agentName    String? // Denormalized agent name
   dateTime     DateTime // The actual scheduled date and time of the showing
   status       ShowingStatus @default(Scheduled)
   notes        String?       @db.String // Use @db.String for potentially long notes
+  activity     Json[] // History, same shape as Inquiry.activity
+  reminderSentAt DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
@@ -8388,9 +8393,11 @@ model Showing {
 
 // --- NEW: Showing Status Enum ---
 enum ShowingStatus {
+  Requested // Asked for on a property website. Scheduled means confirmed
   Scheduled
   Completed
   Canceled
+  No_Show
 }
 
 // --- NEW: OfferContract Model ---
@@ -8409,6 +8416,9 @@ model OfferContract {
   closureDate  DateTime? // Optional: Date when offer was accepted/closed
   notes        String?     @db.String
   contractUrl  String?
+  clientEmail  String?
+  clientPhone  String?
+  activity     Json[] // History, same shape as Inquiry.activity
 
   // Automotive Deal Desk fields
   depositAmount       Float?    @default(0)

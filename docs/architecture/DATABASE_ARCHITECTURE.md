@@ -69,6 +69,7 @@ Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quanti
 | `Booking` | Property and accommodation booking |
 | `FinanceAppointment` | Legal and finance appointments |
 | `PropertyLease` | Tenancy and rent |
+| `Inquiry`, `Showing`, `OfferContract` | Leads on a property or vehicle. `activity` holds notes, replies, assignments and messages sent. `Showing.clientId` is unset for a visitor without an account |
 
 These coexist. `lib/services/unifiedBookingsReader.ts` reads them as one list.
 

@@ -11,12 +11,12 @@ import {
   SparklesIcon,
 } from "@heroicons/react/24/outline";
 import {
-  CheckBadgeIcon,
   VideoCameraIcon,
 } from "@heroicons/react/24/solid";
 import { EditableElement } from "@/components/site/EditableElement";
 import { getTenantProductPublicUrl } from "@/lib/ghuba-slug";
 import { useStoreContext } from "@/contexts/StoreContext";
+import { countBedrooms, getPropertyStage, isRental, STAGE_LABELS } from "@/lib/properties/propertyStatus";
 import { resolveProductMedia } from "@/lib/product-media-resolver";
 
 const WhatsAppIcon = ({ className }: { className?: string }) => (
@@ -69,36 +69,31 @@ const PropertyCardComponent = ({ item }: PropertyCardProps) => {
   const { storeFormData } = useStoreContext();
   const resolvedMedia = React.useMemo(() => resolveProductMedia(item), [item]);
 
-  const rawPhone = storeFormData?.contactPhone || "254732771353";
-  const whatsappNumber = String(rawPhone).replace(/\D/g, "") || "254732771353";
+  // The business's own number. Without one there is no WhatsApp button.
+  const whatsappNumber = String(storeFormData?.contactPhone || "").replace(/\D/g, "").replace(/^0(?=\d{9}$)/, "254");
+  const currency = storeFormData?.currency || "KES";
+  const stage = getPropertyStage(item || {});
   const shortRef = String(item?.id || "PROP").slice(-6).toUpperCase();
   const message = encodeURIComponent(
     `Hi, I'm interested in viewing "${item?.name || "this property"}" (Ref: ${shortRef}). Is it available for a site visit?`
   );
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`;
 
-  const beds =
-    typeof item?.bedrooms === "number"
-      ? item.bedrooms > 0
-        ? String(item.bedrooms)
-        : "—"
-      : Array.isArray(item?.bedrooms)
-        ? String(item.bedrooms.length)
-        : safeRender(item?.bedrooms);
+  const beds = safeRender(countBedrooms(item?.bedrooms));
 
   const baths = safeRender(item?.bathrooms);
   const areaValue = safeRender(item?.area);
   const formattedArea =
     areaValue !== "—" && !/[a-zA-Z]/.test(areaValue) ? `${areaValue} sq ft` : areaValue;
 
-  const rawPrice = item?.finalPrice ?? item?.sellingPrice ?? item?.buyingPrice;
+  const rawPrice = item?.finalPrice ?? item?.sellingPrice;
   const priceLabel =
     rawPrice && typeof rawPrice === "object"
       ? rawPrice.price
-        ? `KES ${Number(rawPrice.price).toLocaleString()}`
+        ? `${currency} ${Number(rawPrice.price).toLocaleString()}`
         : "Price on request"
       : typeof rawPrice === "number" && rawPrice > 0
-        ? `KES ${rawPrice.toLocaleString()}`
+        ? `${currency} ${rawPrice.toLocaleString()}`
         : "Price on request";
 
   const propertyHref = getTenantProductPublicUrl("/realestate/listings", item);
@@ -137,12 +132,11 @@ const PropertyCardComponent = ({ item }: PropertyCardProps) => {
           <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 z-10">
             <span className="inline-flex items-center gap-1.5 bg-emerald-500 text-gray-950 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-full shadow-sm">
               <SparklesIcon className="w-3.5 h-3.5 shrink-0" />
-              <span className="truncate max-w-[140px]">{item?.type || "For Sale"}</span>
+              <span className="truncate max-w-[140px]">{isRental(item || {}) ? "For Rent" : "For Sale"}</span>
             </span>
 
             <span className="inline-flex items-center gap-1 bg-white/95 dark:bg-gray-950/90 text-gray-900 dark:text-gray-100 text-[11px] font-semibold px-2.5 py-1 rounded-full border border-black/5 dark:border-white/10 backdrop-blur-md">
-              <CheckBadgeIcon className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
-              <span>Verified</span>
+              <span>{STAGE_LABELS[stage]}</span>
             </span>
           </div>
 
@@ -229,8 +223,7 @@ const PropertyCardComponent = ({ item }: PropertyCardProps) => {
 
           {/* Summary */}
           <p className="mt-4 text-xs sm:text-sm text-gray-600 dark:text-gray-400 leading-relaxed line-clamp-2">
-            {item?.description ||
-              "Thoughtfully designed residence offering quality finishes, reliable security, and convenient neighborhood access."}
+            {item?.description}
           </p>
 
           {/* Footer Bar */}
@@ -240,6 +233,7 @@ const PropertyCardComponent = ({ item }: PropertyCardProps) => {
             </span>
 
             <div className="flex items-center gap-2">
+              {whatsappNumber && (
               <button
                 type="button"
                 onClick={handleWhatsAppClick}
@@ -250,6 +244,7 @@ const PropertyCardComponent = ({ item }: PropertyCardProps) => {
                 <WhatsAppIcon className="w-3.5 h-3.5 shrink-0" />
                 <span>Inquire</span>
               </button>
+              )}
 
               <span className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-950 group-hover:bg-emerald-600 dark:group-hover:bg-emerald-400 group-hover:text-white dark:group-hover:text-gray-950 text-xs font-bold transition-colors">
                 <span>Details</span>

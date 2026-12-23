@@ -3,6 +3,7 @@ import { ChatBubbleLeftRightIcon } from "@heroicons/react/24/outline";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
+import { leadPageScope } from "@/lib/properties/pageAccess";
 import InquiriesClientPage, { Inquiry } from "./InquiriesClientPage";
 
 interface InquiriesPageProps {
@@ -22,17 +23,27 @@ export default async function InquiriesPage({ params }: InquiriesPageProps) {
   }
 
   const companyId = company.id;
+  const scope = await leadPageScope(session?.user, companyId, "inquiry");
 
   let initialInquiries: Inquiry[] = [];
+  let agents: { id: string; name: string }[] = [];
   let isInitialLoadSuccessful = true;
   let serverLoadError: string | null = null;
 
   try {
-    const inquiries = await prisma.inquiry.findMany({
-      where: { companyId },
-      orderBy: { receivedAt: "desc" },
-      take: 200,
-    });
+    const [inquiries, agentsRaw] = await Promise.all([
+      prisma.inquiry.findMany({
+        where: { companyId, ...scope.where },
+        orderBy: { receivedAt: "desc" },
+        take: 200,
+      }),
+      prisma.salesAgent.findMany({
+        where: { companyId, isActive: true, userId: { not: null } },
+        select: { userId: true, user: { select: { name: true, email: true } } },
+        take: 200,
+      }),
+    ]);
+    agents = agentsRaw.map((a) => ({ id: a.userId!, name: a.user?.name || a.user?.email || "Agent" }));
 
     initialInquiries = inquiries.map((inq) => ({
       id: inq.id,
@@ -46,6 +57,7 @@ export default async function InquiriesPage({ params }: InquiriesPageProps) {
       receivedAt: inq.receivedAt.toISOString(),
       assignedToAgentId: inq.assignedToAgentId || undefined,
       assignedToAgentName: inq.assignedToAgentName || undefined,
+      activity: inq.activity as unknown as Inquiry["activity"],
     }));
   } catch (e: any) {
     console.error("[InquiriesPage] Failed to load inquiries:", e);
@@ -69,6 +81,9 @@ export default async function InquiriesPage({ params }: InquiriesPageProps) {
 
       <InquiriesClientPage
         slug={slug}
+        companyId={companyId}
+        agents={agents}
+        canAssign={!scope.ownOnly}
         initialInquiries={initialInquiries}
         isInitialLoadSuccessful={isInitialLoadSuccessful}
         serverLoadError={serverLoadError}

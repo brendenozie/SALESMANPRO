@@ -18,6 +18,7 @@ import {
 import Image from 'next/image';
 
 import { MarketListingForm } from '@/types/typings';
+import { countBedrooms, getPropertyStage, isRental, PROPERTY_STAGES, STAGE_LABELS, type PropertyStage } from '@/lib/properties/propertyStatus';
 
 // Helper Functions (Extracted from original page.tsx)
 const formatPrice = (price: number) => {
@@ -27,15 +28,16 @@ const formatPrice = (price: number) => {
 // Image Loader
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => `${src}?w=${width}&q=${quality || 75}`;
 
-const getStatusBadgeClass = (status: MarketListingForm['status']) => {
-    switch (status) {
-        case 'Available': return 'bg-green-100 text-green-800 ring-green-600/20';
-        case 'Under_Offer': return 'bg-yellow-100 text-yellow-800 ring-yellow-600/20';
-        case 'Sold': return 'bg-red-100 text-red-800 ring-red-600/20';
-        case 'Draft': return 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100 ring-gray-600/20';
-        default: return 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100 ring-gray-600/20';
-    }
+const STAGE_CLASSES: Record<PropertyStage, string> = {
+  AVAILABLE: 'bg-green-100 text-green-800 ring-green-600/20 dark:bg-green-950 dark:text-green-300',
+  UNDER_OFFER: 'bg-yellow-100 text-yellow-800 ring-yellow-600/20 dark:bg-yellow-950 dark:text-yellow-300',
+  SOLD: 'bg-red-100 text-red-800 ring-red-600/20 dark:bg-red-950 dark:text-red-300',
+  RENTED: 'bg-red-100 text-red-800 ring-red-600/20 dark:bg-red-950 dark:text-red-300',
+  DRAFT: 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100 ring-gray-600/20',
+  ARCHIVED: 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100 ring-gray-600/20',
 };
+
+export interface PropertyAgent { id: string; name: string; email: string }
 
 const getProductTypeIcon = (category: MarketListingForm['category']) => {
     switch (category) {
@@ -51,13 +53,20 @@ interface PropertyCardProps {
   companyId: string; 
   onEdit: (property: MarketListingForm) => void;
   onDelete: (property: MarketListingForm) => void;
+  onUpdate: (id: string, change: Record<string, unknown>) => void;
+  agents: PropertyAgent[];
+  canManage: boolean;
 }
 
-export const PropertyCard: React.FC<PropertyCardProps> = ({ property, companyId, onEdit, onDelete }) => {
+export const PropertyCard: React.FC<PropertyCardProps> = ({ property, companyId, onEdit, onDelete, onUpdate, agents, canManage }) => {
+  const stage = getPropertyStage(property);
+  const isProperty = !["vehicle", "book"].includes(String(property.category || "").toLowerCase());
+  const agent = agents.find((a) => a.email && a.email.toLowerCase() === property.email?.toLowerCase());
+  const field = "w-full rounded-lg border border-gray-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-2 text-xs font-semibold text-gray-800 dark:text-slate-100";
   
-  const statusClasses = getStatusBadgeClass(property.status);
+  const statusClasses = STAGE_CLASSES[stage];
   const typeIcon = getProductTypeIcon(property.category);
-  const imageUrl = property.images && property.images.length > 0 ? (property.images[0].url || property.images[0]) : 'https:images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80';
+  const imageUrl = property.images && property.images.length > 0 ? (property.images[0].url || property.images[0]) : 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=400&q=80';
 
   // Fallback for Next/Image loader if needed, but using a simple img tag for maximum compatibility with dynamic URLs
   const ImageComponent = property.images && property.images.length > 0 ? 
@@ -98,7 +107,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({ property, companyId,
         <div className="flex justify-between items-start space-x-2">
             <h3 className="text-xl font-bold text-gray-900 dark:text-white truncate pr-4">{property.name}</h3>
             <span className={`flex-shrink-0 px-3 py-1 text-xs leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${statusClasses}`}>
-                {property.status}
+                {STAGE_LABELS[stage]}
             </span>
         </div>
 
@@ -110,17 +119,17 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({ property, companyId,
             </span>
             <span className="flex items-center font-medium text-gray-800 dark:text-slate-100">
                 {typeIcon} 
-                <span className='ml-1.5'>{property.type}</span>
+                <span className='ml-1.5'>{isRental(property) ? 'For rent' : 'For sale'}</span>
             </span>
         </div>
 
         {/* Key Details based on Category */}
         <div className="pt-3 border-t border-gray-100 dark:border-slate-800 grid grid-cols-3 gap-2 text-center text-sm">
-            {property.category === 'property' && (
+            {isProperty && (
                 <>
-                    <DetailBadge icon={<HomeModernIcon className='h-4 w-4' />} label={`${property.bedrooms ?? 'N/A'} Beds`} />
-                    <DetailBadge icon={<HomeModernIcon className='h-4 w-4' />} label={`${property.bathrooms ?? 'N/A'} Baths`} />
-                    <DetailBadge icon={<HomeModernIcon className='h-4 w-4' />} label={`${property.area ?? 'N/A'} SqFt`} />
+                    <DetailBadge icon={<HomeModernIcon className='h-4 w-4' />} label={`${countBedrooms(property.bedrooms) ?? '-'} Beds`} />
+                    <DetailBadge icon={<HomeModernIcon className='h-4 w-4' />} label={`${property.bathrooms || '-'} Baths`} />
+                    <DetailBadge icon={<HomeModernIcon className='h-4 w-4' />} label={`${property.area || '-'} sq ft`} />
                 </>
             )}
             {property.category === 'vehicle' && (
@@ -137,11 +146,31 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({ property, companyId,
                     <DetailBadge icon={<BookOpenIcon className='h-4 w-4' />} label={property.isbn ? 'ISBN' : 'N/A'} />
                 </>
             )}
-            {property.category !== 'property' && property.category !== 'vehicle' && property.category !== 'book' && (
+            {!isProperty && property.category !== 'vehicle' && property.category !== 'book' && (
                 <DetailBadge icon={<TagIcon className='h-4 w-4' />} label={`Agent: ${property.contactName}`} className="col-span-3"/>
             )}
         </div>
       </div>
+
+      {canManage && (
+        <div className="grid grid-cols-2 gap-2 px-5 pb-4">
+          <select aria-label="Status" value={stage} onChange={(e) => onUpdate(property.id, { status: e.target.value })} className={field}>
+            {PROPERTY_STAGES.map((s) => <option key={s} value={s}>{STAGE_LABELS[s]}</option>)}
+          </select>
+          <select aria-label="For sale or rent" value={isRental(property) ? 'RENT' : 'SALE'} onChange={(e) => onUpdate(property.id, { listingTransactionType: e.target.value })} className={field}>
+            <option value="SALE">For sale</option>
+            <option value="RENT">For rent</option>
+          </select>
+          <select aria-label="Agent" value={agent?.id || ''} onChange={(e) => e.target.value && onUpdate(property.id, { agentId: e.target.value })} className={field}>
+            <option value="">{property.contactName || 'No agent'}</option>
+            {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+          </select>
+          <label className="flex items-center gap-2 text-xs font-semibold text-gray-700 dark:text-slate-300">
+            <input type="checkbox" checked={Boolean(property.isFeatured)} onChange={(e) => onUpdate(property.id, { isFeatured: e.target.checked })} />
+            Featured on the website
+          </label>
+        </div>
+      )}
 
       {/* Actions Footer */}
       <div className="flex justify-around p-3 bg-gray-50 dark:bg-slate-950 border-t border-gray-100 dark:border-slate-800">
@@ -152,6 +181,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({ property, companyId,
         >
             <EyeIcon className="h-5 w-5" />
         </Link>
+        {canManage && (<>
         <button
           onClick={() => onEdit(property)}
           className="text-blue-600 hover:text-blue-800 p-2 rounded-full hover:bg-blue-50 transition-all duration-200 flex items-center text-sm font-medium"
@@ -166,6 +196,7 @@ export const PropertyCard: React.FC<PropertyCardProps> = ({ property, companyId,
         >
           <TrashIcon className="h-5 w-5" />
         </button>
+        </>)}
       </div>
     </div>
   );

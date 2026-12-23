@@ -53,13 +53,14 @@ const HelpCenter: React.FC = () => {
         <Section title="Help Center" background="none">
           <div className="max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-6">
             {[
-              { title: 'Returns', href: '/returns' },
-              { title: 'Shipping', href: '/shipping' },
-              { title: 'Track Order', href: '/track-order' }
+              { title: 'Browse properties', text: 'Search homes, land and commercial property.', href: '/realestate/listings' },
+              { title: 'Your viewings and offers', text: 'See your saved properties, viewings, offers and inquiries.', href: '/realestate/profile' },
+              { title: 'Contact us', text: 'Ask about a property or list yours with us.', href: '/realestate/contact' },
+              { title: 'Terms of service', text: 'How we work with buyers, tenants and owners.', href: '/realestate/termsofservice' }
             ].map(link => (
               <Link key={link.href} href={link.href} className="block p-6 bg-white dark:bg-gray-800 rounded-xl shadow hover:shadow-lg transition">
                 <h3 className="text-lg font-semibold text-blue-600">{link.title}</h3>
-                <p className="mt-2 text-sm text-gray-600">Learn more about {link.title.toLowerCase()}.</p>
+                <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{link.text}</p>
               </Link>
             ))}
           </div>

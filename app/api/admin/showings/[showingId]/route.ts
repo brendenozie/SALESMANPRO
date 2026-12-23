@@ -3,12 +3,25 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { dispatchPropertyNotification } from "@/lib/properties/notifications";
+import {
+  afterwards, findCustomerContact, findLeadCompany, findTeamMember, formatViewingTime, isPropertyBusiness, leadEvent, notifyTeam, seesOwnLeadsOnly, tellCustomer, visibleLeads,
+} from "@/lib/properties/leads";
+import { ShowingStatus } from "@prisma/client";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
+
+/** Which steps a property viewing may take. Moving it to a new time is always Scheduled again. */
+const NEXT: Record<ShowingStatus, ShowingStatus[]> = {
+  Requested: ["Scheduled", "Canceled"],
+  Scheduled: ["Completed", "Canceled", "No_Show"],
+  Completed: [],
+  Canceled: ["Scheduled"],
+  No_Show: ["Scheduled", "Completed"],
+};
+const AGENT_GAP_MS = 30 * 60 * 1000;
   async function getShowing(_req: Request, context: HandlerContext) {
     const companyId = context.companyId;
     if (!companyId) {
@@ -20,14 +33,14 @@ const portalPayloadSchema = z.object({}).passthrough();
       return formatResponse(false, null, "Invalid showing ID", 400);
     }
 
-    const cacheKey = buildTenantCacheKey(companyId, "showings", { showingId });
+    const cacheKey = buildTenantCacheKey(companyId, "showings", { showingId, ...visibleLeads(context, "showing") });
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
     } catch (e) { }
 
       const showing = await prisma.showing.findFirst({
-        where: { id: showingId, companyId },
+        where: { id: showingId, companyId, ...visibleLeads(context, "showing") },
       });
 
       if (!showing) {
@@ -41,102 +54,139 @@ const portalPayloadSchema = z.object({}).passthrough();
     return formatResponse(true, showing, "Showing fetched successfully", 200);
   }
 
-    async function updateShowing(req: Request, context: HandlerContext) {
-      const companyId = context.companyId;
-      if (!companyId) {
-        return formatResponse(false, null, "Tenant context is required", 403);
-      }
+async function updateShowing(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
+  const { showingId } = context.params || {};
+  if (!isValidObjectId(showingId)) return formatResponse(false, null, "Invalid showing ID", 400);
 
-        const { showingId } = context.params || {};
-        if (!isValidObjectId(showingId)) {
-          return formatResponse(false, null, "Invalid showing ID", 400);
-        }
+  const existing = await prisma.showing.findFirst({ where: { id: showingId, companyId, ...visibleLeads(context, "showing") } });
+  if (!existing) return formatResponse(false, null, "Showing not found", 404);
 
-          const existing = await prisma.showing.findFirst({
-            where: { id: showingId, companyId },
-            select: { id: true },
-          });
-          if (!existing) {
-            return formatResponse(false, null, "Showing not found", 404);
-          }
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const { propertyId, propertyName, clientId, clientName, clientEmail, clientPhone, agentId, dateTime, status, notes, note } = parsed_body.data as any;
 
-          const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-          if (!parsed_body.success) return parsed_body.response;
-          const body = parsed_body.data as any;
-          const {
-            propertyId,
-            propertyName,
-            clientId,
-            clientName,
-            agentId,
-            agentName,
-            dateTime,
-            status,
-            notes,
-          } = body;
+  const company = await findLeadCompany(companyId);
+  if (!company) return formatResponse(false, null, "Company not found", 404);
+  const propertyBusiness = isPropertyBusiness(company);
+  const by = context.user?.name || context.user?.email;
+  const events: any[] = [];
+  const data: Record<string, any> = {};
 
-          const updateData: Record<string, any> = {};
-          if (propertyId) updateData.propertyId = propertyId;
-          if (propertyName) updateData.propertyName = propertyName;
-          if (clientId) updateData.clientId = clientId;
-          if (clientName) updateData.clientName = clientName;
-          if (agentId) updateData.agentId = agentId;
-          if (agentName) updateData.agentName = agentName;
-          if (dateTime) {
-            if (isNaN(new Date(dateTime).getTime())) {
-              return formatResponse(false, null, "Invalid dateTime format. Must be a valid date string.", 400);
-            }
-              updateData.dateTime = new Date(dateTime);
-            }
-            if (status) {
-              const validStatuses = ["Scheduled", "Completed", "Canceled", "Requested", "Confirmed", "Rescheduled", "No_Show"];
-              if (!validStatuses.includes(status)) {
-                return formatResponse(false, null, `Invalid status. Must be one of: ${validStatuses.join(", ")}`, 400);
-              }
-              updateData.status = status;
-            }
-            if (notes !== undefined) updateData.notes = notes;
+  if (propertyId) data.propertyId = propertyId;
+  if (propertyName) data.propertyName = propertyName;
+  if (clientId) data.clientId = clientId;
+  if (clientName) data.clientName = clientName;
+  if (clientEmail !== undefined) data.clientEmail = clientEmail || null;
+  if (clientPhone !== undefined) data.clientPhone = clientPhone || null;
+  if (notes !== undefined) data.notes = notes;
+  if (note) events.push(leadEvent("NOTE", String(note).slice(0, 2000), { by }));
 
-            if (Object.keys(updateData).length === 0) {
-              return formatResponse(false, null, "No fields provided for update", 400);
-            }
+  let newAgent: { id: string; name: string } | null = null;
+  if (agentId && agentId !== existing.agentId) {
+    if (seesOwnLeadsOnly(context.authContext)) return formatResponse(false, null, "Only a manager can reassign a viewing", 403);
+    newAgent = await findTeamMember(companyId, agentId);
+    if (!newAgent) return formatResponse(false, null, "Agent not found", 404);
+    data.agentId = newAgent.id;
+    data.agentName = newAgent.name;
+    events.push(leadEvent("ASSIGNED", `Assigned to ${newAgent.name}`, { by }));
+  }
 
-            const updatedShowing = await prisma.showing.update({
-              where: { id: showingId },
-              data: updateData,
-            });
+  let moved = false;
+  if (dateTime) {
+    const when = new Date(dateTime);
+    if (isNaN(when.getTime())) return formatResponse(false, null, "Invalid dateTime format. Must be a valid date string.", 400);
+    moved = when.getTime() !== existing.dateTime.getTime();
+    if (moved) {
+      data.dateTime = when;
+      data.reminderSentAt = null;
+    }
+  }
 
-            // The viewer is stored as an account or as a customer record.
+  let nextStatus = existing.status as ShowingStatus;
+  if (status) {
+    if (!Object.values(ShowingStatus).includes(status)) {
+      return formatResponse(false, null, `Invalid status. Must be one of: ${Object.values(ShowingStatus).join(", ")}`, 400);
+    }
+    if (propertyBusiness && status !== existing.status && !NEXT[existing.status].includes(status)) {
+      return formatResponse(false, null, `A viewing that is ${existing.status} cannot become ${status}`, 409);
+    }
+    nextStatus = status;
+  }
+  const statusChanged = nextStatus !== existing.status;
+  if (statusChanged) data.status = nextStatus;
 
-            const viewer = status
+  const when: Date = data.dateTime || existing.dateTime;
+  const agentNow = data.agentId || existing.agentId;
+  if (nextStatus === "Scheduled" && (statusChanged || moved || newAgent)) {
+    if (propertyBusiness && (statusChanged || moved) && when.getTime() <= Date.now()) {
+      return formatResponse(false, null, "Choose a date and time in the future", 400);
+    }
+    const clash = agentNow && await prisma.showing.findFirst({
+      where: {
+        companyId, agentId: agentNow, status: "Scheduled", id: { not: existing.id },
+        dateTime: { gte: new Date(when.getTime() - AGENT_GAP_MS), lte: new Date(when.getTime() + AGENT_GAP_MS) },
+      },
+      select: { propertyName: true },
+    });
+    if (clash) return formatResponse(false, null, `The agent already has a viewing at that time (${clash.propertyName})`, 409);
+  }
 
-              ? (await prisma.user.findUnique({ where: { id: updatedShowing.clientId }, select: { email: true, phone: true, name: true } })) ||
+  const whenText = formatViewingTime(when);
+  const shown = nextStatus === "Scheduled" ? "confirmed" : nextStatus.toLowerCase().replace("_", " ");
+  if (statusChanged) events.push(leadEvent("STATUS", nextStatus === "Scheduled" ? `Confirmed for ${whenText}` : `Marked ${shown}`, { by }));
+  else if (moved) events.push(leadEvent("STATUS", `Moved to ${whenText}`, { by }));
+  if (events.length) data.activity = { push: events };
+  if (Object.keys(data).length === 0) return formatResponse(false, null, "No fields provided for update", 400);
 
-                (await prisma.client.findUnique({ where: { id: updatedShowing.clientId }, select: { user: { select: { email: true, phone: true, name: true } } } }))?.user
+  const updated = await prisma.showing.update({
+    where: { id: existing.id },
+    data,
+    include: { agent: { select: { id: true, name: true, email: true, phone: true, image: true } } },
+  });
 
-              : null;
+  try {
+    await cacheDel(`tenant:${companyId}:showings:*`);
+    await cacheDel(`admin:showings:*`);
+  } catch (e) { }
 
-            if (viewer) {
-              dispatchPropertyNotification({
-                companyId,
-                recipientEmail: viewer.email,
-                recipientPhone: viewer.phone,
-                recipientName: viewer.name || updatedShowing.clientName,
-                subject: `Property Viewing ${status}: ${updatedShowing.propertyName}`,
-                message: `Your property viewing for ${updatedShowing.propertyName} scheduled on ${updatedShowing.dateTime.toLocaleString()} is now ${status}.`,
-                data: { propertyName: updatedShowing.propertyName },
-              }).catch(() => {});
-            }
+  if (newAgent) {
+    notifyTeam({
+      company, model: "showing", id: existing.id, key: `assigned-${newAgent.id}-${when.getTime()}`, agentId: newAgent.id, onlyAgent: true,
+      title: "A viewing was assigned to you", message: `${updated.propertyName}, ${whenText}, with ${updated.clientName}`,
+    });
+  } else if (agentNow && (statusChanged || moved) && agentNow !== context.user?.id) {
+    notifyTeam({
+      company, model: "showing", id: existing.id, key: `${nextStatus}-${when.getTime()}`, agentId: agentNow, onlyAgent: true,
+      title: `Viewing ${moved && !statusChanged ? "moved" : shown}`, message: `${updated.propertyName}, ${whenText}, with ${updated.clientName}`,
+    });
+  }
 
-            try {
-              await cacheDel(`tenant:${companyId}:showings:*`);
-              await cacheDel(`admin:showings:*`);
-            } catch (e) { }
+  if (statusChanged || (moved && nextStatus === "Scheduled")) {
+    const text = nextStatus === "Scheduled"
+      ? `Your viewing of ${updated.propertyName} is confirmed for ${whenText}.${updated.agentName ? ` You will meet ${updated.agentName}.` : ""}`
+      : nextStatus === "Canceled" ? `Your viewing of ${updated.propertyName} on ${whenText} has been canceled. Contact us to choose another time.`
+      : nextStatus === "Completed" ? `Thank you for viewing ${updated.propertyName}. Reply to this message if you have any questions.`
+      : nextStatus === "No_Show" ? `We missed you at ${updated.propertyName} on ${whenText}. Contact us to choose another time.` : null;
+    if (text) {
+      afterwards((async () => {
+        const contact = updated.clientEmail || updated.clientPhone
+          ? { email: updated.clientEmail, phone: updated.clientPhone }
+          : await findCustomerContact(companyId, updated.clientId);
+        if (!contact.email && !contact.phone) return;
+        await tellCustomer({
+          company, model: "showing", id: updated.id, key: `${nextStatus}-${when.getTime()}`, name: updated.clientName, ...contact,
+          subject: `Viewing ${shown}: ${updated.propertyName}`, text,
+        });
+      })());
+    }
+  }
 
-            return formatResponse(true, updatedShowing, "Showing updated successfully", 200);
-          }
+  return formatResponse(true, updated, "Showing updated successfully", 200);
+}
 
-          async function deleteShowing(_req: Request, context: HandlerContext) {
+async function deleteShowing(_req: Request, context: HandlerContext) {
             const companyId = context.companyId;
             if (!companyId) {
               return formatResponse(false, null, "Tenant context is required", 403);
@@ -148,7 +198,7 @@ const portalPayloadSchema = z.object({}).passthrough();
             }
 
             const existing = await prisma.showing.findFirst({
-              where: { id: showingId, companyId },
+              where: { id: showingId, companyId, ...visibleLeads(context, "showing") },
               select: { id: true },
             });
             if (!existing) {

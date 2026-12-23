@@ -1,3 +1,4 @@
+import { CONSUMER_CONTACT, flattenConsumer } from "@/lib/properties/tenants";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -39,10 +40,10 @@ async function dispatchReminders(req: Request, context: HandlerContext) {
     const members = memberIds.length
       ? await prisma.hostelMember.findMany({
           where: { id: { in: memberIds } },
-          include: { consumer: { select: { name: true, email: true, phone: true } } },
+          include: { consumer: CONSUMER_CONTACT },
         })
       : [];
-    const memberMap = new Map(members.map((m) => [m.id, m]));
+    const memberMap = new Map(members.map((m) => [m.id, { ...m, consumer: flattenConsumer(m.consumer) }]));
 
     for (const lease of expiringLeases) {
       const member = memberMap.get(lease.hostelMemberId);
@@ -69,14 +70,14 @@ async function dispatchReminders(req: Request, context: HandlerContext) {
       },
       include: {
         hostelMember: {
-          include: { consumer: { select: { name: true, email: true, phone: true } } },
+          include: { consumer: CONSUMER_CONTACT },
         },
       },
       take: 50,
     });
 
     for (const fee of unpaidFees) {
-      const consumer = fee.hostelMember?.consumer;
+      const consumer = flattenConsumer(fee.hostelMember?.consumer);
       const balance = Math.max(0, fee.totalAmount - fee.amountPaid);
       if (consumer && balance > 0) {
         await dispatchPropertyNotification({

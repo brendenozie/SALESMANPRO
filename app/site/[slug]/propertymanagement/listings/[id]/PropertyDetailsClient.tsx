@@ -221,6 +221,8 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
         consumerId: formData.consumerId || "",
         clientId: formData.consumerId || data.userId || "",
         clientName: formData.clientName,
+        clientEmail: formData.clientEmail,
+        clientPhone: formData.clientPhone,
         agentId: data.agentId,
         agentName: data.contactName,
         dateTime: combinedDate.toISOString(),

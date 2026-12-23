@@ -4,6 +4,11 @@ Changes that alter how the system fits together, newest first. Not a release cha
 
 Format: **Change** → architectural impact. Affected docs.
 
+## 2026-12-24
+
+- **Property leads run from website to agent and back** → `lib/properties/leads.ts` decides ownership, assignment, notices and history for inquiries, viewings and offers. `ShowingStatus` gains `Requested` and `No_Show`; `Showing.clientId` is optional. New role template `real_estate_agent`. New: `/api/site/[slug]/property-insights`. BUSINESS_LOGIC, DATABASE, ADR-031. `npm run test:real-estate`.
+- **One property stage** → `lib/properties/propertyStatus.ts` replaces separate readings of three status fields.
+
 ## 2026-12-23
 
 - **Paystack events settle by whose key signed them** → a store's own key covers that store's records only; platform purchases need the platform's key and use the recorded amounts. A new purpose sold by the platform must be added to `PLATFORM_PURPOSES` in the webhook. BUSINESS_LOGIC. `npm run test:paystack-signers`.

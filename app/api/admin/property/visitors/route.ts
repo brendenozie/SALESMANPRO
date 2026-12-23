@@ -1,3 +1,4 @@
+import { CONSUMER_CONTACT, withTenantNames } from "@/lib/properties/tenants";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -20,17 +21,18 @@ const portalPayloadSchema = z.object({}).passthrough();
         if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
       } catch (e) { }
 
-        const visitors = await prisma.hostelVisitor.findMany({
+        const rows = await prisma.hostelVisitor.findMany({
           where: { companyId },
       include: {
             student: { select: { firstName: true } },
             educator: { include: { user: { select: { name: true } } } },
-            hostelMember: { include: { consumer: { select: { name: true } } } },
+            hostelMember: { include: { consumer: CONSUMER_CONTACT } },
           },
           orderBy: { checkIn: "desc" },
           take: 200,
         });
 
+            const visitors = rows.map(withTenantNames);
             try {
               await cacheSet(cacheKey, visitors, 60);
         } catch(e) { }
@@ -70,7 +72,7 @@ const portalPayloadSchema = z.object({}).passthrough();
       include: {
                 student: { select: { firstName: true } },
                 educator: { include: { user: { select: { name: true } } } },
-                hostelMember: { include: { consumer: { select: { name: true } } } },
+                hostelMember: { include: { consumer: CONSUMER_CONTACT } },
               },
             });
 
@@ -78,7 +80,7 @@ const portalPayloadSchema = z.object({}).passthrough();
             await cacheDel(`tenant:${companyId}:visitors:*`);
           } catch (e) { }
 
-          return formatResponse(true, visitor, "Visitor checked out successfully", 200);
+          return formatResponse(true, withTenantNames(visitor), "Visitor checked out successfully", 200);
         } catch (error) {
           return formatResponse(false, null, "Check-out failed", 500);
         }
