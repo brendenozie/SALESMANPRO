@@ -8,6 +8,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { recordMpesaPrompt } from "@/lib/payments/mpesaPrompt";
 
 const storefrontPayloadSchema = z.object({}).passthrough();
 async function resolveCompany(slug: string) {
@@ -263,6 +264,7 @@ export async function POST(
       }
 
       const checkoutRequestId = stkData.CheckoutRequestID as string;
+      await recordMpesaPrompt(stkData, { shortcode, amount: Math.ceil(amountDue) });
       await prisma.posMpesaTransaction.create({
         data: {
           checkoutRequestId,

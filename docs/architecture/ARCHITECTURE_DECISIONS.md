@@ -221,3 +221,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Closing the routes to every store admin, which would stop software stores from serving their customers.
 - **Affects**: `lib/subscriptions/approval.ts`, the subscription approval, action, create and update APIs, till review and the self-service plan switch.
 - **Migration**: None. An M-Pesa callback activates a subscription only after `settleMpesaPayment` has confirmed it with Safaricom.
+
+## ADR-025: M-Pesa payments are settled on Safaricom's answer, not the callback
+
+- **Date**: 2026-12-23
+- **Decision**: Each prompt is recorded in `MpesaPrompt` with its ids, amount and shortcode. A callback triggers a status query, and the payment is settled once from the record and that answer. Nothing in the callback decides which payment, how much or whether it was paid. The receipt number is kept for reference.
+- **Reason**: Safaricom does not sign its callbacks. Its status query gives the result but no amount, so the amount has to come from our own record.
+- **Alternatives**: A shared secret in the callback address, which leaks into logs and cannot be set for stores that registered their own address.
+- **Affects**: Orders, event tickets, AI and email credits, listing capacity, donations, school fees, paid content, register prompts and subscriptions.
+- **Migration**: Run `npx prisma db push` once for the `MpesaPrompt` indexes. Prompts sent before the release have no record and need confirming by hand.

@@ -4072,6 +4072,18 @@
     "syncDirection": "cloud_to_local",
     "conflictStrategy": "cloud_authoritative"
   },
+  "MpesaPrompt": {
+    "prismaModel": "MpesaPrompt",
+    "tier": "E",
+    "domain": "finance_accounting",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "PosMpesaTransaction": {
     "prismaModel": "PosMpesaTransaction",
     "tier": "A",

@@ -8,6 +8,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { recordMpesaPrompt } from "@/lib/payments/mpesaPrompt";
 
 const requestPayloadSchema = z.object({}).passthrough();
 function darajaTimestamp() {
@@ -168,6 +169,8 @@ export async function POST(req: NextRequest) {
           { status: 502 }
         );
       }
+
+      await recordMpesaPrompt(stkRes.data, { shortcode, amount });
 
       if (order) {
         await prisma.customerOrder.update({

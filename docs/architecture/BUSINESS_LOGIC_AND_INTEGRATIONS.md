@@ -44,6 +44,7 @@ Providers: M-Pesa (STK, paybill, till), Paystack, Stripe, PayPal, Ghuba, cash an
 - Starting a payment proves nothing. Only a verified webhook, or a server-side query to the provider, may complete one.
 - `syncAuthoritativePayment` writes the payment, updates the order and its bookings, and credits settlement in one transaction.
 - Webhook handlers are in `app/api/webhooks/`. The older `app/api/payments/[gateway]/webhook/route.ts` only forwards Paystack events to the signed handler. M-Pesa results are processed by `lib/whatsapp/payments/mpesaCallbackHandler.ts`, which despite its location handles all channels, including AI credits and subscriptions.
+- An M-Pesa callback is only a hint. `lib/payments/mpesaPrompt.ts` records each prompt sent (`MpesaPrompt`), asks Safaricom for the result with the keys of the account it was sent from, and settles it once with the recorded amount. Code that sends a prompt must call `recordMpesaPrompt`, or its payment is never confirmed. `POST /api/cron/subscriptions/dunning` asks again about prompts without an answer.
 - The default Ghuba commission is 5%; the value in `attribution.ts` is authoritative.
 
 Not on this path: the return-URL verifier `app/api/payments/verify/route.ts` and `app/api/webhooks/paystack/order/route.ts`. They write the order and payment themselves, so settlement credit depends on another path also running. `lib/paymentsv2/` is still imported.

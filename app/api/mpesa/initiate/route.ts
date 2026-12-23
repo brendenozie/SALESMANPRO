@@ -6,6 +6,7 @@ import { getAuthSession } from "@/lib/auth";
 import { getCorsHeaders } from "@/lib/cors";
 import { z } from "zod";
 import { objectIdSchema } from "@/lib/api/parseBody";
+import { recordMpesaPrompt } from "@/lib/payments/mpesaPrompt";
 
 const mpesaInitiateSchema = z.object({
   orderId: objectIdSchema,
@@ -169,6 +170,7 @@ export async function POST(req: Request) {
     });
 
     const result = await response.json();
+    await recordMpesaPrompt(result, { shortcode: MPESA_SHORTCODE, amount: authoritativeAmount });
 
     if (result.ResponseCode === "0" && result.CheckoutRequestID) {
       await prisma.customerOrder.update({

@@ -16604,6 +16604,23 @@ model ServiceRecurrenceRule {
   @@index([companyId, isActive, nextRunDate])
 }
 
+/// One row per M-Pesa prompt sent. A payment is settled from this row and Safaricom's answer, never from a callback's contents.
+model MpesaPrompt {
+  id                String    @id @default(auto()) @map("_id") @db.ObjectId
+  checkoutRequestId String    @unique
+  merchantRequestId String?
+  shortcode         String
+  amount            Float
+  receipt           String?
+  phone             String?
+  outcome           String? // PAID, FAILED
+  settledAt         DateTime?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  @@index([settledAt, createdAt])
+}
+
 model PosMpesaTransaction {
   id                 String   @id @default(auto()) @map("_id") @db.ObjectId
   checkoutRequestId  String   @unique

@@ -16,7 +16,19 @@
  */
 
 import prisma from "../server/db/prismadb";
+import { recordMpesaPrompt } from "../lib/payments/mpesaPrompt";
 import { processMpesaCallback } from "../lib/whatsapp/payments/mpesaCallbackHandler";
+
+// Stands in for Safaricom, which confirms every prompt this test sends.
+for (const key of ["CONSUMER_KEY", "CONSUMER_SECRET", "SHORTCODE", "PASSKEY"]) process.env[`MPESA_${key}`] = process.env[`MPESA_LIVE_${key}`] = "test";
+process.env.MPESA_BASE_URL = process.env.MPESA_LIVE_BASE_URL = "https://api.safaricom.co.ke";
+const realFetch = global.fetch;
+global.fetch = (async (input: any, init?: any) => {
+  const url = String(input?.url || input);
+  if (!url.includes("safaricom")) return realFetch(input, init);
+  return Response.json(url.includes("/oauth/") ? { access_token: "t" } : { ResultCode: "0", ResultDesc: "Success" });
+}) as any;
+const sent = (CheckoutRequestID: string, amount: number) => recordMpesaPrompt({ ResponseCode: "0", CheckoutRequestID }, { shortcode: "test", amount });
 
 async function runMilestone2Tests() {
   console.log("\n=======================================================");
@@ -171,6 +183,7 @@ async function runMilestone2Tests() {
     };
 
     console.log(`  ⚡ Executing M-Pesa Callback for Receipt: ${mpesaReceipt}, Amount: KES ${paymentAmount}...`);
+    await sent(checkoutRequestId, paymentAmount);
     const callbackResult = await processMpesaCallback(callbackPayload as any);
 
     assert(
@@ -220,7 +233,7 @@ async function runMilestone2Tests() {
     const duplicateResult = await processMpesaCallback(callbackPayload as any);
 
     assert(
-      duplicateResult.success === true && duplicateResult.message === "School fee payment already reconciled",
+      duplicateResult.success === true && duplicateResult.message === "Payment already processed",
       `Idempotency guard caught duplicate webhook delivery: "${duplicateResult.message}"`,
     );
 
@@ -269,6 +282,7 @@ async function runMilestone2Tests() {
       },
     };
 
+    await sent(finalCheckoutId, expectedRemainingBalance);
     await processMpesaCallback(finalCallbackPayload as any);
 
     const finalFeeRecord = await prisma.studentFeeRecord.findUnique({

@@ -88,7 +88,9 @@ import * as storePaymentApi from "../app/api/admin/checkout-store-payments/[id]/
 import { TillPaymentService } from "../lib/payments/tillService";
 import { PLATFORM_COMPANY_ID } from "../lib/subscriptions/approval";
 import { settleMpesaPayment, recheckPendingMpesaPayments } from "../lib/subscriptions/settleMpesaPayment";
-import { processMpesaCallback } from "../lib/whatsapp/payments/mpesaCallbackHandler";
+import { recordMpesaPrompt } from "../lib/payments/mpesaPrompt";
+import { handleDarajaWebhookCallback, getStkTransactionStatus } from "../lib/pos/mpesaService";
+import { processMpesaCallback, recheckOpenMpesaPrompts } from "../lib/whatsapp/payments/mpesaCallbackHandler";
 import { startPlatformPurchase } from "../lib/subscriptions/platformPurchase";
 import * as subCallbackApi from "../app/api/subscriptions/mpesa/callback/route";
 import * as plansApi from "../app/api/plans/route";
@@ -154,7 +156,7 @@ const put = (who: any, target: { id: string }, body: any) => call(memberApi.PUT,
 
 let failed = 0;
 let passed = 0;
-/** Stands in for Safaricom: checkout id to result code, "error" for an API error, "down" when unreachable. */
+/** Stands in for Safaricom: checkout id to result code ("code@shortcode" when one account only may ask), "error" for an API error, "down" when unreachable. */
 const safaricom = new Map<string, string>();
 for (const key of ["CONSUMER_KEY", "CONSUMER_SECRET", "SHORTCODE", "PASSKEY"]) process.env[`MPESA_${key}`] = process.env[`MPESA_LIVE_${key}`] = "test";
 process.env.MPESA_BASE_URL = process.env.MPESA_LIVE_BASE_URL = "https://api.safaricom.co.ke";
@@ -163,7 +165,9 @@ global.fetch = (async (input: any, init?: any) => {
   const url = String(input?.url || input);
   if (!url.includes("safaricom")) return realFetch(input, init);
   if (url.includes("/oauth/")) return Response.json({ access_token: "t" });
-  const says = safaricom.get(JSON.parse(init.body).CheckoutRequestID) ?? "error";
+  const asked = JSON.parse(init.body);
+  const [answer, account] = (safaricom.get(asked.CheckoutRequestID) ?? "error").split("@");
+  const says = account && account !== asked.BusinessShortCode ? "error" : answer;
   if (says === "down") throw new Error("unreachable");
   return says === "error" ? Response.json({ errorCode: "500.001.1001", errorMessage: "Processing" }, { status: 500 }) : Response.json({ ResultCode: says, ResultDesc: "answer" });
 }) as any;
@@ -723,6 +727,107 @@ async function main() {
     await prisma.subscriptionPayment.update({ where: { id: late.id }, data: { createdAt: new Date(Date.now() - 3600_000) } });
     await recheckPendingMpesaPayments(1000);
     assert.deepEqual(await late.state(), ["ACTIVE", "SUCCESS"], "confirmed later");
+  });
+  /** A prompt we sent: its id, our record of it, and what Safaricom will say. */
+  const prompt = async (amount: number, says: string, shortcode = "test") => {
+    const ids = { ResponseCode: "0", CheckoutRequestID: `ws_${oid()}`, MerchantRequestID: `mr_${oid()}` };
+    await recordMpesaPrompt(ids, { shortcode, amount });
+    safaricom.set(ids.CheckoutRequestID, says);
+    return ids;
+  };
+  /** A callback anyone could write. */
+  const claims = (CheckoutRequestID: string, extra: any = {}, amount = 999999) =>
+    processMpesaCallback({ Body: { stkCallback: { CheckoutRequestID, ResultCode: 0, ResultDesc: "x", CallbackMetadata: { Item: [{ Name: "Amount", Value: amount }, { Name: "MpesaReceiptNumber", Value: `R${oid()}` }] }, ...extra } } } as any, { attempts: 1 });
+  await check("mpesa: orders are paid by what Safaricom confirms, for the amount we asked", async () => {
+    const order = async (transactionReference: string, total = 500) =>
+      (await prisma.customerOrder.create({ data: { Company: { connect: { id: s.id } }, status: "PENDING", paymentStatus: "INITIATED", totalFinalPrice: total, transactionReference } as any })).id;
+    const paid = async (id: string) => (await prisma.customerOrder.findUnique({ where: { id } }))!.paymentStatus;
+
+    const real = await prompt(500, "0");
+    const a = await order(real.CheckoutRequestID);
+    const done = await claims(real.CheckoutRequestID, { ResultCode: 1032 });
+    assert.ok(done.success, done.message);
+    assert.equal(await paid(a), "COMPLETED");
+    assert.equal((await prisma.payment.count({ where: { orderId: a, status: "COMPLETED" } })), 1);
+    await claims(real.CheckoutRequestID);
+    assert.equal((await prisma.payment.count({ where: { orderId: a, status: "COMPLETED" } })), 1, "a repeat changes nothing");
+
+    for (const says of ["error", "down", "4999"]) {
+      const p = await prompt(500, says);
+      const id = await order(p.CheckoutRequestID);
+      await claims(p.CheckoutRequestID);
+      assert.equal(await paid(id), "INITIATED", says);
+    }
+    const refused = await prompt(500, "1032");
+    const b = await order(refused.CheckoutRequestID);
+    await claims(refused.CheckoutRequestID);
+    assert.equal(await paid(b), "CANCELLED");
+
+    const small = await prompt(1, "0");
+    const underpaid = await order(small.CheckoutRequestID);
+    await claims(small.CheckoutRequestID);
+    assert.notEqual(await paid(underpaid), "COMPLETED", "one shilling does not pay for it, whatever the message says");
+
+    const cheap = await prompt(1, "0");
+    const victim = await prompt(500, "error");
+    const target = await order(victim.CheckoutRequestID);
+    await claims(cheap.CheckoutRequestID, { MerchantRequestID: victim.CheckoutRequestID });
+    assert.equal(await paid(target), "INITIATED", "a real payment cannot be pointed at another order");
+
+    const invented = `ws_${oid()}`;
+    safaricom.set(invented, "0");
+    const c = await order(invented);
+    assert.equal((await claims(invented)).success, false);
+    assert.equal(await paid(c), "INITIATED", "we never sent that prompt");
+  });
+  await check("mpesa: a store's own account is asked with its own keys, and late answers still count", async () => {
+    const shortcode = String(Date.now()).slice(-9);
+    await prisma.paymentSettings.create({ data: { isMpesaEnabled: true, mpesaShortcode: shortcode, mpesaConsumerKey: `key${shortcode}`, mpesaConsumerSecret: "s", mpesaPasskey: "p" } as any });
+    const p = await prompt(70, `0@${shortcode}`, shortcode);
+    const { id } = await prisma.customerOrder.create({ data: { Company: { connect: { id: s.id } }, status: "PENDING", paymentStatus: "INITIATED", totalFinalPrice: 70, transactionReference: p.CheckoutRequestID } as any });
+    assert.ok((await claims(p.CheckoutRequestID)).success);
+    assert.equal((await prisma.customerOrder.findUnique({ where: { id } }))!.paymentStatus, "COMPLETED");
+
+    const late = await prompt(40, "down");
+    const order = await prisma.customerOrder.create({ data: { Company: { connect: { id: s.id } }, status: "PENDING", paymentStatus: "INITIATED", totalFinalPrice: 40, transactionReference: late.CheckoutRequestID } as any });
+    await claims(late.CheckoutRequestID);
+    safaricom.set(late.CheckoutRequestID, "0");
+    await prisma.mpesaPrompt.updateMany({ where: { settledAt: null }, data: { createdAt: new Date(Date.now() - 90 * 3600_000) } });
+    await prisma.mpesaPrompt.updateMany({ where: { checkoutRequestId: late.CheckoutRequestID }, data: { createdAt: new Date(Date.now() - 600_000) } });
+    await recheckOpenMpesaPrompts();
+    assert.equal((await prisma.customerOrder.findUnique({ where: { id: order.id } }))!.paymentStatus, "COMPLETED");
+  });
+  await check("mpesa: credits are added once, and the register believes Safaricom only", async () => {
+    const credits = async (says: string) => {
+      const p = await prompt(100, says);
+      const row = await prisma.aICreditTransaction.create({ data: { companyId: s.id, amount: 50, type: "PURCHASE", status: "PENDING", description: "D", referenceId: p.CheckoutRequestID, idempotencyKey: p.CheckoutRequestID } as any });
+      return { p, state: async () => (await prisma.aICreditTransaction.findUnique({ where: { id: row.id } }))!.status };
+    };
+    const balance = async () => (await prisma.company.findUnique({ where: { id: s.id }, select: { aiCreditBalance: true } }))!.aiCreditBalance || 0;
+    await prisma.company.update({ where: { id: s.id }, data: { aiCreditBalance: 0 }, select: { id: true } });
+    const before = await balance();
+    const fake = await credits("error");
+    await claims(fake.p.CheckoutRequestID);
+    assert.deepEqual([await fake.state(), await balance()], ["PENDING", before]);
+    const real = await credits("0");
+    await Promise.all([1, 2, 3].map(() => claims(real.p.CheckoutRequestID).catch(() => null)));
+    await claims(real.p.CheckoutRequestID);
+    assert.deepEqual([await real.state(), await balance()], ["COMPLETED", before + 50]);
+
+    const till = async (says: string, age = 0) => {
+      const p = await prompt(30, says);
+      await prisma.posMpesaTransaction.create({ data: { checkoutRequestId: p.CheckoutRequestID, companyId: s.id, phone: "254700000000", amount: 30, accountReference: "POS", createdAt: new Date(Date.now() - age) } });
+      return p.CheckoutRequestID;
+    };
+    const say = (id: string) => handleDarajaWebhookCallback({ Body: { stkCallback: { CheckoutRequestID: id, ResultCode: 0, CallbackMetadata: { Item: [{ Name: "MpesaReceiptNumber", Value: "R1" }] } } } }, { attempts: 1 });
+    const forged = await till("error");
+    await say(forged);
+    assert.equal((await getStkTransactionStatus(forged))!.status, "PENDING");
+    const genuine = await till("0");
+    await say(genuine);
+    assert.equal((await getStkTransactionStatus(genuine))!.status, "COMPLETED");
+    assert.equal((await getStkTransactionStatus(await till("0", 120_000)))!.status, "COMPLETED", "paid, but the callback was lost");
+    assert.equal((await getStkTransactionStatus(await till("error", 120_000)))!.status, "TIMEOUT");
   });
   await check("upgrades: only an admin creates plans, and only for their own store", async () => {
     const admin = await person(s.id, "ADMIN");
