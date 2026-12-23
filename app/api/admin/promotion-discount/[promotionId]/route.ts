@@ -19,7 +19,7 @@ const formatDiscount = (value: number, type: string) => {
 
 // PUT /api/admin/promotion-discount/[promotionId]
 export const PUT = withApiHandler(async (request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   const resolvedParams = await Promise.resolve(context.params || {});
   const promotionId = resolvedParams.promotionId;
   if (!isValidObjectId(promotionId)) {
@@ -136,11 +136,11 @@ export const PUT = withApiHandler(async (request, context: any) => {
     await cacheDel(`admin:promotion-discount:*`);
   } catch (e) {}
   return formatResponse(true, formattedUpdatedPromotion, "Promotion updated.");
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["marketing.manage"], companyRecords: { promotionId: "promotionDiscount" } });
 
 // DELETE /api/admin/promotion-discount/[promotionId]
 export const DELETE = withApiHandler(async (_request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   const resolvedParams = await Promise.resolve(context.params || {});
   const promotionId = resolvedParams.promotionId;
   if (!isValidObjectId(promotionId)) {
@@ -170,4 +170,4 @@ export const DELETE = withApiHandler(async (_request, context: any) => {
     await cacheDel(`admin:promotion-discount:*`);
   } catch (e) {}
   return formatResponse(true, null, "Promotion deleted successfully.");
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["marketing.manage"], companyRecords: { promotionId: "promotionDiscount" } });

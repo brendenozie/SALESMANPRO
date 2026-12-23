@@ -20,11 +20,12 @@ interface Context {
   params: { id: string };
   companyId?: string;
   user?: any;
+  permissions?: string[];
 }
 
-async function getDonor(_request: Request, { params, companyId, user }: Context) {
+async function getDonor(_request: Request, { params, companyId, user, permissions }: Context) {
   if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-  if (!hasNonprofitCapability(user, "DONOR_READ")) {
+  if (!hasNonprofitCapability(user, "DONOR_READ", permissions)) {
     return formatResponse(false, null, "Forbidden", 403);
   }
 
@@ -60,11 +61,11 @@ async function getDonor(_request: Request, { params, companyId, user }: Context)
   return formatResponse(true, { data: donor }, null, 200);
 }
 
-async function updateDonor(request: Request, context: Context) {
+async function updateDonor(request: Request, context: Context & { companyId?: string }) {
   const { params, user } = context;
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-  if (!hasNonprofitCapability(user, "DONATION_FINANCE")) {
+  if (!hasNonprofitCapability(user, "DONATION_FINANCE", (context as any).permissions)) {
     return formatResponse(false, null, "Forbidden", 403);
   }
 
@@ -106,11 +107,11 @@ async function updateDonor(request: Request, context: Context) {
   return formatResponse(true, { data: updatedDonor }, "Donor updated", 200);
 }
 
-async function deleteDonor(_request: Request, context: Context) {
+async function deleteDonor(_request: Request, context: Context & { companyId?: string }) {
   const { params, user } = context;
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-  if (!hasNonprofitCapability(user, "DONATION_FINANCE")) {
+  if (!hasNonprofitCapability(user, "DONATION_FINANCE", (context as any).permissions)) {
     return formatResponse(false, null, "Forbidden", 403);
   }
 
@@ -139,6 +140,6 @@ async function deleteDonor(_request: Request, context: Context) {
   return formatResponse(true, { message: "Donor profile deleted successfully" }, null, 200);
 }
 
-export const GET = withApiHandler(getDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const PUT = withApiHandler(updateDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const DELETE = withApiHandler(deleteDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions", "customers.view"], companyRecords: { id: "donor" } });
+export const PUT = withApiHandler(updateDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "donor" } });
+export const DELETE = withApiHandler(deleteDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "donor" } });

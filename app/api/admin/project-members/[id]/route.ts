@@ -17,7 +17,7 @@ interface ProjectMemberUpdateData {
 }
 
 // GET: Retrieve a single project member by ID
-export const GET = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
+export const GET = withApiHandler(async (request: Request, { params, companyId }: any) => {
 
   const { id } = params;
     if (!isValidObjectId(id)) {
@@ -25,7 +25,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     }
   if (!id) return formatResponse(false, null, "Project member ID is required.", 400);
 
-    const cacheKey = buildTenantCacheKey(id, "project-members", {});
+    const cacheKey = buildTenantCacheKey(companyId!, "project-members", { id });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -33,7 +33,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
   } catch (e) {}
   const projectMember = await prisma.projectMember.findUnique({
     where: { id },
-    include: { project: true, user: true },
+    include: { project: { select: { id: true, name: true } }, user: { select: { id: true, name: true, email: true } } },
   });
 
   if (!projectMember) return formatResponse(false, null, "Project member not found.", 404);
@@ -45,10 +45,10 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
   } catch (e) {}
 
   return formatResponse(true, projectMember, "Project member fetched successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { id: "projectMember" } });
 
 // PUT: Update a project member by ID
-export const PUT = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
+export const PUT = withApiHandler(async (request: Request, { params, companyId }: any) => {
   
 
 
@@ -69,14 +69,14 @@ export const PUT = withApiHandler(async (request: Request, { params }: { params:
   });
 
     try {
-      await cacheDel(`tenant:${id}:project-members:*`);
+      await cacheDel(`tenant:${companyId}:project-members:*`);
       await cacheDel(`admin:project-members:*`);
     } catch (e) {}
     return formatResponse(true, updatedProjectMember, "Project member updated successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"], companyRecords: { id: "projectMember" } });
 
 // DELETE: Remove a project member by ID
-export const DELETE = withApiHandler(async (request: Request, { params }: { params: { id: string } }) => {
+export const DELETE = withApiHandler(async (request: Request, { params, companyId }: any) => {
   
   const { id } = params;
     if (!isValidObjectId(id)) {
@@ -87,13 +87,10 @@ export const DELETE = withApiHandler(async (request: Request, { params }: { para
   await prisma.projectMember.delete({ where: { id } });
   
     try {
-      await cacheDel(`tenant:${id}:project-members:*`);
+      await cacheDel(`tenant:${companyId}:project-members:*`);
       await cacheDel(`admin:project-members:*`);
     } catch (e) {}
     return formatResponse(true, null, "Project member deleted successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"], companyRecords: { id: "projectMember" } });
 
 // POST not allowed
-export async function POST() {
-  return formatResponse(false, null, "Method Not Allowed", 405);
-}

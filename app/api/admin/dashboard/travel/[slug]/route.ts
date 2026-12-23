@@ -64,5 +64,5 @@ export const GET = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, companyFromSlug: true, requiredPermissions: ["services.view", "services.manage", "reports.sales"] },
 );

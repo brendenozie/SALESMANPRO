@@ -171,17 +171,17 @@ export const GET = withApiHandler(getDocument, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.view", "finance.transactions"],
+  requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { id: "document", documentId: "document" },
 });
 export const PUT = withApiHandler(updateDocument, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { id: "document", documentId: "document" },
 });
 export const DELETE = withApiHandler(deleteDocument, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { id: "document", documentId: "document" },
 });

@@ -40,5 +40,5 @@ return NextResponse.json({ success: true, data: mapped });
   return NextResponse.json({ success: false, message: "Failed to fetch routes" }, { status: 500 });
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage", "school.manage"] }
 );

@@ -304,5 +304,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to dispatch store broadcast", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage"] }
 );

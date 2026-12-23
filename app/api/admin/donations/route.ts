@@ -21,11 +21,11 @@ const createDonationSchema = z.object({
   transactionId: z.string().optional().nullable(),
 });
 
-async function getDonations(request: Request, { companyId, user }: { companyId?: string; user?: any }) {
+async function getDonations(request: Request, { companyId, user, permissions }: { companyId?: string; user?: any; permissions?: string[] }) {
   if (!companyId) {
     return formatResponse(false, null, "Tenant companyId is required", 400);
   }
-  if (!hasNonprofitCapability(user, "DONOR_READ")) {
+  if (!hasNonprofitCapability(user, "DONOR_READ", permissions)) {
     return formatResponse(false, null, "Forbidden: Insufficient permissions to view donations", 403);
   }
 
@@ -94,12 +94,12 @@ async function getDonations(request: Request, { companyId, user }: { companyId?:
 }
 
 async function createDonation(request: Request, context: { companyId?: string; user?: any }) {
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   const user = context.user;
   if (!companyId || !user?.id) {
     return formatResponse(false, null, "Unauthorized or missing tenant context", 401);
   }
-  if (!hasNonprofitCapability(user, "DONATION_FINANCE")) {
+  if (!hasNonprofitCapability(user, "DONATION_FINANCE", (context as any).permissions)) {
     return formatResponse(false, null, "Forbidden: Finance permissions required to record donations", 403);
   }
 
@@ -187,5 +187,5 @@ async function createDonation(request: Request, context: { companyId?: string; u
   return formatResponse(true, { data: newDonation }, "Donation recorded successfully", 201);
 }
 
-export const GET = withApiHandler(getDonations, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const POST = withApiHandler(createDonation, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getDonations, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions", "customers.view"], companyRecords: { donorId: "donor", projectId: "project", campaignId: "campaign" } });
+export const POST = withApiHandler(createDonation, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { donorId: "donor", projectId: "project", campaignId: "campaign" } });

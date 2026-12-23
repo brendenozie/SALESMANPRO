@@ -117,7 +117,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to load WhatsApp settings", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company", "customers.edit", "marketing.manage"] }
 );
 
 export const POST = withApiHandler(
@@ -244,5 +244,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to update WhatsApp settings", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );

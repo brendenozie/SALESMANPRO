@@ -2,6 +2,7 @@
 // app/api/admin/event-attendees/route.ts
 // =========================================================
 
+import { checkInProblem } from "@/lib/events/checkIn";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
@@ -12,7 +13,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const portalPayloadSchema = z.object({}).passthrough();
 async function getAttendees(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
   const eventId = searchParams.get("eventId");
   const search = searchParams.get("search");
   const status = searchParams.get("status");
@@ -82,7 +83,7 @@ async function getAttendees(request: Request, context: any) {
 }
 
 async function updateAttendeeStatus(request: Request, context: any) {
-  const companyId = context.companyId || context?.user?.companyId;
+  const companyId = context.companyId;
   const raw_body = await request.json().catch(() => ({}));
   const parsed_body = portalPayloadSchema.safeParse(raw_body);
   if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
@@ -109,7 +110,7 @@ async function updateAttendeeStatus(request: Request, context: any) {
       id: targetId,
       ...(companyId ? { event: { companyId } } : {}),
     },
-    select: { id: true },
+    select: { id: true, checkInStatus: true, purchase: { select: { paymentStatus: true } } },
   });
 
   if (!existing) {
@@ -117,6 +118,10 @@ async function updateAttendeeStatus(request: Request, context: any) {
   }
 
   const isCheckedIn = checkInStatus === "CHECKED_IN";
+
+  const problem = isCheckedIn ? checkInProblem(existing) : null;
+
+  if (problem) return formatResponse(false, null, problem, 400);
   const operator = context.user?.name || context.user?.email || "Staff";
 
   const updated = await prisma.eventTicketAttendee.update({
@@ -139,17 +144,17 @@ export const GET = withApiHandler(getAttendees, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.view", "services.manage", "customers.view"],
+  requiredPermissions: ["services.view", "services.manage", "customers.view"], companyRecords: { eventId: "event", attendeeId: "eventTicketAttendee", id: "eventTicketAttendee" },
 });
 export const PATCH = withApiHandler(updateAttendeeStatus, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.view", "services.manage"],
+  requiredPermissions: ["services.view", "services.manage"], companyRecords: { eventId: "event", attendeeId: "eventTicketAttendee", id: "eventTicketAttendee" },
 });
 export const PUT = withApiHandler(updateAttendeeStatus, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.view", "services.manage"],
+  requiredPermissions: ["services.view", "services.manage"], companyRecords: { eventId: "event", attendeeId: "eventTicketAttendee", id: "eventTicketAttendee" },
 });

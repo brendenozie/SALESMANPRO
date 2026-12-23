@@ -125,4 +125,4 @@ async function getAppointmentReport(request: Request, context: { companyId?: str
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(getAppointmentReport, { allowedRoles: HEALTHCARE_STAFF_ROLES });
+export const GET = withApiHandler(getAppointmentReport, { requiredPermissions: ["healthcare.manage", "reports.sales", "reports.inventory", "reports.staff"], companyRecords: { doctorId: ["doctor", "user", "staffProfile"], patientId: "patient" } });

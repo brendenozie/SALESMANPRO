@@ -71,7 +71,7 @@ export const GET = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
-    requiredPermissions: ["finance.view", "finance.transactions"],
+    requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { matchedResourceId: ["expense", "invoice", "payment", "journalEntry", "supplierBill", "customerOrder"], batchId: "bankReconciliationBatch" },
   }
 );
 
@@ -98,7 +98,7 @@ export const POST = withApiHandler(
         }),
         prisma.billingTransaction.findMany({
           where: { companyId, status: "COMPLETED" },
-          select: { id: true, transactionId: true, amount: true },
+          select: { id: true, description: true, amount: true },
           take: 300,
         }),
         prisma.expense.findMany({
@@ -139,7 +139,7 @@ export const POST = withApiHandler(
           } else {
             const txMatch = billingTxs.find(
               (t) =>
-                (refUpper && (t.transactionId || "").toUpperCase() === refUpper) ||
+                (refUpper && (t.description || "").toUpperCase().includes(refUpper)) ||
                 Math.abs(Number(t.amount) - amt) < 0.01
             );
             if (txMatch) {
@@ -256,6 +256,6 @@ export const POST = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
-    requiredPermissions: ["finance.transactions"],
+    requiredPermissions: ["finance.transactions"], companyRecords: { matchedResourceId: ["expense", "invoice", "payment", "journalEntry", "supplierBill", "customerOrder"], batchId: "bankReconciliationBatch" },
   }
 );

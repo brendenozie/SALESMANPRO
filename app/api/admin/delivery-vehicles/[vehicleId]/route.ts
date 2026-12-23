@@ -178,7 +178,7 @@ export const PUT = withApiHandler(async (request, context) => {
 
   await invalidate(companyId);
   return formatResponse(true, updatedProduct, "Vehicle updated successfully.", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["logistics.manage"], companyRecords: { vehicleId: ["transportVehicle", "product"] } });
 
 export const DELETE = withApiHandler(async (_request, context) => {
   const vehicleId = await resolveVehicleId(context);
@@ -226,4 +226,4 @@ export const DELETE = withApiHandler(async (_request, context) => {
   await prisma.product.delete({ where: { id: vehicleId } });
   await invalidate(companyId);
   return formatResponse(true, null, "Vehicle deleted successfully.", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["logistics.manage"], companyRecords: { vehicleId: ["transportVehicle", "product"] } });

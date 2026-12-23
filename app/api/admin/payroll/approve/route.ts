@@ -45,5 +45,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to update approval status", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["payroll.manage"] }
 );

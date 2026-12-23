@@ -85,5 +85,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, err.message || "AI operation failed", 400);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { id: "lead", leadId: "lead" } }
 );

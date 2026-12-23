@@ -73,5 +73,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Trend calculation failed", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.reports", "reports.finance", "finance.view"] }
 );

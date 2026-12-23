@@ -67,7 +67,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, projects, "Projects fetched successfully", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { programId: "nonprofitProgram" } }
 );
 
 export const POST = withApiHandler(
@@ -77,7 +77,7 @@ export const POST = withApiHandler(
     if (!companyId || !user?.id) {
       return formatResponse(false, null, "Unauthorized or missing tenant context", 401);
     }
-    if (!hasNonprofitCapability(user, "PROJECT_MANAGE") && !context.authContext?.isCompanyOwner) {
+    if (!hasNonprofitCapability(user, "PROJECT_MANAGE", context.permissions) && !context.authContext?.isCompanyOwner) {
       return formatResponse(false, null, "Forbidden: Insufficient permissions to create projects", 403);
     }
 
@@ -144,5 +144,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, newProject, "Project created successfully", 201);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { programId: "nonprofitProgram" } }
 );

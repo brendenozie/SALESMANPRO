@@ -30,7 +30,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { data: indicators }, null, 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["reports.sales", "reports.finance", "services.view", "services.manage"], companyRecords: { projectId: "project" } }
 );
 
 export const POST = withApiHandler(
@@ -38,7 +38,7 @@ export const POST = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "IMPACT_VERIFY")) {
+    if (!hasNonprofitCapability(user, "IMPACT_VERIFY", context.permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -59,5 +59,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, { data: indicator }, "Impact indicator recorded", 201);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { projectId: "project" } }
 );

@@ -203,3 +203,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Skipping stock for every restaurant; storing a very large quantity.
 - **Affects**: `lib/pricing/index.ts`, `lib/orders/centralizedCreateOrder.ts`, `lib/marketplace/publicationService.ts`, `lib/inventory/inventory-service.ts`, the menu screen.
 - **Migration**: Older dishes keep counting until changed. `scripts/set-dishes-made-to-order.ts` lists them, and changes them with `--apply`.
+
+## ADR-023: Staff can only pass on rights they hold
+
+- **Date**: 2026-12-23
+- **Decision**: Creating or editing a role, inviting, adding or editing staff is refused when it would give a permission or store access the person making the change does not have. The comparison uses the resulting rights, because job title and POS role also grant some when no role is assigned. Staff cannot change their own access, pay or employment, or decide their own leave. Email and PIN changes need at least the target's rights, since either lets you sign in as them.
+- **Reason**: Opening the staff, role and payroll APIs to staff would otherwise let `staff.edit` or `roles.manage` lead to every other permission.
+- **Alternatives**: Keeping these APIs for owners and admins, which leaves the Staff pages unusable for the roles meant to run them.
+- **Affects**: `lib/rbac/delegation.ts` and the staff, role, invitation, login code, salary and leave APIs. Company admins hold every permission, so only the owner's own account is newly out of their reach.
+- **Migration**: None. A new API that changes someone's rights or sign-in must call the same helpers.

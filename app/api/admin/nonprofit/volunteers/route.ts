@@ -42,9 +42,9 @@ const volunteerActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export const GET = withApiHandler(
-  async (_request: Request, { companyId, user }) => {
+  async (_request: Request, { companyId, user, permissions }) => {
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(user, "VOLUNTEER_MANAGE")) {
+    if (!hasNonprofitCapability(user, "VOLUNTEER_MANAGE", permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -64,7 +64,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { volunteers, opportunities, assignments }, null, 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.view", "services.view", "services.manage"], companyRecords: { projectId: "project", volunteerId: "volunteerProfile", opportunityId: "volunteerOpportunity", assignmentId: "volunteerAssignment" } }
 );
 
 export const POST = withApiHandler(
@@ -72,7 +72,7 @@ export const POST = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "VOLUNTEER_MANAGE")) {
+    if (!hasNonprofitCapability(user, "VOLUNTEER_MANAGE", context.permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -193,5 +193,5 @@ export const POST = withApiHandler(
 
     return formatResponse(false, null, "Unsupported action", 400);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage", "staff.edit"], companyRecords: { projectId: "project", volunteerId: "volunteerProfile", opportunityId: "volunteerOpportunity", assignmentId: "volunteerAssignment" } }
 );

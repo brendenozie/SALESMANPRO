@@ -29,9 +29,9 @@ const updateMemberSchema = z.object({
 });
 
 export const GET = withApiHandler(
-  async (request: Request, { companyId, user }) => {
+  async (request: Request, { companyId, user, permissions }) => {
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(user, "MEMBERSHIP_ADMIN")) {
+    if (!hasNonprofitCapability(user, "MEMBERSHIP_ADMIN", permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -46,7 +46,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { data: members }, null, 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view"] }
 );
 
 export const POST = withApiHandler(
@@ -54,7 +54,7 @@ export const POST = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "MEMBERSHIP_ADMIN")) {
+    if (!hasNonprofitCapability(user, "MEMBERSHIP_ADMIN", context.permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -104,7 +104,7 @@ export const POST = withApiHandler(
 
     return formatResponse(true, { data: member }, "Member created", 201);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"] }
 );
 
 export const PATCH = withApiHandler(
@@ -112,7 +112,7 @@ export const PATCH = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "MEMBERSHIP_ADMIN")) {
+    if (!hasNonprofitCapability(user, "MEMBERSHIP_ADMIN", context.permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -172,5 +172,5 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, { data: updated }, "Member updated", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"] }
 );

@@ -7,6 +7,7 @@
  */
 import { Prisma } from "@prisma/client";
 import prisma from "@/server/db/prismadb";
+import { isUnset } from "@/lib/isUnset";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { normalizeRole } from "@/lib/auth/authorization";
 
@@ -17,17 +18,41 @@ const COMPANY_PATH: Record<string, (companyId: string) => object> = {
   hostelAllocation: (companyId) => ({ room: { block: { companyId } } }),
   hostelMaintenanceRequest: (companyId) => ({ room: { block: { companyId } } }),
   company: (companyId) => ({ id: companyId }),
+  transportAssignment: (companyId) => ({ route: { companyId } }),
+  eventTicketAttendee: (companyId) => ({ event: { companyId } }),
+  eventTicket: (companyId) => ({ event: { companyId } }),
+  eventTicketPurchase: (companyId) => ({ event: { companyId } }),
+  eventRegistration: (companyId) => ({ event: { companyId } }),
+  projectMember: (companyId) => ({ project: { companyId } }),
+  leadTask: (companyId) => ({ lead: { companyId } }),
+  patient: (companyId) => ({ user: { companyId } }),
+  deliveryBid: (companyId) => ({ deliveryRequest: { companyId } }),
+  user: (companyId) => ({
+    OR: [{ companyId }, { staffProfile: { is: { companyId } } }, { salesAgentProfile: { some: { companyId } } },
+      { consumerProfile: { some: { companyId } } }, { clientProfile: { some: { companyId } } },
+      { Student: { some: { companyId } } }, { Parent: { some: { companyId } } },
+    ],
+  }),
+  // The platform's own categories have no company and are open to all.
+  productCategory: (companyId) => ({ OR: [{ companyId }, ...isUnset("companyId").OR] }),
+  orderItem: (companyId) => ({ order: { companyId } }),
   courseAssignmentQuestion: (companyId) => ({ assignment: { companyId } }),
   examQuestion: (companyId) => ({ exam: { companyId } }),
   examSubmission: (companyId) => ({ exam: { companyId } }),
   studentFeeRecord: (companyId) => ({ student: { companyId } }),
   courseMaterial: (companyId) => ({ course: { companyId } }),
-  // Cities and countries are shared and belong to nobody.
+  // The store's own branches, those it is linked to, and shared places. A shared place belongs to nobody and
+  // sits in the country and city tree. A branch saved without `companyId` has a link but no place in the tree.
   location: (companyId) => ({
     OR: [
       { companyId },
       { CompanyLocation: { some: { companyId } } },
-      { OR: [{ companyId: null }, { companyId: { isSet: false } }], CompanyLocation: { none: {} } },
+      {
+        AND: [
+          isUnset("companyId"),
+          { OR: [{ CompanyLocation: { none: {} } }, { children: { some: {} } }, { parentId: { not: null } }] },
+        ],
+      },
     ],
   }),
 };

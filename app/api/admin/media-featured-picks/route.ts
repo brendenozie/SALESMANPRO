@@ -92,7 +92,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, items, "Featured picks fetched successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"] });
 
 export const POST = withApiHandler(async (request: Request, context: any) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -140,4 +140,4 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, { id, isFeatured }, "Featured status updated successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"] });

@@ -190,6 +190,6 @@ async function deleteInvoice(
   );
 }
 
-export const GET = withApiHandler(getInvoice, { allowedRoles: HEALTHCARE_BILLING_ROLES });
-export const PUT = withApiHandler(updateInvoice, { allowedRoles: HEALTHCARE_BILLING_ROLES });
-export const DELETE = withApiHandler(deleteInvoice, { allowedRoles: HEALTHCARE_BILLING_ROLES });
+export const GET = withApiHandler(getInvoice, { requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { id: "patientInvoices", patientId: "user" } });
+export const PUT = withApiHandler(updateInvoice, { requiredPermissions: ["healthcare.manage", "pos.create_sale"], companyRecords: { id: "patientInvoices", patientId: "user" } });
+export const DELETE = withApiHandler(deleteInvoice, { requiredPermissions: ["healthcare.manage"], companyRecords: { id: "patientInvoices", patientId: "user" } });

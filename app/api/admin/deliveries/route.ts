@@ -4,6 +4,7 @@
 // ENTERPRISE DELIVERY API — SalesmanPro Logistics OS
 // ==========================================================
 
+import { mayBypassHandoverPin, visibleDeliveries } from "@/lib/logistics/staffAccess";
 import { NextResponse } from "next/server";
 import { retryOnConflict } from "@/lib/retryOnConflict";
 import { z } from "zod";
@@ -72,7 +73,7 @@ export const GET = withApiHandler(
       const riderId = searchParams.get("riderId");
       const vehicleId = searchParams.get("vehicleId");
 
-      const where: any = { companyId };
+      const where: any = { companyId, AND: [visibleDeliveries(context)] };
 
       if (status && status !== "ALL") {
         where.status = status;
@@ -124,6 +125,10 @@ export const GET = withApiHandler(
         } as any,
       });
 
+      if (!mayBypassHandoverPin(context)) {
+        for (const item of deliveries as any[]) for (const proof of item.proofs || []) proof.otpCode = null;
+      }
+
       const mapped = deliveries.map((item: any) => {
         const otpRecord = item.proofs?.find((p: any) => p.otpCode);
         const verifiedProof = item.proofs?.find(
@@ -142,7 +147,7 @@ export const GET = withApiHandler(
           orderIds: item.CustomerOrders ? item.CustomerOrders.map((x: any) => x.id) : [],
           orderCount: item.CustomerOrders ? item.CustomerOrders.length : 0,
           proof: verifiedProof || item.proofs?.[0] || null,
-          handoverOtp: otpRecord?.otpCode || fallbackOtp,
+          handoverOtp: mayBypassHandoverPin(context) ? otpRecord?.otpCode || fallbackOtp : null,
           latestTracking: item.tracking?.[0] || null,
         };
       });
@@ -157,7 +162,7 @@ export const GET = withApiHandler(
       return json({ success: false, message: "Failed to fetch deliveries" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage"], companyRecords: { orderIds: "customerOrder", vehicleId: "transportVehicle", routeId: "transportRoute", driverProfileId: "transportDriver", consumerId: "consumer", deliveryId: "delivery", orderId: "customerOrder" } }
 );
 
 // ==========================================================
@@ -447,5 +452,5 @@ export const POST = withApiHandler(
       return json({ success: false, message: "Failed to create delivery" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"], companyRecords: { orderIds: "customerOrder", vehicleId: "transportVehicle", routeId: "transportRoute", driverProfileId: "transportDriver", consumerId: "consumer", deliveryId: "delivery", orderId: "customerOrder" } }
 );

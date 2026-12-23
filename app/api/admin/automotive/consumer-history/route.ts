@@ -76,9 +76,11 @@ export const GET = withApiHandler(
                 id: true,
                 jobNumber: true,
                 vertical: true,
-                status: true,
-                assetLabel: true,
-                estimatedTotal: true,
+                stage: true,
+                servicePayload: true,
+                estimatedLaborCost: true,
+                estimatedPartsCost: true,
+                finalAmount: true,
                 createdAt: true,
               },
             })
@@ -110,10 +112,15 @@ export const GET = withApiHandler(
       data: {
         purchasedVehicles: offers,
         orders,
-        jobCards,
+        jobCards: jobCards.map(({ servicePayload, ...job }: any) => ({
+          ...job,
+          status: job.stage,
+          assetLabel: servicePayload?.assetLabel || servicePayload?.vehicle || null,
+          estimatedTotal: job.finalAmount ?? (job.estimatedLaborCost || 0) + (job.estimatedPartsCost || 0),
+        })),
         serviceReminders: reminders,
       },
     });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view"] },
 );

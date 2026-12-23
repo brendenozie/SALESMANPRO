@@ -34,7 +34,7 @@ const portalPayloadSchema = z.object({}).passthrough();
             return formatResponse(false, null, "Failed to fetch gallery", 500);
           }
         },
-        { requireAuth: true, requireTenant: true, requireRateLimit: true }
+        { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { id: "gallery", galleryId: "gallery" } }
 );
 
 /**
@@ -76,7 +76,7 @@ const portalPayloadSchema = z.object({}).passthrough();
     return formatResponse(false, null, "Update failed", 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "gallery", galleryId: "gallery" } }
 );
 
 export const PUT = PATCH;
@@ -115,5 +115,5 @@ export const PUT = PATCH;
     return formatResponse(false, null, "Delete failed", 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "gallery", galleryId: "gallery" } }
 );

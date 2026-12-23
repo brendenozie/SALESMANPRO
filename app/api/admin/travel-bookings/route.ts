@@ -1,3 +1,4 @@
+import { hasAnyPermission } from "@/lib/rbac";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -174,6 +175,14 @@ const formatDate = (date?: Date | string | null) =>
           return formatResponse(false, null, "Amount paid must be a valid non-negative number", 400);
         }
 
+        if (parsedPaid > 0 && !hasAnyPermission(context.authContext, ["finance.transactions", "pos.create_sale"])) {
+
+          return formatResponse(false, null, "Recording a payment needs the finance or sales permission", 403);
+
+        }
+
+        
+
         const parsedAdults = adultsCount ? Math.max(1, parseInt(adultsCount, 10)) : 1;
         const parsedChildren = childrenCount ? Math.max(0, parseInt(childrenCount, 10)) : 0;
         const seatsNeeded = parsedAdults + parsedChildren;
@@ -288,11 +297,11 @@ const formatDate = (date?: Date | string | null) =>
   export const GET = withApiHandler(handleGET, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { clientId: "client", tourPackageId: "tourPackage", departureId: "tourDeparture", destinationId: "destination" },
   });
 
   export const POST = withApiHandler(handlePOST, {
     requireAuth: true,
     requireTenant: true,
-    requireRateLimit: true,
+    requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { clientId: "client", tourPackageId: "tourPackage", departureId: "tourDeparture", destinationId: "destination" },
   });

@@ -94,7 +94,7 @@ export const GET = withApiHandler(
 
 return formatResponse(true, enriched, "Prescriptions fetched successfully");
   },
-{ allowedRoles: HEALTHCARE_STAFF_ROLES },
+{ requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", doctorId: "doctor" } },
 );
 
       export const POST = withApiHandler(
@@ -184,5 +184,5 @@ try {
 
 return formatResponse(true, formatted, "Prescription created successfully", 201);
   },
-{ allowedRoles: HEALTHCARE_CLINICAL_ROLES },
+{ requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", doctorId: "doctor" } },
 );

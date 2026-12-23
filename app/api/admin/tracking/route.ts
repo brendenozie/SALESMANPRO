@@ -1,3 +1,4 @@
+import { visibleDeliveries } from "@/lib/logistics/staffAccess";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -15,6 +16,7 @@ function json(data: any, status = 200) {
                 const activeDeliveries = await prisma.delivery.findMany({
                   where: {
                     companyId,
+        AND: [visibleDeliveries(context)],
                     status: {
                       in: [
                         "DRIVER_EN_ROUTE_TO_PICKUP",
@@ -100,5 +102,5 @@ function json(data: any, status = 200) {
   return json({ success: false, message: "Failed to fetch tracking assets" }, 500);
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage"] }
 );

@@ -46,5 +46,5 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
               return formatResponse(false, null, "Search failed", 500);
             }
   },
-    { requireAuth: true, requireTenant: true, requireRateLimit: true }
+    { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.create"] }
   );

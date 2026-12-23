@@ -141,5 +141,5 @@ try {
 return formatResponse(true, result, "Photo album created successfully", 201);
 };
 
-export const GET = withApiHandler(getHandler);
-export const POST = withApiHandler(postHandler);
+export const GET = withApiHandler(getHandler, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { mediaAssetId: "mediaAsset", albumId: "photoAlbum" } });
+export const POST = withApiHandler(postHandler, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { mediaAssetId: "mediaAsset", albumId: "photoAlbum" } });

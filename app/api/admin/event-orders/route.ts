@@ -141,5 +141,5 @@ export const GET = withApiHandler(getEventOrders, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["orders.view", "finance.view", "services.manage"],
+  requiredPermissions: ["orders.view", "finance.view", "services.manage"], companyRecords: { eventId: "event" },
 });

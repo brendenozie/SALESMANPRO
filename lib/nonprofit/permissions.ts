@@ -1,3 +1,4 @@
+import type { PermissionId } from "@/lib/rbac/permissions";
 import { normalizeRole } from "@/lib/auth/authorization";
 
 export type NonprofitCapability =
@@ -31,14 +32,34 @@ const CAPABILITY_ROLES: Record<NonprofitCapability, Set<string>> = {
   REPORTS_EXPORT: new Set(["ADMIN", "SUPER_ADMIN", "GHUBA_ADMIN", "MANAGER", "FINANCE", "FINANCE_OFFICER", "ANALYST"]),
 };
 
+/** Staff permissions that give a capability, whatever the account role. */
+const CAPABILITY_PERMISSIONS: Partial<Record<NonprofitCapability, PermissionId[]>> = {
+  DONOR_READ: ["finance.view", "finance.transactions", "customers.view"],
+  DONATION_FINANCE: ["finance.transactions"],
+  GRANT_MANAGE: ["finance.transactions"],
+  GOVERNANCE_MANAGE: ["settings.company"],
+  BENEFICIARY_PII: ["customers.edit"],
+  MEMBERSHIP_ADMIN: ["customers.view", "customers.edit"],
+  CAMPAIGN_MANAGE: ["marketing.manage"],
+  COMMUNITY_MODERATE: ["services.view", "services.manage"],
+  ORG_SETTINGS: ["settings.company"],
+  PROJECT_MANAGE: ["services.manage"],
+  VOLUNTEER_MANAGE: ["staff.view", "staff.edit", "services.view", "services.manage"],
+  IMPACT_VERIFY: ["services.manage"],
+  REPORTS_EXPORT: ["finance.view", "reports.finance", "reports.sales"],
+};
+
 /**
  * Checks whether an authenticated operator holds a role permitted for the given nonprofit capability.
  */
 export function hasNonprofitCapability(
   user: { role?: string | null } | undefined,
-  capability: NonprofitCapability
+  capability: NonprofitCapability,
+  /** From the handler context, so staff are judged by their permissions. */
+  permissions?: string[],
 ): boolean {
   if (!user) return false;
+  if (permissions && CAPABILITY_PERMISSIONS[capability]?.some((id) => permissions.includes(id))) return true;
   const role = normalizeRole(user.role);
   return CAPABILITY_ROLES[capability].has(role);
 }

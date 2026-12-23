@@ -64,7 +64,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to load conversation", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.view", "marketing.manage", "customers.edit"], companyRecords: { id: "whatsAppConversation" } }
 );
 
 export const PATCH = withApiHandler(
@@ -131,7 +131,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update conversation", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { id: "whatsAppConversation" } }
 );
 
 export const DELETE = withApiHandler(
@@ -158,5 +158,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete conversation", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { id: "whatsAppConversation" } }
 );

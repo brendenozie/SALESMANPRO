@@ -34,7 +34,7 @@ export const GET = withApiHandler(
     });
     return NextResponse.json({ success: true, data: { results: rows } });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view", "orders.view"], companyRecords: { offerContractId: "offerContract", listingId: "marketplaceListings" } },
 );
 
 export const POST = withApiHandler(
@@ -63,7 +63,7 @@ export const POST = withApiHandler(
 
     return NextResponse.json({ success: true, data: created }, { status: 201 });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["orders.process", "customers.edit"], companyRecords: { offerContractId: "offerContract", listingId: "marketplaceListings" } },
 );
 
 export const PATCH = withApiHandler(
@@ -92,5 +92,5 @@ export const PATCH = withApiHandler(
 
     return NextResponse.json({ success: true, data: updated });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["orders.process", "customers.edit"], companyRecords: { offerContractId: "offerContract", listingId: "marketplaceListings" } },
 );

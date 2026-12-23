@@ -77,7 +77,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   } catch (e) {}
   
   return formatResponse(true, formattedPromotions, "Promotions fetched successfully.");
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["marketing.view", "marketing.manage", "services.view", "products.view"] });
 
 // POST /api/admin/[adminSlug]/promotions
 export const POST = withApiHandler(async (request: Request, context: any) => {
@@ -183,4 +183,4 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
       await cacheDel(`admin:promotion-discount:*`);
     } catch (e) {}
     return formatResponse(true, formattedNewPromotion, "Promotion created successfully.", 201);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["marketing.manage"] });

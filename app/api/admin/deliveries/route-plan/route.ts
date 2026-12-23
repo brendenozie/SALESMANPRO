@@ -124,5 +124,5 @@ export const POST = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"], companyRecords: { vehicleId: "transportVehicle", driverProfileId: "transportDriver", deliveryIds: "delivery", deliveryId: "delivery", routeId: "transportRoute" } }
 );

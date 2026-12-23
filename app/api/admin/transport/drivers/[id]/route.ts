@@ -17,10 +17,10 @@ export const PATCH = withApiHandler(
     const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
     const existing = await prisma.transportAssignment.findUnique({
       where: { id },
-      select: { id: true, companyId: true },
+      select: { id: true, route: { select: { companyId: true } } },
     });
     if (!existing) return formatResponse(false, null, "Assignment not found", 404);
-    if (!isSuperAdmin && existing.companyId !== context.companyId) {
+    if (!isSuperAdmin && existing.route?.companyId !== context.companyId) {
       return formatResponse(false, null, "Access denied: Assignment belongs to another company", 403);
     }
 
@@ -37,7 +37,7 @@ export const PATCH = withApiHandler(
     });
 
     try {
-      await cacheDel(`tenant:${existing.companyId}:drivers:*`);
+      await cacheDel(`tenant:${existing.route?.companyId}:drivers:*`);
       await cacheDel(`admin:drivers:*`);
     } catch {}
     return formatResponse(true, updated, "Assignment updated", 200);
@@ -45,7 +45,7 @@ export const PATCH = withApiHandler(
   {
     requireAuth: true,
     requireTenant: true,
-    requiredPermissions: ["logistics.manage"],
+    requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { id: "transportAssignment", routeId: "transportRoute" },
   },
 );
 
@@ -58,17 +58,17 @@ export const DELETE = withApiHandler(
     const isSuperAdmin = String(context.user?.role || "").toUpperCase() === "SUPER_ADMIN";
     const existing = await prisma.transportAssignment.findUnique({
       where: { id },
-      select: { id: true, companyId: true },
+      select: { id: true, route: { select: { companyId: true } } },
     });
     if (!existing) return formatResponse(false, null, "Assignment not found", 404);
-    if (!isSuperAdmin && existing.companyId !== context.companyId) {
+    if (!isSuperAdmin && existing.route?.companyId !== context.companyId) {
       return formatResponse(false, null, "Access denied: Assignment belongs to another company", 403);
     }
 
     await prisma.transportAssignment.delete({ where: { id } });
 
     try {
-      await cacheDel(`tenant:${existing.companyId}:drivers:*`);
+      await cacheDel(`tenant:${existing.route?.companyId}:drivers:*`);
       await cacheDel(`admin:drivers:*`);
     } catch {}
     return formatResponse(true, null, "Assignment removed", 200);
@@ -76,6 +76,6 @@ export const DELETE = withApiHandler(
   {
     requireAuth: true,
     requireTenant: true,
-    requiredPermissions: ["logistics.manage"],
+    requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { id: "transportAssignment", routeId: "transportRoute" },
   },
 );

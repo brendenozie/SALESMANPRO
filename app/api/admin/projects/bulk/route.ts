@@ -27,7 +27,7 @@ export const POST = withApiHandler(
     if (!companyId) {
       return formatResponse(false, null, "Tenant companyId is required", 400);
     }
-    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE") && !context.authContext?.isCompanyOwner) {
+    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE", context.permissions) && !context.authContext?.isCompanyOwner) {
       return formatResponse(false, null, "Forbidden: Insufficient permissions for bulk project actions", 403);
     }
 
@@ -75,5 +75,5 @@ export const POST = withApiHandler(
       200
     );
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { ids: "project" } }
 );

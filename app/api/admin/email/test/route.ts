@@ -71,5 +71,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to dispatch test email", err?.statusCode || 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );

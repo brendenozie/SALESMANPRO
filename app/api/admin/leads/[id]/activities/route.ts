@@ -81,5 +81,5 @@ export const POST = withApiHandler(
     await LeadService.recalculateAndSaveScore(lead.id);
     return formatResponse(true, activity, "Activity logged", 201);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { id: "lead", leadId: "lead" } }
 );

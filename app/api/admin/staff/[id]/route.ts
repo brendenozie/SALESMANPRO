@@ -3,14 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import {
-  getRbacAuditLogs,
-  hasPermission,
-  invalidateUserAuthCache,
-  mapCanonicalToPosPermissions,
-  normalizePermissions,
-  recordRbacAuditLog,
-} from "@/lib/rbac";
+import { getRbacAuditLogs, hasPermission, invalidateUserAuthCache, mapCanonicalToPosPermissions, normalizePermissions, recordRbacAuditLog, grantProblem, holdsEverything, loadStaffAccess, permissionsFrom, scopeProblem, staffActionProblem } from "@/lib/rbac";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -174,6 +167,16 @@ async function updateStaff(req: Request, context: any) {
     if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);
 
     // Validate new roleId belongs to this company
+    const targetUserId = existingStaff.userId;
+    const changesEmail = Boolean(body.email) && body.email!.toLowerCase() !== existingStaff.user?.email;
+    const changesStatus = [body.suspend, body.employmentStatus, body.salary, body.revokeSessions].some((v) => v !== undefined);
+    const personProblem =
+      (await staffActionProblem(context.authContext, companyId, targetUserId, "edit")) ||
+      (changesEmail && (await staffActionProblem(context.authContext, companyId, targetUserId, "account"))) ||
+      (changesStatus && (await staffActionProblem(context.authContext, companyId, targetUserId, "status"))) ||
+      (isChangingAccess && targetUserId === context.user.id && !holdsEverything(context.authContext) && "You cannot change your own access");
+    if (personProblem) return formatResponse(false, null, personProblem, 403);
+
     let nextRolePerms = normalizePermissions(existingStaff.role?.permissions);
     if (body.roleId !== undefined && body.roleId !== null && body.roleId !== "") {
       if (!isValidObjectId(body.roleId)) {
@@ -205,6 +208,23 @@ async function updateStaff(req: Request, context: any) {
       body.grantedPermissions !== undefined ? normalizePermissions(body.grantedPermissions) : undefined;
     const revokedPermissions =
       body.revokedPermissions !== undefined ? normalizePermissions(body.revokedPermissions) : undefined;
+
+    // Job title and POS role also decide rights when no role is assigned, so compare the outcome.
+    const current = targetUserId ? await loadStaffAccess(companyId, targetUserId) : null;
+    if (current) {
+      const next = {
+        ...current,
+        rolePermissions: body.roleId === undefined ? current.rolePermissions : body.roleId ? nextRolePerms : null,
+        grantedPermissions: grantedPermissions ?? current.grantedPermissions,
+        revokedPermissions: revokedPermissions ?? current.revokedPermissions,
+        posRole: body.posRole ?? current.posRole,
+        jobTitle: body.jobTitle ?? current.jobTitle,
+      };
+      const accessProblem =
+        grantProblem(context.authContext, permissionsFrom(next), permissionsFrom(current)) ||
+        (isChangingAccess && scopeProblem(context.authContext, body.accessScope, body.assignedLocationIds));
+      if (accessProblem) return formatResponse(false, null, accessProblem, 403);
+    }
 
     const shouldBumpAuthVersion =
       Boolean(body.revokeSessions) ||
@@ -379,6 +399,8 @@ async function deleteStaff(_req: Request, context: any) {
       select: { userId: true, companyId: true, jobTitle: true },
     });
     if (!existingStaff) return formatResponse(false, null, "Staff member not found", 404);
+    const problem = await staffActionProblem(context.authContext, companyId, existingStaff.userId, "status");
+    if (problem) return formatResponse(false, null, problem, 403);
 
     if (existingStaff.userId) {
       await prisma.staffPerformanceReview.deleteMany({ where: { employeeId: existingStaff.userId } });
@@ -390,11 +412,20 @@ async function deleteStaff(_req: Request, context: any) {
         .catch(() => { });
       await invalidateUserAuthCache(existingStaff.userId, companyId);
     }
-    await prisma.staffLeave.deleteMany({ where: { staffId: id } });
-    await prisma.staffAttendanceRecord.deleteMany({ where: { staffId: id } });
-    await prisma.staffPayroll.deleteMany({ where: { staffId: id } });
-
-    await prisma.staffProfile.delete({ where: { id } });
+    // Payroll already run for them must stay on record, so the profile is closed instead of removed.
+    const keepRecord = (await prisma.payrollRecord.count({ where: { staffId: id } })) > 0;
+    if (keepRecord) {
+      await prisma.staffProfile.update({ where: { id }, data: { employmentStatus: "TERMINATED", isPosActive: false } });
+    } else {
+      if (existingStaff.userId) {
+        const theirs = { userId: existingStaff.userId, companyId };
+        await prisma.staffLeave.deleteMany({ where: theirs });
+        await prisma.staffAttendanceRecord.deleteMany({ where: theirs });
+        await prisma.staffPayroll.deleteMany({ where: theirs });
+      }
+      await prisma.salaryHistory.deleteMany({ where: { staffProfileId: id } });
+      await prisma.staffProfile.delete({ where: { id } });
+    }
 
     await recordRbacAuditLog({
       companyId,
@@ -412,7 +443,12 @@ async function deleteStaff(_req: Request, context: any) {
       await cacheDel(`admin:staff:*`);
     } catch { }
 
-    return formatResponse(true, null, "Staff member deleted successfully", 200);
+    return formatResponse(
+      true,
+      null,
+      keepRecord ? "Staff member removed. Their payroll history is kept." : "Staff member deleted successfully",
+      200,
+    );
   } catch (err) {
     console.error(`DELETE staff/${id} error:`, err);
     return formatResponse(false, null, "Internal server error", 500);
@@ -423,17 +459,17 @@ export const GET = withApiHandler(getStaff, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["staff.view"],
+  requiredPermissions: ["staff.view"], companyRecords: { roleId: "role" },
 });
 export const PUT = withApiHandler(updateStaff, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["staff.edit", "staff.assign_roles"],
+  requiredPermissions: ["staff.edit", "staff.assign_roles"], companyRecords: { roleId: "role" },
 });
 export const DELETE = withApiHandler(deleteStaff, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["staff.delete"],
+  requiredPermissions: ["staff.delete"], companyRecords: { roleId: "role" },
 });

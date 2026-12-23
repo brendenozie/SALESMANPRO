@@ -19,9 +19,7 @@ interface ProductCategoryRelation {
 const getInventoryLabelProducts = async (req: Request, context: any) => {
   const { searchParams } = new URL(req.url);
   const companyId =
-    searchParams.get("companyId") ||
-    context.companyId ||
-    context.user?.companyId;
+    context.companyId;
 
   if (!companyId) {
     return formatResponse(
@@ -236,4 +234,4 @@ const getInventoryLabelProducts = async (req: Request, context: any) => {
   }
 };
 
-export const GET = withApiHandler(getInventoryLabelProducts);
+export const GET = withApiHandler(getInventoryLabelProducts, { requireAuth: true, requireTenant: true, requiredPermissions: ["inventory.view", "inventory.edit", "inventory.adjust", "products.view"], companyRecords: { marketplaceListingId: "marketplaceListings" } });

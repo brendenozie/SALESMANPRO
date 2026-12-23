@@ -15,7 +15,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 const prisma = new PrismaClient();
 
 interface Params {
-  params: { id: string };
+  params: { showingId: string };
 }
 
 // =======================================================================
@@ -24,7 +24,7 @@ interface Params {
 // =======================================================================
 async function getFaq(req: Request, { params }: Params) {
   
-  const faqId = params.id;
+  const faqId = params.showingId;
     if (!isValidObjectId(faqId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -61,7 +61,7 @@ async function getFaq(req: Request, { params }: Params) {
 // =======================================================================
 async function updateFaq(req: Request, { params }: Params) {
   
-  const faqId = params.id;
+  const faqId = params.showingId;
     if (!isValidObjectId(faqId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -94,7 +94,7 @@ async function updateFaq(req: Request, { params }: Params) {
 // =======================================================================
 async function deleteFaq(req: Request, { params }: Params) {
   
-  const faqId = params.id;
+  const faqId = params.showingId;
     if (!isValidObjectId(faqId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -114,6 +114,6 @@ async function deleteFaq(req: Request, { params }: Params) {
 }
 
 // Export the wrapped handlers
-export const GET = withApiHandler(getFaq);
-export const PUT = withApiHandler(updateFaq);
-export const DELETE = withApiHandler(deleteFaq);
+export const GET = withApiHandler(getFaq, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish", "finance.view"], companyRecords: { showingId: "fAQ" } });
+export const PUT = withApiHandler(updateFaq, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish", "finance.transactions"], companyRecords: { showingId: "fAQ" } });
+export const DELETE = withApiHandler(deleteFaq, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish", "finance.transactions"], companyRecords: { showingId: "fAQ" } });

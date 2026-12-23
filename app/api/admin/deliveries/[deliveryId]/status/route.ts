@@ -1,3 +1,4 @@
+import { visibleDeliveries } from "@/lib/logistics/staffAccess";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
@@ -64,7 +65,7 @@ export const POST = withApiHandler(
       } = parsed.data;
 
       const existing = await prisma.delivery.findFirst({
-        where: { id: deliveryId, companyId },
+        where: { id: deliveryId, companyId, AND: [visibleDeliveries(context)] },
         select: { id: true, companyId: true },
       });
       if (!existing) {
@@ -123,7 +124,7 @@ export const POST = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage", "orders.process"], companyRecords: { deliveryId: "delivery" } }
 );
 
 export const PATCH = POST;

@@ -3,6 +3,7 @@ export * from "./roleTemplates";
 export * from "./routePolicies";
 export * from "./audit";
 export * from "./authorize";
+export * from "./delegation";
 export * from "./verticalRoleRegistry";
 export * from "./experienceResolver";
 export * from "./contextSwitcher";

@@ -158,11 +158,11 @@ async function convertLead(req: Request, context: any) {
 export const GET = withApiHandler(getConversionOptions, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["customers.view"], companyRecords: { leadId: "lead" },
 });
 
 export const POST = withApiHandler(convertLead, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true,
+  requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { leadId: "lead" },
 });

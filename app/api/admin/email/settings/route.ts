@@ -86,7 +86,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch email settings", err?.statusCode || 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );
 
 export const POST = withApiHandler(
@@ -240,7 +240,7 @@ export const POST = withApiHandler(
         return formatResponse(false, null, "Failed to save email settings", err?.statusCode || 500);
       }
     },
-    { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+    { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );
 
 export const DELETE = withApiHandler(
@@ -271,5 +271,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to disconnect email configuration", err?.statusCode || 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );

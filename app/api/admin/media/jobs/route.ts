@@ -87,7 +87,7 @@ import { isUnset } from "@/lib/isUnset";
           attentionAssets,
         });
       },
-      { requireAuth: true, requireTenant: true }
+      { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { mediaId: "mediaAsset" } }
     );
 
     export const POST = withApiHandler(
@@ -149,5 +149,5 @@ return NextResponse.json({
   );
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"], companyRecords: { mediaId: "mediaAsset" } }
 );

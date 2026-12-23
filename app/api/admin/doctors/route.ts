@@ -208,5 +208,5 @@ async function createDoctor(request: Request, context: { companyId?: string }) {
   return formatResponse(true, { data: formatted }, null, 201);
 }
 
-export const GET = withApiHandler(getDoctors, { allowedRoles: HEALTHCARE_STAFF_ROLES });
-export const POST = withApiHandler(createDoctor, { allowedRoles: DOCTOR_ADMIN_ROLES });
+export const GET = withApiHandler(getDoctors, { requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { doctorId: "doctor" } });
+export const POST = withApiHandler(createDoctor, { requiredPermissions: ["staff.create"], companyRecords: { doctorId: "doctor" } });

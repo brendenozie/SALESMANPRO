@@ -7,7 +7,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { clampLimit } from "@/lib/api/pagination";
 
-const getBestSellingProducts = async (req: Request) => {
+const getBestSellingProducts = async (req: Request, context: { companyId?: string }) => {
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
@@ -15,7 +15,7 @@ const getBestSellingProducts = async (req: Request) => {
 
   const startDate = searchParams.get("startDate");
   const endDate = searchParams.get("endDate");
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const limit = clampLimit(searchParams.get("limit"), 10, 100);
 
   if (!startDate || !endDate) {
@@ -79,4 +79,4 @@ const getBestSellingProducts = async (req: Request) => {
   return formatResponse(true, formattedProducts, "Best-selling products fetched successfully", 200);
 };
 
-export const GET = withApiHandler(getBestSellingProducts);
+export const GET = withApiHandler(getBestSellingProducts, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.reports", "reports.finance", "reports.sales"], companyRecords: { marketplaceListingId: "marketplaceListings" } });

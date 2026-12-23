@@ -96,7 +96,7 @@ function transformEventResponse(event: any) {
 // =======================================================================
 async function getEvents(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
   const eventType = searchParams.get("eventType");
   const eventStatus = searchParams.get("eventStatus");
   const audience = searchParams.get("audience");
@@ -418,11 +418,11 @@ export const GET = withApiHandler(getEvents, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.view", "services.manage", "dashboard.view"],
+  requiredPermissions: ["services.view", "services.manage"],
 });
 export const POST = withApiHandler(createEvent, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { organizerId: ["user", "salesAgent", "staffProfile"] },
 });

@@ -61,7 +61,7 @@ export const GET = withApiHandler(async (_request: Request, context: any) => {
   } catch (e) { }
 
   return formatResponse(true, formattedAlbums, "Video albums fetched successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { mediaAssetId: "mediaAsset", albumId: "videoAlbum" } });
 
 // POST /api/admin/videos-albums
 export const POST = withApiHandler(async (request: Request, context: any) => {
@@ -150,4 +150,4 @@ try {
 } catch (e) { }
 
 return formatResponse(true, result, "Video album created successfully", 201);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { mediaAssetId: "mediaAsset", albumId: "videoAlbum" } });

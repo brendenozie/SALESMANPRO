@@ -175,11 +175,11 @@ export const GET = withApiHandler(getDocuments, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.view", "finance.transactions"],
+  requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { mediaAssetId: "mediaAsset", documentId: "document" },
 });
 export const POST = withApiHandler(createDocument, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { mediaAssetId: "mediaAsset", documentId: "document" },
 });

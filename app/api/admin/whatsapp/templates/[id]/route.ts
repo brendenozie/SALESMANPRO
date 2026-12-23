@@ -35,5 +35,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete template", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage"], companyRecords: { id: "whatsAppTemplate" } }
 );

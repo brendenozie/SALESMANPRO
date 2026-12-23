@@ -601,16 +601,16 @@ async function handleDelete(
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["products.publish"],
+  requiredPermissions: ["products.publish"], companyRecords: { id: "marketplaceListings", productId: "product", productCategoryId: "productCategory", collectionId: "collection", marketplaceListingId: "marketplaceListings" },
 });
 export const PUT = withApiHandler(handlePost, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["products.edit"],
+  requiredPermissions: ["products.edit"], companyRecords: { id: "marketplaceListings", productId: "product", productCategoryId: "productCategory", collectionId: "collection", marketplaceListingId: "marketplaceListings" },
 });
 export const DELETE = withApiHandler(handleDelete, {
   requireAuth: true,
   requireTenant: true,
-  requiredPermissions: ["products.delete"],
+  requiredPermissions: ["products.delete"], companyRecords: { id: "marketplaceListings", productId: "product", productCategoryId: "productCategory", collectionId: "collection", marketplaceListingId: "marketplaceListings" },
 });
 

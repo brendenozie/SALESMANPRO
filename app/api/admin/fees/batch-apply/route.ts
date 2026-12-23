@@ -1,3 +1,4 @@
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 
 
@@ -8,7 +9,8 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-export async function POST(request: Request) {
+async function batchApply(request: Request, context: { companyId?: string }) {
+  const schoolId = context.companyId!;
 
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
@@ -19,8 +21,7 @@ export async function POST(request: Request) {
     targetType,     // "ALL" | "ACADEMIC_LEVEL" | "CLASS"
     targetValue,    // The ID of the Class or Level
     academicYear, 
-    term, 
-    schoolId 
+    term,
   } = body;
 
   // 1. Resolve which students are affected
@@ -93,3 +94,9 @@ export async function POST(request: Request) {
 // }
 
 // export const POST = withApiHandler(handleBatchFeeGeneration);
+export const POST = withApiHandler(batchApply, {
+  requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["finance.transactions"],
+  companyRecords: { schoolId: "company", feeItemIds: "feeItem", targetValue: ["academicLevel", "classroom"] },
+});

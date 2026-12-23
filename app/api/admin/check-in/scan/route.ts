@@ -50,6 +50,8 @@ export const POST = withApiHandler(
 
     const attendee = await prisma.eventTicketAttendee.findFirst({
       where: {
+        // Another company's ticket is simply not found, so nothing about its event is shown.
+        event: { companyId: context.companyId! },
         OR: lookupOr,
       },
       include: {
@@ -180,7 +182,7 @@ export const POST = withApiHandler(
     // Valid ticket! If autoCheckIn is true, perform atomic check-in
     let finalStatus: string = attendee.checkInStatus;
     let checkedInAt = attendee.checkedInAt;
-    const operator = body.operatorName || context.user?.name || context.user?.email || "Check-in Scanner";
+    const operator = context.user?.name || context.user?.email || "Check-in Scanner";
 
     if (autoCheckIn) {
       const checkInTime = new Date();
@@ -235,6 +237,6 @@ export const POST = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
-    requiredPermissions: ["services.view", "services.manage"],
+    requiredPermissions: ["services.view", "services.manage"], companyRecords: { eventId: "event" },
   }
 );

@@ -120,17 +120,17 @@ export const GET = withApiHandler(handleGetAppointment, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.view", "finance.transactions"],
+  requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { clientId: ["financeAppointment", "client"], expertId: "expert" },
 });
 export const PUT = withApiHandler(handlePutAppointment, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { clientId: ["financeAppointment", "client"], expertId: "expert" },
 });
 export const DELETE = withApiHandler(handleDeleteAppointment, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { clientId: ["financeAppointment", "client"], expertId: "expert" },
 });

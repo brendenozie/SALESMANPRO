@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -10,7 +11,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/clients
 async function listClients(request: Request, context: { user?: any; companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Unauthorized: Company context required", 401);
 
   const cacheKey = `admin:clients:${companyId}`;
@@ -93,7 +94,7 @@ async function createClient(request: Request, context: { user?: any; companyId?:
   if (!body) return formatResponse(false, null, "Invalid JSON body", 400);
 
   const { name, email, phoneNumber, phone, companyId: bodyCompanyId } = body;
-  const companyId = bodyCompanyId || context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   const clientPhone = phone || phoneNumber || null;
 
   if (!email || !companyId) {
@@ -114,6 +115,9 @@ async function createClient(request: Request, context: { user?: any; companyId?:
             phone: clientPhone,
           },
         });
+      } else if (!(await mayEditLogin(companyId, user))) {
+        // The same person may be an owner, staff member or another store's customer. Keep their account as it is.
+        user = { ...user, name: name || email.split("@")[0], phone: clientPhone };
       } else if (name || clientPhone) {
         user = await tx.user.update({
           where: { id: user.id },
@@ -175,7 +179,7 @@ async function updateClient(request: Request, context: { user?: any; companyId?:
   if (!body) return formatResponse(false, null, "Invalid JSON body", 400);
 
   const { clientId, name, phone, phoneNumber, email, companyId: bodyCompanyId } = body;
-  const companyId = bodyCompanyId || context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   const clientPhone = phone || phoneNumber;
 
   if (!clientId || !companyId) {
@@ -190,6 +194,12 @@ async function updateClient(request: Request, context: { user?: any; companyId?:
 
     if (!client) {
       return formatResponse(false, null, "Client record not found", 404);
+    }
+
+    if (email && email !== client.user.email && !(await mayEditLogin(companyId, client.user))) {
+
+      return formatResponse(false, null, "This person signs in with another account type. Their email is managed there.", 403);
+
     }
 
     const updatedUser = await prisma.user.update({
@@ -226,7 +236,7 @@ async function updateClient(request: Request, context: { user?: any; companyId?:
 async function deleteClient(request: Request, context: { user?: any; companyId?: string }) {
   const { searchParams } = new URL(request.url);
   const clientId = searchParams.get("clientId");
-  const companyId = searchParams.get("companyId") || context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!clientId || !companyId) {
     return formatResponse(false, null, "Client ID and Company context required", 400);
@@ -254,7 +264,7 @@ async function deleteClient(request: Request, context: { user?: any; companyId?:
   }
 }
 
-export const GET = withApiHandler(listClients, { requireAuth: true });
-export const POST = withApiHandler(createClient, { requireAuth: true });
-export const PUT = withApiHandler(updateClient, { requireAuth: true });
-export const DELETE = withApiHandler(deleteClient, { requireAuth: true });
+export const GET = withApiHandler(listClients, { requireAuth: true, requiredPermissions: ["customers.view"], companyRecords: { consumerId: "consumer" } });
+export const POST = withApiHandler(createClient, { requireAuth: true, requiredPermissions: ["customers.create"], companyRecords: { consumerId: "consumer" } });
+export const PUT = withApiHandler(updateClient, { requireAuth: true, requiredPermissions: ["customers.edit"], companyRecords: { consumerId: "consumer" } });
+export const DELETE = withApiHandler(deleteClient, { requireAuth: true, requiredPermissions: ["customers.delete"], companyRecords: { consumerId: "consumer" } });

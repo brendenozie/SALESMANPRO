@@ -1,3 +1,4 @@
+import { hasPermission } from "@/lib/rbac";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 // app/api/product/route.ts
 import prisma from "@/server/db/prismadb";
@@ -215,6 +216,10 @@ async function handlePost(req: Request, context: any) {
     rawProductCategoryId || rawCategory?.categoryId || null;
 
   // If updating, verify ownership first (IDOR check) and fetch existing product for fallback
+  if (!hasPermission(context.authContext, id ? "products.edit" : "products.create")) {
+    return formatResponse(false, null, "You do not have permission to save this product", 403);
+  }
+
   let existingProduct: any = null;
   if (id) {
     existingProduct = await prisma.product.findFirst({
@@ -333,7 +338,7 @@ async function handlePost(req: Request, context: any) {
           option: parsedOption,
           color: parsedColor,
           size: parsedSize,
-          weight: weight || null,
+          weight: Array.isArray(weight) ? weight : weight ? [String(weight)] : undefined,
           condition: condition || null,
           dimensions: dimensions || null,
           material: parsedMaterial,
@@ -469,7 +474,7 @@ async function handlePost(req: Request, context: any) {
           option: parsedOption,
           color: parsedColor,
           size: parsedSize,
-          weight: weight || null,
+          weight: Array.isArray(weight) ? weight : weight ? [String(weight)] : undefined,
           condition: condition || null,
           dimensions: dimensions || null,
           material: parsedMaterial,
@@ -679,5 +684,5 @@ async function handlePost(req: Request, context: any) {
 export const POST = withApiHandler(handlePost, {
   requireAuth: true,
   requireTenant: true,
-  allowedRoles: ["SUPER_ADMIN", "ADMIN", "COMPANY_ADMIN", "MANAGER"],
+  requiredPermissions: ["products.create", "products.edit"], companyRecords: { id: "product", productCategoryId: "productCategory", collectionId: "collection", locationId: "location", supplierId: "supplier", productId: "product", inventoryId: "inventoryItem" },
 });

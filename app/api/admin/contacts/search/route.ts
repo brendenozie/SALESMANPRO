@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
@@ -98,7 +99,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
     );
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view"], companyRecords: { clientId: "client" } }
 );
 
     export const POST = withApiHandler(
@@ -116,6 +117,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
           const cleanPhone = phone?.trim() || null;
 
           const result = await prisma.$transaction(async (tx) => {
+            let editable = true;
             let user = await tx.user.findFirst({
               where: {
                 OR: [
@@ -134,7 +136,9 @@ import { parseJsonBody } from "@/lib/api/parseBody";
                 },
               });
             } else {
-              user = await tx.user.update({
+              // The same person may be an owner, staff member or another store's customer. Keep their account as it is.
+              editable = await mayEditLogin(companyId, user);
+              if (editable) user = await tx.user.update({
                 where: { id: user.id },
                 data: {
                   name: name.trim(),
@@ -156,7 +160,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
               });
             }
 
-            return { user, client };
+            return { client, user: editable ? user : { id: user.id, name: name.trim(), email: cleanEmail, phone: cleanPhone } };
           });
 
           const contactPayload = {
@@ -186,5 +190,5 @@ import { parseJsonBody } from "@/lib/api/parseBody";
     );
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.create"], companyRecords: { clientId: "client" } }
 );

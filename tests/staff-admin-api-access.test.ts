@@ -40,6 +40,11 @@ import { ALL_PERMISSION_IDS, STAFF_API_POLICIES } from "../lib/rbac";
 import { NotificationService } from "../lib/notifications/notificationService";
 import { EmailService } from "../lib/email/emailService";
 
+// Plan limits are not under test.
+Object.assign(require("../lib/subscriptions/enforce-limits"), {
+  enforceStaffLimit: async () => ({ allowed: true }),
+  enforceSalesAgentLimit: async () => ({ allowed: true }),
+});
 (NotificationService as any).publishEvent = async () => ({ success: true });
 (EmailService as any).sendEmail = async () => ({ success: true, provider: "SMTP" });
 globalThis.fetch = (async () => {
@@ -48,9 +53,32 @@ globalThis.fetch = (async () => {
 const report = console.log;
 if (!process.env.VERBOSE) console.log = console.warn = console.error = () => {};
 
-/** Open to visitors: the storefront contact form. */
-const PUBLIC = new Set(["POST inquiries"]);
+/** Values a read needs besides ids. */
+const PERIOD = { startDate: "2026-01-01", endDate: "2026-12-31" };
+const EXTRA_QUERY: Record<string, Record<string, string>> = {
+  "automotive/consumer-history": { clientName: "N" },
+ 
+  "health-reports/appointments": { startDate: "2026-01-01", endDate: "2026-12-31" },
+  "health-reports/inventory": { startDate: "2026-01-01", endDate: "2026-12-31" },
+  "health-reports/sales": { startDate: "2026-01-01", endDate: "2026-12-31" },
+  "health-reports/staff-performance": { startDate: "2026-01-01", endDate: "2026-12-31" },
+ 
+  "reports/best-selling-products": PERIOD,
+  "reports/order-by-status": PERIOD,
+  "reports/sales-agent-revenue": PERIOD,
+  "reports/total-revenue": PERIOD,
+ 
+  "departments/roster": { department: "D" },
+  "automotive/vin-decode": { vin: "ABCD1234", query: "ABCD1234" }, "marketplace/bulk-import": { action: "TEMPLATE" } };
+/** Not for staff: only the platform team changes the shared industry list. */
+const PLATFORM_ONLY = new Set(["POST site-categories"]);
+/** Open to visitors: the storefront contact, offer and viewing forms. */
+const PUBLIC = new Set(["POST inquiries", "POST offers", "POST showings"]);
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+/** Finds the company by its slug, then checks permissions for that company itself. */
+const CHECKS_INSIDE = new Set(["[slug]/content-finance", "[slug]/search-analytics"]);
+/** Needs a stored file or a connected provider, which the test does not have. */
+const NO_FILE = new Set(["documents/[id]/download", "email/oauth/[provider]/start"]);
 /** Handlers that check rights in lib/blog/access.ts instead of `requiredPermissions`. `npm run test:blog` covers them. */
 const OWN_CHECK = /^(post-blog|get-all-blogs|dashboard\/blog|\[slug\]\/(blog|newsletter)|inquiries|writers)/;
 
@@ -124,10 +152,102 @@ const PARAM_MODEL: Record<string, string> = {
   "fees/receipt/[paymentId]": "studentFeeRecord",
   "parents/[id]": "parent",
   "students/[id]": "student",
+  "product-categories/[id]": "productCategory",
+  "store-categories/[id]": "storeCategory",
+  // Stored inside its category, not as a record of its own.
+  "store-categories/[id]/subcategories/[subId]": "storeCategory",
+  "procurement/purchase-orders/[id]": "purchaseOrder",
+  "quotations/[id]": "quotation",
+  "orders/[id]/order-items/[itemId]": "orderItem",
+  "store-packages/[id]": "storePackage",
+  "staff/[id]": "staffProfile",
+  "roles/[id]": "role",
+  "agents/[agentId]": "salesAgent",
+  "sales-agents/[id]": "salesAgent",
+  "payments/[id]": "payment",
+  "etims/invoices/[id]": "eTIMSInvoice",
+  "donors/[id]": "donor",
+  "expenses/[id]": "expense",
+  "cases/[id]": "case",
+  "documents/[id]": "document",
+  "experts/[expertId]": "expert",
+  "faqs/[showingId]": "fAQ",
+  "finance-appointments/[clientId]": "financeAppointment",
+  "finance-clients/[clientId]": "client",
+  "invoices/[id]": "invoice",
+  "packages/[id]": "package",
+  "testimonials/[id]": "testimonial",
+  "deliveries/[deliveryId]": "delivery",
+  "delivery-requests/[id]": "deliveryRequest",
+  "delivery-requests/[id]/bids/[bidId]": "deliveryBid",
+  "delivery-vehicles/[vehicleId]": "transportVehicle",
+  "appointments/[id]": "appointment",
+  "doctors/[id]": "doctor",
+  "health-billing/[id]": "patientInvoices",
+  "health-services/[id]": "service",
+  "patients/[id]": "patient",
+  "prescriptions/[id]": "prescription",
+  "riders/[agentId]": "salesAgent",
+  "transport/routes/[id]": "transportRoute",
+  "transport/vehicles/[id]": "transportVehicle",
+  "transport/drivers/[id]": "transportAssignment",
+  "transport/shifts/[id]": "transportShift",
+  "consumers/[consumerId]": "consumer",
+  "email/accounts/[id]": "emailAccount",
+  "email/threads/[id]": "emailThread",
+  "email/automations/[id]": "emailAutomationRule",
+  "email/domains/[id]": "emailDomain",
+  "email/identities/[id]": "emailIdentity",
+  "email/signatures/[id]": "emailSignature",
+  "email/templates/[id]": "emailTemplate",
+  "offers/[offerId]": "offerContract",
+  "leads/[id]": "lead",
+  "outreach/campaigns/[id]": "outreachCampaign",
+  "whatsapp/conversations/[id]": "whatsAppConversation",
+  "whatsapp/templates/[id]": "whatsAppTemplate",
+  "company-locations/[id]": "companyLocation",
+  "locations/[id]": "location",
+  "galleries/[id]": "gallery",
+  "content/[id]": "content",
+  "media/jobs/[jobId]": "mediaJob",
+  "photos/[id]": "photo",
+  "videos/[id]": "video",
+  "photo-albums/[id]": "photoAlbum",
+  "photos-albums/[id]": "photoAlbum",
+  "video-albums/[id]": "videoAlbum",
+  "videos-albums/[id]": "videoAlbum",
+  "sponsors/[id]": "sponsor",
+  "podcasts/[id]": "podcast",
+  "my-market-place/[id]": "marketplaceListings",
+  "my-market-place/update/[id]": "marketplaceListings",
+  "my-market-place/delete/[id]": "marketplaceListings",
+  "marketplace-gh/[id]": "marketplaceListings",
+  "projects/[id]": "project",
+  "project-milestones/[id]": "projectMilestone",
+  "project-members/[id]": "projectMember",
+  "events/[id]": "event",
+  "attendees/[id]": "eventTicketAttendee",
+  "check-in/[registrationId]": "eventTicketAttendee",
+  "tickets/[id]": "eventTicket",
+  "event-orders/[id]": "eventTicketPurchase",
+  "event-registrations/[id]": "eventRegistration",
+  "destinations/[id]": "destination",
+  "travel-bookings/[bookingId]": "booking",
+  "travel-departures/[departureId]": "tourDeparture",
+  "travel-packages/[id]": "tourPackage",
+  "travel-users/[userId]": "user",
+  "promotion-discount/[promotionId]": "promotionDiscount",
+  "showings/[showingId]": "showing",
 };
 
+/** Routes whose id is not what their folder suggests. */
+const ROUTE_MODEL: Record<string, string> = { "exams/[id]/eligible-students": "courseAssignment" };
+
+/** Path segments that are a fixed choice, not a record. */
+const FIXED_PARAM: Record<string, string> = { provider: "google" };
+
 /** Reference lists every company shares. */
-const SHARED = new Set(["properties-categories"]);
+const SHARED = new Set(["properties-categories", "site-categories"]);
 
 /** Names in request bodies that do not spell their model. */
 const ID_ALIAS: Record<string, string> = {
@@ -149,6 +269,53 @@ const ID_ALIAS: Record<string, string> = {
   lease: "propertyLease",
   agent: "salesAgent",
   classRoom: "classroom",
+  attendee: "eventTicketAttendee",
+  ticket: "eventTicket",
+  tourPackage: "tourPackage",
+  departure: "tourDeparture",
+  destination: "destination",
+  organizer: "user",
+  lead: "lead",
+  "nonprofit:assignment": "volunteerAssignment",
+  "nonprofit:volunteer": "volunteerProfile",
+  "nonprofit:opportunity": "volunteerOpportunity",
+  "email:account": "emailAccount",
+  "email:template": "emailTemplate",
+  "leads:campaign": "outreachCampaign",
+  "outreach:campaign": "outreachCampaign",
+  conversation: "whatsAppConversation",
+  identity: "emailIdentity",
+  signature: "emailSignature",
+  thread: "emailThread",
+  offerContract: "offerContract",
+  assignedToUser: "user",
+  "health-billing:patient": "user",
+  vehicle: "transportVehicle",
+  driver: "transportDriver",
+  driverProfile: "transportDriver",
+  route: "transportRoute",
+  encounter: "clinicalEncounter",
+  bid: "deliveryBid",
+  deliveryRequest: "deliveryRequest",
+  referringDoctor: "doctor",
+  client: "client",
+  expert: "expert",
+  order: "customerOrder",
+  bill: "supplierBill",
+  document: "document",
+  account: "chartOfAccount",
+  retainer: "clientRetainer",
+  invoice: "invoice",
+  originalInvoice: "eTIMSInvoice",
+  donor: "donor",
+  campaign: "campaign",
+  program: "program",
+  staff: "staffProfile",
+  listing: "marketplaceListings",
+  marketplaceListing: "marketplaceListings",
+  category: "productCategory",
+  booking: "serviceBooking",
+  jobCard: "serviceJobCard",
   term: "term",
   createdBy: "educator",
   createdByEducator: "educator",
@@ -167,6 +334,8 @@ const ID_ALIAS: Record<string, string> = {
 
 const models = new Map(Prisma.dmmf.datamodel.models.map((m) => [m.name[0].toLowerCase() + m.name.slice(1), m]));
 const oid = () => randomBytes(12).toString("hex");
+/** Every account's stored password. No response may contain it. */
+const HASH = "STOREDPASSWORDHASH";
 
 type Company = { id: string; slug: string; mark: string; made: Map<string, string> };
 
@@ -187,7 +356,7 @@ async function make(company: Company, model: string): Promise<string> {
     else if (relation.has(f.name) && (f.isRequired || f.name === "userId")) data[f.name] = await make(company, relation.get(f.name)!);
     else if (f.isRequired && !f.hasDefaultValue && !f.isUpdatedAt && !f.isList) data[f.name] = sample(f, company);
   }
-  if (model === "user") Object.assign(data, { role: "CONSUMER", email: `${id}@example.com`, name: company.mark });
+  if (model === "user") Object.assign(data, { password: HASH, role: "CONSUMER", email: `${id}@example.com`, name: company.mark });
   await (prisma as any)[model].create({ data: { id, ...data } });
   return id;
 }
@@ -208,14 +377,25 @@ async function makeCompany(mark: string): Promise<Company> {
     insert: "Company",
     documents: [{ _id: { $oid: company.id }, name: mark, slug: company.slug, category: "Education", businessModel: "HYBRID", educationModel: "HYBRID", contactEmail: "t@example.com", userId: { $oid: owner.user } }],
   });
+  // On the top plan, so that plan limits do not hide the answer.
+  await topPlan(company.id);
+  const plan = await prisma.subscriptionCompany.create({ data: { companyId: company.id, userId: owner.user, planId, status: "ACTIVE" } as any });
+  fixtures.add(plan.id).add(planId);
   return company;
 }
+
+let planId = "";
+let planReady: Promise<void> | null = null;
+const topPlan = (companyId: string) =>
+  (planReady ??= prisma.plan
+    .upsert({ where: { name: "Ghuba Growth" }, update: {}, create: { name: "Ghuba Growth", currency: "KES", features: {}, companyId } as any })
+    .then((plan) => void (planId = plan.id)));
 
 async function person(role: string, companyId: string) {
   const user = oid();
   await prisma.$runCommandRaw({
     insert: "User",
-    documents: [{ _id: { $oid: user }, name: role, email: `${user}@example.com`, role, isActive: true, authVersion: 1, companyId: { $oid: companyId } }],
+    documents: [{ _id: { $oid: user }, name: role, password: HASH, email: `${user}@example.com`, role, isActive: true, authVersion: 1, companyId: { $oid: companyId } }],
   });
   const token = await encode({ token: { id: user, sub: user, role, companyId, isActive: true } as any, secret: process.env.NEXTAUTH_SECRET! });
   return { user, token };
@@ -287,6 +467,117 @@ const EXTRA_BODY: Record<string, any> = {
   "property/owners": { id: "@propertyOwner" },
   "property/residents/[id]": { status: "ACTIVE" },
   "property/rooms": { type: "SINGLE" },
+  "store-categories": { id: "@storeCategory", categoryId: "@productCategory", displayName: "D" },
+  "store-categories/[id]": { categoryId: "@productCategory", displayName: "D" },
+  "reorder-store-categories": { categories: [{ id: "@storeCategory", sortOrder: 5 }] },
+  "my-market-place/bulk-create": { listings: [{ id: "@marketplaceListings", name: "N", subCategory: {}, productId: "@product" }] },
+  "post-market-list": { id: "@marketplaceListings", productCategoryId: "@productCategory", sellingPrice: 5 },
+  "post-product": { id: "@product", productCategoryId: "@productCategory", sellingPrice: 5, costPrice: 1, quantity: 3, location: undefined, status: undefined, bedrooms: undefined },
+  "marketplace/link": { action: "LINK", listingId: "@marketplaceListings", productId: "@product" },
+  "inventory/adjust": { productId: "@product", movementType: "RESTOCK", quantity: 1, reason: "R", action: "UPDATE_REORDER_THRESHOLD", reorderThreshold: 4 },
+  "inventory/audit": { items: [{ productId: "@product", countedStock: 4, systemStock: 1, name: "N" }], stage: "COMPLETED" },
+  "post-restock": { productId: "@product", quantity: 2, damaged: 0, action: "RESTOCK", salesAgentId: undefined },
+  "procurement/purchase-orders": { items: [{ productId: "@product", marketplaceListingId: "@marketplaceListings", quantityOrdered: 1, unitCost: 2, description: "D" }] },
+  "procurement/purchase-orders/[id]": { action: "RECEIVE_GOODS" },
+  quotations: { customerName: "C", items: [{ productId: "@product", marketplaceListingId: "@marketplaceListings", description: "D", quantity: 1, unitPrice: 2 }] },
+  "quotations/[id]": { items: [{ productId: "@product", marketplaceListingId: "@marketplaceListings", description: "D", quantity: 1, unitPrice: 2 }] },
+  suppliers: { id: "@supplier" },
+  "staff/[id]": { jobTitle: "Clerk" },
+  events: { startDateTime: "2030-01-01", organizerId: "@user" },
+  "projects/bulk": { ids: ["@project"], action: "ARCHIVE" },
+  "project-members": { projectId: "@project", userId: "@user", role: "R" },
+  "project-members/[id]": { role: "R" },
+  "nonprofit/volunteers": { action: "ASSIGN_VOLUNTEER", volunteerId: "@volunteerProfile", opportunityId: "@volunteerOpportunity" },
+  "calendar-services": { orderItemId: "@orderItem", orderId: undefined, status: "PROCESSING", riderId: undefined },
+  "marketplace-gh/[id]": { showOnGhuba: false },
+  attendees: { attendeeId: "@eventTicketAttendee", checkInStatus: "CHECKED_IN" },
+  "event-attendees": { attendeeId: "@eventTicketAttendee", checkInStatus: "CHECKED_IN" },
+  "check-in/[registrationId]": { status: "ATTENDED" },
+  "check-in/scan": { code: "@eventTicketAttendee" },
+  "event-orders/[id]/status": { status: "REFUNDED" },
+  "event-registrations": { userId: "@user", eventId: "@event", status: "REGISTERED" },
+  "events/[id]/tickets": { quantityTotal: 5, price: 5, ticketType: "PAID" },
+  "travel-bookings": { totalPrice: 5 },
+  "travel-departures": { departureDate: "2030-01-01", totalCapacity: 5 },
+  "travel-packages": { imageUrl: "u" },
+  "promotion-discount": { code: "P1", discountValue: 5, discountType: "PERCENTAGE" },
+  "company-locations": { locationId: "@location" },
+  "locations/[id]": { parentId: undefined },
+  locations: { slug: undefined, parentId: undefined },
+  "galleries-items": { id: "@galleryItem", galleryId: "@gallery", images: [{ url: "u" }] },
+  "galleries-items/reorder": { galleryId: "@gallery", orderedIds: ["@galleryItem"] },
+  "media/jobs/[jobId]": { action: "retry" },
+  "media-featured-picks": { id: "@video", type: "Video", isFeatured: true },
+  podcasts: { audioUrl: "u", duration: 5, episodeNumber: 1, releaseDate: "2026-01-01", creatorId: "x", creatorType: "company", categories: ["@productCategory"] },
+  "podcasts/[id]": { duration: 5, categories: ["@productCategory"] },
+  sponsors: { companyName: "C", contactName: "N", contactEmail: "c@example.com", websiteUrl: "https://example.com" },
+  "fees/batch": { targetType: "CLASS", targetValue: "@classroom" },
+  clients: { clientId: "@client" },
+  "marketing/email/broadcast": { subject: "S", bodyText: "B", filter: "CUSTOM", customEmails: ["x@example.com"] },
+  "whatsapp/broadcasts": { templateId: "@whatsAppTemplate", audienceSegment: "CUSTOM_LIST", customNumbers: ["0700000000"] },
+  "whatsapp/messages": { conversationId: "@whatsAppConversation", text: "Hi", message: "Hi" },
+  "whatsapp/messages/send": { conversationId: "@whatsAppConversation", text: "Hi", message: "Hi" },
+  "email/messages/bulk": { threadIds: ["@emailThread"], action: "TRASH" },
+  "email/messages/send": { to: ["x@example.com"], htmlBody: "B", threadId: "@emailThread", accountId: "@emailAccount" },
+  "email/threads/[id]/notes": { content: "N", note: "N", body: "N" },
+  leads: { phone: "0711111111" },
+  "leads/bulk": { leadIds: ["@lead"], action: "TAG", tag: "x" },
+  "leads/[id]/tasks": { taskId: "@leadTask", title: "T" },
+  "leads/convert": { leadId: "@lead" },
+  "outreach/send-direct": { leadId: "@lead", recipient: "x@example.com", channel: "EMAIL", contentBody: "B" },
+  "nonprofit/beneficiaries": { action: "UPDATE_CASE", beneficiaryId: "@beneficiary" },
+  "nonprofit/members": { id: "@nonprofitMember" },
+  "nonprofit/groups": { groupId: "@communityGroup" },
+  "automotive/financing": { id: "@financingApplication", offerContractId: "@offerContract" },
+  "automotive/trade-ins": { id: "@tradeInAppraisal", offerContractId: "@offerContract" },
+  "automotive/status": { listingId: "@marketplaceListings", status: "SOLD" },
+  "deliveries/[deliveryId]/status": { status: "IN_TRANSIT" },
+  "deliveries/route-plan": { vehicleId: "@transportVehicle", deliveryIds: ["@delivery"] },
+  deliveries: { pickupAddress: "A", deliveryAddress: "B", customerName: "C", customerContact: "0700000000", orderIds: ["@customerOrder"], riderId: undefined },
+  shipments: { pickupAddress: "A", deliveryAddress: "B" },
+  "transport/fuel": { liters: 5, cost: 5, vehicleId: "@transportVehicle" },
+  "transport/incidents": { id: "@transportIncident", type: "BREAKDOWN", severity: "LOW" },
+  "transport/routes": { startPoint: "A", endPoint: "B" },
+  appointments: { userId: "@user", doctorId: "@doctor", service: "S", time: "10:00", status: "PENDING" },
+  "health-emr": { id: "@clinicalEncounter", patientId: "@patient", patientUserId: undefined },
+  "health-lab": { id: "@labOrder", patientId: "@patient", patientUserId: undefined, testName: "T" },
+  "health-referrals": { id: "@referral", patientId: "@patient", patientUserId: undefined, reason: "R" },
+  "health-inventory": { id: "@inventoryItem", sku: "S", stock: 1, sellingPrice: 1, costPrice: 1 },
+  "health-queue": { appointmentId: "@appointment", status: "CONFIRMED" },
+  prescriptions: { medication: "M", dosage: "D", instructions: "I", issuedDate: "2026-01-01" },
+  "health-services": { price: 5, duration: 30 },
+  expenses: { expenseId: undefined, status: "Paid" },
+  invoices: { items: [{ productId: "@product", marketplaceListingId: "@marketplaceListings", quantity: 1, unitPrice: 5 }], orderId: "@customerOrder" },
+  "invoices/[id]": { items: [{ productId: "@product", marketplaceListingId: "@marketplaceListings", quantity: 1, unitPrice: 5 }] },
+  "procurement/bills": { billId: "@supplierBill", amount: 0.5 },
+  "rider-payouts": { orderId: "@customerOrder", amount: 1, riderPhone: "0700000000" },
+  "etims/credit-note": { originalInvoiceId: "@eTIMSInvoice", reason: "R" },
+  "fees/batch-apply": { targetType: "CLASS", targetValue: "@classroom", academicYear: "2026", term: "1" },
+  donations: { donorId: "@donor" },
+  donors: { userId: "@user" },
+  testimonials: { quote: "Q", authorId: "@user" },
+  faqs: { question: "Q", answer: "A" },
+  cases: { clientId: "@client", caseNumber: "C1" },
+  "finance-contracts": { id: "@legalContract", clientId: "@client", documentId: "@document" },
+  "finance-compliance": { id: "@complianceObligation", framework: "F" },
+  "finance/accounts": { id: "@chartOfAccount", code: "9999", type: "ASSET" },
+  "finance/budgets": { id: "@budget", allocatedAmount: 5 },
+  "finance/journals": { id: "@journalEntry", action: "POST", lines: [{ accountId: "@chartOfAccount", debit: 1 }, { accountId: "@chartOfAccount", credit: 1 }] },
+  "finance/retainers": { clientId: "@client", action: "DEPOSIT" },
+  staff: { jobTitle: "Clerk", department: "D", roleId: undefined },
+  "staff/invite": { jobTitle: "Clerk", department: "D", roleId: undefined },
+  roles: { permissions: ["orders.view"] },
+  "share-login-code": { targetType: "STAFF", targetId: "@staffProfile" },
+  "commission-rates": { id: "@commissionRate", commissionType: "COST", rate: 5, appliesTo: "PRODUCT", targetId: "@product" },
+  "leave/create": { userId: "@user", type: "ANNUAL" },
+  "leave/freeze": { label: "L" },
+  "leave/policy": { policies: [{ type: "ANNUAL", days: 10 }] },
+  leave: { requestId: "@leaveRequest", status: "APPROVED" },
+  "payroll/approve": { isLocked: true },
+  "payroll/update-salary": { staffId: "@staffProfile", salary: 100 },
+  performance: { employeeId: "@user", staffId: undefined, reviewerId: "@user" },
+  "staff/performance": { employeeId: "@user", staffId: undefined, reviewerId: "@user" },
+  "store-packages/entitlements": { action: "REVOKE", reason: "R" },
 };
 
 async function call(handler: any, method: string, route: string, params: Record<string, string>, token: string, body: any, query: Record<string, string> = {}) {
@@ -314,7 +605,7 @@ async function strayRecords(idToRoute: Map<string, string>, fixtures: Set<string
   const stray = new Set<string>();
   const scan = async ([model, meta]: [string, any]) => {
     // Written for every caller, or created on first read.
-    if (/^(sync|auditLog|routeAccess|monitoring|generatedDocumentLog|role$|staffProfile$|user$)|settings$/i.test(model)) return;
+    if (/^(sync|auditLog|routeAccess|monitoring|generatedDocumentLog|notification$|emailUsage|emailCreditTransaction|storeSettlementBalance|storeDeliveryConfig|whatsAppAIConfig|aICreditTransaction|role$|staffProfile$|user$)|settings$/i.test(model)) return;
     const fields = meta.fields.filter((f: any) => f.kind === "scalar" && f.type === "String" && /Ids?$|^id$/.test(f.name)).map((f: any) => f.name);
     const rows: any[] = await (prisma as any)[model].findMany({ select: Object.fromEntries(fields.map((f: string) => [f, true])) }).catch(() => []);
     for (const row of rows) {
@@ -340,8 +631,9 @@ async function checkRoute(route: string, anyOf: string[]) {
   if (!fs.existsSync(file)) return fail(`${route}: no such route`);
   const api = require(path.resolve(file));
   const text = source(route);
-  const wrapped = (text.match(/withApiHandler(<[^>]*>)?\(/g) || []).length;
-  if (!OWN_CHECK.test(route) && wrapped > (text.match(/\brequire(d|All)Permissions:/g) || []).length) {
+  const open = METHODS.filter((m) => PUBLIC.has(`${m} ${route}`) || PLATFORM_ONLY.has(`${m} ${route}`)).length;
+  const wrapped = (text.match(/withApiHandler(<[^>]*>)?\(/g) || []).length - open;
+  if (!OWN_CHECK.test(route) && !CHECKS_INSIDE.has(route) && wrapped > (text.match(/\brequire(d|All)Permissions:/g) || []).length) {
     fail(`${route}: a method has no requiredPermissions`);
   }
   // Two companies of its own, so routes can be checked side by side.
@@ -358,12 +650,15 @@ async function checkRoute(route: string, anyOf: string[]) {
     if (key === "slug") {
       params.slug = ours.slug;
       theirParams.slug = theirs.slug;
+    } else if (FIXED_PARAM[key]) {
+      params[key] = theirParams[key] = FIXED_PARAM[key];
     } else if (OWN_CHECK.test(route)) {
       params[key] = theirParams[key] = oid();
-    } else if (PARAM_MODEL[prefix]) {
-      dynamic.push([key, PARAM_MODEL[prefix]]);
-      params[key] = await make(ours, PARAM_MODEL[prefix]);
-      theirParams[key] = await make(theirs, PARAM_MODEL[prefix]);
+    } else if (ROUTE_MODEL[route] || PARAM_MODEL[prefix]) {
+      const model = ROUTE_MODEL[route] || PARAM_MODEL[prefix];
+      dynamic.push([key, model]);
+      params[key] = await make(ours, model);
+      theirParams[key] = await make(theirs, model);
     } else return fail(`${prefix}: add its model to PARAM_MODEL`);
   }
   const body = await bodyFor(route, ours);
@@ -385,6 +680,7 @@ async function checkRoute(route: string, anyOf: string[]) {
       // On a new database, creating a collection can abort a transaction that is already open.
       if (r.status === 500) r = await call(api[method], method, route, p, token, b, query);
       line.push(r.status);
+      if (r.text.includes(HASH)) fail(`${name}: the answer contains a password hash`);
       if (!ok(r)) fail(`${name}: ${what}, got ${r.status} ${r.text.slice(0, 160)}`);
     };
     await expect("staff without the permission must get 403", (r) => r.status === 403, params, nobody, body);
@@ -404,9 +700,9 @@ async function checkRoute(route: string, anyOf: string[]) {
       for (const [key, value] of before) if (after.get(key) !== value) fail(`${name}: another company's staff changed our ${key.split(" ")[0]}`);
 
       if (method === "GET") {
-        await expect("staff with the permission can read", (r) => r.status === 200, params, insider, body, { ...ids, ...params, companyId: ours.id });
+        await expect("staff with the permission can read", (r) => r.status === 200 || (NO_FILE.has(route) && r.status !== 403 && r.status < 501), params, insider, body, { ...ids, ...params, ...EXTRA_QUERY[route], companyId: ours.id });
       } else {
-        await expect("staff with the permission can use it", (r) => r.status !== 403, theirParams, outsider, await bodyFor(route, theirs));
+        await expect("staff with the permission can use it", (r) => (r.status === 403) === PLATFORM_ONLY.has(name), theirParams, outsider, await bodyFor(route, theirs));
         // A delete removes the record this route is tested with.
         for (const [key, model] of dynamic) {
           if (await (prisma as any)[model].count({ where: { id: theirParams[key] } })) continue;

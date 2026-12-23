@@ -16,7 +16,7 @@ const VALID_REGISTRATION_STATUSES = ["REGISTERED", "ATTENDED", "CANCELLED", "WAI
 // GET /api/event-registrations
 // Fetches event registrations based on filters.
 // =======================================================================
-async function getRegistrations(request: Request) {
+async function getRegistrations(request: Request, context: any) {
   // Authentication check
   
   const { searchParams } = new URL(request.url);
@@ -25,7 +25,7 @@ async function getRegistrations(request: Request) {
   const studentId = searchParams.get('studentId');
   const status = searchParams.get('status');
 
-  const whereClause: any = {};
+  const whereClause: any = { event: { companyId: context.companyId }, };
 
   // Require at least one specific filter for security and performance
   if (!eventId && !userId) {
@@ -49,7 +49,7 @@ async function getRegistrations(request: Request) {
     whereClause.status = upperStatus;
   }
 
-  const cacheKey = buildTenantCacheKey(eventId, "event-registrations", { status, studentId });
+  const cacheKey = buildTenantCacheKey(context.companyId, "event-registrations", { eventId, status, studentId });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -226,5 +226,5 @@ async function createRegistration(request: Request, context: any) {
 }
 
 // Export the handlers wrapped in the `withApiHandler` utility.
-export const GET = withApiHandler(getRegistrations);
-export const POST = withApiHandler(createRegistration);
+export const GET = withApiHandler(getRegistrations, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "school.view", "school.manage"], companyRecords: { eventId: "event", studentId: "student", userId: "user" } });
+export const POST = withApiHandler(createRegistration, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "school.manage"], companyRecords: { eventId: "event", studentId: "student", userId: "user" } });

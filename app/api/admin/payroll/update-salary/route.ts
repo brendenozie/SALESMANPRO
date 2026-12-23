@@ -1,3 +1,4 @@
+import { staffActionProblem } from "@/lib/rbac";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { cacheDel } from "@/lib/cache";
@@ -37,12 +38,13 @@ export const POST = withApiHandler(
       const result = await prisma.$transaction(async (tx) => {
         const staff = await tx.staffProfile.findFirst({
           where: { id: staffId, companyId },
-          select: { salary: true },
+          select: { salary: true, userId: true },
         });
 
         if (!staff) {
           throw new Error("NOT_FOUND");
         }
+        if (await staffActionProblem(context.authContext, companyId, staff.userId, "status")) throw new Error("NOT_ALLOWED");
 
         await tx.salaryHistory.create({
           data: {
@@ -57,6 +59,7 @@ export const POST = withApiHandler(
         const updatedProfile = await tx.staffProfile.update({
           where: { id: staffId },
           data: { salary: newSalary },
+          select: { id: true, salary: true },
         });
 
         await tx.payrollRecord.updateMany({
@@ -83,6 +86,9 @@ export const POST = withApiHandler(
 
       return NextResponse.json({ success: true, data: result });
     } catch (error: any) {
+      if (error?.message === "NOT_ALLOWED") {
+        return NextResponse.json({ error: "You cannot change this person's salary" }, { status: 403 });
+      }
       if (error?.message === "NOT_FOUND") {
         return NextResponse.json({ error: "Staff not found" }, { status: 404 });
       }
@@ -90,5 +96,5 @@ export const POST = withApiHandler(
       return NextResponse.json({ error: "Salary update failed" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["payroll.manage"], companyRecords: { staffId: "staffProfile", staffProfileId: "staffProfile" } }
 );

@@ -50,7 +50,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to retrieve campaign", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.view", "marketing.manage"], companyRecords: { id: "outreachCampaign" } }
 );
 
 export const POST = withApiHandler(
@@ -107,5 +107,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to apply campaign action", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage"], companyRecords: { id: "outreachCampaign" } }
 );

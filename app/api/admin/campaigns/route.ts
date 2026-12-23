@@ -20,7 +20,7 @@ const createCampaignSchema = z.object({
   status: z.enum(["PLANNED", "ACTIVE", "COMPLETED", "PAUSED", "CANCELLED"]).default("ACTIVE"),
 });
 
-const getCampaigns = async (request: Request, context: { user?: any; companyId?: string }) => {
+const getCampaigns = async (request: Request, context: { user?: any; companyId?: string; permissions?: string[] }) => {
   const companyId = context.companyId;
   if (!companyId) {
     return NextResponse.json({ error: "Tenant companyId is required" }, { status: 400 });
@@ -87,12 +87,12 @@ const getCampaigns = async (request: Request, context: { user?: any; companyId?:
   return NextResponse.json(payload, { status: 200 });
 };
 
-const createCampaign = async (request: Request, context: { user?: any; companyId?: string }) => {
-  const { user, companyId } = context;
+const createCampaign = async (request: Request, context: { user?: any; companyId?: string; permissions?: string[] }) => {
+  const { user, companyId, permissions } = context;
   if (!companyId || !user?.id) {
     return NextResponse.json({ error: "Unauthorized or missing tenant context" }, { status: 401 });
   }
-  if (!hasNonprofitCapability(user, "CAMPAIGN_MANAGE")) {
+  if (!hasNonprofitCapability(user, "CAMPAIGN_MANAGE", permissions)) {
     return NextResponse.json({ error: "Forbidden: Insufficient permissions to create campaigns" }, { status: 403 });
   }
 
@@ -146,5 +146,5 @@ const createCampaign = async (request: Request, context: { user?: any; companyId
   return NextResponse.json(newCampaign, { status: 201 });
 };
 
-export const GET = withApiHandler(getCampaigns, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const POST = withApiHandler(createCampaign, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getCampaigns, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.view", "marketing.manage"], companyRecords: { projectId: "project" } });
+export const POST = withApiHandler(createCampaign, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage"], companyRecords: { projectId: "project" } });

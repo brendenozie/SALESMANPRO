@@ -67,7 +67,7 @@ async function handleGET(_request: Request, context: HandlerContext) {
 // POST /api/admin/[adminSlug]/clients
 async function handlePOST(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
-  const companyId = context.companyId || context.user?.companyId || searchParams.get("companyId");
+  const companyId = context.companyId;
   if (!companyId) return formatResponse(false, null, "Missing companyId", 400);
 
   try {
@@ -150,5 +150,5 @@ async function handlePOST(request: Request, context: any) {
 }
 
 // Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view", "services.view", "services.manage"] });
+export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.create", "services.manage"] });

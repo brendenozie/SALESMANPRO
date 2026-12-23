@@ -1,3 +1,4 @@
+import { hasPermission } from "@/lib/rbac";
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
@@ -119,7 +120,7 @@ import { invalidateLogisticsDashboardCache } from "@/lib/logistics/tenantGuards"
           );
         }
       },
-      { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+      { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { orderId: "customerOrder" } }
 );
 
       export const POST = withApiHandler(
@@ -171,6 +172,14 @@ import { invalidateLogisticsDashboardCache } from "@/lib/logistics/tenantGuards"
                 { status: 400 }
               );
             }
+            // With no fee on the order there is nothing to check the amount against.
+            if (orderFee <= 0 && !hasPermission(context.authContext, "finance.approve")) {
+              return NextResponse.json(
+                { success: false, error: "This order has no delivery fee. Someone who can approve payments must record the payout." },
+                { status: 403 }
+              );
+            }
+
             const refCode = reference ? reference.trim().toUpperCase() : `RPAY-${Date.now().toString().slice(-6)}`;
             const assignedRiderName = riderName || order.deliveryPersonName || "Assigned Rider";
             const assignedRiderPhone = riderPhone || order.deliveryPersonContact || "";
@@ -245,5 +254,5 @@ import { invalidateLogisticsDashboardCache } from "@/lib/logistics/tenantGuards"
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { orderId: "customerOrder" } }
 );

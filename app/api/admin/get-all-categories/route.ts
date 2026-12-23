@@ -1,3 +1,4 @@
+import { companyWhere } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -5,7 +6,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { clampLimit } from "@/lib/api/pagination";
 import { isUnset } from "@/lib/isUnset";
 
-async function fetchCategories(req: Request) {
+async function fetchCategories(req: Request, context: any) {
   const { searchParams } = new URL(req.url);
 
   const limitParam = searchParams.get("limit") || "100";
@@ -28,6 +29,11 @@ async function fetchCategories(req: Request) {
     where.companyId = { not: null };
   }
 
+  // Only the platform team sees other stores' own categories.
+  if (!context.authContext?.isSuperAdmin) {
+    where.AND = [companyWhere("productCategory", context.companyId), ...(where.AND ? [where.AND] : [])];
+  }
+
   if (search.trim()) {
     where.OR = [
       { name: { contains: search, mode: "insensitive" } },
@@ -36,7 +42,7 @@ async function fetchCategories(req: Request) {
     ];
   }
 
-  const cacheKey = buildTenantCacheKey("unscoped", "get-all-categories", { limit, page, scope, search });
+  const cacheKey = buildTenantCacheKey(context.authContext?.isSuperAdmin ? "unscoped" : context.companyId, "get-all-categories", { limit, page, scope, search });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -90,4 +96,4 @@ async function fetchCategories(req: Request) {
   return formatResponse(true, responseData, "Product categories fetched successfully", 200);
 }
 
-export const GET = withApiHandler(fetchCategories);
+export const GET = withApiHandler(fetchCategories, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.create", "products.edit"] });

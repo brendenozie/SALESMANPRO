@@ -59,7 +59,7 @@ const portalPayloadSchema = z.object({}).passthrough();
           return formatResponse(false, null, "Failed to fetch eTIMS config", 500);
         }
       },
-      { requireAuth: true, requireTenant: true, requireRateLimit: true }
+      { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions", "settings.company"] }
 );
 
 /**
@@ -140,5 +140,5 @@ const portalPayloadSchema = z.object({}).passthrough();
     return formatResponse(false, null, "Failed to persist configuration", 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );

@@ -1,0 +1,538 @@
+/**
+ * tests/staff-delegation.test.ts
+ *
+ * A staff member with staff, role or payroll permissions must not use them to gain rights, and one with
+ * finance permissions must not skip the approval rules. Riders see only their own deliveries, and only
+ * clinical staff read clinical notes. Through the real handlers and a real database. Needs a disposable local MongoDB replica set:
+ *
+ *   TEST_DATABASE_URL="mongodb://127.0.0.1:27017/delegation_test?replicaSet=rs0" npm run test:staff-delegation
+ *
+ * Pass a pattern to run some groups only, e.g. "^(roles|staff)", so they can run side by side on separate databases.
+ */
+const url = process.env.TEST_DATABASE_URL || "";
+if (!/^mongodb:\/\/(127\.0\.0\.1|localhost):\d+\/\w*test\w*(\?|$)/.test(url)) {
+  console.error('Set TEST_DATABASE_URL to a local database with "test" in its name. This test writes to it.');
+  process.exit(1);
+}
+process.env.DATABASE_URL = url;
+process.env.DISABLE_REDIS = "true";
+process.env.NEXTAUTH_SECRET = "test-only-secret-at-least-32-characters";
+
+import assert from "node:assert/strict";
+import { randomBytes } from "crypto";
+import { encode } from "next-auth/jwt";
+import { NextRequest } from "next/server";
+import prisma from "../server/db/prismadb";
+import { EmailService } from "../lib/email/emailService";
+import * as staffApi from "../app/api/admin/staff/route";
+import * as memberApi from "../app/api/admin/staff/[id]/route";
+import * as inviteApi from "../app/api/admin/staff/invite/route";
+import * as rolesApi from "../app/api/admin/roles/route";
+import * as roleApi from "../app/api/admin/roles/[id]/route";
+import * as pinApi from "../app/api/admin/share-login-code/route";
+import * as salaryApi from "../app/api/admin/payroll/update-salary/route";
+import * as leaveApi from "../app/api/admin/leave/route";
+import * as expensesApi from "../app/api/admin/expenses/route";
+import * as expenseApi from "../app/api/admin/expenses/[id]/route";
+import * as journalsApi from "../app/api/admin/finance/journals/route";
+import * as billsApi from "../app/api/admin/procurement/bills/route";
+import * as invoiceApi from "../app/api/admin/invoices/[id]/route";
+import * as batchApi from "../app/api/admin/fees/batch-apply/route";
+import * as contentApi from "../app/api/admin/[slug]/content-finance/route";
+import * as deliveriesApi from "../app/api/admin/deliveries/route";
+import * as deliveryApi from "../app/api/admin/deliveries/[deliveryId]/route";
+import * as handoverApi from "../app/api/admin/deliveries/[deliveryId]/verify-handover/route";
+import * as deliveryStatusApi from "../app/api/admin/deliveries/[deliveryId]/status/route";
+import * as emrApi from "../app/api/admin/health-emr/route";
+import * as rxApi from "../app/api/admin/prescriptions/route";
+import * as patientsApi from "../app/api/admin/patients/route";
+import * as clinicSettingsApi from "../app/api/admin/health-settings/route";
+import * as threadsApi from "../app/api/admin/email/threads/route";
+import * as clientsApi from "../app/api/admin/clients/route";
+import * as contactsApi from "../app/api/admin/contacts/search/route";
+import * as consumerApi from "../app/api/admin/consumers/[consumerId]/route";
+import * as broadcastApi from "../app/api/admin/marketing/email/broadcast/route";
+import * as offersApi from "../app/api/admin/offers/route";
+import * as nextAuth from "next-auth/next";
+import * as grantApi from "../app/api/admin/entitlements/grant/route";
+import * as assetsApi from "../app/api/admin/digital-assets/route";
+import * as locationApi from "../app/api/admin/locations/[id]/route";
+import * as siteCategoriesApi from "../app/api/admin/site-categories/route";
+import * as attendeesApi from "../app/api/admin/attendees/route";
+import * as eventAttendeesApi from "../app/api/admin/event-attendees/route";
+import * as scanApi from "../app/api/admin/check-in/scan/route";
+import * as ticketOrderApi from "../app/api/admin/event-orders/[id]/status/route";
+import * as travelUserApi from "../app/api/admin/travel-users/[userId]/route";
+import * as travelBookingApi from "../app/api/admin/travel-bookings/[bookingId]/route";
+import * as travelBoardApi from "../app/api/admin/dashboard/travel/[slug]/route";
+import * as shopBoardApi from "../app/api/admin/dashboard/ecommerce/[slug]/route";
+import * as projectsApi from "../app/api/admin/projects/route";
+import * as projectApi from "../app/api/admin/projects/[id]/route";
+import * as projectBulkApi from "../app/api/admin/projects/bulk/route";
+import * as projectMemberApi from "../app/api/admin/project-members/[id]/route";
+import * as impactApi from "../app/api/admin/nonprofit/impact/route";
+import * as orgProfileApi from "../app/api/admin/nonprofit/profile/route";
+import * as orgReportsApi from "../app/api/admin/nonprofit/reports/route";
+import * as volunteersApi from "../app/api/admin/nonprofit/volunteers/route";
+import * as listingApi from "../app/api/admin/my-market-place/[id]/route";
+import * as ghubaListingApi from "../app/api/admin/marketplace-gh/[id]/route";
+import * as calendarApi from "../app/api/admin/calendar-services/route";
+import * as storeAnalyticsApi from "../app/api/admin/[slug]/analytics/route";
+import * as rosterApi from "../app/api/admin/departments/roster/route";
+
+// Plan limits are not under test.
+Object.assign(require("../lib/subscriptions/enforce-limits"), {
+  enforceStaffLimit: async () => ({ allowed: true }),
+  enforceSalesAgentLimit: async () => ({ allowed: true }),
+});
+(EmailService as any).sendEmail = async () => ({ success: true });
+const oid = () => randomBytes(12).toString("hex");
+
+async function person(company: string, role: string) {
+  const user = oid();
+  await prisma.$runCommandRaw({
+    insert: "User",
+    documents: [{ _id: { $oid: user }, name: role, email: `${user}@example.com`, role, isActive: true, authVersion: 1, companyId: { $oid: company } }],
+  });
+  const token = await encode({ token: { id: user, sub: user, role, companyId: company, isActive: true } as any, secret: process.env.NEXTAUTH_SECRET! });
+  return { user, token, email: `${user}@example.com` };
+}
+async function role(company: string, permissions: string[]) {
+  return (await prisma.role.create({ data: { name: oid(), companyId: company, permissions } as any })).id;
+}
+async function member(company: string, permissions: string[] | null, userRole = "STAFF") {
+  const p = await person(company, userRole);
+  const roleId = permissions ? await role(company, permissions) : undefined;
+  const profile = await prisma.staffProfile.create({
+    data: { userId: p.user, companyId: company, jobTitle: "Clerk", department: "Ops", loginCode: oid().slice(0, 8), salary: 100, ...(roleId ? { roleId } : {}) } as any,
+  });
+  return { ...p, id: profile.id, pin: profile.loginCode!, roleId: roleId! };
+}
+async function store() {
+  const id = oid();
+  const owner = await person(id, "ADMIN");
+  await prisma.$runCommandRaw({
+    insert: "Company",
+    documents: [{ _id: { $oid: id }, name: "S", slug: `s${id}`, category: "Retail", contactEmail: "s@example.com", userId: { $oid: owner.user } }],
+  });
+  const ownerProfile = await prisma.staffProfile.create({ data: { userId: owner.user, companyId: id, jobTitle: "Owner", department: "Ops", loginCode: oid().slice(0, 8) } as any });
+  return {
+    id,
+    owner: { ...owner, id: ownerProfile.id },
+    admin: await member(id, null, "ADMIN"),
+    hr: await member(id, ["staff.view", "staff.create", "staff.edit", "staff.delete", "staff.assign_roles", "roles.manage", "payroll.view", "payroll.manage"]),
+    accountant: await member(id, ["finance.view", "finance.approve"]),
+    clerk: await member(id, ["staff.view"]),
+  };
+}
+
+async function call(handler: any, method: string, path: string, who: { token: string }, body?: any, id?: string) {
+  const req = new NextRequest(`http://localhost/api/admin/${path}`, {
+    method,
+    ...(body ? { body: JSON.stringify(body) } : {}),
+    headers: { "Content-Type": "application/json", authorization: `Bearer ${who.token}` },
+  });
+  const res = await handler(req, { params: Promise.resolve(id ? { id } : {}) }, { params: Promise.resolve(id ? { id } : {}) });
+  const text = await res.text();
+  return { status: res.status as number, text, json: (() => { try { return JSON.parse(text); } catch { return null; } })() };
+}
+const put = (who: any, target: { id: string }, body: any) => call(memberApi.PUT, "PUT", `staff/${target.id}`, who, body, target.id);
+
+let failed = 0;
+let passed = 0;
+const only = new RegExp(process.argv.slice(2).find((a) => !a.startsWith("-")) || ".");
+async function check(name: string, fn: () => Promise<void>) {
+  if (!only.test(name)) return;
+  try {
+    await fn();
+    passed++;
+    console.log(`[PASS] ${name}`);
+  } catch (e: any) {
+    failed++;
+    console.log(`[FAIL] ${name}: ${String(e?.message || e).slice(0, 300)}`);
+  }
+}
+
+async function main() {
+  const s = await store();
+  const other = await store();
+  const powerful = await role(s.id, ["finance.approve", "settings.company"]);
+
+  await check("roles: only permissions you hold can be put in a role", async () => {
+    assert.equal((await call(rolesApi.POST, "POST", "roles", s.hr, { name: oid(), permissions: ["finance.approve"] })).status, 403);
+    assert.equal((await call(rolesApi.POST, "POST", "roles", s.hr, { name: oid(), templateKey: "accountant", permissions: [] })).status, 403);
+    assert.equal((await call(rolesApi.POST, "POST", "roles", s.hr, { name: oid(), permissions: ["staff.view"] })).status, 201);
+    assert.equal((await call(rolesApi.POST, "POST", "roles", s.admin, { name: oid(), permissions: ["finance.approve"] })).status, 201);
+  });
+  await check("roles: your own role cannot be widened, nor a stronger one edited or deleted", async () => {
+    const patch = (id: string, body: any, who: any = s.hr) => call(roleApi.PATCH, "PATCH", `roles/${id}`, who, body, id);
+    assert.equal((await patch(s.hr.roleId, { permissions: ["staff.view", "settings.company"] })).status, 403);
+    assert.equal((await patch(powerful, { name: "X" })).status, 403);
+    assert.equal((await call(roleApi.DELETE, "DELETE", `roles/${powerful}`, s.hr, undefined, powerful)).status, 403);
+    assert.equal((await patch(powerful, { description: "ok" }, s.owner)).status, 200);
+  });
+  await check("staff: nobody gets more than the person assigning has", async () => {
+    assert.equal((await put(s.hr, s.clerk, { roleId: powerful })).status, 403);
+    assert.equal((await put(s.hr, s.clerk, { grantedPermissions: ["finance.approve"] })).status, 403);
+    assert.equal((await put(s.hr, s.clerk, { grantedPermissions: ["payroll.view"] })).status, 200);
+    assert.equal((await put(s.hr, s.hr, { grantedPermissions: ["staff.view"] })).status, 403, "own access");
+    assert.equal((await put(s.admin, s.clerk, { grantedPermissions: ["finance.approve"] })).status, 200);
+  });
+  await check("staff: a job title or POS role cannot bring rights in by the back door", async () => {
+    const plain = await member(s.id, null);
+    assert.equal((await put(s.hr, plain, { jobTitle: "Accountant", posRole: "NONE" })).status, 403);
+    assert.equal((await put(s.hr, plain, { posRole: "MANAGER" })).status, 403);
+    assert.equal((await put(s.hr, plain, { jobTitle: "Clerk 2" })).status, 200);
+  });
+  await check("staff: new accounts and invitations follow the same rule", async () => {
+    const add = (body: any, who: any = s.hr) => call(staffApi.POST, "POST", "staff", who, { name: "N", email: `${oid()}@example.com`, jobTitle: "Clerk", department: "Ops", ...body });
+    const email = `${oid()}@example.com`;
+    assert.equal((await add({ role: "ADMIN", email })).status, 403);
+    assert.equal(await prisma.user.count({ where: { email } }), 0, "no account is left behind");
+    assert.equal((await add({ roleId: powerful })).status, 403);
+    assert.equal((await add({ jobTitle: "Store Manager", posRole: "MANAGER" })).status, 403);
+    assert.equal((await add({ email: other.clerk.email })).status, 403, "another company's person");
+    const fine = await add({});
+    assert.equal(fine.status, 201, fine.text);
+    const invite = (body: any) => call(inviteApi.POST, "POST", "staff/invite", s.hr, { email: `${oid()}@example.com`, name: "N", jobTitle: "Clerk", department: "Ops", ...body });
+    assert.equal((await invite({ grantedPermissions: ["settings.company"] })).status, 403);
+    assert.equal((await invite({ roleId: powerful })).status, 403);
+    const sent = await invite({});
+    assert.equal(sent.status, 201, sent.text);
+  });
+  await check("accounts: a stronger person's email and PIN are out of reach", async () => {
+    for (const target of [s.accountant, s.admin, s.owner]) {
+      assert.equal((await put(s.hr, target, { email: `${oid()}@example.com` })).status, 403);
+      const pin = await call(pinApi.POST, "POST", "share-login-code", s.hr, { targetType: "STAFF", targetId: target.id, email: "me@example.com" });
+      assert.equal(pin.status, 403, pin.text);
+    }
+    const junior = await member(s.id, ["staff.view"]);
+    assert.equal((await put(s.hr, junior, { email: `${oid()}@example.com` })).status, 200);
+    assert.equal((await put(s.admin, s.owner, { email: `${oid()}@example.com` })).status, 403, "the owner's email");
+    const list = await call(staffApi.GET, "GET", "staff", s.hr);
+    assert.equal(list.status, 200);
+    assert.ok(!list.text.includes(s.accountant.pin), "the list hides PINs");
+    assert.ok((await call(staffApi.GET, "GET", "staff", s.owner)).text.includes(s.accountant.pin));
+  });
+  await check("status: admins cannot be suspended or deleted by staff, nor can you act on yourself", async () => {
+    assert.equal((await put(s.hr, s.admin, { suspend: true })).status, 403);
+    assert.equal((await call(memberApi.DELETE, "DELETE", `staff/${s.owner.id}`, s.admin, undefined, s.owner.id)).status, 403);
+    assert.equal((await call(memberApi.DELETE, "DELETE", `staff/${s.hr.id}`, s.hr, undefined, s.hr.id)).status, 403);
+    assert.equal((await put(s.hr, s.accountant, { suspend: true, suspendedReason: "R" })).status, 200);
+  });
+  await check("status: deleting works, and payroll history survives it", async () => {
+    const remove = (t: any) => call(memberApi.DELETE, "DELETE", `staff/${t.id}`, s.hr, undefined, t.id);
+    const [leaver, paid] = [await member(s.id, ["staff.view"]), await member(s.id, ["staff.view"])];
+    await prisma.payrollRecord.create({ data: { companyId: s.id, staffId: paid.id, month: 1, year: 2026, baseSalary: 1, taxAmount: 0, netPayable: 1 } as any });
+    assert.equal((await remove(leaver)).status, 200);
+    assert.equal((await remove(paid)).status, 200);
+    assert.equal(await prisma.staffProfile.count({ where: { id: leaver.id } }), 0);
+    assert.equal((await prisma.staffProfile.findUniqueOrThrow({ where: { id: paid.id } })).employmentStatus, "TERMINATED");
+  });
+  await check("pay and leave: not your own", async () => {
+    const pay = (target: any) => call(salaryApi.POST, "POST", "payroll/update-salary", s.hr, { staffId: target.id, salary: 999 });
+    assert.equal((await pay(s.hr)).status, 403);
+    assert.equal((await put(s.hr, s.hr, { salary: 999 })).status, 403);
+    const paid = await pay(s.clerk);
+    assert.equal(paid.status, 200, paid.text);
+    assert.ok(!paid.text.includes(s.clerk.pin));
+    const leave = await prisma.leaveRequest.create({ data: { companyId: s.id, userId: s.hr.user, type: "ANNUAL", startDate: new Date(), endDate: new Date(), daysRequested: 1, status: "PENDING" } as any });
+    assert.equal((await call(leaveApi.PATCH, "PATCH", "leave", s.hr, { requestId: leave.id, status: "APPROVED" })).status, 403);
+  });
+  await check("roster: only your company, and no PINs, pay or bank details", async () => {
+    assert.equal((await call(rosterApi.GET, "GET", `departments/roster?companyId=${other.id}&department=Ops`, s.hr)).status, 403);
+    const mine = await call(rosterApi.GET, "GET", `departments/roster?companyId=${s.id}&department=Ops`, s.hr);
+    assert.equal(mine.status, 200);
+    assert.ok(mine.json.data.length > 0 && !/loginCode|salary|bankAccount/.test(mine.text));
+  });
+
+  const books = await member(s.id, ["finance.view", "finance.transactions"]);
+  const viewer = await member(s.id, ["finance.view"]);
+  await check("finance: a large expense waits for someone who can approve it", async () => {
+    const spend = (body: any, who: any = books) => call(expensesApi.POST, "POST", "expenses", who, { category: "Rent", description: "D", ...body });
+    const edit = (id: string, body: any, who: any = books) => call(expenseApi.PATCH, "PATCH", `expenses/${id}`, who, body, id);
+    const saved = async (text: string) => prisma.expense.findFirstOrThrow({ where: { companyId: s.id, description: text } });
+    assert.equal((await spend({ description: "small", amount: 100, status: "Paid" })).status, 201);
+    assert.equal((await saved("small")).status, "Paid");
+    assert.equal((await spend({ description: "large", amount: 900000, status: "Paid", approvedBy: "The boss" })).status, 201);
+    const large = await saved("large");
+    assert.deepEqual([large.status, large.approvedBy], ["Pending Approval", null]);
+    assert.equal((await edit(large.id, { status: "Approved" })).status, 403);
+    const small = await saved("small");
+    assert.equal((await edit(small.id, { amount: 900000 })).status, 403, "raising a paid expense");
+    assert.equal((await spend({ description: "by owner", amount: 900000, status: "Paid" }, s.owner)).status, 201);
+    assert.equal((await saved("by owner")).status, "Paid");
+    const taken = await prisma.expense.create({ data: { expenseId: oid(), companyId: other.id, category: "X", description: "theirs", amount: 1, date: new Date(), vendor: "V", paymentMethod: "CASH" } as any });
+    const clash = await spend({ amount: 1, expenseId: taken.expenseId });
+    assert.equal(clash.status, 409);
+    assert.ok(!clash.text.includes("theirs"));
+  });
+  await check("finance: a journal is a draft until someone who can approve posts it", async () => {
+    const accounts = await Promise.all(["1", "2"].map((code) => prisma.chartOfAccount.create({ data: { companyId: s.id, code, name: code, type: "ASSET", category: "C", isActive: true } as any })));
+    const lines = [{ accountId: accounts[0].id, debit: 5, credit: 0 }, { accountId: accounts[1].id, debit: 0, credit: 5 }];
+    const write = (who: any, body: any) => call(journalsApi.POST, "POST", "finance/journals", who, body);
+    const mine = oid();
+    const r = await write(books, { description: mine, lines, postImmediately: true });
+    assert.ok(r.status < 300, r.text);
+    const entry = await prisma.journalEntry.findFirstOrThrow({ where: { companyId: s.id, description: mine } });
+    assert.deepEqual([entry.status, entry.approvedById], ["DRAFT", null]);
+    assert.equal((await call(journalsApi.PATCH, "PATCH", "finance/journals", books, { id: entry.id, action: "POST" })).status, 403, "your own");
+    assert.equal((await write(books, { action: "REVERSE", journalEntryId: entry.id })).status, 403);
+  });
+  await check("finance: looking is not changing, and bills cannot be overpaid", async () => {
+    const supplier = await prisma.supplier.create({ data: { companyId: s.id, name: "S" } as any });
+    const bill = await prisma.supplierBill.create({ data: { companyId: s.id, supplierId: supplier.id, billNumber: oid(), amount: 100, amountPaid: 0, amountDue: 100, issueDate: new Date(), dueDate: new Date() } as any });
+    const pay = (who: any, amount: number) => call(billsApi.POST, "POST", "procurement/bills", who, { billId: bill.id, amount });
+    assert.equal((await pay(viewer, 10)).status, 403);
+    assert.equal((await pay(books, 101)).status, 400);
+    assert.equal((await pay(books, 100)).status, 201);
+    const invoice = await prisma.invoice.create({ data: { companyId: s.id, invoiceNumber: oid(), amount: 100, amountDue: 100, subtotal: 100, issueDate: new Date(), dueDate: new Date(), status: "PENDING", currency: "KES" } as any });
+    assert.equal((await call(invoiceApi.PATCH, "PATCH", `invoices/${invoice.id}`, viewer, { action: "RECORD_PAYMENT", amountPaid: 100 }, invoice.id)).status, 403);
+    const opened = await call(invoiceApi.GET, "GET", `invoices/${invoice.id}`, viewer, undefined, invoice.id);
+    assert.equal(opened.status, 200, opened.text);
+  });
+  await check("finance: another school's students and another store's content sales are closed", async () => {
+    const bill = (body: any) => call(batchApi.POST, "POST", "fees/batch-apply", books, { targetType: "ALL", academicYear: "2026", term: "1", feeItemIds: [], ...body });
+    assert.equal((await bill({ schoolId: other.id })).status, 404);
+    assert.equal((await bill({ companyId: other.id })).status, 403);
+    const sales = async (who: any, slug: string) => {
+      const req = new NextRequest(`http://localhost/api/admin/${slug}/content-finance`, { headers: { authorization: `Bearer ${who.token}` } });
+      return (await contentApi.GET(req as any, { params: Promise.resolve({ slug }) } as any)).status;
+    };
+    assert.equal(await sales(viewer, `s${s.id}`), 200);
+    assert.equal(await sales(viewer, `s${other.id}`), 403);
+    assert.equal(await sales(s.hr, `s${s.id}`), 403);
+  });
+
+  await check("deliveries: a rider sees and moves only their own, and never the handover PIN", async () => {
+    const rider = await member(s.id, ["logistics.view", "orders.process"], "RIDER");
+    await prisma.staffProfile.update({ where: { id: rider.id }, data: { accessScope: "OWN_RECORDS" } });
+    const dispatcher = await member(s.id, ["logistics.view", "logistics.manage"]);
+    const drop = async (riderId: string | null, customerName: string) => {
+      const d = await prisma.delivery.create({ data: { companyId: s.id, trackingNumber: oid(), customerName, pickupAddress: "A", deliveryAddress: "B", status: "IN_TRANSIT", ...(riderId ? { riderId } : {}) } as any });
+      await prisma.deliveryProof.create({ data: { deliveryId: d.id, type: "OTP", otpCode: "PIN7391" } as any });
+      return d.id;
+    };
+    const [mine, notMine] = [await drop(rider.user, "Asha"), await drop(null, "Baraka")];
+    const at = (handler: any, method: string, id: string, who: any, path = "", body?: any) => {
+      const req = new NextRequest(`http://localhost/api/admin/deliveries/${id}${path}`, {
+        method,
+        ...(body ? { body: JSON.stringify(body) } : {}),
+        headers: { "Content-Type": "application/json", authorization: `Bearer ${who.token}` },
+      });
+      return handler(req, { params: Promise.resolve({ deliveryId: id }) }).then(async (r: Response) => ({ status: r.status, text: await r.text() }));
+    };
+    const list = await call(deliveriesApi.GET, "GET", "deliveries", rider);
+    assert.equal(list.status, 200, list.text);
+    assert.ok(list.text.includes("Asha") && !list.text.includes("Baraka"));
+    assert.ok(!list.text.includes("PIN7391") && list.json.data[0].handoverOtp === null);
+    const one = await at(deliveryApi.GET, "GET", mine, rider);
+    assert.ok(one.status === 200 && !one.text.includes("PIN7391"), one.text);
+    assert.equal((await at(deliveryApi.GET, "GET", notMine, rider)).status, 404);
+    assert.equal((await at(deliveryStatusApi.POST, "POST", notMine, rider, "/status", { status: "DELIVERED" })).status, 404);
+    const handOver = (body: any) => at(handoverApi.POST, "POST", mine, rider, "/verify-handover", body);
+    assert.equal((await handOver({ overrideReason: "customer away" })).status, 403);
+    assert.equal((await handOver({ otpCode: "0000" })).status, 400);
+    const all = await call(deliveriesApi.GET, "GET", "deliveries", dispatcher);
+    assert.ok(all.text.includes("Baraka") && all.text.includes("PIN7391"));
+  });
+  await check("clinic: the front desk sees patients but not clinical notes or payment settings", async () => {
+    const desk = await member(s.id, ["healthcare.view", "customers.view", "customers.create"]);
+    const nurse = await member(s.id, ["healthcare.view", "healthcare.manage"]);
+    const person1 = await person(s.id, "PATIENT");
+    const patient = await prisma.patient.create({ data: { userId: person1.user } as any });
+    const notes = `health-emr?patientId=${patient.id}`;
+    assert.equal((await call(patientsApi.GET, "GET", "patients", desk)).status, 200);
+    assert.equal((await call(emrApi.GET, "GET", notes, desk)).status, 403);
+    assert.equal((await call(rxApi.GET, "GET", "prescriptions", desk)).status, 403);
+    assert.equal((await call(emrApi.GET, "GET", notes, nurse)).status, 200);
+    assert.equal((await call(clinicSettingsApi.PUT, "PUT", "health-settings", nurse, { paymentSettings: { mpesaShortcode: "1" } })).status, 403);
+  });
+
+  await check("customers: forms cannot rename or take over an account that is not only a customer", async () => {
+    const seller = await member(s.id, ["customers.view", "customers.create", "customers.edit", "customers.delete"]);
+    const before = await prisma.user.findUniqueOrThrow({ where: { id: other.owner.user } });
+    const added = await call(clientsApi.POST, "POST", "clients", seller, { name: "Renamed", email: before.email, phone: "0799999999" });
+    assert.ok(added.status < 300, added.text);
+    const found = await call(contactsApi.POST, "POST", "contacts/search", seller, { name: "Renamed", email: before.email, phone: "0799999999" });
+    assert.ok(found.status < 300, found.text);
+    const after = await prisma.user.findUniqueOrThrow({ where: { id: other.owner.user } });
+    assert.deepEqual([after.name, after.phone], [before.name, before.phone], "another store's owner is untouched");
+    assert.equal((await call(clientsApi.PUT, "PUT", "clients", seller, { clientId: added.json.data.id, email: `${oid()}@example.com` })).status, 403);
+    const consumer = await prisma.consumer.create({ data: { userId: s.admin.user, companyId: s.id, loginCode: oid() } as any });
+    const at = (handler: any, method: string, body?: any) => {
+      const req = new NextRequest(`http://localhost/api/admin/consumers/${consumer.id}`, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { "Content-Type": "application/json", authorization: `Bearer ${seller.token}` } });
+      const params = Promise.resolve({ consumerId: consumer.id });
+      return handler(req, { params }, { params }).then((r: Response) => r.status);
+    };
+    assert.equal(await at(consumerApi.PUT, "PUT", { email: `${oid()}@example.com` }), 403);
+    assert.equal(await at(consumerApi.DELETE, "DELETE"), 200);
+    assert.equal(await prisma.user.count({ where: { id: s.admin.user } }), 1, "deleting the customer keeps the admin's login");
+  });
+  await check("marketing: the inbox and mass email need their own permission", async () => {
+    const cashier = await member(s.id, ["pos.access", "customers.view", "customers.create"]);
+    const support = await member(s.id, ["customers.view", "customers.edit"]);
+    assert.equal((await call(threadsApi.GET, "GET", "email/threads", cashier)).status, 403);
+    assert.equal((await call(threadsApi.GET, "GET", "email/threads", support)).status, 200);
+    assert.equal((await call(broadcastApi.POST, "POST", "marketing/email/broadcast", support, { subject: "S", bodyText: "B", filter: "CUSTOM", customEmails: ["x@example.com"] })).status, 403);
+  });
+  await check("offers: anyone may make one, but only this store's staff set its status", async () => {
+    const listing = await prisma.marketplaceListings.create({ data: { companyId: s.id, name: "Car", subCategory: {}, sellingPrice: 1, finalPrice: 1 } as any });
+    const send = await call(offersApi.POST, "POST", "offers", { token: "none" }, { companyId: s.id, propertyId: listing.id, offerAmount: 5, status: "Accepted", clientName: "V", clientEmail: `${oid()}@example.com` });
+    assert.ok(send.status < 300, send.text);
+    assert.equal((await prisma.offerContract.findFirstOrThrow({ where: { companyId: s.id, propertyId: listing.id } })).status, "Pending");
+  });
+
+  await check("media: giving away paid content and reading files needs a permission", async () => {
+    const publisher = await member(s.id, ["products.view", "products.edit"]);
+    const as = async (who: any, handler: any, path: string) => {
+      (nextAuth as any).getServerSession = async () => ({ user: { id: who.user, role: "STAFF", companyId: s.id, isActive: true } });
+      return (await handler(new NextRequest(`http://localhost/api/admin/${path}?companyId=${s.id}`))).status;
+    };
+    for (const [handler, path] of [[grantApi.GET, "entitlements/grant"], [assetsApi.GET, "digital-assets"]] as const) {
+      assert.equal(await as(s.hr, handler, path), 403, path);
+      assert.equal(await as(publisher, handler, path), 200, path);
+    }
+  });
+  await check("settings: shared places and the industry list are not a store's to change", async () => {
+    const country = await prisma.location.create({ data: { name: "Kenya", slug: oid() } as any });
+    await prisma.location.create({ data: { name: "Nairobi", slug: oid(), parentId: country.id } as any });
+    const branch = await prisma.location.create({ data: { name: "Branch", slug: oid(), companyId: s.id } as any });
+    const rename = (id: string, who: any) => call(locationApi.PATCH, "PATCH", `locations/${id}`, who, { name: "Changed" }, id);
+    assert.equal((await rename(country.id, s.owner)).status, 403);
+    assert.equal((await rename(branch.id, s.owner)).status, 200);
+    assert.equal((await rename(branch.id, other.owner)).status, 404);
+    assert.equal((await call(siteCategoriesApi.POST, "POST", "site-categories", s.owner, { name: oid() })).status, 403);
+  });
+
+  /** Calls a route whose path parameter is not called `id`. */
+  const withParam = async (handler: any, method: string, path: string, who: any, params: Record<string, string>, body?: any) => {
+    const req = new NextRequest(`http://localhost/api/admin/${path}`, { method, ...(body ? { body: JSON.stringify(body) } : {}), headers: { "Content-Type": "application/json", authorization: `Bearer ${who.token}` } });
+    const r: Response = await handler(req, { params: Promise.resolve(params) }, { params: Promise.resolve(params) });
+    return { status: r.status, text: await r.text() };
+  };
+  await check("events: an unpaid or cancelled ticket is not admitted by any route, and helpers cannot mark it paid", async () => {
+    const door = await member(s.id, ["services.view", "services.manage"]);
+    const event = await prisma.event.create({ data: { companyId: s.id, title: "Gig", startDateTime: new Date(), organizerId: s.owner.user } as any });
+    const ticket = await prisma.eventTicket.create({ data: { eventId: event.id, companyId: s.id, name: "T", price: 10, quantityTotal: 5, quantitySold: 1 } as any });
+    const order = await prisma.eventTicketPurchase.create({ data: { eventId: event.id, ticketId: ticket.id, companyId: s.id, buyerName: "B", buyerEmail: "b@example.com", quantity: 1, unitPrice: 10, totalAmount: 10, paymentStatus: "PENDING" } as any });
+    const guest = await prisma.eventTicketAttendee.create({ data: { eventId: event.id, ticketId: ticket.id, purchaseId: order.id, fullName: "Guest", email: "g@example.com", ticketCode: oid(), checkInStatus: "PENDING" } as any });
+    const admit = [
+      () => call(attendeesApi.PATCH, "PATCH", "attendees", door, { attendeeId: guest.id, checkInStatus: "CHECKED_IN" }),
+      () => call(eventAttendeesApi.PATCH, "PATCH", "event-attendees", door, { attendeeId: guest.id, checkInStatus: "CHECKED_IN" }),
+      () => call(scanApi.POST, "POST", "check-in/scan", door, { code: guest.ticketCode }),
+    ];
+    for (const go of admit) assert.ok((await go()).status >= 400);
+    const set = (who: any, status: string) => call(ticketOrderApi.PATCH, "PATCH", `event-orders/${order.id}/status`, who, { status }, order.id);
+    assert.equal((await set(door, "PAID")).status, 403);
+    assert.equal((await set(door, "REFUNDED")).status, 403);
+    assert.equal((await set(books, "PAID")).status, 200);
+    assert.equal((await admit[0]()).status, 200);
+    assert.equal((await call(scanApi.POST, "POST", "check-in/scan", other.owner, { code: guest.ticketCode })).status, 404);
+    assert.equal((await set(books, "REFUNDED")).status, 200);
+    assert.equal((await set(books, "PAID")).status, 409, "its place may be sold again");
+  });
+  await check("travel: figures, payments and accounts stay within bounds", async () => {
+    const guide = await member(s.id, ["services.view", "services.manage", "customers.delete"]);
+    for (const [handler, path] of [[travelBoardApi.GET, "travel"], [shopBoardApi.GET, "ecommerce"]] as const) {
+      const look = (slug: string) => withParam(handler, "GET", `dashboard/${path}/${slug}`, s.owner, { slug });
+      assert.equal((await look(`s${s.id}`)).status, 200, path);
+      assert.equal((await look(`s${other.id}`)).status, 403, path);
+      assert.equal((await look(other.id)).status, 403, path);
+    }
+    const remove = (userId: string) => withParam(travelUserApi.DELETE, "DELETE", `travel-users/${userId}`, guide, { userId });
+    assert.equal((await remove(s.owner.user)).status, 403);
+    assert.equal((await remove((await person(s.id, "CLIENT")).user)).status, 200);
+    const trip = await prisma.booking.create({ data: { companyId: s.id, title: "Trip", bookingType: "CLASS", startTime: new Date(), endTime: new Date(), startDate: new Date(), endDate: new Date(), totalPrice: 100, amountPaid: 40, status: "CONFIRMED" } as any });
+    const change = (who: any, body: any) => withParam(travelBookingApi.PUT, "PUT", `travel-bookings/${trip.id}`, who, { bookingId: trip.id }, body);
+    assert.equal((await change(guide, { recordPaymentAmount: 60 })).status, 403);
+    assert.equal((await change(guide, { refundAmount: 10 })).status, 403);
+    assert.equal((await change(s.owner, { refundAmount: 50 })).status, 400, "more than was paid");
+    const paid = await change(s.owner, { recordPaymentAmount: 60 });
+    assert.equal(paid.status, 200, paid.text);
+  });
+
+  await check("projects: people who may only look cannot change anything, and members' logins stay private", async () => {
+    const looker = await member(s.id, ["services.view", "reports.sales", "staff.view"]);
+    const lead = await member(s.id, ["services.view", "services.manage"]);
+    const made = await call(projectsApi.POST, "POST", "projects", lead, { name: "Wells" });
+    assert.equal(made.status, 201, made.text);
+    const id = JSON.parse(made.text).data.id;
+    const link = await prisma.projectMember.create({ data: { projectId: id, userId: lead.user, role: "LEAD" } as any });
+    assert.equal((await call(projectApi.GET, "GET", `projects/${id}`, looker, undefined, id)).status, 200);
+    assert.equal((await call(orgReportsApi.GET, "GET", "nonprofit/reports", looker)).status, 200);
+    assert.equal((await call(volunteersApi.GET, "GET", "nonprofit/volunteers", looker)).status, 200);
+    const refused: [string, Promise<{ status: number; text: string }>][] = [
+      ["create", call(projectsApi.POST, "POST", "projects", looker, { name: "Mine" })],
+      ["edit", call(projectApi.PUT, "PUT", `projects/${id}`, looker, { name: "Mine" }, id)],
+      ["delete", call(projectApi.DELETE, "DELETE", `projects/${id}`, looker, undefined, id)],
+      ["bulk", call(projectBulkApi.POST, "POST", "projects/bulk", looker, { ids: [id], action: "DELETE" })],
+      ["impact", call(impactApi.POST, "POST", "nonprofit/impact", looker, { name: "Wells dug", isVerified: true })],
+      ["volunteers", call(volunteersApi.POST, "POST", "nonprofit/volunteers", looker, { action: "CREATE_OPPORTUNITY", title: "Dig" })],
+      ["organisation", call(orgProfileApi.PUT, "PUT", "nonprofit/profile", lead, { legalName: "Mine" })],
+    ];
+    for (const [what, r] of refused) assert.equal((await r).status, 403, what);
+    for (const seen of [await call(projectApi.GET, "GET", `projects/${id}`, lead, undefined, id), await call(projectMemberApi.GET, "GET", `project-members/${link.id}`, lead, undefined, link.id)]) {
+      assert.equal(seen.status, 200, seen.text);
+      assert.ok(!/"password"|"pin"/i.test(seen.text), "sign-in details must not be sent");
+    }
+    for (const [handler, method] of [[projectMemberApi.GET, "GET"], [projectMemberApi.PUT, "PUT"], [projectMemberApi.DELETE, "DELETE"]] as const) {
+      const r = await call(handler, method, `project-members/${link.id}`, other.owner, method === "PUT" ? { role: "X" } : undefined, link.id);
+      assert.equal(r.status, 404, method);
+    }
+    assert.equal((await call(impactApi.POST, "POST", "nonprofit/impact", other.owner, { name: "Taken", projectId: id })).status, 404);
+    assert.equal((await call(projectBulkApi.POST, "POST", "projects/bulk", other.owner, { ids: [id], action: "DELETE" })).status, 404);
+    assert.ok(await prisma.project.findUnique({ where: { id } }));
+  });
+
+  await check("listings: staff change only the kind they look after, and never another store's", async () => {
+    const agent = await member(s.id, ["property.view", "property.manage"]);
+    const seller = await member(s.id, ["products.view", "products.edit"]);
+    const add = (extra: any) => prisma.marketplaceListings.create({ data: { companyId: s.id, name: "L", subCategory: {}, sellingPrice: 10, finalPrice: 10, ...extra } as any });
+    const product = await add({ itemType: "PRODUCT" });
+    const house = await add({ propertyTypeId: oid() });
+    const stray = await add({ companyId: undefined });
+    const edit = (who: any, id: string) => call(listingApi.PATCH, "PATCH", `my-market-place/${id}`, who, { description: "New" }, id);
+    const show = (who: any, id: string, body: any = { showOnGhuba: false }) => call(ghubaListingApi.PATCH, "PATCH", `marketplace-gh/${id}`, who, body, id);
+    assert.equal((await edit(agent, product.id)).status, 403);
+    assert.equal((await edit(seller, house.id)).status, 403);
+    assert.equal((await show(agent, product.id)).status, 403);
+    const shown = await show(seller, product.id);
+    assert.equal(shown.status, 200, shown.text);
+    assert.equal((await show(seller, product.id, { ghubaStatus: "APPROVED" })).status, 403, "approval is Ghuba's");
+    assert.equal((await call(listingApi.DELETE, "DELETE", `my-market-place/${product.id}`, seller, undefined, product.id)).status, 403, "editing is not deleting");
+    for (const who of [other.owner, s.owner]) {
+      assert.ok((await edit(who, stray.id)).status >= 403, "a listing without a store belongs to nobody here");
+      assert.ok((await show(who, stray.id)).status >= 403);
+    }
+    assert.ok((await edit(other.owner, product.id)).status >= 403);
+    assert.ok((await show(other.owner, product.id)).status >= 403);
+  });
+  await check("calendar: moving a booking never records a payment, and cancelling is final", async () => {
+    const desk = await member(s.id, ["services.view", "services.manage"]);
+    const packer = await member(s.id, ["orders.process"]);
+    const order = await prisma.customerOrder.create({ data: { Company: { connect: { id: s.id } }, status: "PENDING" } as any });
+    const move = (who: any, status: string) => call(calendarApi.PATCH, "PATCH", "calendar-services", who, { orderId: order.id, status });
+    assert.equal((await move(desk, "PAID")).status, 400);
+    assert.equal((await move(packer, "CANCELLED")).status, 403);
+    assert.equal((await move(other.owner, "PROCESSING")).status, 404);
+    const ok = await move(packer, "PROCESSING");
+    assert.equal(ok.status, 200, ok.text);
+    const done = await move(desk, "CANCELLED");
+    assert.equal(done.status, 200, done.text);
+    assert.equal((await move(desk, "PROCESSING")).status, 409);
+  });
+  await check("analytics: the store in the address is the one that is checked", async () => {
+    const look = (who: any, slug: string) => withParam(storeAnalyticsApi.GET, "GET", `${slug}/analytics`, who, { slug });
+    assert.equal((await look(s.owner, `s${s.id}`)).status, 200);
+    assert.equal((await look(s.owner, `s${other.id}`)).status, 403);
+  });
+
+  console.log(`\n${passed} passed, ${failed} failed`);
+  await prisma.$disconnect();
+  process.exit(failed ? 1 : 0);
+}
+main().catch((e) => {
+  console.error(e);
+  process.exit(1);
+});

@@ -4,13 +4,13 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { clampLimit } from "@/lib/api/pagination";
-async function getTargets(req: Request) {
+async function getTargets(req: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(req.url);
 
   // 1. Parsing & Validation
   const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const search = searchParams.get("search") || "";
   const status = searchParams.get("status") || "PENDING";
   const skip = (page - 1) * limit;
@@ -70,4 +70,4 @@ async function getTargets(req: Request) {
   }
 }
 
-export const GET = withApiHandler(getTargets);
+export const GET = withApiHandler(getTargets, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.view", "reports.sales"] });

@@ -73,4 +73,4 @@ async function postSubcategory(req: Request, { params }: { params: { id: string 
 }
 
 // Export wrapped handler
-export const POST = withApiHandler(postSubcategory);
+export const POST = withApiHandler(postSubcategory, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit"], companyRecords: { id: "storeCategory" } });

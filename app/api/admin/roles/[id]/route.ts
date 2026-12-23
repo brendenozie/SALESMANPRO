@@ -6,11 +6,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import {
-  invalidateUserAuthCache,
-  normalizePermissions,
-  recordRbacAuditLog,
-} from "@/lib/rbac";
+import { invalidateUserAuthCache, normalizePermissions, recordRbacAuditLog, grantProblem } from "@/lib/rbac";
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -65,6 +61,9 @@ export const PATCH = withApiHandler(
 
       const normalizedPerms =
         permissions !== undefined ? normalizePermissions(permissions) : undefined;
+
+      const problem = grantProblem(context.authContext, [...normalizePermissions(existing.permissions), ...(normalizedPerms || [])]);
+      if (problem) return formatResponse(false, null, problem, 403);
 
       const updatedRole = await (prisma.role as any).update({
         where: { id },
@@ -143,6 +142,9 @@ export const DELETE = withApiHandler(
       if (!existing) {
         return formatResponse(false, null, "Role not found", 404);
       }
+
+      const problem = grantProblem(context.authContext, normalizePermissions(existing.permissions));
+      if (problem) return formatResponse(false, null, problem, 403);
 
       await invalidateRoleAssigneesCache(id, companyId);
       await (prisma.staffProfile as any).updateMany({

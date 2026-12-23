@@ -10,6 +10,7 @@
  * Strictly guarded by canAccessCompanyAdmin(user, companyId).
  */
 
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
@@ -33,6 +34,11 @@ async function authorizeAdmin(companyId: string | null) {
   if (!scope.authorized || !scope.companyId) {
     return { ok: false as const, status: scope.status || 403, message: scope.error || "Forbidden: store admin access required." };
   }
+  const access = await resolveAuthorizationContext(user, companyId);
+  if (!hasAnyPermission(access, ["products.edit", "cms.publish", "customers.edit"])) {
+    return { ok: false as const, status: 403, message: "You do not have permission to do this." };
+  }
+
   return { ok: true as const, user, companyId: scope.companyId };
 }
 
@@ -88,7 +94,7 @@ export async function GET(req: NextRequest) {
         where: { companyId: companyId! },
         orderBy: { createdAt: "desc" },
         take: 40,
-        include: { consumer: { select: { email: true, name: true } } },
+        include: { consumer: { select: { user: { select: { email: true, name: true } } } } },
       }),
       prisma.fitnessMembership.findMany({
         where: { companyId: companyId! },
@@ -96,7 +102,7 @@ export async function GET(req: NextRequest) {
         take: 40,
         include: {
           plan: { select: { name: true } },
-          consumer: { select: { email: true, name: true } },
+          consumer: { select: { user: { select: { email: true, name: true } } } },
         },
       }),
     ]);
@@ -128,7 +134,7 @@ export async function GET(req: NextRequest) {
         id: f.id,
         targetType: "FITNESS_PROGRAM" as const,
         targetTitle: `Fitness Program (${f.targetId.slice(-6)})`,
-        customerEmail: f.consumer?.email || f.consumer?.name || "Member",
+        customerEmail: f.consumer?.user?.email || f.consumer?.user?.name || "Member",
         status: f.status,
         grantSource: f.source,
         note: "",
@@ -139,7 +145,7 @@ export async function GET(req: NextRequest) {
         id: m.id,
         targetType: "FITNESS_MEMBERSHIP" as const,
         targetTitle: m.plan?.name || "Gym Membership",
-        customerEmail: m.consumer?.email || m.consumer?.name || "Member",
+        customerEmail: m.consumer?.user?.email || m.consumer?.user?.name || "Member",
         status: m.status,
         grantSource: m.notes?.includes("ADMIN_GRANT") ? "ADMIN_GRANT" : "PURCHASE",
         note: m.notes || "",

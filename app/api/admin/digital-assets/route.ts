@@ -6,6 +6,7 @@
  * attached to any store's marketplace listings.
  */
 
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import { NextRequest, NextResponse } from "next/server";
 import { PutObjectCommand } from "@aws-sdk/client-s3";
 import crypto from "crypto";
@@ -59,6 +60,11 @@ async function authorizeCompanyAdmin(companyId: string) {
   });
 
   if (!allowed) return { ok: false as const, status: 403, error: "Forbidden" };
+  const access = await resolveAuthorizationContext(user, companyId);
+  if (!hasAnyPermission(access, ["products.edit", "products.publish", "cms.publish"])) {
+    return { ok: false as const, status: 403, error: "You do not have permission to do this." };
+  }
+
   return { ok: true as const, user, company };
 }
 

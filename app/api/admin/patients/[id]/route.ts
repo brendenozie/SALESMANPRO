@@ -1,3 +1,4 @@
+import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 // app/api/admin/patients/[id]/route.ts
 import prisma from "@/server/db/prismadb";
@@ -191,8 +192,11 @@ async function handleDeletePatient(
     return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
   }
 
+  const account = await prisma.user.findUnique({ where: { id: patient.userId } });
+  // Keep the login when it is also a staff, owner or other store's account.
+  const removeLogin = Boolean(account) && (await mayEditLogin(companyId, account!));
   await prisma.patient.delete({ where: { id } });
-  await prisma.user.delete({ where: { id: patient.userId } });
+  if (removeLogin) await prisma.user.delete({ where: { id: patient.userId } });
 
   try {
     const tenantId = patient.user?.companyId || companyId || id;
@@ -203,6 +207,6 @@ async function handleDeletePatient(
   return formatResponse(true, { deletedId: id }, "Patient deleted successfully", 200);
 }
 
-export const GET = withApiHandler(handleGetPatient, { allowedRoles: HEALTHCARE_STAFF_ROLES });
-export const PUT = withApiHandler(handlePutPatient, { allowedRoles: HEALTHCARE_STAFF_ROLES });
-export const DELETE = withApiHandler(handleDeletePatient, { allowedRoles: HEALTHCARE_STAFF_ROLES });
+export const GET = withApiHandler(handleGetPatient, { requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { id: "patient" } });
+export const PUT = withApiHandler(handlePutPatient, { requiredPermissions: ["healthcare.manage", "customers.edit"], companyRecords: { id: "patient" } });
+export const DELETE = withApiHandler(handleDeletePatient, { requiredPermissions: ["healthcare.manage"], companyRecords: { id: "patient" } });

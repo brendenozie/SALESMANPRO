@@ -53,5 +53,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, err.message || "Test send failed", 400);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage"], companyRecords: { id: "outreachCampaign", campaignId: "outreachCampaign" } }
 );

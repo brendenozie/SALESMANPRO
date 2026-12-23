@@ -128,5 +128,5 @@ export const POST = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage"], companyRecords: { templateId: "whatsAppTemplate" } }
 );

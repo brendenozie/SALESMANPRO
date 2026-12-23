@@ -5,7 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 const getMarketplaceListings = async (req: Request, context: any) => {
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId") || context.user?.companyId;
+  const companyId = context.companyId;
   const limit = Math.min(Math.max(1, parseInt(searchParams.get("limit") || "20", 10)), 100);
   const page = Math.max(1, parseInt(searchParams.get("page") || "1", 10));
   const search = searchParams.get("search")?.trim() || "";
@@ -92,5 +92,5 @@ const getMarketplaceListings = async (req: Request, context: any) => {
 };
 
 // Export wrapped handler
-export const GET = withApiHandler(getMarketplaceListings);
+export const GET = withApiHandler(getMarketplaceListings, { requireAuth: true, requireTenant: true, requiredPermissions: ["pos.access", "products.view", "services.view"] });
 

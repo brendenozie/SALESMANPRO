@@ -40,5 +40,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, err?.message || "Failed to verify domain DNS", 400);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"], companyRecords: { id: "emailDomain" } }
 );

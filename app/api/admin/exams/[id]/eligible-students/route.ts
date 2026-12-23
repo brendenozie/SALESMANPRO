@@ -20,12 +20,9 @@ interface Params {
  * GET /api/exams/[examId]/eligible-students
  * Fetches students associated with a course/classroom and joins their existing grades.
  */
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ examId: string }> }
-) {
+async function getEligibleStudents(req: NextRequest, { params, companyId }: { params: any; companyId?: string }) {
   try {
-    const { examId } = await params;
+    const { id: examId } = await params;
     if (!isValidObjectId(examId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -37,8 +34,8 @@ export async function GET(
     }
 
     // 1. Fetch the assignment to verify its existence and get the courseId
-    const assignment = await prisma.courseAssignment.findUnique({
-      where: { id: examId },
+    const assignment = await prisma.courseAssignment.findFirst({
+      where: { id: examId, companyId: companyId! },
       select: { courseId: true, classroomId: true }
     });
 
@@ -68,6 +65,7 @@ export async function GET(
         const students = await prisma.student.findMany({
           where: {
             id: { in: studentIds },
+            companyId: companyId!,
             // companyId: companyId,
           },
           select: {
@@ -135,3 +133,9 @@ export async function GET(
     );
   }
 }
+export const GET = withApiHandler(getEligibleStudents, {
+  requireAuth: true,
+  requireTenant: true,
+  requiredPermissions: ["school.view", "school.manage"],
+  companyRecords: { id: "courseAssignment", classroomId: "classroom" },
+});

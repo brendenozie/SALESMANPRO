@@ -78,5 +78,5 @@ async function createSponsor(req: Request, context: any) {
   }
 }
 
-export const GET = withApiHandler(getSponsors);
-export const POST = withApiHandler(createSponsor);
+export const GET = withApiHandler(getSponsors, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"] });
+export const POST = withApiHandler(createSponsor, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"] });

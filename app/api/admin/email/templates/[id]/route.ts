@@ -51,7 +51,7 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Failed to update template", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"], companyRecords: { id: "emailTemplate" } }
 );
 
 export const DELETE = withApiHandler(
@@ -71,5 +71,5 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Failed to delete template", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, allowedRoles: ["ADMIN", "SUPER_ADMIN"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"], companyRecords: { id: "emailTemplate" } }
 );

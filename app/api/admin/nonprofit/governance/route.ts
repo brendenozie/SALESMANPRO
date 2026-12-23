@@ -17,9 +17,9 @@ const meetingSchema = z.object({
 });
 
 export const GET = withApiHandler(
-  async (_request: Request, { companyId, user }) => {
+  async (_request: Request, { companyId, user, permissions }) => {
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(user, "GOVERNANCE_MANAGE")) {
+    if (!hasNonprofitCapability(user, "GOVERNANCE_MANAGE", permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -31,7 +31,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { data: meetings }, null, 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );
 
 export const POST = withApiHandler(
@@ -39,7 +39,7 @@ export const POST = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "GOVERNANCE_MANAGE")) {
+    if (!hasNonprofitCapability(user, "GOVERNANCE_MANAGE", context.permissions)) {
       return formatResponse(false, null, "Forbidden", 403);
     }
 
@@ -67,5 +67,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, { data: meeting }, "Governance meeting saved", 201);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );

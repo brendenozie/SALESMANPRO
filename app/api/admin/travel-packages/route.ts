@@ -179,11 +179,11 @@ const slugify = (text: string) =>
     export const GET = withApiHandler(handleGET, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { destinationIds: "destination", tourPackageId: "tourPackage" },
     });
 
     export const POST = withApiHandler(handlePOST, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { destinationIds: "destination", tourPackageId: "tourPackage" },
     });

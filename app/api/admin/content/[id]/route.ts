@@ -104,7 +104,7 @@ export const GET = withApiHandler(async (_req, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, formatted, "Content fetched successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { id: "content", photoAlbumId: "photoAlbum", videoAlbumId: "videoAlbum" } });
 
 export const PUT = withApiHandler(async (request, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
@@ -184,7 +184,7 @@ export const PUT = withApiHandler(async (request, context: any) => {
     console.error("[PUT /api/admin/content/[id]] Error:", error);
     return formatResponse(false, null, "Failed to update content", 500);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "content", photoAlbumId: "photoAlbum", videoAlbumId: "videoAlbum" } });
 
 export const DELETE = withApiHandler(async (_request, context: any) => {
   const resolvedParams = await (context.params instanceof Promise ? context.params : Promise.resolve(context.params));
@@ -225,4 +225,4 @@ export const DELETE = withApiHandler(async (_request, context: any) => {
     console.error("[DELETE /api/admin/content/[id]] Error:", error);
     return formatResponse(false, null, "Failed to delete content", 500);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "content", photoAlbumId: "photoAlbum", videoAlbumId: "videoAlbum" } });

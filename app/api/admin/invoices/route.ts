@@ -137,7 +137,7 @@ export const GET = withApiHandler(
     return formatResponse(false, null, "Failed to fetch invoices", 500);
   }
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { orderId: "customerOrder", clientId: "client", consumerId: "consumer", productId: "product", marketplaceListingId: "marketplaceListings" } }
 );
 
 export const POST = withApiHandler(
@@ -258,5 +258,5 @@ export const POST = withApiHandler(
     return formatResponse(false, null, "Failed to create invoice", 500);
   }
 },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { orderId: "customerOrder", clientId: "client", consumerId: "consumer", productId: "product", marketplaceListingId: "marketplaceListings" } }
 );

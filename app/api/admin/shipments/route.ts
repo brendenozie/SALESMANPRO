@@ -1,3 +1,4 @@
+import { visibleDeliveries } from "@/lib/logistics/staffAccess";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -45,7 +46,7 @@ function mapStatusToShipment(status: string): 'In Warehouse' | 'In Transit' | 'D
           const companyId = context.companyId!;
 
           const deliveries = await prisma.delivery.findMany({
-            where: { companyId },
+            where: { companyId, AND: [visibleDeliveries(context)] },
             orderBy: { createdAt: "desc" },
             take: 200,
             include: {
@@ -82,7 +83,7 @@ function mapStatusToShipment(status: string): 'In Warehouse' | 'In Transit' | 'D
           return json({ success: false, message: "Failed to fetch shipments" }, 500);
         }
       },
-      { requireAuth: true, requireTenant: true, requireRateLimit: true }
+      { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage"], companyRecords: { deliveryId: "delivery" } }
 );
 
       export const POST = withApiHandler(
@@ -163,5 +164,5 @@ function mapStatusToShipment(status: string): 'In Warehouse' | 'In Transit' | 'D
       return json({ success: false, message: "Failed to create shipment" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"], companyRecords: { deliveryId: "delivery" } }
 );

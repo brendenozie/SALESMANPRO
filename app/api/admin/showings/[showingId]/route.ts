@@ -104,15 +104,24 @@ const portalPayloadSchema = z.object({}).passthrough();
             const updatedShowing = await prisma.showing.update({
               where: { id: showingId },
               data: updateData,
-              include: { consumer: { select: { email: true, phone: true, name: true } } },
             });
 
-            if (status && updatedShowing.consumer) {
+            // The viewer is stored as an account or as a customer record.
+
+            const viewer = status
+
+              ? (await prisma.user.findUnique({ where: { id: updatedShowing.clientId }, select: { email: true, phone: true, name: true } })) ||
+
+                (await prisma.client.findUnique({ where: { id: updatedShowing.clientId }, select: { user: { select: { email: true, phone: true, name: true } } } }))?.user
+
+              : null;
+
+            if (viewer) {
               dispatchPropertyNotification({
                 companyId,
-                recipientEmail: updatedShowing.consumer.email,
-                recipientPhone: updatedShowing.consumer.phone,
-                recipientName: updatedShowing.consumer.name || updatedShowing.clientName,
+                recipientEmail: viewer.email,
+                recipientPhone: viewer.phone,
+                recipientName: viewer.name || updatedShowing.clientName,
                 subject: `Property Viewing ${status}: ${updatedShowing.propertyName}`,
                 message: `Your property viewing for ${updatedShowing.propertyName} scheduled on ${updatedShowing.dateTime.toLocaleString()} is now ${status}.`,
                 data: { propertyName: updatedShowing.propertyName },
@@ -157,7 +166,7 @@ const portalPayloadSchema = z.object({}).passthrough();
         }
 
         const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-        export const GET = withApiHandler(getShowing, handlerOptions);
-        export const PATCH = withApiHandler(updateShowing, handlerOptions);
-        export const PUT = withApiHandler(updateShowing, handlerOptions);
-        export const DELETE = withApiHandler(deleteShowing, handlerOptions);
+        export const GET = withApiHandler(getShowing, { ...handlerOptions, requiredPermissions: ["property.view", "products.view", "services.view", "customers.view"], companyRecords: { showingId: "showing", propertyId: "marketplaceListings", clientId: ["client", "consumer", "user"] } });
+        export const PATCH = withApiHandler(updateShowing, { ...handlerOptions, requiredPermissions: ["property.manage", "services.manage", "customers.edit"], companyRecords: { showingId: "showing", propertyId: "marketplaceListings", clientId: ["client", "consumer", "user"] } });
+        export const PUT = withApiHandler(updateShowing, { ...handlerOptions, requiredPermissions: ["property.manage", "services.manage", "customers.edit"], companyRecords: { showingId: "showing", propertyId: "marketplaceListings", clientId: ["client", "consumer", "user"] } });
+        export const DELETE = withApiHandler(deleteShowing, { ...handlerOptions, requiredPermissions: ["property.manage", "services.manage", "customers.edit"], companyRecords: { showingId: "showing", propertyId: "marketplaceListings", clientId: ["client", "consumer", "user"] } });

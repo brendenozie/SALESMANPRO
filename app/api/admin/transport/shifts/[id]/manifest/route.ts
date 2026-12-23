@@ -71,5 +71,5 @@ return formatResponse(true, payload, "Manifest generated", 200);
   return formatResponse(false, null, "Failed to load manifest", 500);
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage", "school.manage"], companyRecords: { id: "transportShift", routeId: "transportRoute" } }
 );

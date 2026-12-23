@@ -40,7 +40,7 @@ A request passes each in order.
 2. **Wrapper** (`lib/hooks/withApiHandler.ts`). Session, rate limit, `allowedRoles`, then tenant. A `companyId` in the query, header or body must agree and be one the user may access, otherwise 403.
 3. **RBAC** (`lib/rbac/authorize.ts`). Builds the effective permissions: owner and SUPER_ADMIN get everything; others get the role template, plus grants, minus revocations. Enforced where the route sets `requiredPermissions`.
 4. **Store scope**. COMPANY, ASSIGNED_STORES, ASSIGNED_BRANCHES, ASSIGNED_LOCATIONS or OWN_RECORDS. Enforced only with `requireStoreScope`, or when the handler applies the scope itself.
-5. **Route access** (`lib/route-access/`). A policy engine that can disable, pilot or restrict routes and features globally or per tenant. Its defaults come from `data/route-access/route-inventory.json`. On admin pages, staff pass when their role holds the page's permission in `lib/rbac/routePolicies.ts`; a page missing from that table is closed to them. Admin APIs are closed to staff unless `STAFF_API_POLICIES` in the same file lists the route pattern (ADR-019, ADR-020). Open so far: articles, writers, enquiries, fitness, library, hostels, property and school. Others stay closed. See [ROUTE_ACCESS_ARCHITECTURE](ROUTE_ACCESS_ARCHITECTURE.md).
+5. **Route access** (`lib/route-access/`). A policy engine that can disable, pilot or restrict routes and features globally or per tenant. Its defaults come from `data/route-access/route-inventory.json`. On admin pages, staff pass when their role holds the page's permission in `lib/rbac/routePolicies.ts`; a page missing from that table is closed to them. Admin APIs are closed to staff unless `STAFF_API_POLICIES` in the same file lists the route pattern (ADR-019, ADR-020). Open so far: articles, writers, enquiries, orders, catalogue, stock and purchasing, quotations, packages, staff, roles, payroll, commissions, finance and payments, clinics, deliveries and transport, customers, leads, email, WhatsApp and marketing, media, store locations and profile, events and travel, projects and nonprofit, store listings and sales figures, fitness, library, hostels, property and school. Others stay closed. See [ROUTE_ACCESS_ARCHITECTURE](ROUTE_ACCESS_ARCHITECTURE.md).
 
 **Admin pages** apply the same sequence in `app/admin/[slug]/layout.tsx`. A page check does not protect the API behind it.
 
@@ -53,6 +53,11 @@ A request passes each in order.
 | New API route | `withApiHandler` with `requiredPermissions`, and `companyRecords` for the ids it accepts |
 | Open an admin API to staff | The row above, then list it in `STAFF_API_POLICIES` and run `npm run test:staff-api` |
 | Save a request body as it comes | `writableFields` in `lib/auth/tenantRecords.ts` |
+| Route that finds the company by `[slug]` | `companyFromSlug: true` on `withApiHandler`: it authorizes that company and uses the caller's permissions there |
+| Changing a product, service or property listing | `mayManageListing` in `lib/marketplace/listingAccess.ts` |
+| Admitting a ticket holder | `checkInProblem` in `lib/events/checkIn.ts` |
+| Deliveries shown to a rider | `visibleDeliveries` in `lib/logistics/staffAccess.ts`, for the OWN_RECORDS scope |
+| One staff member changing another's role, access, pay, email or PIN | `lib/rbac/delegation.ts` (ADR-023) |
 | A form that can change someone's sign-in email | `mayEditLogin` in the same file |
 | Public endpoint | `withApiHandler` with `requireAuth: false` and rate limiting; validate everything |
 | Server component | `getAuthSession`, then `resolveAuthorizedCompany` |

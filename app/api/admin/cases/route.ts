@@ -27,8 +27,6 @@ const caseSelect = {
         select: {
           id: true,
           name: true,
-          firstName: true,
-          lastName: true,
           email: true,
         },
       },
@@ -42,8 +40,6 @@ const caseSelect = {
         select: {
           id: true,
           name: true,
-          firstName: true,
-          lastName: true,
           email: true,
         },
       },
@@ -174,12 +170,12 @@ export const GET = withApiHandler(getCases, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.view", "finance.transactions"],
+  requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { clientId: "client", assignedToUserId: ["expert", "user"], caseId: "case" },
 });
 
 export const POST = withApiHandler(createCase, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { clientId: "client", assignedToUserId: ["expert", "user"], caseId: "case" },
 });

@@ -25,6 +25,7 @@
     "test:route-access": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/route-access-control.test.ts",
     "test:staff-rbac": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/staff-rbac-authorization.test.ts",
     "test:staff-api": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/staff-admin-api-access.test.ts",
+    "test:staff-delegation": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/staff-delegation.test.ts",
     "test:finance-legal": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/finance-legal-e2e.test.ts",
     "test:themes": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/theme-ecosystem-integrity-audit.test.ts",
     "test:theme-ecosystem": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/theme-ecosystem-integrity-audit.test.ts",

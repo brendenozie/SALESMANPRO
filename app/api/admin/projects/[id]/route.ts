@@ -61,10 +61,10 @@ export const GET = withApiHandler(
         milestones: { orderBy: { dueDate: "asc" } },
         tasks: true,
         events: true,
-        donations: true,
+        donations: { where: { status: "SUCCESS" }, select: { id: true, amount: true, currency: true } },
         members: {
           include: {
-            user: true,
+            user: { select: { id: true, name: true, email: true } },
           },
         },
       },
@@ -78,7 +78,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, project, "Project fetched successfully", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { id: "project" } },
 );
 
 export const PUT = withApiHandler(
@@ -89,7 +89,7 @@ export const PUT = withApiHandler(
     }
     const companyId = context.companyId;
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE") && !context.authContext?.isCompanyOwner) {
+    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE", context.permissions) && !context.authContext?.isCompanyOwner) {
       return formatResponse(false, null, "Forbidden: Insufficient permissions to update projects", 403);
     }
 
@@ -181,7 +181,7 @@ export const PUT = withApiHandler(
       throw error;
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { id: "project" } },
 );
 
 export const DELETE = withApiHandler(
@@ -192,7 +192,7 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Invalid ID format", 400);
     }
     if (!companyId) return formatResponse(false, null, "Tenant companyId is required", 400);
-    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE") && !context.authContext?.isCompanyOwner) {
+    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE", context.permissions) && !context.authContext?.isCompanyOwner) {
       return formatResponse(false, null, "Forbidden: Insufficient permissions to delete projects", 403);
     }
 
@@ -218,9 +218,5 @@ export const DELETE = withApiHandler(
       throw error;
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { id: "project" } },
 );
-
-export async function POST() {
-  return formatResponse(false, null, "Method Not Allowed", 405);
-}

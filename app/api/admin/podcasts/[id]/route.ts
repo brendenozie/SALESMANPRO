@@ -118,7 +118,7 @@ const deleteHandler = async (
       await cacheDel(`tenant:${id}:podcasts:*`);
       await cacheDel(`admin:podcasts:*`);
     } catch (e) {}
-    return formatResponse(true, null, null, 204);
+    return formatResponse(true, null, "Podcast deleted", 200);
   } catch (error: any) {
     console.error("Error deleting podcast:", error);
     if (error.code === "P2025") {
@@ -128,5 +128,5 @@ const deleteHandler = async (
   }
 };
 
-export const PUT = withApiHandler(putHandler);
-export const DELETE = withApiHandler(deleteHandler);
+export const PUT = withApiHandler(putHandler, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "podcast", categories: "productCategory" } });
+export const DELETE = withApiHandler(deleteHandler, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "podcast", categories: "productCategory" } });

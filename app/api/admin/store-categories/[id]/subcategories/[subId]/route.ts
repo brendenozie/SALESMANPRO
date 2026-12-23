@@ -108,5 +108,5 @@ async function deleteSubcategory(req: Request, { params }: { params: { id: strin
 }
 
 // Export wrapped handlers
-export const PATCH = withApiHandler(patchSubcategory);
-export const DELETE = withApiHandler(deleteSubcategory);
+export const PATCH = withApiHandler(patchSubcategory, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit"], companyRecords: { id: "storeCategory" } });
+export const DELETE = withApiHandler(deleteSubcategory, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit"], companyRecords: { id: "storeCategory" } });

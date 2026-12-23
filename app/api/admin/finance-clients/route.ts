@@ -55,7 +55,7 @@ export const GET = withApiHandler(getClientsLogic, {
   requiredPermissions: ["finance.view", "finance.transactions"],
 });
 
-const postClientLogic = async (req: Request) => {
+const postClientLogic = async (req: Request, context: { companyId?: string }) => {
   const parsed_body = await parseJsonBody(req, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;

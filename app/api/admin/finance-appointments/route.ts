@@ -92,11 +92,11 @@ export const GET = withApiHandler(handleGetAppointments, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.view", "finance.transactions"],
+  requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { clientId: "client", expertId: "expert" },
 });
 export const POST = withApiHandler(handlePostAppointment, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["finance.transactions"],
+  requiredPermissions: ["finance.transactions"], companyRecords: { clientId: "client", expertId: "expert" },
 });

@@ -5,13 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { enforceStaffLimit } from "@/lib/subscriptions/enforce-limits";
 import { hashPOSCode } from "@/lib/pos/posStaffService";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import {
-  hasAnyPermission,
-  invalidateUserAuthCache,
-  mapCanonicalToPosPermissions,
-  normalizePermissions,
-  recordRbacAuditLog,
-} from "@/lib/rbac";
+import { hasAnyPermission, invalidateUserAuthCache, mapCanonicalToPosPermissions, normalizePermissions, recordRbacAuditLog, grantProblem, holdsEverything, permissionsFrom, scopeProblem } from "@/lib/rbac";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -41,6 +35,9 @@ const createStaffSchema = z
   .passthrough();
 
 const ALLOWED_STAFF_USER_ROLES = new Set(["STAFF", "STAFF_MEMBER", "ADMIN", "AGENT", "RIDER", "STORE_DRIVER", "SERVICE_PROVIDER", "EDUCATOR", "EDITOR", "WRITER", "ANALYST", "MODERATOR"]);
+
+/** What any new staff member starts with when no role is chosen. */
+const NEW_STAFF_DEFAULT = permissionsFrom({ userRole: "STAFF", posRole: "CASHIER" });
 
 function formatStaffData(staffMember: any, includePin: boolean) {
   const userName = staffMember.user?.name || "N/A";
@@ -92,7 +89,8 @@ async function getAllStaff(req: Request, context: any) {
 
   if (!companyId) return formatResponse(false, null, "Missing companyId", 400);
 
-  const includePin = hasAnyPermission(context.authContext, ["staff.edit", "staff.create", "staff.assign_roles"]);
+  // A PIN signs you in as that person, so only someone with full access sees them all. Others share one at a time.
+  const includePin = holdsEverything(context.authContext);
 
   try {
     const whereClause: any = { companyId };
@@ -217,11 +215,38 @@ async function createStaff(req: Request, context: any) {
         return formatResponse(false, null, "Missing required fields: name and email (or userId)", 400);
       }
       user = await prisma.user.findUnique({ where: { email: body.email.toLowerCase() } });
+      if (user?.companyId && user.companyId !== companyId && !context.authContext?.isSuperAdmin) {
+        return formatResponse(false, null, "User already belongs to another company", 403);
+      }
+    }
+    if (user && !context.authContext?.isSuperAdmin && (await prisma.company.count({ where: { userId: user.id, id: { not: companyId } } })) > 0) {
+      return formatResponse(false, null, "User already belongs to another company", 403);
     }
 
     // Determine safe User.role (never allow SUPER_ADMIN / GHUBA_ADMIN escalation)
     const requestedRole = String(body.role || "STAFF").toUpperCase();
     const safeUserRole = ALLOWED_STAFF_USER_ROLES.has(requestedRole) ? requestedRole : "STAFF";
+
+    // Checked before any account is created.
+    const chosenRole =
+      body.roleId && isValidObjectId(body.roleId)
+        ? await prisma.role.findFirst({ where: { id: body.roleId, companyId }, select: { permissions: true } })
+        : null;
+    const problem =
+      grantProblem(
+        context.authContext,
+        permissionsFrom({
+          userRole: user && !["USER", "CONSUMER"].includes(user.role) ? user.role : safeUserRole,
+          rolePermissions: chosenRole ? chosenRole.permissions : null,
+          grantedPermissions: body.grantedPermissions,
+          revokedPermissions: body.revokedPermissions,
+          posRole: body.posRole || "CASHIER",
+          posPermissions: body.posPermissions,
+          jobTitle: body.jobTitle,
+        }),
+        NEW_STAFF_DEFAULT,
+      ) || scopeProblem(context.authContext, body.accessScope || "COMPANY", body.assignedLocationIds);
+    if (problem) return formatResponse(false, null, problem, 403);
 
     if (!user) {
       user = await prisma.user.create({
@@ -358,12 +383,12 @@ export const GET = withApiHandler(getAllStaff, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["staff.view"],
+  requiredPermissions: ["staff.view"], companyRecords: { roleId: "role" },
 });
 
 export const POST = withApiHandler(createStaff, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["staff.create"],
+  requiredPermissions: ["staff.create"], companyRecords: { roleId: "role" },
 });

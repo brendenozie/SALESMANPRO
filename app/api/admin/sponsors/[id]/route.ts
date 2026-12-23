@@ -126,6 +126,6 @@ async function deleteSponsor(req: Request, context: any) {
   }
 }
 
-export const GET = withApiHandler(getSponsor);
-export const PUT = withApiHandler(updateSponsor);
-export const DELETE = withApiHandler(deleteSponsor);
+export const GET = withApiHandler(getSponsor, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { id: "sponsor" } });
+export const PUT = withApiHandler(updateSponsor, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "sponsor" } });
+export const DELETE = withApiHandler(deleteSponsor, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "sponsor" } });

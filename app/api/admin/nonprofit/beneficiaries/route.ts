@@ -34,9 +34,9 @@ const beneficiaryActionSchema = z.discriminatedUnion("action", [
 ]);
 
 export const GET = withApiHandler(
-  async (_request: Request, { companyId, user }) => {
+  async (_request: Request, { companyId, user, permissions }) => {
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "BENEFICIARY_PII")) {
+    if (!hasNonprofitCapability(user, "BENEFICIARY_PII", permissions)) {
       return formatResponse(false, null, "Forbidden: Restricted beneficiary case access", 403);
     }
 
@@ -57,7 +57,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { data: beneficiaries }, null, 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { beneficiaryId: "beneficiary", projectId: "project" } }
 );
 
 export const POST = withApiHandler(
@@ -65,7 +65,7 @@ export const POST = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "BENEFICIARY_PII")) {
+    if (!hasNonprofitCapability(user, "BENEFICIARY_PII", context.permissions)) {
       return formatResponse(false, null, "Forbidden: Restricted beneficiary case access", 403);
     }
 
@@ -153,5 +153,5 @@ export const POST = withApiHandler(
 
     return formatResponse(false, null, "Unsupported action", 400);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit"], companyRecords: { beneficiaryId: "beneficiary", projectId: "project" } }
 );

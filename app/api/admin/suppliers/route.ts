@@ -49,7 +49,7 @@ const portalPayloadSchema = z.object({}).passthrough();
             return NextResponse.json({ success: false, error: "Failed to fetch suppliers" }, { status: 500 });
           }
         },
-        { requireAuth: true, requireTenant: true, requireRateLimit: true }
+        { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.view", "inventory.edit", "inventory.adjust", "products.view"] }
 );
 
 /**
@@ -133,7 +133,7 @@ const portalPayloadSchema = z.object({}).passthrough();
             return NextResponse.json({ success: false, error: "Failed to save supplier" }, { status: 500 });
           }
         },
-        { requireAuth: true, requireTenant: true, requireRateLimit: true }
+        { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.create", "inventory.edit"] }
 );
 
     /**
@@ -173,5 +173,5 @@ const portalPayloadSchema = z.object({}).passthrough();
         return NextResponse.json({ success: false, error: "Failed to remove supplier" }, { status: 500 });
       }
     },
-    { requireAuth: true, requireTenant: true, requireRateLimit: true }
+    { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.delete"] }
 );

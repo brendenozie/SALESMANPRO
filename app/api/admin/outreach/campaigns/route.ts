@@ -104,7 +104,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to retrieve campaigns", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.view", "marketing.manage"] }
 );
 
 export const POST = withApiHandler(
@@ -190,5 +190,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create campaign", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["marketing.manage"] }
 );

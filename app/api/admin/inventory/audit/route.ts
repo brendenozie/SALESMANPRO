@@ -680,10 +680,10 @@ async function handlePostAudit(req: Request, context: any) {
 }
 
 export const GET = withApiHandler(handleGetAudits, {
-  requireAuth: true,
+  requireAuth: true, requiredPermissions: ["inventory.view", "inventory.edit", "inventory.adjust"], companyRecords: { productId: "product", productIds: "product", inventoryId: "inventoryItem" },
 });
 
 export const POST = withApiHandler(handlePostAudit, {
   requireAuth: true,
-  allowedRoles: ["SUPER_ADMIN", "ADMIN", "COMPANY_ADMIN", "MANAGER"],
+  requiredPermissions: ["inventory.adjust"], companyRecords: { productId: "product", productIds: "product", inventoryId: "inventoryItem" },
 });

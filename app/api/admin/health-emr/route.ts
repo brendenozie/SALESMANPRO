@@ -91,7 +91,7 @@ export const GET = withApiHandler(
       200,
     );
   },
-  { allowedRoles: HEALTHCARE_STAFF_ROLES },
+  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
 );
 
 export const POST = withApiHandler(
@@ -193,7 +193,7 @@ export const POST = withApiHandler(
 
     return formatResponse(true, encounter, "Clinical encounter recorded", 201);
   },
-  { allowedRoles: HEALTHCARE_CLINICAL_ROLES },
+  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
 );
 
 export const PATCH = withApiHandler(
@@ -246,5 +246,5 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, updated, "Clinical amendment recorded", 200);
   },
-  { allowedRoles: HEALTHCARE_CLINICAL_ROLES },
+  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
 );

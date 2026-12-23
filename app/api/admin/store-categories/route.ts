@@ -19,9 +19,9 @@ type SubcategoryJson = {
 };
 
 // GET - Fetch all store categories, optionally filtered by companyId
-async function getStoreCategories(req: Request) {
+async function getStoreCategories(req: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   try {
     const whereClause = companyId ? { companyId } : {};
@@ -93,7 +93,7 @@ async function postStoreCategory(req: Request, context: any) {
     const parsed_body = await parseJsonBody(req, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const companyId = context.companyId;
     const {
       categoryId, displayName, icon, sortOrder, visible } =
         body;
@@ -239,6 +239,6 @@ async function deleteStoreCategory(req: Request, context: any) {
 }
 
 // Export wrapped handlers
-export const GET = withApiHandler(getStoreCategories);
-export const POST = withApiHandler(postStoreCategory);
-export const DELETE = withApiHandler(deleteStoreCategory);
+export const GET = withApiHandler(getStoreCategories, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.create", "products.edit"], companyRecords: { id: "storeCategory", categoryId: "productCategory" } });
+export const POST = withApiHandler(postStoreCategory, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit"], companyRecords: { id: "storeCategory", categoryId: "productCategory" } });
+export const DELETE = withApiHandler(deleteStoreCategory, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit"], companyRecords: { id: "storeCategory", categoryId: "productCategory" } });

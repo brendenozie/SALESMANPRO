@@ -1,3 +1,4 @@
+import { companyWhere } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 
 import prisma from "@/server/db/prismadb";
@@ -11,18 +12,15 @@ import { getAuthSession } from "@/lib/auth"; // Used to fetch session for create
 
 // --- GET Handler ---
 
-async function handleGetLocations(request: Request) {
+async function handleGetLocations(request: Request, context: any) {
   // Although authentication is handled by withApiHandler, the user session
   // is often needed inside the handler logic (e.g., filtering based on user role/permissions).
   // We'll proceed with fetching all, as the original code did.
-
-  const parsedBody = await parseJsonBody(request, portalPayloadSchema);
-  if (!parsedBody.success) return parsedBody.response;
   const { searchParams } = new URL(request.url);
   const slug = searchParams.get("slug");
   const adminSlug = searchParams.get("adminSlug");
 
-  const cacheKey = buildTenantCacheKey(slug || adminSlug, "locations", {});
+  const cacheKey = buildTenantCacheKey(context.companyId, "locations", { all: context.authContext?.isSuperAdmin ? "1" : "0" });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -30,6 +28,8 @@ async function handleGetLocations(request: Request) {
   } catch (e) {}
   const rawLocations = await prisma.location.findMany({
     take: 500,
+    // The platform team manages the whole list. A store sees its own branches and the shared places.
+    where: context.authContext?.isSuperAdmin ? {} : companyWhere("location", context.companyId),
     orderBy: {
       sortOrder: "asc", // Order by sortOrder for consistent list/tree building
     },
@@ -98,9 +98,10 @@ async function handleGetLocations(request: Request) {
 // --- POST Handler ---
 
 async function handlePostLocation(request: Request, context: any) {
+  const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+  if (!parsedBody.success) return parsedBody.response;
   const companyId = context.companyId || context.user?.companyId;
-  const session = await getAuthSession();
-  const userId = session?.user?.id;
+  const userId = context.user?.id;
 
   const {
     name,
@@ -145,6 +146,7 @@ async function handlePostLocation(request: Request, context: any) {
 
   const newLocation = await prisma.location.create({
     data: {
+      companyId: context.companyId,
       name,
       slug,
       description,
@@ -179,5 +181,5 @@ async function handlePostLocation(request: Request, context: any) {
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(handleGetLocations);
-export const POST = withApiHandler(handlePostLocation);
+export const GET = withApiHandler(handleGetLocations, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company", "products.view", "services.view", "cms.view"], companyRecords: { parentId: "location" } });
+export const POST = withApiHandler(handlePostLocation, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"], companyRecords: { parentId: "location" } });

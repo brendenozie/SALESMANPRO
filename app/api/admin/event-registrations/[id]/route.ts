@@ -22,14 +22,15 @@ interface Params {
 // GET /api/event-registrations/[id]
 // Fetches a single Event Registration by its ID.
 // =======================================================================
-async function getRegistration(request: Request, { params }: Params) {
+async function getRegistration(request: Request, context: any) {
+  const { params } = context;
   
   const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
 
-  const cacheKey = buildTenantCacheKey(id, "event-registrations", {});
+  const cacheKey = buildTenantCacheKey(context.companyId, "event-registration", { id });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -196,6 +197,6 @@ async function deleteRegistration(request: Request, { params }: Params) {
 }
 
 // Export the handlers wrapped in the `withApiHandler` utility.
-export const GET = withApiHandler(getRegistration);
-export const PATCH = withApiHandler(updateRegistration);
-export const DELETE = withApiHandler(deleteRegistration);
+export const GET = withApiHandler(getRegistration, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "school.view", "school.manage"], companyRecords: { id: "eventRegistration", eventId: "event", studentId: "student" } });
+export const PATCH = withApiHandler(updateRegistration, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "school.manage"], companyRecords: { id: "eventRegistration", eventId: "event", studentId: "student" } });
+export const DELETE = withApiHandler(deleteRegistration, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "school.manage"], companyRecords: { id: "eventRegistration", eventId: "event", studentId: "student" } });

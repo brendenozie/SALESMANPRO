@@ -367,7 +367,7 @@ export async function getCashFlowStatement(
         status: "COMPLETED",
         transactionDate: dateClause,
       },
-      select: { id: true, amount: true, paymentMethod: true, transactionId: true, transactionDate: true },
+      select: { id: true, amount: true, paymentMethod: true, transactionDate: true },
       orderBy: { transactionDate: "desc" },
     }),
   ]);
@@ -396,7 +396,7 @@ export async function getCashFlowStatement(
       amount: round2(amt),
       type: "IN",
       category: "Client Billing",
-      reference: tx.transactionId || tx.id,
+      reference: tx.id,
       date: tx.transactionDate ? new Date(tx.transactionDate).toISOString() : new Date().toISOString(),
     });
   }

@@ -73,7 +73,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, formatted, "Prescription fetched successfully");
   },
-  { allowedRoles: HEALTHCARE_STAFF_ROLES },
+  { requiredPermissions: ["healthcare.manage"], companyRecords: { id: "prescription", patientId: "patient", doctorId: "doctor" } },
 );
 
 export const PUT = withApiHandler(
@@ -108,5 +108,5 @@ export const PUT = withApiHandler(
 
     return formatResponse(true, null, "Prescription deleted successfully", 200);
   },
-  { allowedRoles: HEALTHCARE_CLINICAL_ROLES },
+  { requiredPermissions: ["healthcare.manage"], companyRecords: { id: "prescription", patientId: "patient", doctorId: "doctor" } },
 );

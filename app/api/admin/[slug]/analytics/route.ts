@@ -8,7 +8,6 @@
 
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { fetchWithCache, buildTenantCacheKey } from "@/lib/cache";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -16,7 +15,6 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 export const GET = withApiHandler(
   async (request, context) => {
     try {
-      const user = context.user as any;
       const resolvedParams = await context.params;
       const slug = resolvedParams?.slug;
     const company = await findCompanyCached(slug, "api");
@@ -24,10 +22,6 @@ export const GET = withApiHandler(
       return NextResponse.json({ error: "Store not found" }, { status: 404 });
     }
 
-    const authRes = await resolveAuthorizedCompany(user, company.id);
-    if (!authRes.authorized) {
-      return NextResponse.json({ error: authRes.error }, { status: authRes.status });
-    }
 
     const { searchParams } = new URL(request.url);
     const daysParam = parseInt(searchParams.get("days") || "30", 10);
@@ -340,5 +334,5 @@ export const GET = withApiHandler(
     );
   }
 },
-  { requireAuth: true, requireTenant: false, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, companyFromSlug: true, requireRateLimit: true, requiredPermissions: ["reports.sales", "reports.finance", "reports.inventory"] }
 );

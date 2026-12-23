@@ -75,5 +75,5 @@ return NextResponse.json(formattedAttendees, { status: 200 });
   );
 }
   },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { id: "event", eventId: "event" } }
 );

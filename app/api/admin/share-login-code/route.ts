@@ -1,3 +1,4 @@
+import { hasPermission, staffActionProblem } from "@/lib/rbac";
 import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -48,6 +49,18 @@ function generateSecure6DigitCode(): string {
             },
           });
 
+          const student = targetType === "STUDENT";
+          if (!hasPermission(context.authContext, student ? "school.manage" : "staff.edit")) {
+            return formatResponse(false, null, "You do not have permission to share this login code", 403);
+          }
+          if (!student) {
+            const target =
+              targetType === "STAFF"
+                ? await prisma.staffProfile.findFirst({ where: { OR: [{ id: targetId }, { userId: targetId }], companyId }, select: { userId: true } })
+                : await prisma.educator.findFirst({ where: { OR: [{ id: targetId }, { userId: targetId }], companyId }, select: { userId: true } });
+            const problem = await staffActionProblem(context.authContext, companyId, target?.userId, "account");
+            if (problem) return formatResponse(false, null, problem, 403);
+          }
           const companyName = company?.name || "SalesmanPro Organization";
 
           let recipientName = "";
@@ -250,5 +263,5 @@ function generateSecure6DigitCode(): string {
     return formatResponse(false, null, "Failed to share login code", 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["staff.edit", "school.manage"] }
 );

@@ -86,7 +86,7 @@ export const GET = withApiHandler(async (_request, context) => {
   } catch (e) {}
 
   return formatResponse(true, formattedAgents, "Fetched agents successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["logistics.view", "logistics.manage"] });
 
 // POST /api/admin/riders
 // Creates a new rider (User + SalesAgent profile) inside the authorized tenant.
@@ -158,4 +158,4 @@ export const POST = withApiHandler(async (request, context) => {
     await cacheDel(`admin:riders:*`);
   } catch (e) {}
   return formatResponse(true, newAgent, "Rider created successfully", 201);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.create"] });

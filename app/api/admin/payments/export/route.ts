@@ -121,5 +121,5 @@ export const GET = withApiHandler(
       return new NextResponse("Export generation failed", { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.export", "finance.transactions"] }
 );

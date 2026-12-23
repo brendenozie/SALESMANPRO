@@ -215,7 +215,7 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
         }
 
         const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-        export const GET = withApiHandler(handleGetOffer, handlerOptions);
-        export const PATCH = withApiHandler(handlePatchOffer, handlerOptions);
-        export const PUT = withApiHandler(handlePatchOffer, handlerOptions);
-        export const DELETE = withApiHandler(handleDeleteOffer, handlerOptions);
+        export const GET = withApiHandler(handleGetOffer, { ...handlerOptions, requiredPermissions: ["customers.view", "orders.view"], companyRecords: { offerId: "offerContract", propertyId: "marketplaceListings" } });
+        export const PATCH = withApiHandler(handlePatchOffer, { ...handlerOptions, requiredPermissions: ["orders.process", "customers.edit"], companyRecords: { offerId: "offerContract", propertyId: "marketplaceListings" } });
+        export const PUT = withApiHandler(handlePatchOffer, { ...handlerOptions, requiredPermissions: ["orders.process", "customers.edit"], companyRecords: { offerId: "offerContract", propertyId: "marketplaceListings" } });
+        export const DELETE = withApiHandler(handleDeleteOffer, { ...handlerOptions, requiredPermissions: ["customers.delete", "orders.cancel"], companyRecords: { offerId: "offerContract", propertyId: "marketplaceListings" } });

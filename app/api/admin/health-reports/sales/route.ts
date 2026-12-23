@@ -176,4 +176,4 @@ async function getSalesReport(request: Request, context: { companyId?: string })
 }
 
 // Wrap the core logic with the API handler middleware
-export const GET = withApiHandler(getSalesReport, { allowedRoles: HEALTHCARE_STAFF_ROLES });
+export const GET = withApiHandler(getSalesReport, { requiredPermissions: ["healthcare.manage", "reports.sales", "reports.inventory", "reports.staff"], companyRecords: { productId: "product", doctorId: ["doctor", "user", "staffProfile"], patientId: "patient", consumerId: "consumer" } });

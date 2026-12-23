@@ -40,7 +40,7 @@ export const GET = withApiHandler(async (request, context) => {
   } catch {}
 
   return formatResponse(true, galleries, "Fetched", 200);
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.view", "cms.publish"] });
 
 export const POST = withApiHandler(async (request, context) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -70,4 +70,4 @@ export const POST = withApiHandler(async (request, context) => {
   } catch {}
 
   return formatResponse(true, gallery, "Created", 201);
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"] });

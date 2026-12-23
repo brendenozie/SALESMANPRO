@@ -18,10 +18,9 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 // GET company settings
-async function getCompanySettings(req: Request) {
+async function getCompanySettings(req: Request, context: any) {
 
-  const url = new URL(req.url);
-  const companyId = url.searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId) return formatResponse(false, null, "Company ID is required", 400);
 
@@ -56,7 +55,7 @@ async function getCompanySettings(req: Request) {
 // PUT update company settings
 async function updateCompanySettings(req: Request, context: any) {
   const url = new URL(req.url);
-  const companyId = context.companyId || context.user?.companyId || url.searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId) return formatResponse(false, null, "Company ID is required", 400);
 
@@ -154,5 +153,5 @@ async function updateCompanySettings(req: Request, context: any) {
 }
 
 // Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(getCompanySettings, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const PUT = withApiHandler(updateCompanySettings, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getCompanySettings, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.view", "services.manage", "settings.store", "settings.company"] });
+export const PUT = withApiHandler(updateCompanySettings, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.store", "settings.company"] });

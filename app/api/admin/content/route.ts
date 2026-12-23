@@ -137,7 +137,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, payload, "Content fetched successfully", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { photoAlbumId: "photoAlbum", videoAlbumId: "videoAlbum" } });
 
 export const POST = withApiHandler(async (request: Request, context: any) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -203,4 +203,4 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, newContent, "Content created successfully", 201);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { photoAlbumId: "photoAlbum", videoAlbumId: "videoAlbum" } });

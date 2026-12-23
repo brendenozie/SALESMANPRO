@@ -66,7 +66,7 @@ export const GET = withApiHandler(
       return json({ success: false, message: "Failed to load incidents" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage", "school.manage"], companyRecords: { vehicleId: "transportVehicle", driverId: "transportDriver" } },
 );
 
 export const POST = withApiHandler(
@@ -137,7 +137,7 @@ export const POST = withApiHandler(
       return json({ success: false, message: "Failed to log incident" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { vehicleId: "transportVehicle", driverId: "transportDriver" } },
 );
 
 export const PATCH = withApiHandler(
@@ -217,5 +217,5 @@ export const PATCH = withApiHandler(
       return json({ success: false, message: "Failed to update incident" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage", "school.manage"], companyRecords: { vehicleId: "transportVehicle", driverId: "transportDriver" } },
 );

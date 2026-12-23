@@ -58,7 +58,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, formatted, "Referrals fetched successfully", 200);
   },
-  { allowedRoles: HEALTHCARE_STAFF_ROLES },
+  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", encounterId: "clinicalEncounter", referringDoctorId: ["doctor", "user"] } },
 );
 
 export const POST = withApiHandler(
@@ -132,7 +132,7 @@ export const POST = withApiHandler(
 
     return formatResponse(true, created, "Referral created successfully", 201);
   },
-  { allowedRoles: HEALTHCARE_CLINICAL_ROLES },
+  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", encounterId: "clinicalEncounter", referringDoctorId: ["doctor", "user"] } },
 );
 
 export const PATCH = withApiHandler(
@@ -168,5 +168,5 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, updated, "Referral updated successfully", 200);
   },
-  { allowedRoles: HEALTHCARE_STAFF_ROLES },
+  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", encounterId: "clinicalEncounter", referringDoctorId: ["doctor", "user"] } },
 );

@@ -45,7 +45,7 @@ function json(data: any, status = 200) {
     return json({ success: false, message: "Failed to load delivery configuration" }, 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.view", "logistics.manage"] }
 );
 
 // POST /api/admin/store-delivery-config: Update delivery settings
@@ -140,5 +140,5 @@ function json(data: any, status = 200) {
     return json({ success: false, message: "Failed to save delivery configuration" }, 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage", "settings.store"] }
 );

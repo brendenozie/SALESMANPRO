@@ -1,3 +1,4 @@
+import { checkSegregationAndThreshold } from "@/lib/finance/governance";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -109,9 +110,27 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Category, description, and amount are required", 400);
     }
 
+    if (body.expenseId) {
+      const taken = await prisma.expense.findUnique({ where: { expenseId: String(body.expenseId) }, select: { companyId: true } });
+      if (taken && taken.companyId !== companyId) return formatResponse(false, null, "This expense number is already in use", 409);
+    }
     const expenseId = body.expenseId || `EXP-${Date.now().toString().slice(-6)}`;
     const parsedAmount = parseFloat(body.amount);
     const parsedTax = body.taxAmount !== undefined ? parseFloat(body.taxAmount) : 0;
+
+    // Recording an expense as already approved or paid must not skip the approval limit.
+    let status = body.status || "Paid";
+    if (["Approved", "Processing", "Paid", "Reconciled"].includes(status)) {
+      const check = await checkSegregationAndThreshold({
+        companyId,
+        actorUserId: context.user?.id,
+        actorRole: context.user?.role,
+        actorPermissions: context.permissions,
+        amount: parsedAmount,
+        kind: "EXPENSE",
+      });
+      if (!check.allowed) status = "Pending Approval";
+    }
 
     const expense = await prisma.expense.upsert({
       where: { expenseId },
@@ -126,10 +145,10 @@ export const POST = withApiHandler(
         paymentMethod: body.paymentMethod || "CASH",
         reference: body.reference || null,
         costCenter: body.costCenter || "Operations",
-        approvedBy: body.approvedBy || null,
+        approvedBy: context.permissions?.includes("finance.approve") ? body.approvedBy || null : null,
         createdById: context.user?.id || null,
         isRecurring: Boolean(body.isRecurring),
-        status: body.status || "Paid",
+        status,
         date: body.date ? new Date(body.date) : new Date(),
         receiptUrl: body.receiptUrl || null,
         notes: body.notes || null,

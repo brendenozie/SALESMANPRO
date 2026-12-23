@@ -150,7 +150,7 @@ const portalPayloadSchema = z.object({}).passthrough();
     return formatResponse(false, null, "Failed to create compliance obligation", 500);
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"] }
 );
 
     export const PATCH = withApiHandler(
@@ -205,5 +205,5 @@ const portalPayloadSchema = z.object({}).passthrough();
             return formatResponse(false, null, "Failed to update compliance obligation", 500);
           }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions"] }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"] }
 );

@@ -1,3 +1,4 @@
+import { writableFields } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { NextResponse } from 'next/server';
 import prisma from "@/server/db/prismadb";
@@ -10,12 +11,13 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-async function handlePost(request: Request) {
+async function handlePost(request: Request, context: { companyId?: string }) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const { locationId, ...overrides } = body;
+  const companyId = context.companyId;
+  const { locationId } = body;
+  const overrides = writableFields("companyLocation", body);
 
   if (!companyId || !locationId) {
     return NextResponse.json({ message: 'Company ID and Location ID are required.' }, { status: 400 });
@@ -56,9 +58,9 @@ async function handlePost(request: Request) {
 }
 
 
-async function handleGet(request: Request) {
+async function handleGet(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get('companyId');
+  const companyId = context.companyId;
 
   if (!companyId) {
     return NextResponse.json({ message: 'Company ID is required.' }, { status: 400 });
@@ -126,6 +128,6 @@ async function handleGet(request: Request) {
   });
 }
 
-export const POST = withApiHandler(handlePost);
-export const GET = withApiHandler(handleGet);
+export const POST = withApiHandler(handlePost, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"], companyRecords: { locationId: "location" } });
+export const GET = withApiHandler(handleGet, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company", "products.view", "services.view", "cms.view"], companyRecords: { locationId: "location" } });
 // import { NextResponse } from 'next/server';

@@ -182,6 +182,6 @@ async function handleDELETE(request: Request, context: any) {
   }
 }
 
-export const GET = withApiHandler(handleGET);
-export const PUT = withApiHandler(handlePUT);
-export const DELETE = withApiHandler(handleDELETE);
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { id: "video", albumId: "videoAlbum", mediaAssetId: "mediaAsset" } });
+export const PUT = withApiHandler(handlePUT, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "video", albumId: "videoAlbum", mediaAssetId: "mediaAsset" } });
+export const DELETE = withApiHandler(handleDELETE, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "video", albumId: "videoAlbum", mediaAssetId: "mediaAsset" } });

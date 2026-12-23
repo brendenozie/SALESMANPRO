@@ -9,10 +9,10 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/testimonials
-async function handleGET(request: Request) {
+async function handleGET(request: Request, context: { companyId?: string }) {
   try {
     const { searchParams } = new URL(request.url);
-    const companyId = searchParams.get('companyId');
+    const companyId = context.companyId;
     const status = searchParams.get('status');
 
     const where: any = {};
@@ -50,7 +50,7 @@ async function handlePOST(request: Request, context: any) {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const companyId = context.companyId || context.user?.companyId || body.companyId;
+    const companyId = context.companyId;
     const {
       quote,
       authorId,
@@ -75,5 +75,5 @@ async function handlePOST(request: Request, context: any) {
 }
 
 // Export handlers wrapped in withApiHandler
-export const GET = withApiHandler(handleGET);
-export const POST = withApiHandler(handlePOST);
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish", "finance.view"] });
+export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish", "finance.transactions"], companyRecords: { authorId: "user" } });

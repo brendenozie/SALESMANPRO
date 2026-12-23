@@ -50,7 +50,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   } catch (e) {}
 
   return formatResponse(true, formatted, null, 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { id: "photo", albumId: "photoAlbum", mediaAssetId: "mediaAsset" } });
 
 // PUT /api/admin/photos/:id
 export const PUT = withApiHandler(async (request: Request, context: any) => {
@@ -118,7 +118,7 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
     console.error("[PUT /api/admin/photos/[id]] Error:", err);
     return formatResponse(false, null, "Failed to update photo", 500);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "photo", albumId: "photoAlbum", mediaAssetId: "mediaAsset" } });
 
 // DELETE /api/admin/photos/:id
 export const DELETE = withApiHandler(async (request: Request, context: any) => {
@@ -161,4 +161,4 @@ export const DELETE = withApiHandler(async (request: Request, context: any) => {
     console.error("[DELETE /api/admin/photos/[id]] Error:", err);
     return formatResponse(false, null, "Failed to delete photo", 500);
   }
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { id: "photo", albumId: "photoAlbum", mediaAssetId: "mediaAsset" } });

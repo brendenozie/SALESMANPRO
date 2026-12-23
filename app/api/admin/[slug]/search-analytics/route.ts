@@ -5,6 +5,7 @@
  * Strictly scopes search query demand and zero-result queries to the merchant's store.
  */
 
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import { NextResponse } from "next/server";
 import { SearchAnalyticsService } from "@/lib/search/searchAnalyticsService";
 import { findCompanyCached } from "@/lib/company-fetcher";
@@ -25,6 +26,14 @@ export const GET = withApiHandler(
       const tenantScope = await resolveAuthorizedCompany(context.user!, company.id);
       if (!tenantScope.authorized) {
         return NextResponse.json({ error: "Forbidden: Access denied to this store" }, { status: 403 });
+      }
+
+      const access = await resolveAuthorizationContext(context.user as any, company.id);
+
+      if (!hasAnyPermission(access, ["reports.sales", "marketing.view", "marketing.manage"])) {
+
+        return NextResponse.json({ error: "Forbidden: Missing required permission" }, { status: 403 });
+
       }
 
       const { searchParams } = new URL(req.url);

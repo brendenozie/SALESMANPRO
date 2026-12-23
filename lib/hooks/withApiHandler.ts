@@ -3,7 +3,8 @@ import { enforceRateLimit } from "@/lib/hooks/enforceRateLimit";
 import { handlePrismaError } from "@/lib/hooks/handlePrismaError";
 import { formatResponse } from "@/lib/formatResponse";
 import { peekJsonBody } from "@/lib/api/parseBody";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import prisma from "@/server/db/prismadb";
 import { findForeignRequestId } from "@/lib/auth/tenantRecords";
 import {
   acquireIdempotencyLock,
@@ -56,6 +57,11 @@ export interface ApiHandlerOptions {
    * Checked in the path, query and body: an id outside the authorized company gets 404 before the handler runs.
    */
   companyRecords?: Record<string, string | string[]>;
+  /**
+   * Take the company from the `slug` in the path or query (a slug or an id) instead of the caller's default one.
+   * The caller must be allowed into that company, and their permissions are the ones they hold there.
+   */
+  companyFromSlug?: boolean;
   requireStoreScope?: boolean; // When true, validates locationId/branchId/storeLocationId against staff assigned locations
   timeoutMs?: number; // Optional request timeout (default: 15,000ms)
   routeAccess?: {
@@ -304,7 +310,28 @@ export function withApiHandler(
             );
           }
 
-          const requestedCompanyId = queryCompanyId?.trim() || bodyCompanyId;
+          let slugCompanyId: string | undefined;
+          if (options.companyFromSlug) {
+            const params = await context.params;
+            const slug = String(params?.slug || url.searchParams.get("slug") || "").trim();
+            if (slug) {
+              const company = await prisma.company.findFirst({
+                where: isValidObjectId(slug) ? { OR: [{ id: slug }, { slug }] } : { slug },
+                select: { id: true },
+              });
+              const named = queryCompanyId?.trim() || bodyCompanyId;
+              if (!company || (named && named !== company.id)) {
+                return sendResponse(
+                  formatResponse(false, null, company ? "Forbidden: Tenant access denied" : "Company not found", company ? 403 : 404, undefined, requestId),
+                  Date.now() - startTime,
+                  requestId,
+                );
+              }
+              slugCompanyId = company.id;
+            }
+          }
+
+          const requestedCompanyId = slugCompanyId || queryCompanyId?.trim() || bodyCompanyId;
           const tenantResolution = await resolveAuthorizedCompany(
             context.user,
             requestedCompanyId,

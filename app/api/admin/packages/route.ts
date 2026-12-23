@@ -9,7 +9,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const portalPayloadSchema = z.object({}).passthrough();
 
 async function handleGetPackages(request: Request, context: any) {
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "Tenant context is required to fetch packages.", 403);
@@ -41,7 +41,7 @@ async function handlePostPackage(request: Request, context: any) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   const { title, price, frequency, features, status, isFeatured } = body;
 
   if (!companyId || !title || price === undefined) {
@@ -55,8 +55,8 @@ async function handlePostPackage(request: Request, context: any) {
       data: {
         title,
         price: String(price),
-        frequency,
-        features,
+        frequency: frequency || "Monthly",
+        features: features || [],
         status,
         isFeatured,
         companyId,

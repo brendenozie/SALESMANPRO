@@ -11,10 +11,10 @@ import { isUnset } from "@/lib/isUnset";
 type RouteParams = { params: {} };
 
 
-async function handleGetListings(req: Request, { params }: RouteParams) {
+async function handleGetListings(req: Request, { params, companyId }: RouteParams & { companyId?: string }) {
   const { searchParams } = new URL(req.url);
 
-  const companyId = searchParams.get("companyId");
+  
   const limit = clampLimit(searchParams.get("limit"), 8, 100); // Syncing default with client UI capacity
   const page = parseInt(searchParams.get("page") || "1", 10);
   const offset = (page - 1) * limit;
@@ -85,6 +85,6 @@ async function handleGetListings(req: Request, { params }: RouteParams) {
   );
 }
 
-export const GET = withApiHandler(handleGetListings, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(handleGetListings, { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.publish", "orders.view"] });
 
 

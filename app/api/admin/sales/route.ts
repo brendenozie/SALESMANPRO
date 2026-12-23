@@ -5,9 +5,9 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { clampLimit } from "@/lib/api/pagination";
-async function getSales(req: Request) {
+async function getSales(req: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(req.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const limit = clampLimit(searchParams.get("limit"), 10, 100);
   const page = parseInt(searchParams.get("page") || "1", 10);
   const offset = (page - 1) * limit;
@@ -82,7 +82,7 @@ async function getSales(req: Request) {
   }
 }
 
-export const GET = withApiHandler(getSales);
+export const GET = withApiHandler(getSales, { requireAuth: true, requireTenant: true, requiredPermissions: ["orders.view", "reports.sales"] });
 
 // import prisma from "@/server/db/prismadb";
 // import { formatResponse } from "@/lib/formatResponse";

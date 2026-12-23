@@ -51,7 +51,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { company, profile }, null, 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "reports.sales", "settings.company"] }
 );
 
 export const PUT = withApiHandler(
@@ -59,7 +59,7 @@ export const PUT = withApiHandler(
     const companyId = context.companyId;
     const user = context.user;
     if (!companyId || !user?.id) return formatResponse(false, null, "Unauthorized", 401);
-    if (!hasNonprofitCapability(user, "ORG_SETTINGS")) {
+    if (!hasNonprofitCapability(user, "ORG_SETTINGS", context.permissions)) {
       return formatResponse(false, null, "Forbidden: Admin permissions required", 403);
     }
 
@@ -86,5 +86,5 @@ export const PUT = withApiHandler(
 
     return formatResponse(true, { profile }, "Organization profile saved", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company"] }
 );

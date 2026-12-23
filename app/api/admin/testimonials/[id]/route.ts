@@ -107,6 +107,6 @@ async function handleDELETE(request: Request, { params }: { params: { id: string
 }
 
 // Export handlers wrapped in withApiHandler
-export const GET = withApiHandler(handleGET);
-export const PUT = withApiHandler(handlePUT);
-export const DELETE = withApiHandler(handleDELETE);
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish", "finance.view"], companyRecords: { id: "testimonial" } });
+export const PUT = withApiHandler(handlePUT, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish", "finance.transactions"], companyRecords: { id: "testimonial" } });
+export const DELETE = withApiHandler(handleDELETE, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish", "finance.transactions"], companyRecords: { id: "testimonial" } });

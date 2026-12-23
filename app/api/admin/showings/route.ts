@@ -1,3 +1,4 @@
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { ShowingStatus } from "@prisma/client";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
@@ -38,7 +39,7 @@ async function getShowings(_req: Request, context: HandlerContext) {
   const showings = await prisma.showing.findMany({
     where: { companyId },
     include: {
-      agent: true,
+      agent: { select: { id: true, name: true, email: true, phone: true, image: true } },
     },
     orderBy: { dateTime: "asc" },
     take: 200,
@@ -92,6 +93,7 @@ async function createShowing(req: Request) {
     const userRole = String((session?.user as any)?.role || "").toUpperCase();
     const isPrivilegedStaff = Boolean(
       session?.user &&
+      (await resolveAuthorizedCompany(session.user, companyId)).authorized &&
       ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(userRole),
     );
 
@@ -185,6 +187,7 @@ async function createShowing(req: Request) {
 }
 
 export const GET = withApiHandler(getShowings, {
+  requiredPermissions: ["property.view", "products.view", "services.view", "customers.view"],
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,

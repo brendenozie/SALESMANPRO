@@ -69,7 +69,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, company, "Portfolio profile fetched", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.view", "cms.publish", "settings.store"] }
 );
 
 export const PATCH = withApiHandler(
@@ -143,5 +143,5 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, updated, "Portfolio profile updated", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish", "settings.store"] }
 );

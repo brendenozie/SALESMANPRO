@@ -312,5 +312,5 @@ export const GET = withApiHandler(
       }, errorMessage, 500);
     }
   },
-  { requireAuth: true },
+  { requireAuth: true, requireTenant: true, companyFromSlug: true },
 );

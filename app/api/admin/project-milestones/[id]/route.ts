@@ -25,7 +25,7 @@ export const PATCH = withApiHandler(
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid milestone ID", 400);
     }
-    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE") && !context.authContext?.isCompanyOwner) {
+    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE", context.permissions) && !context.authContext?.isCompanyOwner) {
       return formatResponse(false, null, "Forbidden: Insufficient permissions to update milestones", 403);
     }
 
@@ -63,7 +63,7 @@ export const PATCH = withApiHandler(
 
     return formatResponse(true, updated, "Milestone updated", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { id: "projectMilestone" } },
 );
 
 export const DELETE = withApiHandler(
@@ -76,7 +76,7 @@ export const DELETE = withApiHandler(
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid milestone ID", 400);
     }
-    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE") && !context.authContext?.isCompanyOwner) {
+    if (!hasNonprofitCapability(context.user, "PROJECT_MANAGE", context.permissions) && !context.authContext?.isCompanyOwner) {
       return formatResponse(false, null, "Forbidden: Insufficient permissions to delete milestones", 403);
     }
 
@@ -96,5 +96,5 @@ export const DELETE = withApiHandler(
 
     return formatResponse(true, null, "Milestone deleted", 200);
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { id: "projectMilestone" } },
 );

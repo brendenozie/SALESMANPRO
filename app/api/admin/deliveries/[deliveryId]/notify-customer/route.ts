@@ -1,3 +1,4 @@
+import { visibleDeliveries } from "@/lib/logistics/staffAccess";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { sendCustomerDispatchNotification } from "@/lib/notifications/deliveryDispatchNotifier";
@@ -24,7 +25,7 @@ export const POST = withApiHandler(
       }
 
       const delivery = await prisma.delivery.findFirst({
-        where: { id: deliveryId, companyId },
+        where: { id: deliveryId, companyId, AND: [visibleDeliveries(context)] },
         include: {
           company: { select: { name: true, contactPhone: true } },
           proofs: { where: { otpCode: { not: null } }, select: { otpCode: true }, take: 1 },
@@ -62,5 +63,5 @@ export const POST = withApiHandler(
       return json({ success: false, message: "Failed to notify customer" }, 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage", "orders.process"], companyRecords: { deliveryId: "delivery" } }
 );

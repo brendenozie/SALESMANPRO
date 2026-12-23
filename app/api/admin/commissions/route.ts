@@ -5,9 +5,9 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
-export async function GET(request: Request) {
+async function getCommissions(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
 
   if (!companyId) {
     return NextResponse.json({ error: "Company ID required" }, { status: 400 });
@@ -74,3 +74,5 @@ export async function GET(request: Request) {
     );
   }
 }
+
+export const GET = withApiHandler(getCommissions, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "payroll.view", "payroll.manage"] });

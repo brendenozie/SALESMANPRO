@@ -138,17 +138,17 @@ async function getDestination(_req: Request, context: HandlerContext) {
     export const GET = withApiHandler(getDestination, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"], companyRecords: { id: "destination", locationId: "location" },
     });
 
     export const PATCH = withApiHandler(updateDestination, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { id: "destination", locationId: "location" },
     });
 
     export const DELETE = withApiHandler(deleteDestination, {
       requireAuth: true,
       requireTenant: true,
-      requireRateLimit: true,
+      requireRateLimit: true, requiredPermissions: ["services.manage"], companyRecords: { id: "destination", locationId: "location" },
     });

@@ -17,11 +17,11 @@ const createDonorSchema = z.object({
   notes: z.string().max(1000).optional().nullable(),
 });
 
-async function getDonors(request: Request, { companyId, user }: { companyId?: string; user?: any }) {
+async function getDonors(request: Request, { companyId, user, permissions }: { companyId?: string; user?: any; permissions?: string[] }) {
   if (!companyId) {
     return formatResponse(false, null, "Tenant companyId is required", 400);
   }
-  if (!hasNonprofitCapability(user, "DONOR_READ")) {
+  if (!hasNonprofitCapability(user, "DONOR_READ", permissions)) {
     return formatResponse(false, null, "Forbidden: Insufficient permissions to view donors", 403);
   }
 
@@ -44,7 +44,7 @@ async function getDonors(request: Request, { companyId, user }: { companyId?: st
       skip: (page - 1) * limit,
       take: limit,
       include: {
-        user: { select: { id: true, name: true, email: true } },
+        user: { select: { id: true, email: true } },
         company: { select: { id: true, name: true } },
         Donation: {
           where: { OR: [{ companyId }, { companyId: null }] },
@@ -67,11 +67,11 @@ async function getDonors(request: Request, { companyId, user }: { companyId?: st
 
 async function createDonor(request: Request, context: { companyId?: string; user?: any }) {
   const user = context.user;
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   if (!companyId || !user?.id) {
     return formatResponse(false, null, "Unauthorized or missing tenant context", 401);
   }
-  if (!hasNonprofitCapability(user, "DONATION_FINANCE")) {
+  if (!hasNonprofitCapability(user, "DONATION_FINANCE", (context as any).permissions)) {
     return formatResponse(false, null, "Forbidden: Insufficient permissions to create donor", 403);
   }
 
@@ -122,7 +122,7 @@ async function createDonor(request: Request, context: { companyId?: string; user
           isAnonymousPreferred: data.isAnonymousPreferred,
           notes: data.notes ?? existingDonor.notes,
         },
-        include: { user: { select: { id: true, name: true, email: true } }, company: { select: { id: true, name: true } } },
+        include: { user: { select: { id: true, email: true } }, company: { select: { id: true, name: true } } },
       });
       return formatResponse(true, { data: claimed }, "Donor linked to organization", 200);
     }
@@ -141,7 +141,7 @@ async function createDonor(request: Request, context: { companyId?: string; user
       notes: data.notes || null,
     },
     include: {
-      user: { select: { id: true, name: true, email: true } },
+      user: { select: { id: true, email: true } },
       company: { select: { id: true, name: true } },
       Donation: true,
     },
@@ -162,5 +162,5 @@ async function createDonor(request: Request, context: { companyId?: string; user
   return formatResponse(true, { data: newDonor }, "Donor created successfully", 201);
 }
 
-export const GET = withApiHandler(getDonors, { requireAuth: true, requireTenant: true, requireRateLimit: true });
-export const POST = withApiHandler(createDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+export const GET = withApiHandler(getDonors, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "finance.transactions", "customers.view"] });
+export const POST = withApiHandler(createDonor, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.transactions"], companyRecords: { userId: "user" } });

@@ -2,7 +2,6 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { getAuthSession } from "@/lib/auth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import {
   ListingStatus,
@@ -92,15 +91,11 @@ function mapToTransportType(type: string): TransportVehicleType {
   return "VAN";
 }
 
-export const GET = withApiHandler(async (request) => {
-  const session = await getAuthSession();
-  if (!session?.user) {
-    return formatResponse(false, null, "Unauthorized", 401);
-  }
+export const GET = withApiHandler(async (request, context) => {
 
   const { searchParams } = new URL(request.url);
   const requestedCompanyId = searchParams.get("companyId");
-  const scope = await resolveAuthorizedCompany(session.user, requestedCompanyId);
+  const scope = await resolveAuthorizedCompany(context.user, requestedCompanyId);
   if (!scope.authorized || !scope.companyId) {
     return formatResponse(false, null, scope.error || "Forbidden", scope.status);
   }
@@ -196,13 +191,9 @@ export const GET = withApiHandler(async (request) => {
   } catch (e) {}
 
   return formatResponse(true, vehicles, "Vehicles fetched successfully.", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["logistics.view", "logistics.manage"] });
 
-export const POST = withApiHandler(async (request) => {
-  const session = await getAuthSession();
-  if (!session?.user) {
-    return formatResponse(false, null, "Unauthorized", 401);
-  }
+export const POST = withApiHandler(async (request, context) => {
 
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
@@ -218,7 +209,7 @@ export const POST = withApiHandler(async (request) => {
     companyId: requestedCompanyId,
   } = body;
 
-  const scope = await resolveAuthorizedCompany(session.user, requestedCompanyId);
+  const scope = await resolveAuthorizedCompany(context.user, requestedCompanyId);
   if (!scope.authorized || !scope.companyId) {
     return formatResponse(false, null, scope.error || "Forbidden", scope.status);
   }
@@ -263,4 +254,4 @@ export const POST = withApiHandler(async (request) => {
   } catch (e) {}
 
   return formatResponse(true, newVehicle, "Vehicle created successfully.", 201);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["logistics.manage"] });

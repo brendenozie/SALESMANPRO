@@ -52,7 +52,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, category, "Category fetched successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.create", "products.edit"] },
 );
 
 // PUT: Update single category with IDOR verification
@@ -123,7 +123,7 @@ export const PUT = withApiHandler(
 
     return formatResponse(true, category, "Category updated successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit"] },
 );
 
 // DELETE: Delete single category with IDOR verification
@@ -167,5 +167,5 @@ export const DELETE = withApiHandler(
 
     return formatResponse(true, deleted, "Category deleted successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.delete"] },
 );

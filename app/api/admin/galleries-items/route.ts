@@ -59,7 +59,7 @@ export const POST = withApiHandler(async (request, context) => {
     await cacheDel(`admin:galleries:${companyId}`);
   } catch {}
   return formatResponse(true, created, "Media items added", 201);
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"], companyRecords: { galleryId: "gallery" } });
 
 export const PATCH = withApiHandler(async (request, context) => {
   const companyId = context.companyId;
@@ -103,7 +103,7 @@ export const PATCH = withApiHandler(async (request, context) => {
   } catch {}
 
   return formatResponse(true, updated, "Gallery item updated", 200);
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"], companyRecords: { galleryId: "gallery" } });
 
 export const DELETE = withApiHandler(async (request, context) => {
   const companyId = context.companyId;
@@ -139,4 +139,4 @@ export const DELETE = withApiHandler(async (request, context) => {
   } catch {}
 
   return formatResponse(true, null, "Deleted", 200);
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["cms.publish"], companyRecords: { galleryId: "gallery" } });

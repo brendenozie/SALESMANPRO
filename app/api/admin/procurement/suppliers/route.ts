@@ -54,7 +54,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch suppliers", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.view", "inventory.edit", "inventory.adjust"] },
 );
 
 export const POST = withApiHandler(
@@ -101,5 +101,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to create supplier", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["inventory.create", "inventory.edit"] },
 );

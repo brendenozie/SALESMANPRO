@@ -79,7 +79,7 @@ export const GET = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
-    requiredPermissions: ["finance.view", "finance.transactions"],
+    requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { clientId: "client", invoiceId: "invoice", retainerId: "clientRetainer" },
   }
 );
 
@@ -218,6 +218,6 @@ export const POST = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
-    requiredPermissions: ["finance.transactions"],
+    requiredPermissions: ["finance.transactions"], companyRecords: { clientId: "client", invoiceId: "invoice", retainerId: "clientRetainer" },
   }
 );
