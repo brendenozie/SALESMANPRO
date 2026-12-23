@@ -16,7 +16,7 @@ jobs:
   build:
     name: 🏗️ CI Build & Artifact Creation
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 60
 
     steps:
       - name: Checkout repository
