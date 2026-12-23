@@ -31,6 +31,7 @@ import { attributeOrderFinancials } from "../lib/payments/attribution";
 import { syncAuthoritativePayment } from "../lib/payments/syncPayment";
 import { GET as verifyPayment } from "../app/api/payments/verify/route";
 import { POST as paystackWebhook } from "../app/api/webhooks/paystack/route";
+import { findOverstatedOpenings } from "../scripts/report-opening-balances";
 import { approveAndSettleOrder, getGhubaOrderPackages, requestOrderSettlement } from "../lib/orders/ghubaCoordinationService";
 
 (NotificationService as any).publishEvent = async () => null;
@@ -339,6 +340,145 @@ async function run() {
     assert.equal((await ledger.getOrCreateStoreSettlementBalance(store)).availableBalance, 475);
     await refund(order, 1000);
     assert.equal((await balanceOf(store)).available, 0);
+  });
+
+  // Opening: what a store without a balance record starts with.
+  const openingOf = async (store: string) => (await ledger.getOrCreateStoreSettlementBalance(store)).availableBalance;
+  const addStore = async () => {
+    const other = id();
+    await prisma.$runCommandRaw({ insert: "Company", documents: [{ _id: { $oid: other }, name: "Other", slug: other, contactEmail: "o@example.com" }] });
+    return other;
+  };
+  const addItem = async (orderId: string, companyId: string, price: number) => {
+    const listing = await prisma.marketplaceListings.create({ data: { companyId, name: "Item", subCategory: {} } as any });
+    await prisma.orderItem.create({ data: { orderId, marketplaceListingId: listing.id, quantity: 1, price, totalPrice: price } as any });
+  };
+  /** A website order with a listed item, which payment records as a Ghuba sale. */
+  const websiteOrder = async (store: string) => {
+    const order = await makeOrder(store, { cod: true });
+    await prisma.customerOrder.update({ where: { id: order }, data: { channel: "WEBSITE", paymentOption: "paystack" } });
+    return order;
+  };
+  /** An order holding items of both stores, paid but not credited to either. */
+  const sharedOrder = async (main: string, other: string, payment: Record<string, any> = {}) => {
+    const order = await makeOrder(main, { credit: false });
+    await addItem(order, other, 1000);
+    await prisma.payment.updateMany({ where: { orderId: order }, data: { amount: 2000, grossAmount: 2000, feeAmount: 100, netAmount: 1900, ...payment } });
+    return order;
+  };
+  const OWN = { metadata: { ownership: "MERCHANT_MANAGED" } };
+
+  await check("Opening: money paid into the store's own account is left out", async (store) => {
+    const order = await websiteOrder(store);
+    await pay(order, OWN);
+    assert.equal((await prisma.payment.findFirst({ where: { orderId: order } }))!.channel, "GHUBA");
+    assert.equal(await openingOf(store), 0);
+    await assert.rejects(withdraw(store, 950), /Insufficient/);
+  });
+  await check("Opening: only the payments the platform holds are counted", async (store) => {
+    await pay(await websiteOrder(store), OWN);
+    await pay(await websiteOrder(store), { metadata: { credentialSource: "MERCHANT_CONFIGURED" } });
+    for (const data of [{ transactionId: `CASH-${id()}` }, { provider: "COD" as const }]) {
+      await prisma.payment.updateMany({ where: { orderId: await makeOrder(store, { credit: false }) }, data });
+    }
+    const held = await makeOrder(store, { credit: false });
+    assert.equal(await openingOf(store), 950);
+    await approve(held, store);
+    assert.deepEqual(await balanceOf(store), { earned: 950, available: 0, reserved: 0, paid: 950 });
+  });
+  await check("Opening: each store of a shared order gets only its own share", async (store) => {
+    const other = await addStore();
+    await sharedOrder(store, other);
+    assert.deepEqual([await openingOf(store), await openingOf(other)], [950, 950]);
+  });
+  await check("Opening: a shared order paid into the main store's own account opens nothing", async (store) => {
+    const other = await addStore();
+    await sharedOrder(store, other, OWN);
+    assert.deepEqual([await openingOf(store), await openingOf(other)], [0, 0]);
+  });
+  await check("Opening: an order marked paid without a payment opens nothing for a second store", async (store) => {
+    const other = await addStore();
+    const order = await sharedOrder(store, other);
+    await prisma.payment.deleteMany({ where: { orderId: order } });
+    assert.equal(await openingOf(other), 0);
+  });
+  await check("Opening: refunding the store's own account deducts nothing, before or after opening", async (store) => {
+    const early = await websiteOrder(store), late = await websiteOrder(store);
+    await pay(early, OWN);
+    await pay(late, OWN);
+    await refund(early);
+    await makeOrder(store, { credit: false });
+    assert.equal(await openingOf(store), 950);
+    await refund(late);
+    assert.equal((await balanceOf(store)).available, 950);
+    assert.equal(await deductions(store), 0);
+  });
+  await check("Opening: refunds of a shared order leave each store its unrefunded share", async (store) => {
+    const other = await addStore();
+    const order = await sharedOrder(store, other);
+    await refund(order, 1000);
+    assert.deepEqual([await openingOf(store), await openingOf(other)], [475, 475]);
+    await refund(order, 1000);
+    assert.deepEqual([(await balanceOf(store)).available, (await balanceOf(other)).available], [0, 0]);
+  });
+  await check("Opening: a returned item with a recorded refund is deducted once", async (store) => {
+    const order = await makeOrder(store, { credit: false });
+    const item = (await prisma.orderItem.findFirst({ where: { orderId: order } }))!;
+    await prisma.return.create({ data: { orderItemId: item.id, inventoryId: id(), returnedById: ADMIN, quantity: 1, status: "APPROVED", refundAmount: 500 } as any });
+    await refund(order, 500);
+    assert.equal(await openingOf(store), 475);
+  });
+  await check("Opening: an order marked refunded without a refund record is left out", async (store) => {
+    const order = await makeOrder(store, { credit: false });
+    await prisma.customerOrder.update({ where: { id: order }, data: { paymentStatus: "REFUNDED" } });
+    assert.equal(await openingOf(store), 0);
+  });
+  await check("Opening: an underpaid or twice-paid order counts what was received, once", async (store) => {
+    const underpaid = await makeOrder(store, { credit: false });
+    await prisma.payment.updateMany({ where: { orderId: underpaid }, data: { amount: 400, grossAmount: 400, netAmount: 350 } });
+    const twice = await makeOrder(store, { credit: false });
+    await prisma.payment.create({
+      data: { orderId: twice, companyId: store, channel: "GHUBA", amount: 1000, grossAmount: 1000, status: "COMPLETED", transactionId: `TX-${id()}` } as any,
+    });
+    assert.equal(await openingOf(store), 380 + 950);
+  });
+  await check("Opening: requested four times at once, it is recorded once", async (store) => {
+    await makeOrder(store, { credit: false });
+    assert.equal(await race([1, 2, 3, 4].map(() => openingOf(store))), 4);
+    assert.equal((await balanceOf(store)).available, 950);
+    assert.equal(await prisma.transactionLedger.count({ where: { companyId: store } }), 1);
+  });
+  await check("Opening: older balances are unchanged, their refunds still deduct, and the report lists them", async (store) => {
+    const other = await addStore();
+    const own = await websiteOrder(store);
+    await pay(own, OWN);
+    const refunded = await websiteOrder(store);
+    await pay(refunded, OWN);
+    await makeOrder(store, { credit: false });
+    await sharedOrder(store, other);
+    await sharedOrder(store, other, OWN);
+    // As opened before openings listed their payments: 950 x 3 for own orders, 1900 x 2 for shared ones.
+    for (const [companyId, amount] of [[store, 6650], [other, 1900]] as const) {
+      await prisma.storeSettlementBalance.create({ data: { companyId, lifetimeEarnings: amount, availableBalance: amount } });
+      await ledger.recordLedgerEntry({
+        companyId, entryType: "COLLECTION_CUSTOMER", amount, balanceAfter: amount, reference: `BOOTSTRAP-${companyId.slice(-6)}`, description: "old",
+      });
+    }
+    assert.equal(await openingOf(store), 6650);
+    await refund(refunded);
+    assert.equal((await balanceOf(store)).available, 5700);
+
+    const fresh = await addStore();
+    await makeOrder(fresh, { credit: false });
+    await openingOf(fresh);
+    const entries = () => prisma.transactionLedger.count({ where: { companyId: { in: [store, other, fresh] } } });
+    const before = await entries();
+    const rows = await findOverstatedOpenings();
+    assert.equal(await entries(), before);
+    const row = (companyId: string) => rows.find((r) => r.companyId === companyId);
+    assert.deepEqual([row(store)?.notHeld, row(store)?.otherStoresShare, row(store)?.availableNow], [950 + 1900, 950, 5700]);
+    assert.deepEqual([row(other)?.notHeld, row(other)?.otherStoresShare], [950, 0]);
+    assert.equal(row(fresh), undefined);
   });
 
   const orderAndCourse = async (orderId: string) => {
