@@ -26,13 +26,14 @@ export default async function AdminEventsPage({ params }: Props) {
 
   let allEvents: IEvent[] = [];
   let allOrganizers: OrganizerOption[] = [];
+  let categories: { id: string; name: string }[] = [];
 
   try {
-    const [eventsRaw, staffRaw] = await Promise.all([
+    const [eventsRaw, staffRaw, categoriesRaw] = await Promise.all([
       prisma.event.findMany({
         where: { companyId },
-        orderBy: { startDateTime: "asc" },
-        take: 100,
+        orderBy: { startDateTime: "desc" },
+        take: 200,
         include: {
           organizer: { select: { id: true, name: true, email: true } },
           tickets: true,
@@ -42,7 +43,13 @@ export default async function AdminEventsPage({ params }: Props) {
         where: { companyId, employmentStatus: "ACTIVE" },
         select: { user: { select: { id: true, name: true, email: true } } },
       }),
+      prisma.storeCategory.findMany({
+        where: { companyId, categoryId: { not: null } },
+        orderBy: { sortOrder: "asc" },
+        select: { categoryId: true, displayName: true, category: { select: { name: true } } },
+      }),
     ]);
+    categories = categoriesRaw.map((c) => ({ id: c.categoryId!, name: c.displayName || c.category?.name || "Category" }));
 
     allEvents = eventsRaw.map((event) => ({
       id: event.id,
@@ -67,6 +74,12 @@ export default async function AdminEventsPage({ params }: Props) {
       contactPerson: event.contactPerson || "",
       contactEmail: event.contactEmail || "",
       contactPhone: event.contactPhone || "",
+      terms: event.terms || "",
+      refundPolicy: event.refundPolicy || "",
+      schedule: event.schedule || [],
+      productCategoryId: event.productCategoryId || "",
+      ticketsSold: event.tickets.reduce((sum, t) => sum + t.quantitySold, 0),
+      totalCapacity: event.tickets.reduce((sum, t) => sum + t.quantityTotal, 0) || event.maxCapacity || 0,
       tickets: event.tickets as any,
     })) as unknown as IEvent[];
 
@@ -86,6 +99,8 @@ export default async function AdminEventsPage({ params }: Props) {
       slug={companyId}
       allOrganizers={allOrganizers}
       allEvents={allEvents}
+      storeSlug={company.slug}
+      categories={categories}
     />
   );
 }

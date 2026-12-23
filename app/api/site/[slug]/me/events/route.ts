@@ -2,14 +2,17 @@
  * app/api/site/[slug]/me/events/route.ts
  * 
  * GET /api/site/[slug]/me/events
- * Returns user's registered/purchased event tickets and organized events for the customer portal.
+ * Returns the signed-in customer's tickets from this store.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
-import QRCode from "qrcode";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import { isEmailVerifiedForAccess } from "@/lib/auth/authorization";
+import { ticketQr } from "@/lib/events/ticketOrder";
+import { ticketToken } from "@/lib/events/ticketNotifier";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export async function GET(
@@ -42,108 +45,62 @@ export async function GET(
     }
 
     const { slug } = await params;
+    const company = await findCompanyCached(slug, "lean");
+    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
-    // 1. Fetch tickets/attendee passes registered to or purchased by this user
-    const orConditions: any[] = [];
-    if (userEmail) {
-      orConditions.push({ email: userEmail });
-      orConditions.push({ purchase: { buyerEmail: userEmail } });
-    }
-    if (userId) {
-      orConditions.push({ purchase: { buyerId: userId } });
-    }
-
-    const attendeePasses = await prisma.eventTicketAttendee.findMany({
+    // Matching by email shows orders made as a guest, so the address must really be theirs.
+    const byEmail = userEmail && isEmailVerifiedForAccess((session.user as any).emailVerified);
+    const passes = await prisma.eventTicketAttendee.findMany({
       where: {
-        OR: orConditions,
+        event: { companyId: company.id },
+        OR: [
+          ...(userId ? [{ purchase: { buyerId: userId } }] : []),
+          ...(byEmail ? [{ email: userEmail }, { purchase: { buyerEmail: userEmail } }] : []),
+        ],
       },
-      include: {
-        event: true,
-        ticket: true,
-        purchase: true,
-      },
+      include: { event: true, ticket: true, purchase: true },
       orderBy: { createdAt: "desc" },
+      take: 200,
     });
 
-    // 2. Fetch events organized by this user
-    const organizedEvents = userId
-      ? await prisma.event.findMany({
-          where: { organizerId: userId },
-          orderBy: { startDateTime: "desc" },
-          take: 20,
-        })
-      : [];
-
-    // 3. Map attendee passes to rich event ticket objects with scannable QR
     const items = await Promise.all(
-      attendeePasses.map(async (pass) => {
-        let qrUrl = pass.qrCodeUrl;
-        if (!qrUrl && pass.ticketCode) {
-          try {
-            qrUrl = await QRCode.toDataURL(pass.ticketCode, {
-              width: 250,
-              margin: 1,
-              color: { dark: "#0f172a", light: "#ffffff" },
-            });
-          } catch (e) {}
-        }
-
+      passes.map(async (pass) => {
+        const { event, purchase } = pass;
+        const paid = purchase.paymentStatus === "PAID";
+        const isBuyer = (userId && purchase.buyerId === userId) || (byEmail && purchase.buyerEmail.toLowerCase() === userEmail.toLowerCase());
         return {
           id: pass.id,
           eventId: pass.eventId,
-          title: pass.event?.title || "Event Admission",
-          description: pass.event?.description,
-          startDate: pass.event?.startDateTime?.toISOString() || new Date().toISOString(),
-          endDate: pass.event?.endDateTime?.toISOString(),
-          location: pass.event?.location || "Venue TBA",
-          imageUrl: pass.event?.imageUrl,
-          category: pass.ticket?.name || pass.event?.eventType || "General",
-          ticketCode: pass.ticketCode,
-          ticketName: pass.ticket?.name || "Admission Pass",
-          ticketPrice: pass.ticket?.price || 0,
+          title: event.title,
+          description: event.description,
+          startDate: event.startDateTime.toISOString(),
+          endDate: event.endDateTime?.toISOString(),
+          location: event.location || (event.onlineMeetingLink ? "Online" : "Venue to be announced"),
+          eventStatus: event.eventStatus,
+          onlineMeetingLink: paid ? event.onlineMeetingLink : null,
+          imageUrl: event.imageUrl,
+          category: pass.ticket.name,
+          ticketName: pass.ticket.name,
+          ticketPrice: pass.ticket.price,
+          currency: purchase.currency,
           attendeeName: pass.fullName,
           attendeeEmail: pass.email,
           checkInStatus: pass.checkInStatus,
           checkedInAt: pass.checkedInAt?.toISOString() || null,
-          qrCodeUrl: qrUrl,
-          paymentStatus: pass.purchase?.paymentStatus || "PAID",
+          // A code is only worth showing once it would be let in.
+          ticketCode: paid ? pass.ticketCode : null,
+          qrCodeUrl: paid ? pass.qrCodeUrl || (await ticketQr(pass.ticketCode)) : null,
+          paymentStatus: purchase.paymentStatus,
+          refundRequestedAt: purchase.refundRequestedAt?.toISOString() || null,
+          checkoutReference: purchase.checkoutReference,
+          // The buyer can open the whole order, see its payment and ask for a refund.
+          orderToken: isBuyer && purchase.checkoutReference ? ticketToken(company.id, purchase.checkoutReference, event.startDateTime) : null,
           isPurchasedTicket: true,
         };
-      })
+      }),
     );
 
-    // Also include organized events
-    organizedEvents.forEach((orgEvent) => {
-      // Don't duplicate if already in items for this event
-      if (!items.some((i) => i.eventId === orgEvent.id)) {
-        items.push({
-          id: orgEvent.id,
-          eventId: orgEvent.id,
-          title: orgEvent.title,
-          description: orgEvent.description,
-          startDate: orgEvent.startDateTime?.toISOString() || new Date().toISOString(),
-          endDate: orgEvent.endDateTime?.toISOString(),
-          location: orgEvent.location || "Venue TBA",
-          imageUrl: orgEvent.imageUrl,
-          category: orgEvent.eventType || "Event",
-          ticketCode: orgEvent.id,
-          ticketName: "Organizer View",
-          ticketPrice: orgEvent.price || 0,
-          attendeeName: session.user.name || "Organizer",
-          attendeeEmail: session.user.email || "",
-          checkInStatus: "PENDING",
-          checkedInAt: null,
-          qrCodeUrl: null,
-          paymentStatus: "N/A",
-          isPurchasedTicket: false,
-        });
-      }
-    });
-
-    return NextResponse.json({
-      items,
-      total: items.length,
-    });
+    return NextResponse.json({ items, total: items.length });
   } catch (error) {
     console.error("Error fetching user tickets:", error);
     return NextResponse.json(

@@ -2,12 +2,14 @@ import prisma from "@/server/db/prismadb";
 import { NextResponse } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { hasAnyPermission } from "@/lib/rbac";
+import { operatorName, setAttendeeStatus } from "@/lib/events/checkIn";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const attendeePatchSchema = z.object({
   attendeeId: z.string().min(1),
-  checkInStatus: z.enum(["CHECKED_IN", "PENDING", "CANCELLED", "NO_SHOW"]),
+  checkInStatus: z.enum(["CHECKED_IN", "PENDING", "CANCELLED"]),
   companyId: z.string().optional(),
 });
 
@@ -29,7 +31,7 @@ async function handleGet(req: Request, context: any) {
     }
     const companyId = authRes.companyId;
 
-    const whereClause: any = { companyId };
+    const whereClause: any = { event: { companyId } };
     if (eventId) {
       if (!isValidObjectId(eventId)) {
         return NextResponse.json({ success: false, error: "Invalid eventId format" }, { status: 400 });
@@ -103,31 +105,14 @@ async function handlePatch(req: Request, context: any) {
     }
     const companyId = authRes.companyId;
 
-    // Enforce tenant ownership before updating check-in status
-    const existing = await prisma.eventTicketAttendee.findFirst({
-      where: {
-        id: attendeeId,
-        event: { companyId },
-      },
-      select: { id: true },
+    // Tenant ownership ({ event: { companyId } }) and payment are checked by the shared rule.
+    const result = await setAttendeeStatus({
+      attendeeId, companyId, status: checkInStatus, operator: operatorName(context.user),
+      mayManage: hasAnyPermission(context.authContext, ["services.manage"]),
     });
+    if (!result.ok) return NextResponse.json({ success: false, error: result.message }, { status: result.status });
 
-    if (!existing) {
-      return NextResponse.json(
-        { success: false, error: "Attendee not found in your store" },
-        { status: 404 },
-      );
-    }
-
-    const updatedAttendee = await prisma.eventTicketAttendee.update({
-      where: { id: attendeeId },
-      data: {
-        checkInStatus,
-        checkedInAt: checkInStatus === "CHECKED_IN" ? new Date() : null,
-      },
-    });
-
-    return NextResponse.json({ success: true, data: updatedAttendee });
+    return NextResponse.json({ success: true, data: result.attendee });
   } catch (error: any) {
     console.error("[ATTENDEES_PATCH_ERROR]:", error);
     return NextResponse.json(
@@ -140,9 +125,13 @@ async function handlePatch(req: Request, context: any) {
 export const GET = withApiHandler(handleGet, {
   requireAuth: true,
   allowedRoles: ALLOWED_STAFF_ROLES,
+  requireTenant: true,
+  requiredPermissions: ["services.view", "services.manage"],
 });
 
 export const PATCH = withApiHandler(handlePatch, {
   requireAuth: true,
   allowedRoles: ALLOWED_STAFF_ROLES,
+  requireTenant: true,
+  requiredPermissions: ["services.view", "services.manage"],
 });

@@ -7,7 +7,7 @@ import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 import { decryptSecret } from "@/lib/payments/decrypt";
 import { NotificationService } from "@/lib/notifications/notificationService";
-import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation";
+import { reconcileEventTicketPayment, reconcileEventTicketRefund } from "@/lib/events/paymentReconciliation";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
@@ -30,6 +30,8 @@ export async function POST(req: Request) {
     const platformSecret = paystackCreds.secretKey || process.env.PAYSTACK_SECRET_KEY || process.env.PAYSTACK_SECRET || "";
 
     let isVerified = false;
+    // Set when a store's own secret signed this, so it can only settle that store's ticket orders.
+    let signedByStore: string | null = null;
 
     if (platformSecret) {
       const computedPlatform = crypto
@@ -90,6 +92,7 @@ export async function POST(req: Request) {
 
                       if (computedMerchant === signature) {
                         isVerified = true;
+                        signedByStore = targetCompanyId;
                         console.log(`✅ [PAYSTACK_WEBHOOK] Verified using merchant-configured secret for store ${targetCompanyId}`);
                       }
                     }
@@ -510,6 +513,7 @@ export async function POST(req: Request) {
                 paymentMethod: "paystack",
                 status: "PAID",
                 paidAmount: amountInUnits,
+                companyId: signedByStore,
               });
               if (eventReconcile.matched) {
                 return NextResponse.json({
@@ -565,6 +569,7 @@ export async function POST(req: Request) {
                   transactionId: String(data?.id || reference),
                   paymentMethod: "paystack",
                   status: "FAILED",
+                  companyId: signedByStore,
                 });
               }
               return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
@@ -600,7 +605,12 @@ export async function POST(req: Request) {
                   });
                   console.log(`✅ [PAYSTACK_WEBHOOK] Order ${order.id} ${isFullRefund ? "fully refunded & entitlements revoked" : "partially refunded"}.`);
                 } else {
-                  console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
+                  const tickets = await reconcileEventTicketRefund({
+                    references: [reference],
+                    amount: Number(data?.amount || 0) / 100,
+                    companyId: signedByStore,
+                  });
+                  if (!tickets.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
                 }
               }
               return NextResponse.json({ ok: true, type: "REFUND_PROCESSED" });

@@ -6,6 +6,7 @@ import { CheckCircleIcon, ArrowRightIcon } from "@heroicons/react/24/outline";
 import { PricingTier, StoreForm } from "@/types/typings";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { EditableElement } from "@/components/website-builder/EditableElement";
+import { useEditor } from "@/contexts/EditableContentContext";
 
 // Framer Motion variants for pricing cards
 const priceCardVariants = {
@@ -63,6 +64,10 @@ export default function PricingSection() {
   const raw = Array.isArray(store?.pricingTiers)
     ? (store.pricingTiers as PricingTier[])
     : [];
+
+  // The samples show the layout in the website builder. Customers only ever see the store's own packages.
+  const { isEditorMode } = useEditor();
+  if (raw.length === 0 && !isEditorMode) return null;
 
   // Map Prisma PricingTier to our UI shape, and allow a `highlighted` flag in themeSettings
   const dynamicPlans = raw.map((tier, idx) => ({

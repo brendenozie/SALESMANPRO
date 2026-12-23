@@ -1,69 +1,38 @@
 import React from "react";
-import { cookies } from "next/headers";
 import AdminAttendeesClient from "./AdminAttendeesClient";
 import prisma from "@/server/db/prismadb";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+import { findCompanyCached } from "@/lib/company-fetcher";
 
 interface Props {
   params: Promise<{ slug: string }>;
 }
 
+export const dynamic = "force-dynamic";
+
 export default async function AdminAttendeesPage({ params }: Props) {
-
   const { slug } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) return <div>Company not found</div>;
 
-  const cookiesHeader = (await cookies())
-    .getAll()
-    .map((c) => `${c.name}=${c.value}`)
-    .join("; ");
-
-  let initialAttendees = [];
-  let uniqueEvents : { id: string; title: string }[] = [];
-  
-    const session = await getAuthSession();
-  
-    // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    const identifier = slug || session?.user?.id || '';
-  
-    // 2. Retrieve the memoized company data (no extra DB cost)
-    const company = await findCompanyCached(identifier, "page");
-  
-    if (!company) {
-      return <div>Company not found</div>;
-    }
-  
-    // Use the actual database ID for your API calls, ensuring consistency
-    const companyId = company.id;
-
-  try {
-    // 1. Fetch related active events for filter indexing options
-    uniqueEvents = await prisma.event.findMany({
-      where: { companyId },
+  const [events, attendees] = await Promise.all([
+    prisma.event.findMany({
+      where: { companyId: company.id },
       select: { id: true, title: true },
-    });
+      orderBy: { startDateTime: "desc" },
+    }),
+    prisma.eventTicketAttendee.findMany({
+      where: { event: { companyId: company.id } },
+      // The QR image is large and not shown in the list.
+      select: {
+        id: true, eventId: true, fullName: true, email: true, phone: true, ticketCode: true, checkInStatus: true, checkedInAt: true, checkedInBy: true,
+        event: { select: { id: true, title: true, startDateTime: true, location: true } },
+        ticket: { select: { id: true, name: true, ticketType: true, price: true } },
+        purchase: { select: { id: true, paymentStatus: true, paymentMethod: true, totalAmount: true, createdAt: true } },
+      },
+      orderBy: { createdAt: "desc" },
+      take: 1000,
+    }),
+  ]);
 
-    // 2. Hydrate raw dashboard layout contexts securely
-    const res = await fetch(`${apiBaseUrl}/admin/event-attendees?companyId=${encodeURIComponent(companyId)}`, {
-      headers: { cookie: cookiesHeader },
-      next: { revalidate: 10 },
-    });
-    
-    if (res.ok) {
-      const json = await res.json();
-      initialAttendees = json.data || [];
-    }
-  } catch (error) {
-    console.error("Hydration processing failure", error);
-  }
-
-  return (
-    <AdminAttendeesClient
-      companyId={companyId}
-      initialAttendees={initialAttendees}
-      eventsList={uniqueEvents as any[]}
-    />
-  );
+  return <AdminAttendeesClient companyId={company.id} initialAttendees={JSON.parse(JSON.stringify(attendees))} eventsList={events} />;
 }

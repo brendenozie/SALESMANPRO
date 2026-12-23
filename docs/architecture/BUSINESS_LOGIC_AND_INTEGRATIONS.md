@@ -26,7 +26,7 @@ flowchart LR
 - Admin cancellation restores `InventoryItem` and logs a `RETURN` (`app/api/admin/customer-orders/route.ts`).
 - Revenue reports must exclude cancelled and failed orders.
 
-Not on this path: `lib/orders/createOrder.ts` (legacy, still used by `app/api/shop/events/route.ts`), and about a dozen routes that create orders directly, including KDS, logistics, LMS checkout and service bookings.
+Not on this path: `lib/orders/createOrder.ts` (legacy, no longer called by a live route), and about a dozen routes that create orders directly, including KDS, logistics, LMS checkout and service bookings.
 
 ## 2. Payments
 
@@ -167,8 +167,13 @@ AI may propose content or actions. It is never the source of prices, stock or ba
 | Domain | Location | Rule to know |
 | --- | --- | --- |
 | Fitness | `server/services/fitnessService.ts` | Paid content is gated by `verifyEntitlement` on the server |
-| Events | `app/api/events/checkout/route.ts` | Ticket allocation uses a lock and a guarded increment, so it cannot oversell |
-| Event check-in | `app/api/admin/check-in/scan/route.ts` | A ticket checks in once |
+| Event sales | `app/api/events/checkout/route.ts` | Prices, limits and capacity come from the server. A lock and a guarded increment prevent overselling |
+| Event payments | `lib/events/paymentReconciliation.ts`, `lib/events/ticketPayment.ts` | The only place a ticket order becomes paid, cancelled or refunded, for the whole checkout (ADR-028) |
+| Ticket money held by the platform | `lib/events/ticketSettlement.ts` | Credited to the store less 5% once a gateway confirms it, taken back on a gateway refund (ADR-030) |
+| Public events | `lib/events/publicEvents.ts` | One rule for what customers see and can buy. The joining link is shown to paid ticket holders only |
+| Event messages | `lib/events/ticketNotifier.ts` | Buyers' messages are stored on the purchase and retried by the cron worker. Changes and cancellations go out from `lib/events/eventChanges.ts` |
+| Event check-in | `lib/events/checkIn.ts` | A ticket checks in once, whichever screen is used |
+| Event staff | `lib/events/eventStaff.ts` | Duties and problems are `Task` records (ADR-029) |
 | Benefits and packages | `lib/benefits/`, `lib/packages/` | |
 | Subscriptions and limits | `lib/subscriptions/` | |
 | CRM and outreach | `lib/crm/`, `lib/outreach/` | |

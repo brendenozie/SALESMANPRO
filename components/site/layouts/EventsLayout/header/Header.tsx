@@ -12,7 +12,7 @@ import {
 import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { useSession, signIn, signOut } from 'next-auth/react';
 import { useStoreContext } from '@/contexts/StoreContext';
 import StoreHeaderSearch from '@/components/search/StoreHeaderSearch';
@@ -140,13 +140,17 @@ export default function Header() {
   const navItems = [
     { label: 'Home', href: `/`, key: 'home' },
     { label: 'Events', href: `/events/products`, key: 'events' },
+    { label: 'My Tickets', href: `/events/profile`, key: 'tickets' },
     { label: 'About', href: `/events/about`, key: 'about' },
-    { label: 'Contact', href: `#contact`, key: 'contact' },
+    { label: 'Contact', href: `/events/contact`, key: 'contact' },
   ];
 
   // --- Header visual style ---
+  // See-through only over the home page's dark hero. Other pages can be light, where white text would vanish.
+  const pathname = usePathname() || '/';
+  const isHome = pathname === '/' || /^\/site\/[^/]+\/?$/.test(pathname);
   const headerStyle = {
-    backgroundColor: isScrolled ? 'rgba(17, 24, 39, 0.95)' : 'rgba(17, 24, 39, 0.1)',
+    backgroundColor: isScrolled || !isHome ? 'rgba(17, 24, 39, 0.95)' : 'rgba(17, 24, 39, 0.1)',
     backdropFilter: isScrolled ? 'blur(12px)' : 'blur(0px)',
     WebkitBackdropFilter: isScrolled ? 'blur(12px)' : 'blur(0px)',
     borderBottom: isScrolled ? `1px solid ${primaryColor}44` : '1px solid transparent',

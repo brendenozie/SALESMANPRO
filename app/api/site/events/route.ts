@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import prisma from '@/server/db/prismadb';
 import { unstable_cache } from 'next/cache';
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { toPublicEvent, upcomingEventWhere } from "@/lib/events/publicEvents";
 import { getCorsHeaders } from "@/lib/cors";
 
 // ---------------------------
@@ -38,15 +39,16 @@ export function OPTIONS() {
 const getCachedEvents = (companyId: string) =>
   unstable_cache(
     async () => {
-      return await prisma.event.findMany({
-        where: { companyId },
-        orderBy: { createdAt: 'desc' },
+      const events = await prisma.event.findMany({
+        where: upcomingEventWhere(companyId),
+        orderBy: { startDateTime: 'asc' },
         take: 20,
       });
+      return events.map(toPublicEvent);
     },
-    [`events-${companyId}`],
+    [`public-events-${companyId}`],
     {
-      revalidate: 600,
+      revalidate: 60,
       tags: [`events-${companyId}`, 'all-events'],
     }
   )();
@@ -71,7 +73,7 @@ export async function GET(req: Request) {
       { data: events },
       200,
       {
-        "Cache-Control": "public, s-maxage=300, stale-while-revalidate=3600",
+        "Cache-Control": "public, s-maxage=60, stale-while-revalidate=60",
       }
     );
   } catch (error) {

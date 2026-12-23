@@ -3753,12 +3753,18 @@ model Task {
   createdById String @db.ObjectId // User who created the task
   createdBy   User   @relation("CreatedTasks", fields: [createdById], references: [id])
 
+  // Set for work at an event. kind is ASSIGNMENT (given to staff) or ISSUE (reported by staff).
+  eventId String? @db.ObjectId
+  event   Event?  @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  kind    String?
+
   companyId String  @db.ObjectId
   company   Company @relation(fields: [companyId], references: [id])
 
   createdAt DateTime? @default(now())
   updatedAt DateTime? @updatedAt
 
+  @@index([eventId])
   @@index([assignedToId])
   @@index([createdById])
   @@index([companyId])
@@ -6837,10 +6843,16 @@ model Event {
   contactEmail  String?
   contactPhone  String?
 
+  // Shown on the public event page
+  terms        String?
+  refundPolicy String?
+  schedule     Json? // [{ time, title, speaker? }]
+
   createdAt         DateTime?           @default(now())
   updatedAt         DateTime?           @updatedAt
   EventRegistration EventRegistration[]
 
+  staffTasks      Task[] // Staff assignments and problems reported at the event
   tickets         EventTicket[]
   ticketPurchases EventTicketPurchase[]
   ticketAttendees EventTicketAttendee[]
@@ -7031,6 +7043,22 @@ model EventTicketPurchase {
 
   transactionId     String?
   checkoutReference String?
+  collectedBy       String? // PLATFORM or STORE: whose gateway account received the money
+  paidAt            DateTime?
+  gatewayPaidAmount Float? // What a gateway confirmed for the whole checkout. Null when staff marked it paid
+
+  // Why it was cancelled: EXPIRED, PAYMENT_FAILED, NOT_STARTED, STAFF. Decides whether a late payment may restore it.
+  statusReason   String?
+  needsAttention String? // Money that a person has to sort out
+
+  refundRequestedAt DateTime?
+  refundReason      String?
+  refundedAt        DateTime?
+  refundedBy        String?
+
+  // Messages to the buyer, see lib/events/ticketNotifier.ts
+  customerUpdates     Json?
+  customerUpdateDueAt DateTime?
 
   // Ticket delivery
   isCheckedIn Boolean @default(false)
@@ -7052,6 +7080,9 @@ model EventTicketPurchase {
   @@index([buyerId])
   @@index([paymentStatus])
   @@index([companyId])
+  @@index([checkoutReference])
+  @@index([transactionId])
+  @@index([customerUpdateDueAt])
 }
 
 // =========================================================

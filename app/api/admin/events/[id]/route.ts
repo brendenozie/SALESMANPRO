@@ -1,5 +1,7 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
+import { afterEventSaved, cleanSchedule } from "@/lib/events/eventChanges";
+import { clearEventCaches } from "@/lib/events/eventCache";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
@@ -76,6 +78,10 @@ function transformEventResponse(event: any) {
     contactPerson: event.contactPerson,
     contactEmail: event.contactEmail,
     contactPhone: event.contactPhone,
+    terms: event.terms,
+    refundPolicy: event.refundPolicy,
+    schedule: event.schedule || [],
+    productCategoryId: event.productCategoryId,
     tickets: event.tickets || [],
     createdAt: event.createdAt?.toISOString() || null,
     updatedAt: event.updatedAt?.toISOString() || null,
@@ -176,6 +182,10 @@ async function updateEvent(request: Request, context: any) {
     contactPerson,
     contactEmail,
     contactPhone,
+    terms,
+    refundPolicy,
+    schedule,
+    productCategoryId,
   } = body;
 
   const existingEvent = await prisma.event.findFirst({
@@ -345,6 +355,10 @@ async function updateEvent(request: Request, context: any) {
   if (contactPerson !== undefined) updateData.contactPerson = contactPerson;
   if (contactEmail !== undefined) updateData.contactEmail = contactEmail;
   if (contactPhone !== undefined) updateData.contactPhone = contactPhone;
+  if (terms !== undefined) updateData.terms = terms || null;
+  if (refundPolicy !== undefined) updateData.refundPolicy = refundPolicy || null;
+  if (schedule !== undefined) updateData.schedule = cleanSchedule(schedule) ?? [];
+  if (productCategoryId !== undefined) updateData.productCategoryId = isValidObjectId(productCategoryId) ? productCategoryId : null;
 
   // Validate organizer if updated
   if (organizerId && organizerId !== existingEvent.organizerId) {
@@ -377,14 +391,8 @@ async function updateEvent(request: Request, context: any) {
       },
     });
 
+    await afterEventSaved(existingEvent, updatedEvent);
     const responseData = transformEventResponse(updatedEvent);
-
-    try {
-      if (existingEvent.companyId) {
-        await cacheDel(`tenant:${existingEvent.companyId}:events:*`);
-      }
-      await cacheDel(`admin:events:*`);
-    } catch (e) {}
 
     return formatResponse(
       true,
@@ -424,29 +432,21 @@ async function deleteEvent(request: Request, context: any) {
     return formatResponse(false, null, "Event not found", 404);
   }
 
-  // Safety lifecycle rule: Do not hard delete if paid orders or checked-in attendees exist
-  const paidPurchases = await prisma.eventTicketPurchase.count({
-    where: { eventId: id, paymentStatus: "PAID" },
-  });
+  // An event with orders keeps its records, whatever state they are in: a payment may still arrive.
+  const orders = await prisma.eventTicketPurchase.count({ where: { eventId: id } });
 
-  if (paidPurchases > 0) {
-    await prisma.event.update({
+  if (orders > 0) {
+    const cancelled = await prisma.event.update({
       where: { id },
       data: { eventStatus: "CANCELLED" },
     });
-
-    try {
-      if (existingEvent.companyId) {
-        await cacheDel(`tenant:${existingEvent.companyId}:events:*`);
-      }
-      await cacheDel(`admin:events:*`);
-    } catch (e) {}
+    await afterEventSaved(existingEvent, cancelled);
 
     return formatResponse(
       true,
       {
         message:
-          "Event has paid orders; safely archived and transitioned status to CANCELLED.",
+          "This event has ticket orders, so it was cancelled instead of deleted. Ticket holders and staff have been told.",
         id,
       },
       null,
@@ -459,12 +459,7 @@ async function deleteEvent(request: Request, context: any) {
       where: { id },
     });
 
-    try {
-      if (existingEvent.companyId) {
-        await cacheDel(`tenant:${existingEvent.companyId}:events:*`);
-      }
-      await cacheDel(`admin:events:*`);
-    } catch (e) {}
+    await clearEventCaches(existingEvent.companyId, id);
     return formatResponse(
       true,
       { message: "Event deleted successfully", deletedId: deletedEvent.id },
@@ -472,7 +467,7 @@ async function deleteEvent(request: Request, context: any) {
       200,
     );
   } catch (error: any) {
-    if (error.code === "P2003") {
+    if (error.code === "P2003" || error.code === "P2014") {
       return formatResponse(
         false,
         null,

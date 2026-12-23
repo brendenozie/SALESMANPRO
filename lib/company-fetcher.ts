@@ -2,6 +2,7 @@ import "server-only";
 import React from "react";
 import { unstable_cache, revalidateTag } from "next/cache";
 import prisma from "@/server/db/prismadb";
+import { PUBLIC_EVENT_SELECT } from "@/lib/events/publicEvents";
 import { fetchWithCache, buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 
 // Safe per-request memoization helper compatible with React 18 types
@@ -389,7 +390,13 @@ export function pageDataInclude() {
     },
     Podcast: { take: 16 },
     courses: { take: 24, orderBy: { createdAt: "desc" as const } },
-    events: { orderBy: { createdAt: "desc" as const }, take: 20 },
+    // Sent to every visitor: public events only, and never the joining link that a ticket buys.
+    events: {
+      where: { audience: "ALL" as const, eventStatus: { in: ["SCHEDULED" as const, "POSTPONED" as const, "COMPLETED" as const] } },
+      select: PUBLIC_EVENT_SELECT,
+      orderBy: { startDateTime: "desc" as const },
+      take: 24,
+    },
     Package: { take: 20 },
     Project: {
       where: { isPublic: true },

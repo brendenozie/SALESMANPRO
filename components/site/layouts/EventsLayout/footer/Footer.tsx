@@ -45,12 +45,12 @@ export default function Footer() {
   const regionalAddresses: AddressItem[] =
     addresses?.length > 0
       ? addresses.slice(0, 3)
+      : !legacyAddress
+      ? [] // never show an address the store did not give
       : [
           {
-            label: "Global Headquarters",
-            address:
-              legacyAddress ||
-              "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+            label: "Main office",
+            address: legacyAddress as unknown as string,
             contactPhone: contactPhone,
             contactEmail: contactEmail,
             isPrimary: true,
@@ -153,30 +153,30 @@ export default function Footer() {
         {/* Organizer Resources */}
         <div>
           <h3 className="text-lg font-semibold mb-4 text-white">
-            Organizer
+            Help
           </h3>
           <ul className="space-y-3">
             <li>
               <Link
-                href={`/events/host`}
+                href={`/events/profile`}
                 className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
               >
                 <UserGroupIcon className="h-4 w-4 mr-2.5 shrink-0" />
-                Host Event
+                My Tickets
               </Link>
             </li>
             <li>
               <Link
-                href={`/events/pricing`}
+                href={`/events/returns`}
                 className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
               >
                 <TagIcon className="h-4 w-4 mr-2.5 shrink-0" />
-                Pricing
+                Refunds
               </Link>
             </li>
             <li>
               <Link
-                href={`/events/privacy`}
+                href={`/events/privacypolicy`}
                 className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
               >
                 <ChevronRightIcon className="h-4 w-4 mr-2.5 shrink-0" />
@@ -185,7 +185,7 @@ export default function Footer() {
             </li>
             <li>
               <Link
-                href={`/events/terms`}
+                href={`/events/termsofservice`}
                 className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
               >
                 <ChevronRightIcon className="h-4 w-4 mr-2.5 shrink-0" />
@@ -234,7 +234,7 @@ export default function Footer() {
       </div>
 
       {/* Regional Venues & Hubs Showcase */}
-      <div className="border-t border-gray-800 bg-gray-950/40 py-12">
+      {regionalAddresses.length > 0 && <div className="border-t border-gray-800 bg-gray-950/40 py-12">
         <div className="max-w-7xl mx-auto px-6">
           <div className="flex items-center gap-2 mb-6">
             <BuildingOffice2Icon
@@ -242,7 +242,7 @@ export default function Footer() {
               style={{ color: primary }}
             />
             <h3 className="text-sm font-bold uppercase tracking-wider text-white">
-              Regional Hubs & Outlets ({regionalAddresses.length})
+              Where to find us
             </h3>
           </div>
 
@@ -323,7 +323,7 @@ export default function Footer() {
             })}
           </div>
         </div>
-      </div>
+      </div>}
 
       {/* Bottom Bar */}
       <div className="border-t border-gray-800 py-6">
@@ -333,13 +333,13 @@ export default function Footer() {
           </p>
           <div className="flex space-x-6 mt-4 md:mt-0">
             <Link
-              href={`/events/privacy`}
+              href={`/events/privacypolicy`}
               className="hover:text-white transition-colors"
             >
               Privacy Policy
             </Link>
             <Link
-              href={`/events/terms`}
+              href={`/events/termsofservice`}
               className="hover:text-white transition-colors"
             >
               Terms of Service

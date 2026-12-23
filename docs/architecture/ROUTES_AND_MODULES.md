@@ -62,7 +62,7 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | Services | `app/admin/[slug]/appointments/`, `job-cards/`, `staff-schedules/`, `services/`; storefront `app/site/[slug]/service-provider/` with shared parts in `components/site/services/` | `app/api/services/` | `lib/services/` |
 | Blog and content | `app/admin/[slug]/blogs/`, `writers/`, `inquiries/`; storefront `app/site/[slug]/blog/` with shared parts in `components/blog/` | `app/api/admin/post-blog/`, `app/api/admin/[slug]/blogs/`, `app/api/site/[slug]/blog/` | `lib/blog/` |
 | Fitness | `app/admin/[slug]/fitness-dashboard/` | `app/api/fitness/` | `server/services/fitnessService.ts` |
-| Events | `app/admin/[slug]/company-events/` | `app/api/events/`, `app/api/admin/events/` | `lib/events/` |
+| Events | `app/admin/[slug]/manage-events/`, `manage-tickets/`, `manage-event-orders/`, `manage-attendees/`, `manage-check-in/`; storefront `app/site/[slug]/events/` | `app/api/events/`, `app/api/admin/events/`, `app/api/admin/event-orders/`, `app/api/admin/check-in/` | `lib/events/` |
 | Delivery | `app/admin/[slug]/deliveries/`, `app/admin/[slug]/deliveries-dispatch/` | `app/api/rider/`, `app/api/logistics/` | `lib/dispatch/`, `lib/logistics/` |
 | AI | `app/admin/[slug]/ai-studio/`, `app/admin/[slug]/ai-workforce/` | `app/api/ai/` | `lib/ai/` |
 | Benefits | `app/admin/[slug]/benefits/` | `app/api/benefits/` | `lib/benefits/` |

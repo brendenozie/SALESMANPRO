@@ -1,151 +1,114 @@
-'use client';
+"use client";
 
-import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import FilterSidebar from '../FilterSidebar/FilterSidebar';
-import { AdjustmentsHorizontalIcon, CalendarIcon } from '@heroicons/react/24/outline';
-import { useRouter, useSearchParams } from 'next/navigation';
-import EventCard from '@/components/site/layouts/EventsLayout/body/components/EventCard';
+import React, { useEffect, useState, useTransition } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { AdjustmentsHorizontalIcon, CalendarIcon, XMarkIcon } from "@heroicons/react/24/outline";
+import EventCard from "@/components/site/layouts/EventsLayout/body/components/EventCard";
+import type { EventCardData } from "@/lib/events/eventCard";
+import FilterSidebar from "../FilterSidebar/FilterSidebar";
 
-export interface EventFilterState {
-  search: string;
-  category: string | null;
-  sort: string; // e.g., 'date-asc', 'date-desc', 'popular'
-  minPrice: number; // For paid vs free ticket filtering
-  maxPrice: number;
-  status: 'all' | 'upcoming' | 'live' | 'past';
-  dateRange: string | null; // e.g., 'this-week', 'this-month'
+interface Props {
+  events: EventCardData[];
+  total: number;
+  page: number;
+  pages: number;
+  categories: { id: string; name: string }[];
 }
 
-export default function EventListWrapper({ events = [], categories = [] }: any) {
-  const [isMobileFilterOpen, setIsMobileFilterOpen] = useState(false);
-  const searchParams = useSearchParams();
+export default function EventListWrapper({ events, total, page, pages, categories }: Props) {
+  const [showFilters, setShowFilters] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const params = useSearchParams();
+  const pathname = usePathname();
   const router = useRouter();
 
-  // Initialize filter state from URL parameters tailored for events
-  const getInitialFilters = (): EventFilterState => {
-    const minPrice = parseFloat(searchParams.get('minPrice') || '0');
-    const maxPrice = parseFloat(searchParams.get('maxPrice') || '500');
-    return {
-      search: searchParams.get('search') || '',
-      category: searchParams.get('category') || null,
-      sort: searchParams.get('sort') || 'date-asc', // Default to showing soonest events first
-      minPrice: isNaN(minPrice) ? 0 : minPrice,
-      maxPrice: isNaN(maxPrice) ? 500 : maxPrice,
-      status: (searchParams.get('status') as any) || 'upcoming', // Default to upcoming events
-      dateRange: searchParams.get('dateRange') || null,
-    };
+  // The address holds the filters, so a filtered list can be shared and the back button works.
+  const change = (changes: Record<string, string | null>) => {
+    const next = new URLSearchParams(params?.toString());
+    if (!("page" in changes)) next.delete("page");
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    startTransition(() => router.replace(`${pathname}${next.size ? `?${next}` : ""}`, { scroll: "page" in changes }));
   };
+  const filters = Object.fromEntries(params?.entries() ?? []) as Record<string, string>;
+  const active = Object.keys(filters).some((key) => key !== "page" && key !== "sort");
 
-  const [filters, setFilters] = useState<EventFilterState>(getInitialFilters);
-
-  // Sync state back to the URL parameters
   useEffect(() => {
-    const params = new URLSearchParams();
-    if (filters.search) params.set('search', filters.search);
-    if (filters.category) params.set('category', filters.category);
-    if (filters.sort !== 'date-asc') params.set('sort', filters.sort);
-    if (filters.minPrice !== 0) params.set('minPrice', filters.minPrice.toString());
-    if (filters.maxPrice !== 500) params.set('maxPrice', filters.maxPrice.toString());
-    if (filters.status !== 'upcoming') params.set('status', filters.status);
-    if (filters.dateRange) params.set('dateRange', filters.dateRange);
+    document.body.style.overflow = showFilters ? "hidden" : "";
+    return () => { document.body.style.overflow = ""; };
+  }, [showFilters]);
 
-    router.push(`?${params.toString()}`, { scroll: false });
-  }, [filters, router]);
+  const sidebar = <FilterSidebar filters={filters} onChange={change} onReset={() => router.replace(pathname || "?")} categories={categories} />;
 
   return (
-    <div className="max-w-[1600px] mx-auto w-full px-4 sm:px-6 lg:px-8 py-8">
-      <div className="flex flex-col lg:flex-row gap-8">
-        
-        {/* Desktop Sidebar: Floating Glass Card for Event Filtering */}
-        <aside className="hidden lg:block w-[320px] sticky top-28 h-fit">
-          <div className="bg-white/70 dark:bg-zinc-900/70 backdrop-blur-xl border border-zinc-200 dark:border-zinc-800 rounded-3xl p-6 shadow-sm">
-            <div className="flex items-center gap-2 mb-4 pb-4 border-b border-zinc-100 dark:border-zinc-800">
-              <CalendarIcon className="w-5 h-5 text-zinc-500" />
-              <h2 className="font-bold text-zinc-900 dark:text-white">Filter Schedule</h2>
-            </div>
-            <FilterSidebar filters={filters} setFilters={setFilters} categories={categories} />
+    <div className="max-w-7xl mx-auto w-full py-8 flex flex-col lg:flex-row gap-8">
+      <aside className="hidden lg:block w-72 shrink-0 sticky top-28 h-fit bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl p-6">
+        {sidebar}
+      </aside>
+
+      <main className="flex-1 min-w-0 space-y-8" aria-busy={pending}>
+        <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-6">
+          <div>
+            <h1 className="text-3xl md:text-4xl font-extrabold tracking-tight text-zinc-900 dark:text-white">Events</h1>
+            <p className="text-zinc-500 dark:text-zinc-400 mt-1" role="status">
+              {total === 1 ? "1 event" : `${total} events`}
+            </p>
           </div>
-        </aside>
+          <button
+            type="button"
+            onClick={() => setShowFilters(true)}
+            className="lg:hidden inline-flex items-center justify-center gap-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 py-3 px-5 rounded-xl font-semibold text-sm"
+          >
+            <AdjustmentsHorizontalIcon className="w-5 h-5" /> Filter
+          </button>
+        </header>
 
-        <main className="flex-1 space-y-8">
-          {/* Header Action Bar */}
-          <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-8">
-            <div>
-              <span className="text-xs font-bold tracking-widest text-emerald-500 uppercase">
-                Live & Upcoming Experiences
-              </span>
-              <h1 className="text-4xl md:text-5xl font-black tracking-tight text-zinc-900 dark:text-white uppercase mt-1">
-                The Event Directory
-              </h1>
-              <p className="text-zinc-500 dark:text-zinc-400 font-medium mt-2">
-                Discover masterclasses, summits, and meetups. {events.length} events matching your view.
-              </p>
-            </div>
-
-            {/* Mobile Filter Toggle Button */}
-            <div className="flex items-center gap-3 lg:hidden">
-              <button 
-                onClick={() => setIsMobileFilterOpen(true)}
-                className="w-full flex items-center justify-center gap-2 bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 py-4 px-6 rounded-2xl font-bold text-sm uppercase tracking-widest transition-transform active:scale-95"
-              >
-                <AdjustmentsHorizontalIcon className="w-5 h-5" />
-                Filter Schedule
-              </button>
-            </div>
-          </header>
-
-          {/* Events Grid layout (optimized for wider Event cards vs squarish product cards) */}
-          <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-            <AnimatePresence mode="popLayout">
-              {events.map((event: any, index: number) => (
-                <motion.div
-                  key={event.id}
-                  layout
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95 }}
-                  transition={{ delay: Math.min(index * 0.04, 0.3), duration: 0.2 }}
-                >
-                  <EventCard event={event} />
-                </motion.div>
-              ))}
-            </AnimatePresence>
-            
-            {/* Empty State when zero results are found */}
-            {events.length === 0 && (
-              <div className="col-span-full py-20 text-center border border-dashed border-zinc-200 dark:border-zinc-800 rounded-3xl">
-                <p className="text-zinc-400 font-medium">No events found matching your filter combinations.</p>
-              </div>
-            )}
+        {events.length > 0 ? (
+          <section className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6 transition-opacity ${pending ? "opacity-50" : ""}`}>
+            {events.map((event, index) => <EventCard key={event.id} event={event} index={index} />)}
           </section>
-        </main>
-      </div>
-
-      {/* Mobile Filter Drawer (Bottom Sheet) */}
-      <AnimatePresence>
-        {isMobileFilterOpen && (
-          <>
-            <motion.div 
-              initial={{ opacity: 0 }} 
-              animate={{ opacity: 1 }} 
-              exit={{ opacity: 0 }}
-              onClick={() => setIsMobileFilterOpen(false)}
-              className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[100] lg:hidden"
-            />
-            <motion.div 
-              initial={{ y: '100%' }} 
-              animate={{ y: 0 }} 
-              exit={{ y: '100%' }}
-              transition={{ type: 'spring', damping: 28, stiffness: 220 }}
-              className="fixed inset-x-0 bottom-0 bg-white dark:bg-zinc-950 z-[110] rounded-t-[32px] p-8 max-h-[85vh] overflow-y-auto lg:hidden"
+        ) : (
+          <div className="py-20 text-center border border-dashed border-zinc-300 dark:border-zinc-700 rounded-2xl">
+            <CalendarIcon className="w-10 h-10 mx-auto text-zinc-400 mb-3" />
+            <p className="font-semibold text-zinc-700 dark:text-zinc-200">
+              {active ? "No events match these filters." : "No upcoming events right now."}
+            </p>
+            <button
+              type="button"
+              onClick={() => (active ? router.replace(pathname || "?") : change({ status: "past" }))}
+              className="mt-3 text-sm font-semibold underline underline-offset-4"
             >
-              <div className="w-12 h-1.5 bg-zinc-200 dark:bg-zinc-800 rounded-full mx-auto mb-6" />
-              <FilterSidebar filters={filters} setFilters={setFilters} categories={categories} />
-            </motion.div>
-          </>
+              {active ? "Clear filters" : "See past events"}
+            </button>
+          </div>
         )}
-      </AnimatePresence>
+
+        {pages > 1 && (
+          <nav className="flex items-center justify-center gap-4" aria-label="Pages">
+            <button type="button" disabled={page <= 1} onClick={() => change({ page: String(page - 1) })} className="px-4 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm font-semibold disabled:opacity-40">
+              Previous
+            </button>
+            <span className="text-sm text-zinc-500 dark:text-zinc-400">Page {page} of {pages}</span>
+            <button type="button" disabled={page >= pages} onClick={() => change({ page: String(page + 1) })} className="px-4 py-2 rounded-xl border border-zinc-300 dark:border-zinc-700 text-sm font-semibold disabled:opacity-40">
+              Next
+            </button>
+          </nav>
+        )}
+      </main>
+
+      {showFilters && (
+        <div className="fixed inset-0 z-[110] lg:hidden" role="dialog" aria-modal="true" aria-label="Filter events">
+          <button type="button" aria-label="Close filters" className="absolute inset-0 bg-black/60" onClick={() => setShowFilters(false)} />
+          <div className="absolute inset-x-0 bottom-0 bg-white dark:bg-zinc-950 rounded-t-3xl p-6 max-h-[85vh] overflow-y-auto">
+            <button type="button" onClick={() => setShowFilters(false)} className="ml-auto mb-2 flex items-center gap-1 text-sm font-semibold">
+              <XMarkIcon className="w-5 h-5" /> Show {total} {total === 1 ? "event" : "events"}
+            </button>
+            {sidebar}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

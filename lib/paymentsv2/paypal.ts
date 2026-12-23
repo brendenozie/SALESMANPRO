@@ -1,7 +1,7 @@
 // lib/payments/paypal.ts
 import { timeoutMs } from "./utils";
 
-async function getPaypalAccessToken(clientId?: string, clientSecret?: string, baseUrl?: string) {
+export async function getPaypalAccessToken(clientId?: string, clientSecret?: string, baseUrl?: string) {
   const id = clientId ?? process.env.PAYPAL_CLIENT_ID;
   const secret = clientSecret ?? process.env.PAYPAL_CLIENT_SECRET;
   const url = `${baseUrl ?? process.env.PAYPAL_BASE_URL}/v1/oauth2/token`;
@@ -53,8 +53,8 @@ export async function createPaypalOrder(order: any, credentials: { clientId?: st
       },
     ],
     application_context: {
-      return_url: credentials?.callbackUrl ?? defaultReturnUrl,
-      cancel_url: credentials?.callbackUrl ? `${credentials.callbackUrl}?status=cancel` : defaultCancelUrl,
+      return_url: order.returnUrl ?? credentials?.callbackUrl ?? defaultReturnUrl,
+      cancel_url: order.returnUrl ? order.returnUrl : credentials?.callbackUrl ? `${credentials.callbackUrl}?status=cancel` : defaultCancelUrl,
     },
   };
 

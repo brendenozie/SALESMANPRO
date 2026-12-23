@@ -24,6 +24,11 @@ const BARE_ADMIN_SUBROUTES = new Set([
   "fee-transactions",
   "appointments",
   "calendar",
+  "manage-events",
+  "manage-tickets",
+  "manage-attendees",
+  "manage-check-in",
+  "manage-event-orders",
 ]);
 
 function extractSlugFromBrowserPath(): string | null {

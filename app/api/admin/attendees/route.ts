@@ -2,8 +2,8 @@
 // app/api/admin/attendees/route.ts
 // =========================================================
 
-import { checkInProblem } from "@/lib/events/checkIn";
-import prisma from "@/server/db/prismadb";
+import { operatorName, setAttendeeStatus } from "@/lib/events/checkIn";
+import { hasAnyPermission } from "@/lib/rbac";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
@@ -32,33 +32,15 @@ async function updateAttendeeStatus(request: Request, context: any) {
   }
   const companyId = authRes.companyId;
 
-  const existing = await prisma.eventTicketAttendee.findFirst({
-    where: { id: targetId, event: { companyId } },
-    select: { id: true, checkInStatus: true, purchase: { select: { paymentStatus: true } } },
+  const result = await setAttendeeStatus({
+    attendeeId: targetId,
+    companyId,
+    status: checkInStatus || "PENDING",
+    operator: operatorName(context.user),
+    mayManage: hasAnyPermission(context.authContext, ["services.manage"]),
   });
-  if (!existing) {
-    return formatResponse(false, null, "Attendee not found in your store", 404);
-  }
-
-  const isCheckedIn = checkInStatus === "CHECKED_IN";
-
-  const problem = isCheckedIn ? checkInProblem(existing) : null;
-
-  if (problem) return formatResponse(false, null, problem, 400);
-
-  const updated = await prisma.eventTicketAttendee.update({
-    where: { id: targetId },
-    data: {
-      checkInStatus: checkInStatus || (isCheckedIn ? "CHECKED_IN" : "PENDING"),
-      checkedInAt: isCheckedIn ? new Date() : null,
-    },
-    include: {
-      event: true,
-      ticket: true,
-    },
-  });
-
-  return formatResponse(true, updated, "Attendee check-in status updated", 200);
+  if (!result.ok) return formatResponse(false, null, result.message, result.status);
+  return formatResponse(true, result.attendee, "Attendee check-in status updated", 200);
 }
 
 export const PATCH = withApiHandler(updateAttendeeStatus, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.view", "services.manage"] });

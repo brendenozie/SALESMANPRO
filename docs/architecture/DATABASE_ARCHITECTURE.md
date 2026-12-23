@@ -61,6 +61,10 @@ Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quanti
 | `ServiceJobCard` | Work performed against a booking |
 | `ServiceDayGuard` | One row per company and day, written with every booking change so simultaneous bookings conflict. Holds no business data |
 | `MpesaPrompt` | One row per M-Pesa prompt sent: ids, amount, shortcode and outcome. Payments are settled from it (ADR-025). Filter open ones with `settledAt: null`, which is written on create |
+| `Event`, `EventTicket` | An event and its ticket types. `quantitySold` includes unpaid orders that still hold seats |
+| `EventTicketPurchase` | One ticket type in one checkout. Rows of a checkout share `checkoutReference` and change together (ADR-028) |
+| `EventTicketAttendee` | One ticket with its code. It has no `companyId`: scope it through `event` |
+| `Task` | Store task. With `eventId` it is work at an event, by `kind` (ADR-029) |
 | `Appointment` | Older appointment model, still used |
 | `Booking` | Property and accommodation booking |
 | `FinanceAppointment` | Legal and finance appointments |

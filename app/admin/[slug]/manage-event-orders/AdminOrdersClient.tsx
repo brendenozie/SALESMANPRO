@@ -1,7 +1,10 @@
 "use client";
 
+import ModalPortal from "@/components/admin/events/ModalPortal";
 import React, { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { motion } from 'framer-motion';
+import { eventDate, eventTime, money } from '@/lib/events/format';
 import {
   ShoppingBagIcon,
   MagnifyingGlassIcon,
@@ -18,6 +21,17 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;//process.env.NEXT
 // Define the types (important for clarity, matching the server component)
 type Order = {
   id: string;
+  currency?: string;
+  checkoutReference?: string | null;
+  collectedBy?: string | null;
+  needsAttention?: string | null;
+  refundRequestedAt?: string | null;
+  refundReason?: string | null;
+  refundedAt?: string | null;
+  refundedBy?: string | null;
+  statusReason?: string | null;
+  cashierName?: string | null;
+  messages?: { event: string; status: string; channel?: string; at: string }[];
   eventId: string;
   userId: string;
   customerName?: string;
@@ -26,14 +40,8 @@ type Order = {
   status: 'COMPLETED' | 'PENDING' | 'REFUNDED' | 'CANCELLED' | string;
   createdAt: string;
   paymentMethod?: string;
-  paymentTransactionId?: string;
+  paymentTransactionId?: string | null;
   items?: any[]; // For modal details
-};
-
-type Agent = {
-  id: string;
-  name: string;
-  email: string;
 };
 
 // Framer Motion variants (unchanged)
@@ -59,10 +67,9 @@ const tableRowVariants = {
 interface AdminOrdersClientProps {
   adminSlug: string;
   initialOrders: Order[]; // Initial data passed from server
-  allOrganizers: Agent[]; // Passed from server
 }
 
-export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganizers }: AdminOrdersClientProps) {
+export default function AdminOrdersClient({ adminSlug, initialOrders }: AdminOrdersClientProps) {
   // allData holds the master list (for filtering/refreshing against)
   const [allData, setAllData] = useState<Order[]>(initialOrders); 
   // orders holds the currently displayed (filtered/searched) list
@@ -70,7 +77,9 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
 
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
-  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  // Alerts about an order open it.
+  const linkedOrder = useSearchParams()?.get('orderId') || '';
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(initialOrders.find((o) => o.id === linkedOrder) || null);
   const [isLoading, setIsLoading] = useState(false); // Initial data is already here
   const [error, setError] = useState<string | null>(null);
 
@@ -79,7 +88,9 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
     let filtered = allData;
 
     // 1. Filter by Status
-    if (filterStatus) {
+    if (filterStatus === 'NEEDS_DECISION') {
+      filtered = filtered.filter(order => order.needsAttention || (order.refundRequestedAt && order.status === 'COMPLETED'));
+    } else if (filterStatus) {
       filtered = filtered.filter(order => order.status === filterStatus);
     }
 
@@ -88,6 +99,8 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
       const lowerSearchTerm = searchTerm.toLowerCase();
       filtered = filtered.filter(order =>
         order.id.toLowerCase().includes(lowerSearchTerm) ||
+        order.checkoutReference?.toLowerCase().includes(lowerSearchTerm) ||
+        order.paymentTransactionId?.toLowerCase().includes(lowerSearchTerm) ||
         order.customerName?.toLowerCase().includes(lowerSearchTerm) ||
         order.customerEmail?.toLowerCase().includes(lowerSearchTerm)
       );
@@ -133,7 +146,7 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
   // --- CRUD/Action Handlers ---
 
   const handleConfirmPayment = async (orderId: string) => {
-    if (!window.confirm(`Confirm payment as PAID for order ${orderId}?`)) {
+    if (!window.confirm(`Have you received this payment? The tickets become valid and the customer is told.`)) {
       return;
     }
     setIsLoading(true);
@@ -156,38 +169,47 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
     }
   };
 
-  const handleRefundCancel = async (orderId: string, currentStatus: string) => {
+  const handleDeclineRefund = async (orderId: string) => {
+    const note = window.prompt('Decline this refund request? The tickets stay valid. You can add a note for the customer:', '');
+    if (note === null) return;
+    await sendStatus(orderId, { status: 'DECLINE_REFUND', note });
+  };
+
+  const handleRefundCancel = async (orderId: string, currentStatus: string, needsAttention?: string | null) => {
     const normalized = String(currentStatus || "").toUpperCase();
     let newStatus: string;
     let confirmMessage: string;
 
-    if (normalized === 'COMPLETED' || normalized === 'PAID') {
+    if (normalized === 'COMPLETED' || normalized === 'PAID' || needsAttention) {
       newStatus = 'REFUNDED';
-      confirmMessage = `Are you sure you want to refund order ${orderId}? This will reinstate ticket inventory and cancel issued passes.`;
+      const byPlatform = allData.find((o) => o.id === orderId)?.collectedBy === 'PLATFORM';
+      confirmMessage = `Record this order as refunded? This does not move money. ${byPlatform ? 'The platform collected this payment and it is in your balance: pay the customer back yourself, or ask support to return it and take it out of your balance.' : 'Send the payment back from your M-Pesa, Paystack, Stripe or PayPal account first.'} All tickets of the order stop working and the customer is told.`;
     } else if (normalized === 'PENDING') {
       newStatus = 'CANCELLED';
-      confirmMessage = `Are you sure you want to cancel order ${orderId}?`;
+      confirmMessage = `Cancel this unpaid order? Its tickets go back on sale and the customer is told.`;
     } else {
       setError(`Order ${orderId} cannot be refunded/cancelled as it is already ${currentStatus}.`);
       return;
     }
 
-    if (!window.confirm(confirmMessage)) {
-      return;
-    }
+    if (!window.confirm(confirmMessage)) return;
+    await sendStatus(orderId, { status: newStatus });
+  };
 
+  const sendStatus = async (orderId: string, body: { status: string; note?: string }) => {
     setIsLoading(true);
     setError(null);
     try {
       const response = await fetch(`${apiBaseUrl}/admin/event-orders/${orderId}/status`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: newStatus }),
+        body: JSON.stringify(body),
       });
       if (!response.ok) {
         const errorData = await response.json();
         throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
       }
+      setSelectedOrder(null);
       await refetchAllData();
     } catch (err: any) {
       setError(err.message || "Failed to update order status.");
@@ -286,9 +308,9 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
         </motion.p>
 
         <div className="bg-white dark:bg-slate-900 p-5 sm:p-6 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
-          <div className="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+          <div className="flex flex-col xl:flex-row justify-between items-stretch xl:items-center mb-6 gap-4">
             {/* Search Input */}
-            <div className="relative w-full md:w-1/3">
+            <div className="relative w-full xl:max-w-xs">
               <input
                 type="text"
                 placeholder="Search by order ID, customer name or email..."
@@ -299,7 +321,7 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
               <MagnifyingGlassIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
             </div>
 
-            <div className="flex flex-col sm:flex-row gap-3 w-full md:w-2/3 justify-end">
+            <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 xl:justify-end">
               {/* Status Filter */}
               <select
                 className="w-full sm:w-auto bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white py-2.5 px-4 rounded-xl focus:outline-none focus:border-indigo-500 text-sm"
@@ -307,6 +329,7 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
                 onChange={(e) => setFilterStatus(e.target.value)}
               >
                 <option value="">All Statuses</option>
+                <option value="NEEDS_DECISION">Needs a decision</option>
                 <option value="COMPLETED">Paid / Completed</option>
                 <option value="PENDING">Pending</option>
                 <option value="FAILED">Failed</option>
@@ -387,7 +410,7 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
                         className="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
                       >
                         <td className="px-5 py-4 whitespace-nowrap text-xs font-mono text-slate-700 dark:text-slate-300">
-                          <div>{order.id.slice(-8).toUpperCase()}</div>
+                          <div>{order.checkoutReference || order.id.slice(-8).toUpperCase()}</div>
                           {order.eventTitle && <div className="text-[11px] font-sans text-slate-500 dark:text-slate-400 truncate max-w-[160px]">{order.eventTitle}</div>}
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap text-sm">
@@ -395,10 +418,10 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
                           <div className="text-xs text-slate-500 dark:text-slate-400">{order.customerEmail}</div>
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap text-sm font-semibold text-slate-900 dark:text-white">
-                          KES {Number(order.totalPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                          {money(Number(order.totalPrice || 0), order.currency)}
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
-                          {order.createdAt ? new Date(order.createdAt).toLocaleDateString() : 'N/A'}
+                          {order.createdAt ? eventDate(order.createdAt) : 'N/A'}
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap">
                           <span className={`px-2.5 py-0.5 inline-flex text-xs font-semibold rounded-full ${
@@ -408,6 +431,8 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
                           }`}>
                             {order.status}
                           </span>
+                          {order.needsAttention && <div className="mt-1 text-[11px] font-semibold text-rose-600 dark:text-rose-400">Needs a decision</div>}
+                          {order.refundRequestedAt && order.status === 'COMPLETED' && <div className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">Refund requested</div>}
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap text-right text-xs font-medium">
                           <div className="flex justify-end items-center gap-2">
@@ -419,7 +444,16 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
                             >
                               <EyeIcon className="w-4 h-4" />
                             </button>
-                            {order.status === 'PENDING' && (
+                            {order.refundRequestedAt && order.status === 'COMPLETED' && (
+                              <button
+                                onClick={() => handleDeclineRefund(order.id)}
+                                className="px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
+                                disabled={isLoading}
+                              >
+                                Decline
+                              </button>
+                            )}
+                            {(order.status === 'PENDING' || (order.needsAttention && order.status !== 'REFUNDED' && order.status !== 'COMPLETED')) && (
                               <button
                                 onClick={() => handleConfirmPayment(order.id)}
                                 className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition"
@@ -428,13 +462,13 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
                                 Mark Paid
                               </button>
                             )}
-                            {(order.status === 'COMPLETED' || order.status === 'PAID' || order.status === 'PENDING') && (
+                            {(order.status === 'COMPLETED' || order.status === 'PENDING' || (order.needsAttention && order.status !== 'REFUNDED')) && (
                               <button
-                                onClick={() => handleRefundCancel(order.id, order.status)}
+                                onClick={() => handleRefundCancel(order.id, order.status, order.needsAttention)}
                                 className="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50 transition"
                                 disabled={isLoading}
                               >
-                                {order.status === 'PENDING' ? 'Cancel' : 'Refund'}
+                                {order.status === 'PENDING' && !order.needsAttention ? 'Cancel' : 'Refund'}
                               </button>
                             )}
                           </div>
@@ -449,8 +483,8 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
         </div>
 
         {/* Order Details Modal */}
-        {selectedOrder && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+        {selectedOrder && (<ModalPortal>
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -461,10 +495,16 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
                 Order Details
               </h3>
               <div className="space-y-2.5 text-sm text-slate-600 dark:text-slate-300">
-                <p><strong className="text-slate-900 dark:text-white">Order ID:</strong> <span className="font-mono text-xs">{selectedOrder.id}</span></p>
+                {selectedOrder.needsAttention && <p role="alert" className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-medium">{selectedOrder.needsAttention}</p>}
+                {selectedOrder.refundRequestedAt && selectedOrder.status === 'COMPLETED' && (
+                  <p className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 font-medium">
+                    Refund requested on {eventTime(selectedOrder.refundRequestedAt)}{selectedOrder.refundReason ? `: ${selectedOrder.refundReason}` : ''}
+                  </p>
+                )}
+                <p><strong className="text-slate-900 dark:text-white">Order:</strong> <span className="font-mono text-xs">{selectedOrder.checkoutReference || selectedOrder.id}</span></p>
                 <p><strong className="text-slate-900 dark:text-white">Customer:</strong> {selectedOrder.customerName} ({selectedOrder.customerEmail})</p>
-                <p><strong className="text-slate-900 dark:text-white">Total:</strong> KES {Number(selectedOrder.totalPrice || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
-                <p><strong className="text-slate-900 dark:text-white">Date:</strong> {new Date(selectedOrder.createdAt).toLocaleString()}</p>
+                <p><strong className="text-slate-900 dark:text-white">Total:</strong> {money(Number(selectedOrder.totalPrice || 0), selectedOrder.currency)}</p>
+                <p><strong className="text-slate-900 dark:text-white">Date:</strong> {eventTime(selectedOrder.createdAt)}</p>
                 <p>
                   <strong className="text-slate-900 dark:text-white">Status:</strong>{' '}
                   <span className={`px-2 py-0.5 inline-flex text-xs font-semibold rounded-full ${
@@ -473,14 +513,16 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
                     'bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300'
                   }`}>{selectedOrder.status}</span>
                 </p>
-                <p><strong className="text-slate-900 dark:text-white">Payment Method:</strong> {selectedOrder.paymentMethod || 'N/A'}</p>
+                <p><strong className="text-slate-900 dark:text-white">Payment Method:</strong> {selectedOrder.paymentMethod || 'N/A'}{selectedOrder.collectedBy === 'PLATFORM' ? ' (collected by the platform)' : ''}</p>
+                {selectedOrder.cashierName && <p><strong className="text-slate-900 dark:text-white">Sold by:</strong> {selectedOrder.cashierName}</p>}
+                {selectedOrder.refundedAt && <p><strong className="text-slate-900 dark:text-white">Refunded:</strong> {eventTime(selectedOrder.refundedAt)} by {selectedOrder.refundedBy || 'staff'}</p>}
                 {selectedOrder.paymentTransactionId && <p><strong className="text-slate-900 dark:text-white">Transaction ID:</strong> <span className="font-mono text-xs">{selectedOrder.paymentTransactionId}</span></p>}
                 <div className="pt-3 border-t border-slate-200 dark:border-slate-800">
                   <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Tickets:</h4>
                   {selectedOrder.items && selectedOrder.items.length > 0 ? (
                     <ul className="list-disc list-inside space-y-1 text-xs">
                       {selectedOrder.items.map((item: any, idx: number) => (
-                        <li key={idx}>{item.quantity}x {item.name || item.ticketType || 'Ticket'} (KES {Number(item.price || 0).toLocaleString()} each)</li>
+                        <li key={idx}>{item.quantity}x {item.name || item.ticketType || 'Ticket'} ({money(Number(item.price || 0), selectedOrder.currency)} each)</li>
                       ))}
                     </ul>
                   ) : (
@@ -501,6 +543,21 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
                   </div>
                 )}
               </div>
+              {(selectedOrder.messages?.length || 0) > 0 && (
+                <div className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs">
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-2">Messages to the customer</h4>
+                  <ul className="space-y-1">
+                    {selectedOrder.messages!.map((m, i) => (
+                      <li key={i} className="flex justify-between gap-3">
+                        <span>{m.event.replace(/_/g, ' ').toLowerCase()}</span>
+                        <span className={m.status === 'FAILED' || m.status === 'NO_CHANNEL' ? 'text-rose-600 dark:text-rose-400' : ''}>
+                          {m.status === 'SENT' ? `sent by ${(m.channel || '').toLowerCase()}, ${eventTime(m.at)}` : m.status === 'PENDING' ? 'waiting' : m.status === 'NO_CHANNEL' ? 'no way to reach them' : 'not delivered yet'}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <div className="flex justify-end mt-6">
                 <button
                   type="button"
@@ -512,7 +569,7 @@ export default function AdminOrdersClient({ adminSlug, initialOrders, allOrganiz
               </div>
             </motion.div>
           </div>
-        )}
+        </ModalPortal>)}
       </div>
     </div>
   );

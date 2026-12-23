@@ -5,7 +5,9 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
+import { cacheGet, cacheSet } from "@/lib/cache";
+import { clearEventCaches } from "@/lib/events/eventCache";
+import { orderLimitProblem } from "@/lib/events/ticketRules";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
@@ -216,10 +218,8 @@ async function createTicket(request: Request, context: any) {
   // VALIDATE EVENT
   // =========================================================
 
-  const existingEvent = await prisma.event.findUnique({
-    where: {
-      id: eventId,
-    },
+  const existingEvent = await prisma.event.findFirst({
+    where: { id: eventId, companyId },
   });
 
   if (!existingEvent) {
@@ -252,7 +252,10 @@ async function createTicket(request: Request, context: any) {
     );
   }
 
-  if (typeof quantityTotal !== "number" || quantityTotal <= 0) {
+  const limits = orderLimitProblem({ minPerOrder, maxPerOrder });
+  if (limits) return formatResponse(false, null, limits, 400);
+
+  if (!Number.isInteger(quantityTotal) || quantityTotal <= 0) {
     return formatResponse(
       false,
       null,
@@ -305,6 +308,7 @@ async function createTicket(request: Request, context: any) {
   // CREATE
   // =========================================================
 
+  const company = await prisma.company.findUnique({ where: { id: effectiveCompanyId }, select: { currency: true } });
   const newTicket = await prisma.eventTicket.create({
     data: {
       companyId: effectiveCompanyId,
@@ -318,7 +322,7 @@ async function createTicket(request: Request, context: any) {
 
       price: ticketType === "FREE" ? 0 : price,
 
-      currency: currency || "KES",
+      currency: currency || company?.currency || "KES",
 
       originalPrice,
       discountAmount,
@@ -358,9 +362,7 @@ async function createTicket(request: Request, context: any) {
     },
   });
 
-  try {
-    await cacheDel(`admin:event:tickets:${eventId}`);
-  } catch (e) {}
+  await clearEventCaches(effectiveCompanyId, eventId);
 
   return formatResponse(
     true,

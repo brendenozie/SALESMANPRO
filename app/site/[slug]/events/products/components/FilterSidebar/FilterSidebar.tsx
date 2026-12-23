@@ -1,136 +1,61 @@
-'use client';
+"use client";
 
-import React from 'react';
-import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import React, { useEffect, useState } from "react";
 
-interface FilterSidebarProps {
-  filters: any;
-  setFilters: React.Dispatch<React.SetStateAction<any>>;
-  categories: { id: string, displayName: string | null, categoryId: string | null }[];
+interface Props {
+  filters: Record<string, string>;
+  onChange: (changes: Record<string, string | null>) => void;
+  onReset: () => void;
+  categories: { id: string; name: string }[];
 }
 
-export default function FilterSidebar({ filters, setFilters, categories }: FilterSidebarProps) {
-  
-  // Update a single filter field
-  const updateFilter = (key: string, value: any) => {
-    setFilters((prev: any) => ({ ...prev, [key]: value }));
-  };
+const FIELD = "w-full bg-zinc-100 dark:bg-zinc-800 border border-transparent rounded-xl px-3 py-2.5 text-sm text-zinc-900 dark:text-white focus:outline-none focus:border-zinc-400";
+const LABEL = "block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5";
 
-  const handleClearAll = () => {
-    setFilters({
-      search: '',
-      category: null,
-      sort: 'newest',
-      minPrice: 0,
-      maxPrice: 100000, // Matching your Page.tsx default
-      colors: [],
-    });
-  };
-
+/** Waits until typing stops before it changes the list. */
+function TextFilter({ id, label, value, placeholder, onCommit }: { id: string; label: string; value: string; placeholder: string; onCommit: (value: string) => void }) {
+  const [text, setText] = useState(value);
+  useEffect(() => setText(value), [value]);
+  useEffect(() => {
+    if (text.trim() === value) return;
+    const timer = setTimeout(() => onCommit(text.trim()), 400);
+    return () => clearTimeout(timer);
+  }, [text, value]);
   return (
-    <div className="space-y-10">
-      {/* 1. Header with Reset */}
+    <div>
+      <label htmlFor={id} className={LABEL}>{label}</label>
+      <input id={id} type="search" value={text} placeholder={placeholder} onChange={(e) => setText(e.target.value)} className={FIELD} />
+    </div>
+  );
+}
+
+export default function FilterSidebar({ filters, onChange, onReset, categories }: Props) {
+  const select = (key: string, label: string, options: [string, string][]) => (
+    <div>
+      <label htmlFor={`filter-${key}`} className={LABEL}>{label}</label>
+      <select id={`filter-${key}`} value={filters[key] || ""} onChange={(e) => onChange({ [key]: e.target.value || null })} className={FIELD}>
+        {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      </select>
+    </div>
+  );
+  return (
+    <div className="space-y-5">
       <div className="flex items-center justify-between">
-        <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400">Refine Selection</h4>
-        <button 
-          onClick={handleClearAll}
-          className="text-[10px] font-bold uppercase text-red-500 hover:text-red-600 transition-colors"
-        >
+        <h2 className="font-bold text-zinc-900 dark:text-white">Find an event</h2>
+        <button type="button" onClick={onReset} className="text-xs font-semibold text-zinc-500 hover:text-zinc-900 dark:hover:text-white underline underline-offset-2">
           Reset
         </button>
       </div>
-
-      {/* 2. Search - Functional */}
-      <div className="relative group">
-        <input 
-          type="text" 
-          placeholder="Find your style..."
-          value={filters.search}
-          onChange={(e) => updateFilter('search', e.target.value)}
-          className="w-full bg-zinc-100 dark:bg-zinc-800 border-none rounded-2xl py-4 pl-12 pr-4 text-sm focus:ring-2 focus:ring-zinc-900 dark:focus:ring-white transition-all text-zinc-900 dark:text-white"
-        />
-        <MagnifyingGlassIcon className="w-5 h-5 absolute left-4 top-1/2 -translate-y-1/2 text-zinc-400" />
-        {filters.search && (
-          <button 
-            onClick={() => updateFilter('search', '')}
-            className="absolute right-4 top-1/2 -translate-y-1/2"
-          >
-            <XMarkIcon className="w-4 h-4 text-zinc-400 hover:text-zinc-900" />
-          </button>
-        )}
-      </div>
-
-      {/* 3. Category - Chip Style Functional */}
-      <div>
-        <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-4">Categories</h4>
-        <div className="flex flex-col gap-1">
-          {/* "All" Option */}
-          <button
-            onClick={() => updateFilter('category', null)}
-            className={`text-left px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-              !filters.category 
-              ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-lg scale-[1.02]" 
-              : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-            }`}
-          >
-            All Collection
-          </button>
-
-          {categories.map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => updateFilter('category', cat.id)}
-              className={`text-left px-4 py-3 rounded-xl text-sm font-bold transition-all ${
-                filters.category === cat.id 
-                ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900 shadow-lg scale-[1.02]" 
-                : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
-              }`}
-            >
-              {cat.displayName}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* 4. Price Range - Functional Inputs */}
-      <div>
-        <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-6">Price Range</h4>
-        <div className="grid grid-cols-2 gap-4">
-          <div className="space-y-2">
-            <span className="text-[9px] uppercase font-bold text-zinc-400">Min (KES)</span>
-            <input 
-              type="number"
-              value={filters.minPrice}
-              onChange={(e) => updateFilter('minPrice', Number(e.target.value))}
-              className="w-full bg-zinc-100 dark:bg-zinc-800 border-none rounded-xl p-3 font-bold text-xs focus:ring-1 focus:ring-zinc-400 transition-all text-zinc-900 dark:text-white"
-            />
-          </div>
-          <div className="space-y-2">
-            <span className="text-[9px] uppercase font-bold text-zinc-400">Max (KES)</span>
-            <input 
-              type="number"
-              value={filters.maxPrice}
-              onChange={(e) => updateFilter('maxPrice', Number(e.target.value))}
-              className="w-full bg-zinc-100 dark:bg-zinc-800 border-none rounded-xl p-3 font-bold text-xs focus:ring-1 focus:ring-zinc-400 transition-all text-zinc-900 dark:text-white"
-            />
-          </div>
-        </div>
-      </div>
-
-      {/* 5. Sort By - Integrated Minimal Select */}
-      <div className="pt-4 border-t border-zinc-100 dark:border-zinc-800">
-        <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-4">Sort Order</h4>
-        <select 
-          value={filters.sort}
-          onChange={(e) => updateFilter('sort', e.target.value)}
-          className="w-full bg-transparent border-2 border-zinc-100 dark:border-zinc-800 rounded-xl px-4 py-3 text-xs font-bold text-zinc-600 dark:text-zinc-300 focus:border-zinc-900 dark:focus:border-white transition-all appearance-none cursor-pointer"
-        >
-          <option value="newest">Newest Arrivals</option>
-          <option value="priceAsc">Price: Low to High</option>
-          <option value="priceDesc">Price: High to Low</option>
-          <option value="rating">Most Popular</option>
-        </select>
-      </div>
+      <TextFilter id="filter-search" label="Search" placeholder="Name or description" value={filters.search || ""} onCommit={(v) => onChange({ search: v || null })} />
+      <TextFilter id="filter-location" label="Location" placeholder="City or venue" value={filters.location || ""} onCommit={(v) => onChange({ location: v || null })} />
+      {select("status", "Show", [["", "Upcoming"], ["live", "Happening now"], ["past", "Past"], ["all", "All"]])}
+      {select("dateRange", "Date", [["", "Any date"], ["this-week", "Next 7 days"], ["this-month", "Next 30 days"]])}
+      {categories.length > 0 && select("category", "Category", [["", "All categories"], ...categories.map((c) => [c.id, c.name] as [string, string])])}
+      {select("sort", "Sort by", [["", "Soonest first"], ["date-desc", "Latest first"], ["price-asc", "Price: low to high"], ["price-desc", "Price: high to low"]])}
+      <label className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+        <input type="checkbox" checked={filters.free === "1"} onChange={(e) => onChange({ free: e.target.checked ? "1" : null })} className="rounded" />
+        Free events only
+      </label>
     </div>
   );
 }

@@ -1,9 +1,11 @@
 "use client";
 
+import { eventDate } from "@/lib/events/format";
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useSearchParams } from "next/navigation";
 import {
   QrCodeIcon,
+  CameraIcon,
   CalendarIcon,
   MagnifyingGlassIcon,
   CheckCircleIcon,
@@ -14,6 +16,8 @@ import {
 } from "@heroicons/react/24/outline";
 import POSOperatorModal from "@/components/pos/POSOperatorModal";
 import POSSessionHeader from "@/components/pos/POSSessionHeader";
+import POSCameraBarcodeScannerModal from "@/components/pos/POSCameraBarcodeScannerModal";
+import EventTeamPanel from "@/components/admin/events/EventTeamPanel";
 import type { POSOperatorInfo, POSSessionInfo } from "@/types/pos";
 
 type Event = {
@@ -42,7 +46,10 @@ interface Props {
 
 export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) {
   const [events] = useState<Event[]>(initialEvents);
-  const [selectedEventId, setSelectedEventId] = useState("");
+  // Notifications to staff link straight to their event.
+  const linkedEvent = useSearchParams()?.get("eventId") || "";
+  const [selectedEventId, setSelectedEventId] = useState(initialEvents.some((e) => e.id === linkedEvent) ? linkedEvent : "");
+  const [cameraOpen, setCameraOpen] = useState(false);
   const [attendees, setAttendees] = useState<Attendee[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [message, setMessage] = useState<Message | null>(null);
@@ -92,12 +99,12 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
   }, [attendees, selectedEventId]);
 
   // Fetch attendees based on chosen context
-  const fetchAttendeesForEvent = async () => {
+  const fetchAttendeesForEvent = async (quietly = false) => {
     if (!selectedEventId) {
       setAttendees([]);
       return;
     }
-    setIsLoadingAttendees(true);
+    if (!quietly) setIsLoadingAttendees(true);
     setError(null);
     try {
       const query = new URLSearchParams({ search: searchTerm }).toString();
@@ -113,11 +120,20 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
       const data: Attendee[] = await response.json();
       setAttendees(data);
     } catch (err: any) {
-      setError(err.message || "Failed to download registration roster context files.");
+      setError(err.message || "The attendee list could not be loaded.");
     } finally {
       setIsLoadingAttendees(false);
     }
   };
+
+  // Other gates are admitting people too, so the list keeps itself up to date.
+  useEffect(() => {
+    if (!selectedEventId) return;
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") fetchAttendeesForEvent(true);
+    }, 15_000);
+    return () => clearInterval(timer);
+  }, [selectedEventId, searchTerm]);
 
   // Debounced input watcher logic
   useEffect(() => {
@@ -157,7 +173,7 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || "Mutation execution exception.");
+        throw new Error(errorData.message || "The check-in could not be saved.");
       }
 
       const result = await response.json();
@@ -174,7 +190,7 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
         )
       );
     } catch (err: any) {
-      setMessage({ type: "error", text: err.message || "Failed to mutate access verification index status." });
+      setMessage({ type: "error", text: err.message || "The check-in could not be saved." });
     } finally {
       setUpdatingId(null);
     }
@@ -183,9 +199,16 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
   const [scanCode, setScanCode] = useState("");
   const [isScanning, setIsScanning] = useState(false);
 
-  const handleScanSubmit = async (e: React.FormEvent) => {
+  const handleScanSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!scanCode.trim()) return;
+    checkInCode(scanCode);
+  };
+
+  const checkInCode = async (scanned: string) => {
+    const code = scanned.trim();
+    if (!code || isScanning) return;
+    // Cleared whatever the answer: a hand scanner would otherwise add the next code to this one.
+    setScanCode("");
 
     setIsScanning(true);
     try {
@@ -193,7 +216,7 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          code: scanCode.trim(),
+          code,
           eventId: selectedEventId || undefined,
           companyId: adminSlug,
           autoCheckIn: true,
@@ -211,7 +234,6 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
           type: "success",
           text: result.message || "Ticket checked in successfully!",
         });
-        setScanCode("");
         if (result.data?.attendee?.id) {
           setAttendees((prev) =>
             prev.map((a) =>
@@ -219,7 +241,7 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
             )
           );
         }
-        fetchAttendeesForEvent();
+        fetchAttendeesForEvent(true);
       }
     } catch (err: any) {
       setMessage({ type: "error", text: err.message || "Scan verification error." });
@@ -270,6 +292,13 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
               <QrCodeIcon className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-indigo-600 dark:text-indigo-400" />
             </div>
             <button
+              type="button"
+              onClick={() => setCameraOpen(true)}
+              className="w-full sm:w-auto px-5 py-3 border border-slate-200 dark:border-slate-700 font-semibold rounded-xl flex items-center justify-center gap-2 whitespace-nowrap text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+            >
+              <CameraIcon className="w-5 h-5" /> Use camera
+            </button>
+            <button
               type="submit"
               disabled={isScanning || !scanCode.trim()}
               className="w-full sm:w-auto px-6 py-3 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold rounded-xl transition shadow-sm flex items-center justify-center gap-2 whitespace-nowrap text-sm"
@@ -292,6 +321,7 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
         {/* Global Dynamic Message/Alert Bar */}
         {message && (
           <div
+            role="status"
             className={`w-full p-4 rounded-xl flex items-center gap-3 border text-sm font-medium ${
               message.type === "success"
                 ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
@@ -323,7 +353,7 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
               </option>
               {events.map((event) => (
                 <option key={event.id} value={event.id}>
-                  {event.title} ({new Date(event.startDateTime).toLocaleDateString()})
+                  {event.title} ({eventDate(event.startDateTime)})
                 </option>
               ))}
             </select>
@@ -357,6 +387,13 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
               </div>
             ))}
           </div>
+        )}
+
+        {selectedEventId && (
+          <details open={selectedEventId === linkedEvent} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-sm">
+            <summary className="font-semibold text-sm cursor-pointer">Duties and problems</summary>
+            <div className="pt-4"><EventTeamPanel eventId={selectedEventId} /></div>
+          </details>
         )}
 
         {/* Workspace Display Grid Core Logic */}
@@ -434,7 +471,7 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
                         {updatingId === attendee.id ? (
                           <ArrowPathIcon className="w-3.5 h-3.5 animate-spin" />
                         ) : attendee.checkedIn ? (
-                          <span>Check Out</span>
+                          <span>Undo</span>
                         ) : (
                           <span>Check In</span>
                         )}
@@ -449,6 +486,15 @@ export default function AdminCheckinClient({ adminSlug, initialEvents }: Props) 
         
       </div>
       </div>
+
+      <POSCameraBarcodeScannerModal
+        isOpen={cameraOpen}
+        onClose={() => setCameraOpen(false)}
+        onScan={(code) => {
+          setCameraOpen(false);
+          checkInCode(code);
+        }}
+      />
 
       {/* POS OPERATOR AUTH MODAL */}
       <POSOperatorModal
