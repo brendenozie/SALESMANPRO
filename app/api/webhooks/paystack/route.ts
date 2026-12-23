@@ -4,12 +4,52 @@ import * as Sentry from "@sentry/nextjs";
 import prisma from "@/server/db/prismadb";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
-import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
+import { getPlatformPaystackCredentials, isMarketplaceOrder } from "@/lib/payments/resolver";
 import { decryptSecret } from "@/lib/payments/decrypt";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { reconcileEventTicketPayment, reconcileEventTicketRefund } from "@/lib/events/paymentReconciliation";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+
+// Bought from the platform, so only the platform's own Paystack account can confirm them.
+const PLATFORM_PURPOSES = new Set(["AI_CREDIT_TOPUP", "EMAIL_CREDIT_TOPUP", "LISTING_CAPACITY", "SUBSCRIPTION", "SPONSOR_FUNDING"]);
+const PLATFORM_REFERENCE = /^(SPON|AICRED|EMCRED|GHUBA-CAP)-/;
+
+function isPlatformPurchase(data: any): boolean {
+  const meta = data?.metadata || {};
+  return (
+    PLATFORM_PURPOSES.has(meta.purpose) ||
+    PLATFORM_PURPOSES.has(meta.type) ||
+    Boolean(meta.sponsorFundingId) ||
+    PLATFORM_REFERENCE.test(String(data?.reference || ""))
+  );
+}
+
+/**
+ * What to keep with the payment. The payment service reads this record to decide who holds the money
+ * and what the order unlocks, so from a store's account keep only Paystack's own fields and say that
+ * the store holds the money.
+ */
+function paymentRecordOf(data: any, signedByStore: string | null) {
+  if (!signedByStore) return data;
+  const { id, reference, status, amount, fees, currency, channel, paid_at, gateway_response, customer, metadata } = data || {};
+  return {
+    id, reference, status, amount, fees, currency, channel, paid_at, gateway_response, customer, metadata,
+    ownership: "MERCHANT_MANAGED",
+    credentialSource: "MERCHANT_CONFIGURED",
+  };
+}
+
+/** Whether a store's own Paystack account may confirm this order. The query has already matched the store. */
+async function storeMaySettle(order: any, transactionId: string): Promise<boolean> {
+  if (isMarketplaceOrder(order)) return false;
+  // A transaction already recorded on another order must stay there.
+  const elsewhere = await prisma.payment.findFirst({
+    where: { transactionId, orderId: { not: order.id } },
+    select: { id: true },
+  });
+  return !elsewhere;
+}
 
 export async function POST(req: Request) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
@@ -30,7 +70,7 @@ export async function POST(req: Request) {
     const platformSecret = paystackCreds.secretKey || process.env.PAYSTACK_SECRET_KEY || process.env.PAYSTACK_SECRET || "";
 
     let isVerified = false;
-    // Set when a store's own secret signed this, so it can only settle that store's ticket orders.
+    // Set when a store's own secret signed this, so it can only settle that store's own records.
     let signedByStore: string | null = null;
 
     if (platformSecret) {
@@ -111,8 +151,16 @@ export async function POST(req: Request) {
             // Helper to guard MongoDB ObjectID format
             const isMongoId = (str?: string | null): boolean => Boolean(str && /^[0-9a-fA-F]{24}$/.test(str));
 
+            // Added to every lookup below, so a store's own account finds only that store's records.
+            const ownedBySigner = signedByStore ? { companyId: signedByStore } : {};
+            const refuseStore = () => {
+              console.warn(`❌ [PAYSTACK_WEBHOOK_REJECTED] Store ${signedByStore} may not confirm this payment`);
+              return new NextResponse("Not allowed for this account", { status: 403 });
+            };
+
             if (event.event === "charge.success") {
               const data = event.data;
+              if (signedByStore && isPlatformPurchase(data)) return refuseStore();
               const reference = String(data.reference || "");
               const amountInUnits = Number(data.amount) / 100;
               const feeInUnits = data.fees ? Number(data.fees) / 100 : 0;
@@ -158,7 +206,7 @@ export async function POST(req: Request) {
                     return NextResponse.json({ ok: true, message: "AI credits already allocated" });
                   }
 
-                  const creditsToAdd = Number(data.metadata?.creditsToAdd || aiTx.amount);
+                  const creditsToAdd = aiTx.amount;
 
                   await prisma.$transaction(async (tx) => {
                     const updated = await tx.company.update({
@@ -224,9 +272,7 @@ export async function POST(req: Request) {
                     "@/lib/email/usage/emailUsageEngine"
                   );
                   const snapshot = (emailTx.packageSnapshot as any) || {};
-                  const creditsToAdd = Math.abs(
-                    Number(data.metadata?.creditsToAdd || emailTx.creditsDelta)
-                  );
+                  const creditsToAdd = Math.abs(emailTx.creditsDelta);
 
                   await EmailUsageEngine.fulfillVerifiedTopUp({
                     companyId: emailTx.companyId,
@@ -256,22 +302,21 @@ export async function POST(req: Request) {
               // 1B. GHUBA MARKETPLACE LISTING CAPACITY UPGRADES
               // =========================================================================
               if (purpose === "LISTING_CAPACITY" || reference.startsWith("GHUBA-CAP-") || data.metadata?.type === "LISTING_CAPACITY") {
-                const companyId = data.metadata?.companyId;
-                const slotsGranted = Number(data.metadata?.slotsGranted || 0);
-                const packageId = data.metadata?.packageId;
-                const userId = data.metadata?.userId;
+                // The purchase was recorded before the customer was sent to Paystack.
+                const purchase = await prisma.listingCapacityPurchase.findUnique({ where: { reference } });
 
-                if (companyId && slotsGranted > 0) {
+                if (purchase) {
+                  const { companyId, slotsGranted } = purchase;
                   const { completeCapacityPurchase } = await import("@/lib/marketplace/listingCapacityService");
                   await completeCapacityPurchase({
                     companyId,
                     reference,
                     amountPaid: amountInUnits,
                     currency: data.currency || "KES",
-                    packageId,
+                    packageId: purchase.packageId || undefined,
                     slotsGranted,
                     gateway: "PAYSTACK",
-                    userId,
+                    userId: purchase.userId || undefined,
                     receiptNumber: `PAYSTACK-${data.id}`,
                     metadata: {
                       paystackId: data.id,
@@ -288,7 +333,8 @@ export async function POST(req: Request) {
               // =========================================================================
               // 2. SUBSCRIPTION RECONCILIATION
               // =========================================================================
-              if (purpose === "SUBSCRIPTION" || data.metadata?.planId) {
+              // A store's order may name one of its own plans; that is not a platform subscription.
+              if (!signedByStore && (purpose === "SUBSCRIPTION" || data.metadata?.planId)) {
                 const subId = data.metadata?.subscriptionId;
                 const companyId = data.metadata?.companyId;
 
@@ -362,6 +408,7 @@ export async function POST(req: Request) {
                   isSuccess: true,
                   amountPaid: amountInUnits,
                   receiptNumber: `PAYSTACK-${data.id}`,
+                  companyId: signedByStore,
                 });
 
                 if (settled.matched) {
@@ -380,9 +427,10 @@ export async function POST(req: Request) {
               if (purpose === "TRAVEL_BOOKING" || reference.startsWith("TRV-") || data.metadata?.bookingId) {
                 const bookingId = data.metadata?.bookingId;
                 const booking = bookingId && isMongoId(bookingId)
-                  ? await prisma.booking.findUnique({ where: { id: bookingId } })
+                  ? await prisma.booking.findFirst({ where: { ...ownedBySigner, id: bookingId } })
                   : await prisma.booking.findFirst({
                       where: {
+                        ...ownedBySigner,
                         OR: [
                           { paymentReference: reference },
                           { bookingRef: reference },
@@ -442,6 +490,7 @@ export async function POST(req: Request) {
               // =========================================================================
               const order = await prisma.customerOrder.findFirst({
                 where: {
+                  ...ownedBySigner,
                   OR: [
                     { trackingNumber: reference },
                     { transactionReference: reference },
@@ -453,6 +502,7 @@ export async function POST(req: Request) {
               });
 
               if (order) {
+                if (signedByStore && !(await storeMaySettle(order, String(data.id || reference)))) return refuseStore();
                 const expected = Number(order.totalFinalPrice ?? order.totalPrice ?? 0);
                 if (expected > 0 && amountInUnits < expected - 1) {
                   await prisma.customerOrder.update({
@@ -498,7 +548,7 @@ export async function POST(req: Request) {
                   channel: order.channel || OrderChannel.WEBSITE,
                   status: PaymentStatus.COMPLETED,
                   companyId: order.companyId,
-                  metadata: data,
+                  metadata: paymentRecordOf(data, signedByStore),
                   paidAt: data.paid_at ? new Date(data.paid_at) : new Date(),
                 });
 
@@ -529,6 +579,7 @@ export async function POST(req: Request) {
               const reference = String(data?.reference || "");
               const order = await prisma.customerOrder.findFirst({
                 where: {
+                  ...ownedBySigner,
                   OR: [
                     { trackingNumber: reference },
                     { transactionReference: reference },
@@ -538,6 +589,8 @@ export async function POST(req: Request) {
                   ],
                 },
               });
+
+              if (order && signedByStore && !(await storeMaySettle(order, String(data?.id || `PSTK-FAIL-${reference}`)))) return refuseStore();
 
               if (order && order.paymentStatus !== PaymentStatus.COMPLETED && order.status !== "PAID") {
                 await syncAuthoritativePayment({
@@ -551,7 +604,7 @@ export async function POST(req: Request) {
                   channel: order.channel || OrderChannel.WEBSITE,
                   status: PaymentStatus.FAILED,
                   companyId: order.companyId,
-                  metadata: data,
+                  metadata: paymentRecordOf(data, signedByStore),
                 });
 
                 await prisma.customerOrder.update({
@@ -580,6 +633,7 @@ export async function POST(req: Request) {
               if (reference) {
                 const order = await prisma.customerOrder.findFirst({
                   where: {
+                    ...ownedBySigner,
                     OR: [
                       { trackingNumber: reference },
                       { transactionReference: reference },
@@ -589,6 +643,7 @@ export async function POST(req: Request) {
                   },
                 });
                 if (order) {
+                  if (signedByStore && !(await storeMaySettle(order, `PSTK-REFUND-${refundId}`))) return refuseStore();
                   const { isFullRefund } = await syncAuthoritativePayment({
                     orderId: order.id,
                     // Unique per refund, so partial refunds of one charge are counted separately.
@@ -601,13 +656,14 @@ export async function POST(req: Request) {
                     channel: order.channel || OrderChannel.WEBSITE,
                     status: PaymentStatus.REFUNDED,
                     companyId: order.companyId,
-                    metadata: data,
+                    metadata: paymentRecordOf(data, signedByStore),
                   });
                   console.log(`✅ [PAYSTACK_WEBHOOK] Order ${order.id} ${isFullRefund ? "fully refunded & entitlements revoked" : "partially refunded"}.`);
                 } else {
                   const tickets = await reconcileEventTicketRefund({
                     references: [reference],
                     amount: Number(data?.amount || 0) / 100,
+                    refundId,
                     companyId: signedByStore,
                   });
                   if (!tickets.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);

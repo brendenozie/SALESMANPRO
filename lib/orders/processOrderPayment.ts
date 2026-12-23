@@ -1,5 +1,6 @@
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import {
+  isMarketplaceOrder,
   resolvePaymentConfiguration,
   PaymentProvider,
   MpesaCredentials,
@@ -50,16 +51,7 @@ export async function processOrderPayment(input: ProcessOrderPaymentInput) {
 
   const optLower = (paymentOption || "").toLowerCase();
   const effectiveCompanyId = companyId || order.companyId;
-  const isMarketplace = Boolean(
-    order.orderSource === "REELS_FEED" ||
-    order.channel === "GHUBA" ||
-    order.channelMetadata?.channel === "GHUBA" ||
-    order.channelMetadata?.isMarketplace === true ||
-    order.metadata?.channel === "REELS_QUICK_BUY" ||
-    order.metadata?.channel === "GHUBA" ||
-    order.metadata?.isMarketplace === true ||
-    paymentData?.isMarketplace === true
-  );
+  const isMarketplace = isMarketplaceOrder(order) || paymentData?.isMarketplace === true;
 
   let effectiveOption = optLower;
 

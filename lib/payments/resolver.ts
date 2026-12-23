@@ -142,6 +142,27 @@ export interface StorePaymentResolutionResult {
 }
 
 /**
+ * Whether an order was placed through the marketplace. The platform always collects those payments,
+ * so a store's own gateway account never confirms one.
+ */
+export function isMarketplaceOrder(order: {
+  orderSource?: string | null;
+  channel?: string | null;
+  channelMetadata?: any;
+  metadata?: any;
+}): boolean {
+  return (
+    order.orderSource === "REELS_FEED" ||
+    order.channel === "GHUBA" ||
+    order.channelMetadata?.channel === "GHUBA" ||
+    order.channelMetadata?.isMarketplace === true ||
+    order.metadata?.channel === "REELS_QUICK_BUY" ||
+    order.metadata?.channel === "GHUBA" ||
+    order.metadata?.isMarketplace === true
+  );
+}
+
+/**
  * Returns platform default M-Pesa configuration from environment variables.
  * Automatically resolves verified Live credentials when available.
  */
