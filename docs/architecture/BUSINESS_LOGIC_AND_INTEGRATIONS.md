@@ -74,6 +74,7 @@ A `SERVICE` listing with `showOnGhuba: false` is shown only on the store's own w
 | Escrow release rules | `lib/orders/escrowRelease.ts` |
 | Whether an order may be paid out | `lib/orders/payoutEligibility.ts` |
 | Store balance: order payouts and withdrawals both draw on it, through guarded updates inside `runBalanceTransaction`. Never write a balance computed from an earlier read | `lib/payments/ledgerService.ts` |
+| Opening balance: a store without a balance record starts with its own share of earlier Ghuba payments that the platform holds (`isHeldByPlatform`). The `BOOTSTRAP-` ledger entry lists each counted payment in `metadata.openingPayments`; older entries have no list | `lib/payments/openingBalance.ts` |
 | Refunds: each store gives back its credited earnings in proportion to the amount refunded, so Ghuba gives up its commission on that part. A store that was already paid goes below zero and its next sales cover it | `deductRefundsFromBalances` in `lib/payments/ledgerService.ts` |
 | Partial refunds: the order keeps `paymentStatus` `COMPLETED` and the customer's access, and its payout shrinks by the refunded share. Once refunds add up to the full payment, the order becomes `REFUNDED` and access is revoked. A repeated confirmation of that charge does not reopen it; any route that marks an order paid must check `isFullyRefundedCharge` (`syncAuthoritativePayment` does) | `getRefundedShare` in `lib/orders/payoutEligibility.ts` |
 

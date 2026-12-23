@@ -61,6 +61,19 @@ export function getPayoutAfterRefunds(net: number, payments: PaidOrRefunded[]): 
 
 const isCashMethod = (value?: string | null) => CASH_METHODS.includes(String(value || "").toUpperCase());
 
+/** Whether the customer paid into the store's own gateway account. */
+export function isPaidToStoreAccount(metadata: unknown): boolean {
+  const meta = (metadata && typeof metadata === "object" ? metadata : {}) as Record<string, unknown>;
+  return meta.ownership === "MERCHANT_MANAGED" || meta.credentialSource === "MERCHANT_CONFIGURED";
+}
+
+type PaymentSource = { provider?: string | null; transactionId?: string | null; metadata?: unknown };
+const isCashPayment = (p: PaymentSource) =>
+  isCashMethod(p.provider) || String(p.transactionId || "").toUpperCase().startsWith("CASH-");
+
+/** Whether a payment's money reached the platform: not cash, and not the store's own gateway account. */
+export const isHeldByPlatform = (p: PaymentSource) => !isCashPayment(p) && !isPaidToStoreAccount(p.metadata);
+
 /** Thrown when a payout is refused. `status` is the HTTP status the API should return. */
 export class PayoutBlockedError extends Error {
   readonly status = 409;
@@ -88,13 +101,8 @@ export function getPayoutState(order: PayoutOrder): GhubaPayoutState {
   }
 
   const completed = (order.Payment || []).filter((p) => p.status === PaymentStatus.COMPLETED);
-  const online = completed.filter(
-    (p) => !isCashMethod(p.provider) && !String(p.transactionId || "").toUpperCase().startsWith("CASH-"),
-  );
-  const heldByGhuba = online.filter((p) => {
-    const meta = (p.metadata && typeof p.metadata === "object" ? p.metadata : {}) as Record<string, unknown>;
-    return meta.ownership !== "MERCHANT_MANAGED" && meta.credentialSource !== "MERCHANT_CONFIGURED";
-  });
+  const online = completed.filter((p) => !isCashPayment(p));
+  const heldByGhuba = online.filter(isHeldByPlatform);
 
   if (order.paymentStatus === PaymentStatus.COMPLETED && heldByGhuba.length > 0) {
     const refunded = refundedTotal(order.Payment || []);

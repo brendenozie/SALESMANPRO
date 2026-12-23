@@ -19,8 +19,8 @@ import {
   Prisma,
 } from "@prisma/client";
 import { attributeOrderFinancials, roundCurrency } from "./attribution";
-import { getStorePaymentMetrics } from "./reportingService";
-import { PayoutBlockedError } from "@/lib/orders/payoutEligibility";
+import { getOpeningEarnings } from "./openingBalance";
+import { isPaidToStoreAccount, PayoutBlockedError } from "@/lib/orders/payoutEligibility";
 
 /** Balances are floats, so comparisons allow for less than one cent of rounding drift. */
 const ROUNDING_TOLERANCE = 0.005;
@@ -80,7 +80,7 @@ export function generateWithdrawalReference(): string {
 
 /**
  * Get or initialize the store's canonical settlement balance record.
- * If creating fresh, bootstraps lifetime earnings from historical completed Ghuba payments.
+ * A new record opens with the store's share of earlier Ghuba payments that the platform holds.
  */
 export async function getOrCreateStoreSettlementBalance(
   companyId: string
@@ -90,48 +90,45 @@ export async function getOrCreateStoreSettlementBalance(
   });
 
   if (!record) {
-    // Bootstrap from historical payments
-    const metrics = await getStorePaymentMetrics(companyId, { period: "all" });
-    const historicalNetGhuba = roundCurrency(metrics.ghuba.netStoreAmount);
+    const opening = await getOpeningEarnings(companyId);
 
-    record = await prisma.storeSettlementBalance.create({
-      data: {
-        companyId,
-        currency: "KES",
-        lifetimeEarnings: historicalNetGhuba,
-        lifetimeWithdrawn: 0.0,
-        availableBalance: historicalNetGhuba,
-        reservedBalance: 0.0,
-      },
+    // The record and its ledger entry are written together, and only once when two requests race.
+    record = await runBalanceTransaction(async (tx) => {
+      const existing = await tx.storeSettlementBalance.findUnique({ where: { companyId } });
+      if (existing) return existing;
+      const created = await tx.storeSettlementBalance.create({
+        data: {
+          companyId,
+          currency: "KES",
+          lifetimeEarnings: opening.total,
+          lifetimeWithdrawn: 0.0,
+          availableBalance: opening.total,
+          reservedBalance: 0.0,
+        },
+      });
+      if (opening.total > 0) {
+        await recordLedgerEntry(
+          {
+            companyId,
+            entryType: LedgerEntryType.COLLECTION_CUSTOMER,
+            amount: opening.total,
+            balanceAfter: opening.total,
+            currency: "KES",
+            reference: bootstrapReference(companyId),
+            description: "Initial bootstrap of historical Ghuba net merchant earnings",
+            metadata: { openingPayments: opening.payments },
+          },
+          tx
+        );
+      }
+      return created;
     });
 
-    if (historicalNetGhuba > 0) {
-      await recordLedgerEntry({
-        companyId,
-        entryType: LedgerEntryType.COLLECTION_CUSTOMER,
-        amount: historicalNetGhuba,
-        balanceAfter: historicalNetGhuba,
-        currency: "KES",
-        reference: bootstrapReference(companyId),
-        description: "Initial bootstrap of historical Ghuba net merchant earnings",
-      });
-
-      // The opening balance counts refunded payments in full, so take earlier refunds back out.
-      const refunded = await prisma.payment.findMany({
-        where: {
-          status: PaymentStatus.REFUNDED,
-          OR: [
-            { companyId },
-            { order: { companyId } },
-            { order: { items: { some: { marketplaceListing: { companyId } } } } },
-          ],
-        },
-        select: { orderId: true },
-        distinct: ["orderId"],
-      });
-      for (const { orderId } of refunded) {
-        await runBalanceTransaction((tx) => deductRefundsFromBalances(tx, orderId, companyId));
-      }
+    // The opening balance counts refunded payments in full, so take earlier refunds back out.
+    for (const orderId of opening.refundedOrderIds) {
+      await runBalanceTransaction((tx) => deductRefundsFromBalances(tx, orderId, companyId));
+    }
+    if (opening.refundedOrderIds.length > 0) {
       record = (await prisma.storeSettlementBalance.findUnique({ where: { companyId } })) ?? record;
     }
   }
@@ -184,10 +181,17 @@ type OrderPayment = { id: string; status: string; createdAt?: Date | null };
 export interface PayoutFunding {
   /** Withdrawable balance per store. Absent when the store has no balance record yet. */
   available: Map<string, number>;
-  /** When each store's opening balance was calculated from its earlier payments. */
+  /** When older opening balances were calculated. They do not list the payments they counted. */
   bootstrappedAt: Map<string, Date>;
-  /** "companyId:paymentId" for each payment credited to a store's balance. */
+  /** "companyId:paymentId" and amount, for each payment counted in a listed opening balance. */
+  opening: Map<string, number>;
+  /** "companyId:paymentId" for each payment credited to a store's balance, or in its opening balance. */
   credited: Set<string>;
+}
+
+/** The payments an opening balance counted, or null for older entries, which do not list them. */
+export function getOpeningPayments(metadata: unknown): Record<string, number> | null {
+  return (metadata as any)?.openingPayments ?? null;
 }
 
 /** Load what is needed to tell whether order payouts are still covered by the stores' balances. */
@@ -204,7 +208,7 @@ export async function loadPayoutFunding(
     }),
     client.transactionLedger.findMany({
       where: { companyId: { in: stores }, reference: { in: stores.map(bootstrapReference) } },
-      select: { companyId: true, createdAt: true },
+      select: { companyId: true, createdAt: true, metadata: true },
     }),
     client.transactionLedger.findMany({
       where: {
@@ -215,10 +219,20 @@ export async function loadPayoutFunding(
       select: { companyId: true, paymentId: true },
     }),
   ]);
+  const bootstrappedAt = new Map<string, Date>();
+  const opening = new Map<string, number>();
+  for (const { companyId, createdAt, metadata } of bootstraps) {
+    const counted = getOpeningPayments(metadata);
+    if (!counted) bootstrappedAt.set(companyId, createdAt);
+    for (const id of paymentIds) {
+      if (counted?.[id]) opening.set(`${companyId}:${id}`, counted[id]);
+    }
+  }
   return {
     available: new Map(balances.map((b) => [b.companyId, b.availableBalance])),
-    bootstrappedAt: new Map(bootstraps.map((b) => [b.companyId, b.createdAt])),
-    credited: new Set(credits.map((c) => `${c.companyId}:${c.paymentId}`)),
+    bootstrappedAt,
+    opening,
+    credited: new Set([...credits.map((c) => `${c.companyId}:${c.paymentId}`), ...opening.keys()]),
   };
 }
 
@@ -385,12 +399,16 @@ export async function getRefundDeductions(
   const stores = [...new Set([...Object.keys(attributions), ...entries.map((e) => e.companyId)])].filter(
     (id) => /^[0-9a-fA-F]{24}$/.test(id)
   );
-  const { bootstrappedAt } = await loadPayoutFunding(stores, paymentIds, client);
+  const { bootstrappedAt, opening } = await loadPayoutFunding(stores, paymentIds, client);
 
   return stores.flatMap((companyId) => {
-    const credits = entries.filter(
+    const credits: Array<{ paymentId: string | null; amount: number }> = entries.filter(
       (e) => e.companyId === companyId && e.entryType === LedgerEntryType.COLLECTION_CUSTOMER
     );
+    for (const paymentId of paymentIds) {
+      const amount = opening.get(`${companyId}:${paymentId}`);
+      if (amount) credits.push({ paymentId, amount });
+    }
     let credited = credits.reduce((sum, e) => sum + e.amount, 0);
     let paid = payments
       .filter((p) => credits.some((e) => e.paymentId === p.id))
@@ -398,7 +416,7 @@ export async function getRefundDeductions(
 
     const openedAt = bootstrappedAt.get(companyId);
     if (!credits.length && openedAt) {
-      // Not credited individually, but maybe counted in the opening balance. That counted the main
+      // Not credited individually, but maybe counted in an older opening balance. That counted the main
       // store's Ghuba payments, and other stores' items only while the order was still paid. A partly
       // refunded order stays paid; those marked REFUNDED in full before that was so were not counted.
       const before = (p: { createdAt: Date | null }) => Boolean(p.createdAt && p.createdAt <= openedAt);
@@ -918,9 +936,7 @@ export async function creditStoreSettlementOnPaymentSuccess(
       ? payment.metadata
       : {};
 
-  const isExplicitMerchantManaged =
-    meta.ownership === "MERCHANT_MANAGED" ||
-    meta.credentialSource === "MERCHANT_CONFIGURED";
+  const isExplicitMerchantManaged = isPaidToStoreAccount(meta);
   const isExplicitGhubaManaged =
     meta.ownership === "GHUBA_MANAGED" ||
     meta.credentialSource === "PLATFORM_DEFAULT";
