@@ -336,12 +336,7 @@ export const ALL_SNAPSHOT_SPECS: SnapshotQuerySpec[] = [
 
 export function resolveDelegatesForCollection(collection: string): string[] {
   const lower = (collection || "").trim().toLowerCase();
-  const match = ALL_SNAPSHOT_SPECS.find((s) => s.key.toLowerCase() === lower);
-  if (match) return match.delegates;
-  // Fallback: try singular/camelCase variations
-  const raw = collection.trim();
-  const singular = raw.endsWith("s") ? raw.slice(0, -1) : raw;
-  return [raw, singular, raw.charAt(0).toUpperCase() + raw.slice(1)];
+  return ALL_SNAPSHOT_SPECS.find((s) => s.key.toLowerCase() === lower)?.delegates || [];
 }
 
 function selectSpecsForCategory(category?: string | null): SnapshotQuerySpec[] {
@@ -374,10 +369,17 @@ function selectSpecsForCategory(category?: string | null): SnapshotQuerySpec[] {
 
 export async function fetchCompanyDomainSnapshots(
   companyId: string,
-  companyCategory?: string | null,
-  options?: { collection?: string | null; cursor?: string | null; take?: number }
+  companyCategory: string | null | undefined,
+  options: {
+    collection?: string | null;
+    cursor?: string | null;
+    take?: number;
+    /** Collections this person may not see are left out. */
+    mayRead: (key: string) => boolean;
+    clean: (key: string, row: any) => any;
+  }
 ) {
-  const allSpecs = selectSpecsForCategory(companyCategory);
+  const allSpecs = selectSpecsForCategory(companyCategory).filter((s) => options.mayRead(s.key));
   const specs = options?.collection
     ? allSpecs.filter((s) => s.key.toLowerCase() === options.collection!.trim().toLowerCase())
     : allSpecs;
@@ -414,7 +416,7 @@ export async function fetchCompanyDomainSnapshots(
         nextCursors[item.key] = item.nextCursor;
       }
       if (item.rows.length > 0) {
-        snapshots[item.key] = item.rows;
+        snapshots[item.key] = item.rows.map((row) => options.clean(item.key, row));
         counts[item.key] = item.rows.length;
         totalRecords += item.rows.length;
       }

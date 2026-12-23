@@ -50,10 +50,8 @@ export const POST = withApiHandler(async (req, context) => {
       );
     }
 
-    const tenantScope = await resolveStaffCompany(
-      context.user,
-      requestedCompanyId || req.headers.get("x-pos-company-id")
-    );
+    const tenantScope = await resolveStaffCompany(context.user,
+      requestedCompanyId || req.headers.get("x-pos-company-id"), ["settings.company", "settings.store", "inventory.adjust"]);
     if (!tenantScope.authorized || !tenantScope.companyId) {
       return NextResponse.json(
         {

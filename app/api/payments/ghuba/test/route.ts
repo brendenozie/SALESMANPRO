@@ -86,5 +86,5 @@ export const POST = withApiHandler(
     Sentry.captureException(err);
     return jsonResponse({ ok: false, error: "Ghuba credential test failed" }, 500);
   }
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company", "settings.store"] });
 

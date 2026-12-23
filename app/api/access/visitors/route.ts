@@ -88,7 +88,7 @@ export async function POST(req: NextRequest) {
           { status: 404 },
         );
       }
-      const tenantCheck = await resolveStaffCompany(auth.user, pass.companyId);
+      const tenantCheck = await resolveStaffCompany(auth.user, pass.companyId, ["settings.store", "settings.company", "staff.edit", "customers.edit", "pos.access"]);
       if (!tenantCheck.authorized) {
         return NextResponse.json({ success: false, error: tenantCheck.error || "Forbidden" }, { status: tenantCheck.status });
       }
@@ -113,7 +113,7 @@ export async function POST(req: NextRequest) {
       maxUses,
     } = body;
 
-    const tenantCheck = await resolveStaffCompany(auth.user, companyId);
+    const tenantCheck = await resolveStaffCompany(auth.user, companyId, ["settings.store", "settings.company", "staff.edit", "customers.edit", "pos.access"]);
     if (!tenantCheck.authorized || !tenantCheck.companyId) {
       return NextResponse.json(
         { success: false, error: tenantCheck.error || "Forbidden" },

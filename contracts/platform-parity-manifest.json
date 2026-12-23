@@ -256,6 +256,12 @@
   ],
   "ghubaFlutterParityQueue": [
     {
+      "date": "2026-12-23",
+      "api": "/api/ghuba/orders/track, /api/shop/orders/track, /api/ghuba/orders/[orderId]/download, /api/loyalty/consumer",
+      "change": "Contact details, the address and the handover code are shown to the signed-in buyer only (isOwner on shop tracking). Phone and email search returns the signed-in person's own orders. Downloads need the buyer's sign-in or the ref in the link from tracking. Loyalty balance needs a sign-in.",
+      "mobileAction": "Send the bearer token on these calls, use downloadUrl as returned, and offer sign-in when details are hidden."
+    },
+    {
       "date": "2026-12-22",
       "api": "/api/ghuba/orders/track",
       "change": "GET returns escrowStatus NOT_FUNDED and the real paymentStatus for unpaid orders (previously always HELD / ESCROW_HELD). POST returns 409 when payment is not confirmed.",
@@ -299,6 +305,18 @@
     }
   ],
   "desktopParityQueue": [
+    {
+      "date": "2026-12-23",
+      "api": "/api/sync/push, /api/sync/pull, /api/sync/snapshots, /api/sync/bootstrap, /api/sync/register-device",
+      "change": "Each kind of record follows the signed-in person's permissions (lib/sync/entityAccess.ts). Uploads without the permission return FAILED with a reason. Accounts, roles, payroll, payments, ledgers and credentials cannot be uploaded by anyone. Downloads leave out collections the person may not see, credentials and sign-in codes. register-device ignores posPermissions unless an owner or admin sends it.",
+      "desktopAction": "Show the FAILED reason, hide editing for web-only collections, and stop retrying uploads that say they can only be changed on the web. Expect missing collections in snapshots."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/devices/*, /api/attendance/*",
+      "change": "Need a sign-in, and a permission for devices. People clock only themselves in. Discovery contacts private IPv4 addresses on printer and terminal ports only.",
+      "desktopAction": "Send the session token on these calls."
+    },
     {
       "date": "2026-12-23",
       "api": "/api/shop/orders, /api/shop/serviceOrders",

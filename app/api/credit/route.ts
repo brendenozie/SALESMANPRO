@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { hasAnyPermission } from "@/lib/rbac/authorize";
 import { createPOSCustomer } from "@/lib/pos/posCustomerService";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
@@ -73,7 +74,7 @@ export const GET = withApiHandler(
       return NextResponse.json({ error: "Failed to fetch credit accounts" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view", "finance.view", "finance.transactions", "pos.access"] },
 );
 
 // ─── POST /api/credit ────────────────────────────────────────────────────────
@@ -100,6 +101,11 @@ export const POST = withApiHandler(
       } = body;
 
       if (!companyId) return NextResponse.json({ error: "companyId required" }, { status: 400 });
+
+      // Selling on credit and taking a repayment happen at the register. Limits and balances are not set there.
+      if (action !== "PURCHASE" && action !== "REPAYMENT" && !hasAnyPermission(context.authContext, ["customers.edit", "finance.transactions"])) {
+        return NextResponse.json({ error: "Changing a credit limit or balance needs the customer or finance permission" }, { status: 403 });
+      }
 
       if (action === "OPEN_ACCOUNT" || action === "UPDATE_LIMIT") {
         let targetConsumerId = consumerId;
@@ -261,5 +267,5 @@ export const POST = withApiHandler(
       return NextResponse.json({ error: "Failed to process credit operation" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.edit", "finance.transactions", "pos.access", "pos.create_sale", "orders.create"] },
 );

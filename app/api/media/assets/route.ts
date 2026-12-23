@@ -96,7 +96,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const authRes = await resolveStaffCompany(auth.user as any, explicitCompanyId);
+    const authRes = await resolveStaffCompany(auth.user as any, explicitCompanyId, ["cms.publish", "marketing.manage", "products.edit", "products.publish", "services.manage", "property.manage", "school.manage", "restaurant.manage", "settings.company", "settings.store"]);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json(
         { success: false, error: authRes.error || "Forbidden" },
@@ -141,7 +141,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Asset id is required" }, { status: 400 });
     }
 
-    const authRes = await resolveStaffCompany(auth.user as any, explicitCompanyId);
+    const authRes = await resolveStaffCompany(auth.user as any, explicitCompanyId, ["cms.publish", "marketing.manage", "products.edit", "products.publish", "services.manage", "property.manage", "school.manage", "restaurant.manage", "settings.company", "settings.store"]);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json(
         { success: false, error: authRes.error || "Forbidden" },

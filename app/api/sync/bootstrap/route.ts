@@ -14,6 +14,8 @@ import { getCorsHeaders } from "@/lib/cors";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac/authorize";
+import { maySyncRead } from "@/lib/sync/entityAccess";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -82,6 +84,12 @@ export const POST = withApiHandler(async (req, context) => {
         { status: 403, headers: CORS_HEADERS }
       );
     }
+
+    const auth = await resolveAuthorizationContext(context.user as any, companyId);
+    const seesCustomers = maySyncRead(auth, "CUSTOMER");
+    const seesOrders = maySyncRead(auth, "ORDER");
+    // Needed to sign in at a register that is offline
+    const runsRegister = hasAnyPermission(auth, ["pos.access", "settings.store", "settings.company"]);
 
     const page = Math.max(1, Number(body.page || 1));
     const pageSize = Math.max(50, Math.min(500, Number(body.pageSize || 250)));
@@ -190,7 +198,7 @@ export const POST = withApiHandler(async (req, context) => {
           },
         })
         .catch(() => []),
-      page === 1
+      page === 1 && seesCustomers
         ? prisma.consumer.findMany({
           where: { companyId },
           include: {
@@ -208,7 +216,7 @@ export const POST = withApiHandler(async (req, context) => {
           take: 500,
         })
         : Promise.resolve([]),
-      page === 1 ? getProvisionedStaffPinDigests(companyId) : Promise.resolve([]),
+      page === 1 && runsRegister ? getProvisionedStaffPinDigests(companyId) : Promise.resolve([]),
       getHeadSequence(companyId),
       page === 1
         ? issueDeviceOfflineGrant({
@@ -222,7 +230,7 @@ export const POST = withApiHandler(async (req, context) => {
           role: context.user?.role || "CASHIER",
         }).catch(() => null)
         : Promise.resolve(null),
-      page === 1
+      page === 1 && seesOrders
         ? prisma.customerOrder
           .findMany({
             where: {

@@ -239,3 +239,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Clearing `companyId` on customer accounts, which customer lists and portals rely on.
 - **Affects**: `lib/rbac/authorize.ts`, `lib/hooks/withApiHandler.ts` (`requireTenant`), `lib/rbac/requireStaffOf.ts`, `lib/orders/orderViewer.ts`, and the device, attendance, loyalty, sync, media and tracking APIs.
 - **Migration**: Clients that search orders by phone or email must send the person's sign-in. Device and attendance calls need a sign-in.
+
+## ADR-027: Device sync follows the permissions of each kind of record
+
+- **Date**: 2026-12-23
+- **Decision**: `lib/sync/entityAccess.ts` holds one rule per collection and operation for who may download and who may upload it. A kind without a rule is refused. Accounts, roles, payroll, payments, ledgers and credentials are changed on the web only, for everyone. Downloads leave out credentials and sign-in codes, and pay unless the person holds a payroll permission.
+- **Reason**: Sync reaches most of the database, so a single permission for the whole route cannot fit it.
+- **Alternatives**: Limiting sync to owners, which would stop registers, clinics and schools from working offline.
+- **Affects**: `/api/sync/*`, `/api/pos/sync` and the desktop app. A refused upload returns `FAILED` with a reason and is recorded once as a `NOT_PERMITTED` conflict.
+- **Migration**: Adding a collection to `verticalSnapshotService.ts` needs a rule; `test:open-routes` checks this. The desktop app should hide editing for collections that are web only.

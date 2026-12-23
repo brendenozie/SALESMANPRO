@@ -84,4 +84,4 @@ export const POST = withApiHandler(
   } catch (err: any) {
     return NextResponse.json({ label: gateway, success: false, response: "Gateway test failed" }, { status: 500 });
   }
-}, { requireAuth: true, requireTenant: true, requireRateLimit: true });
+}, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company", "settings.store"] });

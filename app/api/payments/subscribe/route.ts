@@ -119,5 +119,5 @@ const subscribeSchema = z.object({
         return withCors({ error: "Server Error" }, 500);
       }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.company", "settings.store"] }
 );

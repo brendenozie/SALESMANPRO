@@ -146,10 +146,8 @@ export async function GET(req: NextRequest) {
     const requestedCompanyId = searchParams.get("companyId");
     const statusFilter = searchParams.get("status");
 
-    const access = await resolveStaffCompany(
-      session.user as any,
-      requestedCompanyId,
-    );
+    const access = await resolveStaffCompany(session.user as any,
+      requestedCompanyId, ["inventory.view", "inventory.transfer", "inventory.edit"]);
     if (!access.authorized || !access.companyId) {
       return NextResponse.json(
         { error: access.error || "Forbidden" },
@@ -361,10 +359,8 @@ export async function POST(req: NextRequest) {
       autoApprove = true,
     } = body;
 
-    const access = await resolveStaffCompany(
-      session.user as any,
-      requestedCompanyId,
-    );
+    const access = await resolveStaffCompany(session.user as any,
+      requestedCompanyId, ["inventory.transfer", "inventory.edit"]);
     if (!access.authorized || !access.companyId) {
       return NextResponse.json(
         { error: access.error || "Forbidden" },
@@ -597,10 +593,8 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const access = await resolveStaffCompany(
-      session.user as any,
-      requestedCompanyId,
-    );
+    const access = await resolveStaffCompany(session.user as any,
+      requestedCompanyId, ["inventory.transfer", "inventory.edit"]);
     if (!access.authorized || !access.companyId) {
       return NextResponse.json(
         { error: access.error || "Forbidden" },

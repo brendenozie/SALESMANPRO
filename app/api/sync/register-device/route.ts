@@ -10,6 +10,8 @@ import { getCorsHeaders } from "@/lib/cors";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac/authorize";
+import { holdsEverything } from "@/lib/rbac/delegation";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -71,6 +73,9 @@ export const POST = withApiHandler(async (req, context) => {
     const companyId = tenantScope.companyId;
     const userId = context.user?.id || "";
 
+    const auth = await resolveAuthorizationContext(context.user as any, companyId);
+    const runsRegister = hasAnyPermission(auth, ["pos.access", "settings.store", "settings.company"]);
+
     const { grant, registeredDevice } = await issueDeviceOfflineGrant({
       companyId,
       storeId,
@@ -81,13 +86,12 @@ export const POST = withApiHandler(async (req, context) => {
       protocolVersion: Number(body.protocolVersion || 1),
       userId,
       role: context.user?.role || "CASHIER",
-      customPosPermissions: Array.isArray(body.posPermissions)
-        ? body.posPermissions
-        : [],
+      // Extra offline rights come from someone who holds them all, not from the device's own request.
+      customPosPermissions: holdsEverything(auth) && Array.isArray(body.posPermissions) ? body.posPermissions : [],
     });
 
     const [staffPinDigests, seqInfo] = await Promise.all([
-      getProvisionedStaffPinDigests(companyId),
+      runsRegister ? getProvisionedStaffPinDigests(companyId) : Promise.resolve([]),
       getHeadSequence(companyId),
     ]);
 

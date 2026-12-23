@@ -8,6 +8,7 @@ import { getCorsHeaders } from "@/lib/cors";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
+import { resolveAuthorizationContext } from "@/lib/rbac/authorize";
 
 const posSyncBatchSchema = z
   .object({
@@ -58,10 +59,8 @@ export const POST = withApiHandler(async (req, context) => {
     }
 
     // 1. Strict Server-Side Tenant Isolation Check
-    const tenantScope = await resolveStaffCompany(
-      context.user,
-      requestedCompanyId
-    );
+    const tenantScope = await resolveStaffCompany(context.user,
+      requestedCompanyId, ["pos.access", "pos.create_sale", "orders.create", "inventory.adjust", "dashboard.view"]);
     if (!tenantScope.authorized || !tenantScope.companyId) {
       return NextResponse.json(
         {
@@ -130,6 +129,7 @@ export const POST = withApiHandler(async (req, context) => {
       storeId,
       deviceId,
       actorUserId: context.user?.id || null,
+      auth: await resolveAuthorizationContext(context.user as any, authoritativeCompanyId),
       operations: operations as any,
     });
 

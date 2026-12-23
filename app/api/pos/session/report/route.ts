@@ -47,7 +47,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to generate report", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["pos.access", "reports.sales", "finance.view"] },
 );
 
 /**
@@ -96,5 +96,5 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Failed to close shift and generate Z-Report", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["pos.access", "pos.close_shift"] },
 );

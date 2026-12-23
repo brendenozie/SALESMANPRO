@@ -39,7 +39,7 @@ export const GET = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.store", "settings.company", "staff.edit"] },
 );
 
 export const POST = withApiHandler(
@@ -77,5 +77,5 @@ export const POST = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["settings.store", "settings.company", "staff.edit"] },
 );

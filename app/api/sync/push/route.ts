@@ -10,6 +10,7 @@ import { getCorsHeaders } from "@/lib/cors";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
+import { resolveAuthorizationContext } from "@/lib/rbac/authorize";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -146,6 +147,7 @@ export const POST = withApiHandler(async (req, context) => {
       storeId,
       deviceId,
       actorUserId: context.user?.id || null,
+      auth: await resolveAuthorizationContext(context.user as any, companyId),
       offlinePolicy:
         (accessCheck.device?.offlineStockPolicy as any) || undefined,
       operations,

@@ -160,7 +160,7 @@ test("appCompanyResolver does NOT blindly accept arbitrary preferredCompanyId", 
 test("pos/session requires authentication and removes !session?.user?.id bypass", () => {
   const src = readSrc("app/api/pos/session/route.ts");
   assert(!src.includes("|| !session?.user?.id"));
-  assert(src.includes("resolveAuthorizedCompany"));
+  assert(src.includes("resolveStaffCompany"));
 });
 
 test("analytics/revenue and driver/shift/[shiftId] require getAuthSession and tenant/owner verification", () => {

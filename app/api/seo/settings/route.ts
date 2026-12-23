@@ -34,7 +34,7 @@ export async function GET(req: Request) {
       return NextResponse.json({ error: "companyId parameter is required" }, { status: 400 });
     }
 
-    const authRes = await resolveStaffCompany(session.user, companyId);
+    const authRes = await resolveStaffCompany(session.user, companyId, ["cms.view", "cms.publish", "marketing.view", "marketing.manage", "settings.company", "settings.store"]);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json({ error: authRes.error || "Forbidden" }, { status: authRes.status || 403 });
     }
@@ -113,7 +113,7 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    const authRes = await resolveStaffCompany(session.user, companyId);
+    const authRes = await resolveStaffCompany(session.user, companyId, ["cms.publish", "marketing.manage", "settings.company", "settings.store"]);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json({ error: authRes.error || "Forbidden" }, { status: authRes.status || 403 });
     }

@@ -22,5 +22,5 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch tasks", 500);
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["customers.view", "orders.view", "services.view", "staff.view"] }
 );
