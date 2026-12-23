@@ -383,7 +383,7 @@ export const getStoreNavConfig = (identifier = ""): StoreNavConfig => {
     lowerId.includes("conference") ||
     lowerId.includes("festival")
   ) {
-    return { basePath: "events", shopLabel: "Events", ShopIcon: CalendarIcon, hasCart: true, shopPath: "products" };
+    return { basePath: "events", shopLabel: "Events", ShopIcon: CalendarIcon, hasCart: false, shopPath: "products" };
   }
 
   // 17. Travel, Tours & Safari (Directory is "travel")

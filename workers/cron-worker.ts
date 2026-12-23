@@ -30,6 +30,7 @@ import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weekl
 import { dispatchExpiringMembershipReminders, expirePastDueMemberships, processAutoRenewMemberships } from "../server/services/fitnessService";
 import { runBenefitExpirationSweep } from "../lib/benefits/expirationWorker";
 import { releaseExpiredPendingEventPurchases } from "../lib/events/paymentReconciliation";
+import { queueEventReminders, retryTicketUpdates } from "../lib/events/ticketNotifier";
 import { processDuePackageRenewals } from "../lib/packages/packageRenewalWorker";
 import { runFinanceLegalReminderSweep } from "../lib/finance/reminderWorker";
 import { runPropertyRentAutomationSweep } from "../lib/properties/rentAutomationWorker";
@@ -139,6 +140,13 @@ async function runTick(): Promise<void> {
       if (res.expiredCount > 0 || res.releasedTickets > 0) {
         console.log(
           `[CronWorker] EventPendingExpiry: expiredOrders=${res.expiredCount}, releasedTickets=${res.releasedTickets}`
+        );
+      }
+      const reminders = await queueEventReminders();
+      const updates = await retryTicketUpdates();
+      if (reminders.queued > 0 || updates.scanned > 0) {
+        console.log(
+          `[CronWorker] EventMessages: reminders=${reminders.queued}, due=${updates.scanned}, sent=${updates.sent}, failed=${updates.failed}`
         );
       }
     });

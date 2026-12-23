@@ -1,5 +1,6 @@
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { clearEventCaches } from "@/lib/events/eventCache";
 import { releaseExpiredPendingEventPurchases } from "@/lib/events/paymentReconciliation";
 
 async function handlePost(request: Request, context: { companyId?: string }) {
@@ -19,6 +20,7 @@ async function handlePost(request: Request, context: { companyId?: string }) {
     companyId,
   });
 
+  if (result.expiredCount > 0) await clearEventCaches(companyId);
   return formatResponse(
     true,
     result,

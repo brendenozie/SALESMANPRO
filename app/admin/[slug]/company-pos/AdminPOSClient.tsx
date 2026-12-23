@@ -58,6 +58,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
   const [events, setEvents] = useState<any[]>([]);
   const [selectedEventId, setSelectedEventId] = useState('');
   const [availableTickets, setAvailableTickets] = useState<any[]>([]);
+  const currency = (availableTickets[0] as any)?.currency || "KES";
   const [cart, setCart] = useState<{ ticketProductId: string; quantity: number }[]>([]);
   const [customerName, setCustomerName] = useState('');
   const [customerEmail, setCustomerEmail] = useState('');
@@ -327,7 +328,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
 
       const response = await fetch('/api/events/checkout', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID() },
         body: JSON.stringify({
           eventId: selectedEventId,
           companyId,
@@ -386,7 +387,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
         transactionId: result.data?.orderNumber || result.orderId || `EVT-${Date.now().toString().slice(-6)}`,
         cashierName: operator?.name || userName,
         customerName: activeName,
-        currencySymbol: "$",
+        currencySymbol: currency,
         date: new Date().toLocaleDateString(),
         time: new Date().toLocaleTimeString(),
         items: itemsList,
@@ -430,7 +431,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
               tax: 0,
               total: totalAmt,
               paid: totalAmt,
-              currency: "$",
+              currency,
             },
           },
         },
@@ -639,7 +640,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
                       return { id: c.ticketProductId, price: t?.price ?? 0 };
                     })}
                     subtotal={calculateSubtotal()}
-                    currencySymbol="$"
+                    currencySymbol={currency}
                     selectedCredit={selectedPackageCredit}
                     onSelectCredit={setSelectedPackageCredit}
                   />
@@ -777,7 +778,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
                                   number: lastReceipt.data.transactionId,
                                   date: new Date().toISOString(),
                                   items: [],
-                                  totals: { subtotal: 0, total: 0, paid: 0, currency: "$" },
+                                  totals: { subtotal: 0, total: 0, paid: 0, currency },
                                 },
                               },
                               lastReceipt.html
@@ -847,7 +848,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
         storeName="Event POS"
         currentUserName={userName}
         currentUserId={userId}
-        currencySymbol="$"
+        currencySymbol={currency}
         onSuccess={handleOperatorAuthenticated}
         onClose={() => setShowAuthModal(false)}
       />
@@ -859,7 +860,7 @@ export default function AdminPOSClient({ companyId, userName = "Event Admin", us
         posSession={posSession}
         operator={operator}
         companyId={companyId}
-        currencySymbol="$"
+        currencySymbol={currency}
         onRequestOpenShift={() => {
           setShowShiftModal(false);
           setShowAuthModal(true);

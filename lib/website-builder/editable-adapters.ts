@@ -2971,13 +2971,14 @@ registerEditableComponent({
   componentKey: "LiveEventsSection",
   label: "Upcoming Live Events",
   category: "content",
-  description: "Showcase of upcoming live events, performances, and conferences.",
+  description: "The store's own upcoming events with date, venue, price and a link to get tickets.",
   status: "FULLY_EDITABLE",
   capabilities: ["content", "presentation"],
   properties: {
-    title: { key: "title", label: "Heading", type: "text", group: "content", defaultValue: "Upcoming Live Events" },
-    subtitle: { key: "subtitle", label: "Subtitle", type: "text", group: "content", defaultValue: "Built with passion and dedication to excellence." },
-    description: { key: "description", label: "Description", type: "textarea", group: "content", defaultValue: "Discover how our Live Events & Conferences experience delivers the highest standards of quality." },
+    title: { key: "title", label: "Heading", type: "text", group: "content", defaultValue: "Upcoming Events" },
+    subtitle: { key: "subtitle", label: "Subtitle", type: "text", group: "content", defaultValue: "Choose an event and get your tickets in minutes." },
+    buttonText: { key: "buttonText", label: "All Events Button", type: "text", group: "content", defaultValue: "See all events" },
+    empty: { key: "empty", label: "Message When There Are No Events", type: "text", group: "content", defaultValue: "New events are on the way. Please check back soon." },
   },
 });
 

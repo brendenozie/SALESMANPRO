@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState } from 'react';
 import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import {
   CalendarDaysIcon,
@@ -8,13 +8,11 @@ import {
   TicketIcon,
   ShareIcon,
   CheckIcon,
-  HeartIcon,
   SparklesIcon,
   ArrowUpRightIcon,
 } from '@heroicons/react/24/outline';
 import {
   PlayIcon,
-  HeartIcon as HeartSolidIcon,
   FireIcon,
 } from '@heroicons/react/24/solid';
 import {
@@ -27,13 +25,16 @@ import { useStoreContext } from '@/contexts/StoreContext';
 import Link from 'next/link';
 import Image from 'next/image';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
+import { EVENT_TIME_ZONE, eventClock, eventDate, money } from '@/lib/events/format';
+import type { EventCardData } from '@/lib/events/eventCard';
 
 interface EventCardProps {
-  event: any;
+  event: EventCardData;
   index?: number;
 }
 
-const FALLBACK_IMAGE_URL = 'https://via.placeholder.com/600x400';
+const FALLBACK_IMAGE_URL = 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=800&q=70';
+const STATUS_LABEL = { CANCELLED: 'Cancelled', ENDED: 'Ended', POSTPONED: 'Postponed', LIVE: 'Happening now', UPCOMING: null } as const;
 
 // Custom WhatsApp Icon for booking/inquiries
 const WhatsAppIcon = ({ className }: { className?: string }) => (
@@ -44,7 +45,6 @@ const WhatsAppIcon = ({ className }: { className?: string }) => (
 
 const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
   const { storeFormData } = useStoreContext();
-  const [isSaved, setIsSaved] = useState(false);
   const [copied, setCopied] = useState(false);
 
   // Cursor spotlight tracking
@@ -65,47 +65,22 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
     mouseY.set(clientY - top);
   };
 
-  // Parse Date & Relative Day Indicator
-  const { monthStr, dayStr, weekdayStr, relativeBadge } = useMemo(() => {
-    const rawDate = event.date || event.startDateTime;
-    const d = rawDate ? new Date(rawDate) : new Date();
-    const validDate = isNaN(d.getTime()) ? new Date() : d;
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Date(event.date).toLocaleString('en-US', { ...options, timeZone: EVENT_TIME_ZONE });
+  const monthStr = part({ month: 'short' }).toUpperCase();
+  const dayStr = part({ day: '2-digit' });
 
-    const now = new Date();
-    const diffDays = Math.ceil(
-      (validDate.getTime() - now.getTime()) / (1000 * 60 * 60 * 24)
-    );
+  const phone = String(storeFormData?.contactPhone || '').replace(/\D/g, '').replace(/^0/, '254');
+  const whatsappUrl = phone
+    ? `https://wa.me/${phone}?text=${encodeURIComponent(`Hi! I would like to know more about "${event.name}".`)}`
+    : null;
 
-    let badge: string | null = null;
-    if (diffDays === 0) badge = 'Live Today';
-    else if (diffDays === 1) badge = 'Tomorrow';
-
-    return {
-      monthStr: validDate.toLocaleString('en-US', { month: 'short' }).toUpperCase(),
-      dayStr: validDate.getDate().toString().padStart(2, '0'),
-      weekdayStr: validDate.toLocaleString('en-US', { weekday: 'short' }),
-      relativeBadge: badge,
-    };
-  }, [event.date, event.startDateTime]);
-
-  // WhatsApp Config
-  const whatsappNumber = `${storeFormData?.contactPhone || '254732771353'}`;
-  const message = encodeURIComponent(
-    `Hi! I'm interested in getting tickets / more details for the upcoming event: "${event.name}". Could you provide availability details?`
-  );
-  const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`;
-
-  // Availability & Pricing Logic
-  const isSoldOut = event.ticketsAvailable === 0 || event.isSoldOut;
-  const isLowStock =
-    !isSoldOut &&
-    typeof event.ticketsAvailable === 'number' &&
-    event.ticketsAvailable <= 15;
-  const isFree = !event.finalPrice || event.finalPrice === 0;
-  const hasDiscount =
-    !isFree &&
-    event.originalPrice &&
-    Number(event.originalPrice) > Number(event.finalPrice);
+  const isClosed = event.status === 'CANCELLED' || event.status === 'ENDED';
+  const isSoldOut = !isClosed && event.isSoldOut;
+  const isDimmed = isClosed || isSoldOut;
+  const isLowStock = !isDimmed && event.hasTickets && event.ticketsAvailable > 0 && event.ticketsAvailable <= 15;
+  const isFree = event.price === 0;
+  const badge = STATUS_LABEL[event.status];
 
   // Unified Media Resolution
   const media = resolveProductMedia(event);
@@ -124,7 +99,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
       try {
         await navigator.share({
           title: event.name,
-          text: `Check out ${event.name} at ${event.location || 'this upcoming event'}!`,
+          text: `Check out ${event.name} at ${event.location}!`,
           url: fullUrl,
         });
         return;
@@ -186,7 +161,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
               sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
               placeholder={media.blurDataUrl ? 'blur' : 'empty'}
               blurDataURL={media.blurDataUrl || undefined}
-              className={`object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${isSoldOut ? 'grayscale opacity-50' : ''
+              className={`object-cover transition-transform duration-700 ease-out group-hover:scale-105 ${isDimmed ? 'grayscale opacity-50' : ''
                 }`}
             />
 
@@ -194,7 +169,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
             <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/20 to-zinc-950/30 opacity-90 group-hover:opacity-80 transition-opacity duration-500" />
 
             {/* Ambient Brand Glow Bleed on Hover */}
-            {!isSoldOut && (
+            {!isDimmed && (
               <div
                 style={{
                   background: `radial-gradient(circle at 50% 100%, ${primaryColor}35, transparent 70%)`,
@@ -206,7 +181,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
             {/* Center Hover Glass Pill */}
             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
               <div className="opacity-0 translate-y-2 scale-95 group-hover:opacity-100 group-hover:translate-y-0 group-hover:scale-100 transition-all duration-300 flex items-center gap-1.5 bg-zinc-950/80 backdrop-blur-md text-white px-4 py-2 rounded-full font-bold text-[10px] uppercase tracking-[0.18em] shadow-[0_8px_30px_rgba(0,0,0,0.6)] border border-white/20">
-                <span>View Lineup & Pass</span>
+                <span>View event</span>
                 <ArrowUpRightIcon
                   style={{ color: primaryColor }}
                   className="w-3.5 h-3.5 stroke-[2.5]"
@@ -256,27 +231,6 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
               </AnimatePresence>
             </button>
 
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.82 }}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                setIsSaved((prev) => !prev);
-              }}
-              aria-label={isSaved ? 'Remove from saved events' : 'Save event'}
-              className={`p-2.5 rounded-full backdrop-blur-md border transition-all cursor-pointer shadow-lg ${isSaved
-                  ? 'bg-rose-500/20 border-rose-500/40 text-rose-500'
-                  : 'bg-zinc-950/65 hover:bg-zinc-900/95 border-white/15 hover:border-white/30 text-zinc-200 hover:text-white'
-                }`}
-              title={isSaved ? 'Saved' : 'Save Event'}
-            >
-              {isSaved ? (
-                <HeartSolidIcon className="w-4 h-4 text-rose-500 drop-shadow-[0_0_8px_rgba(244,63,94,0.6)]" />
-              ) : (
-                <HeartIcon className="w-4 h-4" />
-              )}
-            </motion.button>
           </div>
 
           {/* Bottom Overlay: Category, Live Status & Video Teaser Pill */}
@@ -288,10 +242,10 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
                 </span>
               )}
 
-              {relativeBadge && !isSoldOut && (
+              {badge && (
                 <span className="inline-flex items-center gap-1.5 bg-amber-400/95 text-zinc-950 text-[9px] font-black tracking-wider uppercase px-2.5 py-1 rounded-lg shadow-[0_0_15px_rgba(251,191,36,0.4)]">
                   <SparklesIcon className="w-3 h-3" />
-                  {relativeBadge}
+                  {badge}
                 </span>
               )}
             </div>
@@ -328,10 +282,10 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
               <CalendarDaysIcon className="w-3.5 h-3.5" />
             </div>
             <span className="truncate text-zinc-300">
-              {weekdayStr}, {monthStr} {dayStr}
+              {eventDate(event.date)}
               <span className="mx-1.5 text-zinc-600">•</span>
               <span className="text-zinc-400 font-mono text-[11px]">
-                {event.timeString || '7:00 PM'}
+                {eventClock(event.date)}
               </span>
             </span>
           </div>
@@ -344,7 +298,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
               <MapPinIcon className="w-3.5 h-3.5" />
             </div>
             <span className="truncate font-medium text-zinc-300">
-              {event.location || 'Virtual / Online'}
+              {event.location}
             </span>
           </div>
         </div>
@@ -366,7 +320,7 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
         {isLowStock && (
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded-lg mb-3">
             <FireIcon className="w-3.5 h-3.5 shrink-0 animate-pulse text-amber-400" />
-            <span>Only {event.ticketsAvailable} passes remaining</span>
+            <span>Only {event.ticketsAvailable} {event.ticketsAvailable === 1 ? 'ticket' : 'tickets'} left</span>
           </div>
         )}
 
@@ -374,67 +328,42 @@ const EventCard: React.FC<EventCardProps> = ({ event, index = 0 }) => {
           {/* Price Stack */}
           <div className="flex flex-col shrink-0">
             <span className="text-[9px] font-bold uppercase tracking-[0.2em] text-zinc-500 mb-0.5">
-              {isFree ? 'Entry Pass' : 'Starting At'}
+              {isFree ? 'Entry' : 'From'}
             </span>
             <div className="flex items-baseline gap-1.5">
               <span className="text-lg sm:text-xl font-mono font-black text-white tracking-tight">
-                {isFree
-                  ? 'FREE'
-                  : `KSh ${Number(event.finalPrice).toLocaleString()}`}
+                {money(event.price, event.currency)}
               </span>
-              {hasDiscount && (
-                <span className="text-xs font-mono text-zinc-500 line-through">
-                  {Number(event.originalPrice).toLocaleString()}
-                </span>
-              )}
             </div>
           </div>
 
           {/* Primary Ticket CTA + WhatsApp Quick Concierge */}
           <div className="flex items-center gap-2 flex-1 justify-end">
-            <Link href={eventUrl} className="flex-1 max-w-[172px]">
-              <motion.button
-                type="button"
-                whileHover={{ scale: isSoldOut ? 1 : 1.02 }}
-                whileTap={{ scale: isSoldOut ? 1 : 0.97 }}
-                disabled={isSoldOut}
-                style={
-                  !isSoldOut
-                    ? {
-                      backgroundColor: primaryColor,
-                      boxShadow: `0 8px 24px -6px ${primaryColor}70`,
-                    }
-                    : undefined
-                }
-                className={`group/btn relative overflow-hidden w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl font-black text-[10px] uppercase tracking-[0.16em] transition-all duration-300 cursor-pointer ${isSoldOut
-                    ? 'bg-zinc-900 text-zinc-600 border border-white/[0.06] cursor-not-allowed'
-                    : 'text-zinc-950 hover:brightness-110'
-                  }`}
-              >
-                {/* Button Sheen Sweep */}
-                {!isSoldOut && (
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 -translate-x-full group-hover/btn:translate-x-full transition-transform duration-700 bg-gradient-to-r from-transparent via-white/35 to-transparent"
-                  />
-                )}
-                <TicketIcon className="w-4 h-4 shrink-0 stroke-[2.2]" />
-                <span className="truncate">
-                  {isSoldOut ? 'Sold Out' : 'Get Pass'}
-                </span>
-              </motion.button>
+            <Link
+              href={eventUrl}
+              style={!isDimmed ? { backgroundColor: primaryColor, boxShadow: `0 8px 24px -6px ${primaryColor}70` } : undefined}
+              className={`flex-1 max-w-[172px] flex items-center justify-center gap-2 py-3 px-4 rounded-2xl font-bold text-xs transition-all duration-300 ${isDimmed
+                  ? 'bg-zinc-900 text-zinc-400 border border-white/[0.06]'
+                  : 'text-zinc-950 hover:brightness-110'
+                }`}
+            >
+              <TicketIcon className="w-4 h-4 shrink-0 stroke-[2.2]" />
+              <span className="truncate">
+                {isSoldOut ? 'Sold out' : isClosed || !event.hasTickets ? 'View event' : isFree ? 'Register' : 'Get tickets'}
+              </span>
             </Link>
 
-            <a
-              href={whatsappUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Inquire on WhatsApp"
-              className="p-3 bg-white/[0.04] hover:bg-[#25D366]/15 text-zinc-400 hover:text-[#25D366] rounded-2xl border border-white/[0.08] hover:border-[#25D366]/40 transition-all duration-300 shrink-0"
-              title="VIP Concierge / WhatsApp Inquiry"
-            >
-              <WhatsAppIcon className="w-4 h-4" />
-            </a>
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Ask about this event on WhatsApp"
+                className="p-3 bg-white/[0.04] hover:bg-[#25D366]/15 text-zinc-400 hover:text-[#25D366] rounded-2xl border border-white/[0.08] hover:border-[#25D366]/40 transition-all duration-300 shrink-0"
+              >
+                <WhatsAppIcon className="w-4 h-4" />
+              </a>
+            )}
           </div>
         </div>
       </div>

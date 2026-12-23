@@ -1,5 +1,6 @@
 "use client";
 
+import { eventTime } from "@/lib/events/format";
 import React, { useState, useMemo } from "react";
 import {
   MagnifyingGlassIcon,
@@ -375,7 +376,7 @@ export default function AdminAttendeesClient({
                             </span>
                             {attendee.checkedInAt && (
                               <span className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
-                                {new Date(attendee.checkedInAt).toLocaleTimeString()}
+                                {eventTime(attendee.checkedInAt)}
                               </span>
                             )}
                           </div>

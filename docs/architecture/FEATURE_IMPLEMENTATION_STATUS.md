@@ -45,7 +45,7 @@
 | Property and rent | Implemented | `lib/properties/` | | |
 | Restaurant, kitchen, tables and food delivery | Implemented | `lib/restaurant/`, `lib/pos/restaurantService.ts` | `npm run test:restaurant` (passed 2026-12-23) | Split bills are recorded but not paid share by share. Report: [restaurant-certification](../restaurant-certification.md) |
 | Fitness | Implemented | `server/services/fitnessService.ts` | | |
-| Events and ticketing | Implemented | `app/api/events/` | | `app/api/shop/events/route.ts` uses legacy order creation |
+| Events and ticketing | Implemented | `app/api/events/`, `lib/events/` | `tests/event-ticketing-workflows.test.ts` | Refunds are recorded, not sent to the gateway. No offline check-in. `EventTicket.requiresApproval` is stored but not used |
 | Finance and legal | Implemented | `lib/finance/` | `npm run test:finance-legal` | |
 | KRA eTIMS | Unverified | `lib/etims/` | | Needs live credentials to confirm |
 | Healthcare, travel, nonprofit, automotive | Unverified | `lib/healthcare/`, `lib/travel/`, `lib/nonprofit/`, `lib/automotive/` | | |

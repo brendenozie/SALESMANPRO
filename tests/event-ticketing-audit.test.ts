@@ -62,10 +62,10 @@ function run() {
     const src = read("app/api/events/checkout/route.ts");
     assert(src.includes("const rawAttendees = Array.from"), "rawAttendees must be defined");
     assert(src.includes("dbEvent.eventStatus === \"DRAFT\""), "must block DRAFT events");
+    assert(src.includes("salesProblem(dbEvent)"), "must block cancelled and ended events");
     assert(src.includes("!dbTicket.isActive"), "must check isActive");
     assert(src.includes("dbTicket.minPerOrder"), "must check minPerOrder");
-    assert(src.includes("totalAmount: calculatedTotalAmount"), "must pass full calculatedTotalAmount to payment provider");
-    assert(src.includes("totalFinalPrice: calculatedTotalAmount"), "must pass totalFinalPrice for payment gateways");
+    assert(src.includes("total: calculatedTotalAmount"), "must pass the full calculatedTotalAmount to the payment provider");
     assert(src.includes("validateAndPricePromoCode"), "must validate promoCode");
     assert(src.includes("recordPromoCodeRedemption"), "must record promoCode redemption");
   });
@@ -92,8 +92,10 @@ function run() {
 
   check("check-in/[registrationId] defines attendee, checks tenant, and rejects unpaid/cancelled", () => {
     const src = read("app/api/admin/check-in/[registrationId]/route.ts");
-    assert(src.includes("const attendee = await prisma.eventTicketAttendee.findFirst"), "attendee must be fetched");
-    assert(src.includes("event: { companyId }"), "must enforce tenant isolation");
+    const rule = read("lib/events/checkIn.ts");
+    assert(src.includes("answerCheckIn("), "must use the shared check-in rule");
+    assert(rule.includes("event: { companyId: input.companyId }"), "must enforce tenant isolation");
+    assert(rule.includes("checkInProblem(attendee)"), "must reject unpaid and cancelled tickets");
     assert(src.includes("requiredPermissions"), "must enforce requiredPermissions");
   });
 
@@ -126,7 +128,7 @@ function run() {
   check("event-attendees enforces tenant on GET and PATCH", () => {
     const src = read("app/api/admin/event-attendees/route.ts");
     assert(src.includes("companyId = context.companyId;") && !src.includes("searchParams.get(\"companyId\")"), "GET must take the company from the context only");
-    assert(src.includes("const existing = await prisma.eventTicketAttendee.findFirst"), "PATCH must verify tenant ownership");
+    assert(src.includes("setAttendeeStatus({"), "PATCH must use the shared rule, which verifies tenant ownership");
   });
 
   // 3. Dashboard & Global Theme Checks
@@ -169,7 +171,7 @@ function run() {
     const cronWorker = read("workers/cron-worker.ts");
     assert(cronWorker.includes("releaseExpiredPendingEventPurchases"), "workers/cron-worker.ts must call releaseExpiredPendingEventPurchases");
     assert(cronWorker.includes("cron:event_pending_expiry"), "workers/cron-worker.ts must guard EventPendingExpiry with distributed lock");
-    const vercelCfg = read("vercel.json");
+    const vercelCfg = fs.existsSync("vercel.json") ? read("vercel.json") : "";
     assert(!vercelCfg.includes("/api/cron/events/reconcile-expired"), "vercel.json must not contain event cron");
   });
 

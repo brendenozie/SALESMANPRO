@@ -32,8 +32,8 @@ export async function initiateStripePaymentIntent(order: any, credentials: { sec
       ? `${baseUrl}/ghuba/orderTracking?orderId=${encodeURIComponent(trackingRef)}&status=cancel`
       : `${baseUrl}/site/${order.Company.slug}/ecommerce/track?trackingNumber=${encodeURIComponent(trackingRef)}&status=cancel`;
 
-    sessionParams.append("success_url", successTarget);
-    sessionParams.append("cancel_url", cancelTarget);
+    sessionParams.append("success_url", order.returnUrl || successTarget);
+    sessionParams.append("cancel_url", order.returnUrl || cancelTarget);
     sessionParams.append("metadata[order_id]", String(order.id ?? order.trackingNumber));
 
     const sRes = await fetch("https://api.stripe.com/v1/checkout/sessions", {

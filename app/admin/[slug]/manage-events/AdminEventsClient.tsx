@@ -1,5 +1,7 @@
 "use client";
 
+import { eventDate, eventTime } from "@/lib/events/format";
+import ModalPortal from "@/components/admin/events/ModalPortal";
 import React, { useState, useEffect, useCallback, ChangeEvent, FormEvent } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,6 +21,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { debounce } from 'lodash'; // For debouncing search input
 import EventForm from './EventForm'; // Import the EventForm component
+import EventTeamPanel from '@/components/admin/events/EventTeamPanel';
 
 import {
   IEvent
@@ -39,7 +42,9 @@ interface AdminEventsProps {
 
   slug?: string;
   allOrganizers?: Agent[]; 
-  allEvents?: IEvent[]
+  allEvents?: IEvent[];
+  storeSlug?: string;
+  categories?: { id: string; name: string }[];
   
   // Optional organizers prop
 }
@@ -67,7 +72,7 @@ const modalVariants = {
 };
 
 // --- Main AdminEvents Component ---
-export default function AdminEventsClient({ slug, allOrganizers, allEvents }: AdminEventsProps) {
+export default function AdminEventsClient({ slug, allOrganizers, allEvents, storeSlug, categories }: AdminEventsProps) {
   const searchParams = useSearchParams();
   const [events, setEvents] = useState<IEvent[]>(allEvents || []);
   const [searchTerm, setSearchTerm] = useState('');
@@ -143,6 +148,13 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
     }
   }, [searchParams]);
 
+  // Notifications about an event open it.
+  useEffect(() => {
+    const linked = searchParams?.get('eventId');
+    const event = linked && (allEvents || []).find((e) => e.id === linked);
+    if (event) setViewingEvent(event);
+  }, [searchParams, allEvents]);
+
   // Synchronize initial prop
   useEffect(() => {
     if (allEvents && allEvents.length > 0 && events.length === 0 && !searchTerm && !statusFilter) {
@@ -182,7 +194,7 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
       setError("Admin slug is missing. Cannot delete event.");
       return;
     }
-    if (!window.confirm("Are you sure you want to delete this event? This action cannot be undone.")) {
+    if (!window.confirm("Delete this event? An event with ticket orders is cancelled instead, and everyone with a ticket is told.")) {
       return;
     }
     setIsLoading(true); // Show loading while deleting
@@ -196,7 +208,8 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
         const errorData = await response.json();
         throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
       }
-      setSuccessMessage("Event deleted successfully!");
+      const result = await response.json().catch(() => null);
+      setSuccessMessage(result?.data?.message || "Event deleted successfully!");
       await fetchEvents(); // Refetch to update the list
     } catch (err: any) {
       setError(err.message || "Failed to delete event.");
@@ -243,8 +256,20 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
     }
   };
 
+  const handleCancelEvent = async (event: IEvent) => {
+    if (!window.confirm(`Cancel "${event.title}"? Ticket sales stop, and everyone with a ticket or a duty is told. Payments are not refunded automatically.`)) return;
+    setViewingEvent(null);
+    await saveStatus(event, 'CANCELLED', 'cancelled');
+  };
+
   const handleTogglePublish = async (event: IEvent) => {
-    const nextStatus = event.eventStatus === 'DRAFT' ? 'SCHEDULED' : 'DRAFT';
+    const sold = (event as any).ticketsSold || 0;
+    if (event.eventStatus !== 'DRAFT' && sold > 0 && !window.confirm(`${sold} tickets are taken. Unpublishing hides the event and stops sales. Continue?`)) return;
+    const publish = event.eventStatus === 'DRAFT';
+    await saveStatus(event, publish ? 'SCHEDULED' : 'DRAFT', publish ? 'published' : 'moved to draft');
+  };
+
+  const saveStatus = async (event: IEvent, nextStatus: string, done: string) => {
     setIsLoading(true);
     setError(null);
     try {
@@ -257,7 +282,7 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
         const errorData = await response.json();
         throw new Error(errorData.message || `HTTP error! status: ${response.status}`);
       }
-      setSuccessMessage(`Event ${nextStatus === 'SCHEDULED' ? 'published' : 'moved to draft'} successfully!`);
+      setSuccessMessage(`Event ${done}.`);
       await fetchEvents();
     } catch (err: any) {
       setError(err.message || "Failed to update event status.");
@@ -408,8 +433,8 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
                         <td className="px-5 py-4 whitespace-nowrap text-sm font-semibold text-slate-900 dark:text-white">{event.title}</td>
                         <td className="px-5 py-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">
                           <CalendarIcon className="inline-block w-4 h-4 mr-1 text-slate-400" />
-                          {new Date(event.startDateTime).toLocaleDateString()}
-                          {event.endDateTime && ` - ${new Date(event.endDateTime).toLocaleDateString()}`}
+                          {eventDate(event.startDateTime)}
+                          {event.endDateTime && ` - ${eventDate(event.endDateTime)}`}
                         </td>
                         <td className="px-5 py-4 whitespace-nowrap text-xs text-slate-600 dark:text-slate-300">{event.location || 'Online / TBA'}</td>
                         <td className="px-5 py-4 whitespace-nowrap">
@@ -481,14 +506,14 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
         </motion.div>
 
         {/* Event Details Modal */}
-        {viewingEvent && (
-          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4">
-            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl w-full max-w-lg p-6 space-y-4">
+        {viewingEvent && (<ModalPortal>
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto p-6 space-y-4">
               <div className="flex items-start justify-between gap-3">
                 <div>
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white">{viewingEvent.title}</h3>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                    {new Date(viewingEvent.startDateTime).toLocaleString()} · {viewingEvent.location || "Online / TBA"}
+                    {eventTime(viewingEvent.startDateTime)} · {viewingEvent.location || "Online / TBA"}
                   </p>
                 </div>
                 <button
@@ -527,19 +552,32 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
                   Gate Check-In
                 </a>
                 <a
-                  href={`/site/${slug}/events/products/${viewingEvent.id}`}
+                  href={`/site/${storeSlug || slug}/events/products/${viewingEvent.id}`}
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1 px-3 py-2 text-xs font-semibold rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
                 >
-                  <GlobeAltIcon className="w-4 h-4" /> Storefront
+                  <GlobeAltIcon className="w-4 h-4" /> {viewingEvent.eventStatus === 'DRAFT' ? 'Publish to see it on the site' : 'See it on the site'}
                 </a>
+                {(viewingEvent.eventStatus === 'SCHEDULED' || viewingEvent.eventStatus === 'POSTPONED') && (
+                  <button
+                    type="button"
+                    onClick={() => handleCancelEvent(viewingEvent)}
+                    className="px-3 py-2 text-xs font-semibold rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50"
+                  >
+                    Cancel event
+                  </button>
+                )}
+              </div>
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
+                <EventTeamPanel eventId={viewingEvent.id} />
               </div>
             </div>
           </div>
-        )}
+        </ModalPortal>)}
 
         {/* Add/Edit Event Modal */}
+        <ModalPortal>
         <AnimatePresence>
           {isModalOpen && (
             <EventForm
@@ -552,12 +590,14 @@ export default function AdminEventsClient({ slug, allOrganizers, allEvents }: Ad
               }}
               companyId={slug || ''}
               allOrganizers={allOrganizers || []}
+              categories={categories || []}
               // organizerId='admin_user_placeholder_id' // Placeholder, replace with actual user ID from auth context
               isSaving={isSaving}
               apiError={error} // Pass API error to the form
             />
           )}
         </AnimatePresence>
+        </ModalPortal>
       </div>
     </div>
   );

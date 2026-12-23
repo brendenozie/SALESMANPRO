@@ -1,22 +1,27 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withDistributedLock } from "@/lib/idempotency";
 import { z } from "zod";
 import crypto from "crypto";
-import QRCode from "qrcode";
 
-import { getCompanyPaymentConfig } from "@/lib/paymentsv2/index";
-import { initiateMpesaPayment } from "@/lib/paymentsv2/mpesa";
-import { initiatePaystackPayment } from "@/lib/paymentsv2/paystack";
-import { initiatePaystackPayment as initiateGhubaPayment } from "@/lib/payments/paystack";
-import { initiateStripePaymentIntent } from "@/lib/paymentsv2/stripe";
-import { createPaypalOrder } from "@/lib/paymentsv2/paypal";
+import { checkoutActor } from "@/lib/events/checkoutActor";
+import { salesProblem } from "@/lib/events/publicEvents";
+import { clearEventCaches } from "@/lib/events/eventCache";
+import { ticketQr } from "@/lib/events/ticketOrder";
+import { queueTicketUpdate, sendSoon, ticketToken, ticketUrl } from "@/lib/events/ticketNotifier";
+import { startTicketPayment, ticketPaymentMethods, type StartedPayment } from "@/lib/events/ticketPayment";
+import { runBalanceTransaction } from "@/lib/payments/ledgerService";
+import { abandonCheckout, settleWithoutGateway } from "@/lib/events/paymentReconciliation";
 import {
   validateAndPricePromoCode,
   recordPromoCodeRedemption,
 } from "@/lib/digital-products/offers-service";
+
+/** Money taken by staff. Only they may use these, and the tickets are valid at once. */
+const COUNTER_METHODS = ["cash", "card", "pos", "in_person"];
+/** Paid at the door or in the shop later. Staff only, or anyone could reserve every seat for nothing. */
+const DEFERRED_METHODS = ["cod", "pickupatshop"];
 
 const eventCheckoutSchema = z.object({
   eventId: z.string().min(1, "eventId is required"),
@@ -31,7 +36,7 @@ const eventCheckoutSchema = z.object({
     .array(
       z.object({
         ticketId: z.string().min(1, "ticketId is required"),
-        quantity: z.number().int().positive("quantity must be at least 1"),
+        quantity: z.number().int().positive("quantity must be at least 1").max(100),
         attendees: z
           .array(
             z.object({
@@ -43,8 +48,11 @@ const eventCheckoutSchema = z.object({
           .optional(),
       }),
     )
-    .min(1, "At least one ticket must be selected"),
-  paymentMethod: z.string().min(1, "paymentMethod is required"),
+    .min(1, "At least one ticket must be selected")
+    .max(20)
+    // Two lines for one ticket type would each pass its own per-order limit.
+    .refine((lines) => new Set(lines.map((l) => l.ticketId)).size === lines.length, "List each ticket type once"),
+  paymentMethod: z.string().optional().default(""), // free tickets need none
   paymentData: z.record(z.any()).optional(),
   promoCode: z.string().optional().nullable(),
   posSessionId: z.string().optional().nullable(),
@@ -52,7 +60,7 @@ const eventCheckoutSchema = z.object({
   cashierName: z.string().optional().nullable(),
 });
 
-async function handlePost(req: Request, context: any) {
+async function handlePost(req: Request) {
   const body = await req.json().catch(() => null);
   if (!body) {
     return formatResponse(false, null, "Invalid JSON payload", 400);
@@ -60,56 +68,45 @@ async function handlePost(req: Request, context: any) {
 
   const parsed = eventCheckoutSchema.safeParse(body);
   if (!parsed.success) {
-    return formatResponse(false, null, parsed.error.errors, 400);
+    return formatResponse(false, null, parsed.error.errors[0]?.message || "Invalid checkout details", 400);
   }
 
-  const { eventId, buyer, tickets, paymentMethod, companyId: rawCompanyId, paymentData, promoCode: rawPromoCode, posSessionId, operatorId, cashierName } =
-    parsed.data;
+  const { eventId, buyer, tickets, paymentData, promoCode: rawPromoCode, posSessionId, cashierName } = parsed.data;
+  const paymentMethod = parsed.data.paymentMethod.toLowerCase();
 
   // 0. Authoritative Event & Tenant Resolution
-  const dbEvent = await prisma.event.findUnique({
-    where: { id: eventId },
-    select: { id: true, companyId: true, eventStatus: true, title: true },
-  });
-  if (!dbEvent) {
+  const dbEvent = /^[0-9a-f]{24}$/i.test(eventId)
+    ? await prisma.event.findUnique({
+        where: { id: eventId },
+        select: {
+          id: true, companyId: true, eventStatus: true, title: true, audience: true, startDateTime: true, endDateTime: true,
+          location: true, maxCapacity: true, company: { select: { id: true, slug: true, PaymentSettings: true } },
+        },
+      })
+    : null;
+  if (!dbEvent || !dbEvent.companyId || !dbEvent.company) {
     return formatResponse(false, null, "Event not found", 404);
   }
-  if (dbEvent.eventStatus === "DRAFT" || dbEvent.eventStatus === "CANCELLED" || dbEvent.eventStatus === "COMPLETED") {
+  const companyId = dbEvent.companyId;
+
+  // The buyer's account comes from their sign-in, never from the request.
+  const { user, isStaff } = await checkoutActor(req, companyId);
+  const isCounterSale = isStaff && (COUNTER_METHODS.includes(paymentMethod) || Boolean(posSessionId));
+
+  if (dbEvent.eventStatus === "DRAFT" || (dbEvent.audience !== "ALL" && !isStaff)) {
+    return formatResponse(false, null, "Event not found", 404);
+  }
+  const closed = salesProblem(dbEvent);
+  if (closed) return formatResponse(false, null, closed, 400);
+
+  // 0b. Money taken in person, or promised for later, needs store staff
+  if ([...COUNTER_METHODS, ...DEFERRED_METHODS].includes(paymentMethod) && !isStaff) {
     return formatResponse(
       false,
       null,
-      `Ticket sales are closed for this event (status: ${dbEvent.eventStatus}).`,
-      400,
+      user ? "Forbidden: Only authorized staff of this store may use this payment method." : "Unauthorized: This payment method requires store staff.",
+      user ? 403 : 401,
     );
-  }
-  const companyId = dbEvent.companyId || context.companyId || context.user?.companyId || rawCompanyId;
-
-  // 0b. Enforce Authenticated Store-Staff Authorization for Immediate In-Person/POS PAID Settlement
-  const isImmediatePosMethod = ["cash", "card", "pos", "in_person"].includes(
-    String(paymentMethod || "").toLowerCase(),
-  );
-  if (isImmediatePosMethod) {
-    const auth = context.user ? { success: true, user: context.user } : await verifyAuth(req);
-    if (!auth.success || !auth.user) {
-      return formatResponse(
-        false,
-        null,
-        "Unauthorized: In-person/POS ticket payment requires authenticated store staff.",
-        401,
-      );
-    }
-    const staffRole = String((auth.user as any).role || "").toUpperCase();
-    const staffCompanyId = (auth.user as any).companyId;
-    const isSuperAdmin = staffRole === "SUPER_ADMIN";
-    const isAllowedStaff = ["SUPER_ADMIN", "ADMIN", "STAFF", "CASHIER"].includes(staffRole);
-    if (!isAllowedStaff || (!isSuperAdmin && companyId && staffCompanyId !== companyId)) {
-      return formatResponse(
-        false,
-        null,
-        "Forbidden: Only authorized staff of this store may mark in-person/POS event tickets as PAID.",
-        403,
-      );
-    }
   }
 
   // 1. Fetch all requested tickets scoped strictly to this event & tenant
@@ -118,7 +115,7 @@ async function handlePost(req: Request, context: any) {
     where: {
       id: { in: ticketIds },
       eventId,
-      ...(companyId ? { companyId } : {}),
+      event: { companyId },
     },
     take: 100,
   });
@@ -140,7 +137,7 @@ async function handlePost(req: Request, context: any) {
       );
     }
 
-    if (!dbTicket.isActive) {
+    if (!dbTicket.isActive || (!dbTicket.isVisible && !isStaff)) {
       return formatResponse(
         false,
         null,
@@ -212,7 +209,7 @@ async function handlePost(req: Request, context: any) {
       code: cleanPromoCode,
       subtotal: subtotalBeforeDiscount,
       customerEmail: buyer.email,
-      customerUserId: buyer.id,
+      customerUserId: isCounterSale ? null : user?.id,
       targetType: "EVENT",
       targetId: eventId,
     });
@@ -226,17 +223,55 @@ async function handlePost(req: Request, context: any) {
 
   const checkoutReference = `EVT-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`;
   const orderCurrency = dbTickets[0]?.currency || "KES";
+  if (dbTickets.some((t) => (t.currency || "KES") !== orderCurrency)) {
+    return formatResponse(false, null, "Tickets in different currencies must be ordered separately.", 400);
+  }
+
+  // Checked before any seat is held.
+  const isFree = calculatedTotalAmount <= 0;
+  const isGatewayPayment = !isFree && ![...COUNTER_METHODS, ...DEFERRED_METHODS].includes(paymentMethod);
+  if (isGatewayPayment) {
+    const offered = ticketPaymentMethods(dbEvent.company.PaymentSettings).map((m) => m.id as string);
+    if (!offered.includes(paymentMethod)) {
+      return formatResponse(false, null, "Please choose one of the payment methods this store offers.", 400);
+    }
+    if (paymentMethod === "mpesa" && orderCurrency !== "KES") {
+      return formatResponse(false, null, "M-Pesa can only be used for prices in KES.", 400);
+    }
+    if (paymentMethod === "mpesa" && !(paymentData?.mpesaPhone || buyer.phone)) {
+      return formatResponse(false, null, "An M-Pesa phone number is required.", 400);
+    }
+  }
+  const quantityWanted = tickets.reduce((sum, t) => sum + t.quantity, 0);
+
+  // Drawing QR codes is slow, so it happens before buyers start waiting for each other.
+  const passes = await Promise.all(
+    Array.from({ length: quantityWanted }, async () => {
+      const code = crypto.randomUUID();
+      return { code, qrUrl: await ticketQr(code).catch(() => null) };
+    }),
+  );
 
   // 3. Concurrency-Safe Transaction under Distributed Event Lock
   const lockResource = `checkout:event:${eventId}`;
 
+  let purchases;
   try {
-    const purchases = await withDistributedLock(
+    purchases = await withDistributedLock(
       lockResource,
       async () => {
-        return await prisma.$transaction(
+        return await runBalanceTransaction(
           async (tx) => {
             const createdPurchases = [];
+            let nextPass = 0; // starts over when the transaction is retried
+
+            // The whole event may hold fewer people than its ticket types add up to.
+            if (dbEvent.maxCapacity) {
+              const { _sum } = await tx.eventTicket.aggregate({ where: { eventId }, _sum: { quantitySold: true } });
+              if ((_sum.quantitySold || 0) + quantityWanted > dbEvent.maxCapacity) {
+                throw new SoldOut("There are not enough places left at this event.");
+              }
+            }
 
             for (const requestedTicket of tickets) {
               const dbTicket = ticketMap.get(requestedTicket.ticketId)!;
@@ -247,6 +282,7 @@ async function handlePost(req: Request, context: any) {
               const updatedTicket = await tx.eventTicket.updateMany({
                 where: {
                   id: dbTicket.id,
+                  quantityTotal: dbTicket.quantityTotal,
                   quantitySold: {
                     lte: dbTicket.quantityTotal - requestedTicket.quantity,
                   },
@@ -257,9 +293,7 @@ async function handlePost(req: Request, context: any) {
               });
 
               if (updatedTicket.count === 0) {
-                throw new Error(
-                  `Insufficient ticket allocations remaining for ${dbTicket.name}`,
-                );
+                throw new SoldOut(`There are not enough "${dbTicket.name}" tickets left.`);
               }
 
               // Create ticket purchase tracking record
@@ -267,8 +301,8 @@ async function handlePost(req: Request, context: any) {
                 data: {
                   eventId,
                   ticketId: dbTicket.id,
-                  companyId: companyId || null,
-                  buyerId: buyer.id || null,
+                  companyId,
+                  buyerId: isCounterSale ? null : user?.id || null,
                   buyerName: buyer.name,
                   buyerEmail: buyer.email,
                   buyerPhone: buyer.phone || null,
@@ -278,9 +312,10 @@ async function handlePost(req: Request, context: any) {
                   currency: dbTicket.currency || orderCurrency,
                   paymentMethod,
                   checkoutReference,
-                  posSessionId: posSessionId || null,
-                  operatorId: operatorId || null,
-                  cashierName: cashierName || null,
+                  collectedBy: isGatewayPayment || isFree ? null : "STORE",
+                  posSessionId: isCounterSale ? posSessionId || null : null,
+                  operatorId: isCounterSale ? user?.id : null,
+                  cashierName: isCounterSale ? cashierName || user?.name || null : null,
                 },
               });
 
@@ -293,30 +328,19 @@ async function handlePost(req: Request, context: any) {
                 (_, idx) => providedAttendees[idx] || {},
               );
 
-              const attendeesData = await Promise.all(
-                rawAttendees.map(async (attendee) => {
-                  const code = crypto.randomUUID();
-                  let qrUrl = null;
-                  try {
-                    qrUrl = await QRCode.toDataURL(code, {
-                      width: 250,
-                      margin: 1,
-                      color: { dark: "#0f172a", light: "#ffffff" },
-                    });
-                  } catch (e) { }
-
-                  return {
-                    purchaseId: purchase.id,
-                    ticketId: dbTicket.id,
-                    eventId,
-                    fullName: attendee.fullName || buyer.name,
-                    email: attendee.email || buyer.email,
-                    phone: attendee.phone || buyer.phone || null,
-                    ticketCode: code,
-                    qrCodeUrl: qrUrl,
-                  };
-                })
-              );
+              const attendeesData = rawAttendees.map((attendee) => {
+                const { code, qrUrl } = passes[nextPass++];
+                return {
+                  purchaseId: purchase.id,
+                  ticketId: dbTicket.id,
+                  eventId,
+                  fullName: attendee.fullName || buyer.name,
+                  email: attendee.email || buyer.email,
+                  phone: attendee.phone || buyer.phone || null,
+                  ticketCode: code,
+                  qrCodeUrl: qrUrl,
+                };
+              });
 
               await tx.eventTicketAttendee.createMany({
                 data: attendeesData,
@@ -325,188 +349,100 @@ async function handlePost(req: Request, context: any) {
               createdPurchases.push(purchase);
             }
 
-            if (posSessionId && isImmediatePosMethod && calculatedTotalAmount > 0) {
-              await tx.posSession.update({
-                where: { id: posSessionId },
+            if (posSessionId && COUNTER_METHODS.includes(paymentMethod) && calculatedTotalAmount > 0) {
+              await tx.posSession.updateMany({
+                where: { id: posSessionId, companyId },
                 data: {
                   totalSales: { increment: calculatedTotalAmount },
                   totalTransactions: { increment: 1 },
                 },
-              }).catch(() => null);
+              });
             }
 
             return createdPurchases;
           },
-          { timeout: 15000 },
         );
       },
-      15, // 15s lock TTL
-      5000, // 5s spin-wait timeout
+      25, // seconds the lock may be held: longer than the transaction can run
+      10_000, // how long a buyer waits for others in a rush
     );
 
-    // 4. Dynamic Payment Integration Switch Pipeline
-    let paymentResponse: any = null;
-    const primaryOrderContext = {
-      ...purchases[0],
-      trackingNumber: checkoutReference,
-      currency: orderCurrency,
-      totalAmount: calculatedTotalAmount,
-      totalPrice: calculatedTotalAmount,
-      totalFinalPrice: calculatedTotalAmount,
-    };
-    const cfg = companyId ? await getCompanyPaymentConfig(companyId) : null;
-
-    if (calculatedTotalAmount > 0) {
-      switch (paymentMethod) {
-        case "mpesa": {
-          const phoneNumber = paymentData?.mpesaPhone ?? buyer.phone;
-          if (!phoneNumber) {
-            return formatResponse(
-              false,
-              null,
-              "M-Pesa valid active phone number is required",
-              400,
-            );
-          }
-          paymentResponse = await initiateMpesaPayment(
-            primaryOrderContext,
-            phoneNumber,
-            cfg?.credentials,
-          );
-          const mpesaCheckoutId = paymentResponse?.CheckoutRequestID || paymentResponse?.MerchantRequestID;
-          if (mpesaCheckoutId) {
-            await prisma.eventTicketPurchase.updateMany({
-              where: { id: { in: purchases.map((p) => p.id) } },
-              data: { transactionId: String(mpesaCheckoutId) },
-            });
-          }
-          break;
-        }
-        case "paystack": {
-          paymentResponse = await initiatePaystackPayment(
-            primaryOrderContext,
-            buyer.email,
-            cfg?.credentials,
-            "",
-          );
-          const paystackRef = paymentResponse?.data?.reference || paymentResponse?.reference;
-          if (paystackRef) {
-            await prisma.eventTicketPurchase.updateMany({
-              where: { id: { in: purchases.map((p) => p.id) } },
-              data: { transactionId: String(paystackRef) },
-            });
-          }
-          break;
-        }
-        case "ghuba":
-          paymentResponse = await initiateGhubaPayment(
-            primaryOrderContext,
-            buyer.email,
-          );
-          break;
-        case "stripe": {
-          paymentResponse = await initiateStripePaymentIntent(
-            primaryOrderContext,
-            cfg?.credentials,
-          );
-          const stripeRef = paymentResponse?.payment_intent || paymentResponse?.id;
-          if (stripeRef) {
-            await prisma.eventTicketPurchase.updateMany({
-              where: { id: { in: purchases.map((p) => p.id) } },
-              data: { transactionId: String(stripeRef) },
-            });
-          }
-          break;
-        }
-        case "paypal": {
-          paymentResponse = await createPaypalOrder(
-            primaryOrderContext,
-            cfg?.credentials,
-          );
-          if (paymentResponse?.id) {
-            await prisma.eventTicketPurchase.updateMany({
-              where: { id: { in: purchases.map((p) => p.id) } },
-              data: { transactionId: String(paymentResponse.id) },
-            });
-          }
-          break;
-        }
-        case "cash":
-        case "card":
-        case "pos":
-        case "in_person":
-          paymentResponse = {
-            message: "In-person POS payment collected successfully.",
-          };
-          await prisma.eventTicketPurchase.updateMany({
-            where: { id: { in: purchases.map((p) => p.id) } },
-            data: { paymentStatus: "PAID" },
-          });
-          break;
-        case "cod":
-        case "pickupatshop":
-          paymentResponse = {
-            message:
-              "Payment confirmation standard offline authorization pending.",
-          };
-          await prisma.eventTicketPurchase.updateMany({
-            where: { id: { in: purchases.map((p) => p.id) } },
-            data: { paymentStatus: "PENDING" },
-          });
-          break;
-        default:
-          paymentResponse = {
-            message: "Unknown or fallback custom option processing specified.",
-          };
-      }
-    } else {
-      paymentResponse = {
-        message: "Free admission voucher access bypass processed.",
-      };
-      await prisma.eventTicketPurchase.updateMany({
-        where: { id: { in: purchases.map((p) => p.id) } },
-        data: { paymentStatus: "PAID" },
-      });
-    }
-
-    if (promoIdToRecord) {
-      await recordPromoCodeRedemption({
-        promoId: promoIdToRecord,
-        customerEmail: buyer.email,
-        customerUserId: buyer.id,
-        orderId: purchases[0]?.id,
-        targetType: "EVENT",
-        targetId: eventId,
-      }).catch((e) => console.warn("[EVENT_CHECKOUT] Failed to record promo redemption:", e));
-    }
-
-    return formatResponse(
-      true,
-      {
-        checkoutReference,
-        subtotal: subtotalBeforeDiscount,
-        discountAmount: Math.max(0, subtotalBeforeDiscount - calculatedTotalAmount),
-        totalAmount: calculatedTotalAmount,
-        purchases,
-        ...(paymentResponse && typeof paymentResponse === "object"
-          ? paymentResponse
-          : { paymentData: paymentResponse }),
-      },
-      "Checkout completed successfully",
-      201,
-    );
   } catch (error: any) {
-    const outMessage = error instanceof Error ? error.message : String(error);
-    console.error("[EVENT_CHECKOUT_TRANSACTION_ERROR]:", outMessage);
-
-    return formatResponse(
-      false,
-      null,
-      "An unexpected error occurred during checkout processing.",
-      400,
-    );
+    if (error instanceof SoldOut) return formatResponse(false, null, error.message, 409);
+    console.error("[EVENT_CHECKOUT_TRANSACTION_ERROR]:", error?.message || error);
+    return formatResponse(false, null, "Your tickets could not be reserved. Please try again.", 503);
   }
+
+  // 4. Payment. Seats are held; every way out below either settles the order or gives them back.
+  const lead = purchases[0];
+  const link = ticketUrl(dbEvent.company, checkoutReference, dbEvent.startDateTime);
+  let payment: StartedPayment | null = null;
+  try {
+    if (isGatewayPayment) {
+      payment = await startTicketPayment(paymentMethod, {
+        id: lead.id,
+        checkoutReference,
+        companyId,
+        total: calculatedTotalAmount,
+        currency: orderCurrency,
+        email: buyer.email,
+        phone: paymentData?.mpesaPhone ?? buyer.phone,
+        returnUrl: link || undefined,
+      });
+      await prisma.eventTicketPurchase.updateMany({
+        where: { checkoutReference, paymentStatus: "PENDING" },
+        data: { transactionId: payment.gatewayReference, collectedBy: payment.collectedBy },
+      });
+    } else if (isFree || COUNTER_METHODS.includes(paymentMethod)) {
+      await settleWithoutGateway(checkoutReference, paymentMethod || "free");
+    } else {
+      await prisma.eventTicketPurchase.update({ where: { id: lead.id }, data: queueTicketUpdate(lead, "RESERVED", dbEvent) });
+      sendSoon(lead.id);
+    }
+  } catch (error: any) {
+    console.error("[EVENT_CHECKOUT_PAYMENT_ERROR]:", error?.message || error);
+    // Once the gateway has accepted the request the customer may still pay, so those seats stay held.
+    if (!payment) await abandonCheckout(checkoutReference).catch((e) => console.error("[EVENT_CHECKOUT_RELEASE_ERROR]", e));
+    if (!payment) return formatResponse(false, null, "The payment could not be started and you were not charged. Please try again or use another method.", 502);
+  }
+
+  if (promoIdToRecord) {
+    await recordPromoCodeRedemption({
+      promoId: promoIdToRecord,
+      customerEmail: buyer.email,
+      customerUserId: isCounterSale ? null : user?.id,
+      orderId: lead.id,
+      targetType: "EVENT",
+      targetId: eventId,
+    }).catch((e) => console.warn("[EVENT_CHECKOUT] Failed to record promo redemption:", e));
+  }
+  await clearEventCaches(companyId, eventId);
+
+  const saved = await prisma.eventTicketPurchase.findMany({
+    where: { checkoutReference },
+    select: { id: true, ticketId: true, quantity: true, unitPrice: true, totalAmount: true, currency: true, paymentStatus: true },
+    orderBy: { id: "asc" },
+  });
+  return formatResponse(
+    true,
+    {
+      checkoutReference,
+      orderToken: ticketToken(companyId, checkoutReference, dbEvent.startDateTime),
+      status: saved[0]?.paymentStatus,
+      subtotal: subtotalBeforeDiscount,
+      discountAmount: Math.max(0, subtotalBeforeDiscount - calculatedTotalAmount),
+      totalAmount: calculatedTotalAmount,
+      currency: orderCurrency,
+      purchases: saved,
+      authorizationUrl: payment?.authorizationUrl ?? null,
+      message: payment?.message ?? (saved[0]?.paymentStatus === "PAID" ? "Your tickets are ready." : "Your tickets are reserved."),
+    },
+    payment ? "Payment started" : "Checkout completed successfully",
+    201,
+  );
 }
+
+class SoldOut extends Error {}
 
 export const POST = withApiHandler(handlePost, {
   requireAuth: false,

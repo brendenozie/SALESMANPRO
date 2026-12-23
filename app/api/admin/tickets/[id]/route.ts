@@ -5,7 +5,8 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { cacheDel } from "@/lib/cache";
+import { clearEventCaches } from "@/lib/events/eventCache";
+import { ticketUpdateProblem } from "@/lib/events/ticketRules";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
@@ -81,6 +82,9 @@ async function updateTicket(request: Request, context: any) {
     return formatResponse(false, null, "Ticket not found", 404);
   }
 
+  const problem = ticketUpdateProblem(body, existingTicket);
+  if (problem) return formatResponse(false, null, problem, 400);
+
   const updateData: any = {};
 
   if (body.name !== undefined) updateData.name = body.name;
@@ -135,9 +139,7 @@ async function updateTicket(request: Request, context: any) {
     },
   });
 
-  try {
-    await cacheDel(`admin:event:tickets:${updatedTicket.eventId}`);
-  } catch (e) {}
+  await clearEventCaches(companyId, updatedTicket.eventId);
 
   return formatResponse(
     true,
@@ -190,9 +192,7 @@ async function deleteTicket(request: Request, context: any) {
     where: { id },
   });
 
-  try {
-    await cacheDel(`admin:event:tickets:${existingTicket.eventId}`);
-  } catch (e) {}
+  await clearEventCaches(companyId, existingTicket.eventId);
 
   return formatResponse(
     true,

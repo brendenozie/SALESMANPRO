@@ -18,19 +18,10 @@ import {
 import { StoreForm } from '@/types/typings';
 import { EditableElement } from '@/components/website-builder/EditableElement';
 import { useEditor } from '@/contexts/EditorContext';
+import { eventTime, money } from '@/lib/events/format';
 import { useThemeDestination } from '@/lib/website-builder/useThemeDestination';
 
-// --- Fallback Data ---
-const fallbackEvent = {
-  id: 'sample-id',
-  title: 'Neon Nights Music & Arts Festival',
-  description:
-    'Experience an unforgettable night of live performances, immersive light installations, and vibrant community energy.',
-  startDateTime: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(), // 7 days from now
-  location: 'Main Arena, Downtown',
-  price: 'From $45',
-  bannerUrl: '/default-event-banner.jpg',
-};
+const DEFAULT_BANNER = 'https://images.unsplash.com/photo-1501281668745-f7f57925c3b4?auto=format&fit=crop&w=1000&q=75';
 
 // --- Motion Variants ---
 const containerVariants = {
@@ -69,36 +60,31 @@ export default function HeroComponent({ storeFormData }: HeroComponentProps) {
 
   const activeSlide = slides ? slides[currentSlideIndex] : null;
   const hasEvents = store.events && Array.isArray(store.events) && store.events.length > 0;
-  const rawEvent = (hasEvents ? store.events[currentSlideIndex % store.events.length] : fallbackEvent) as any;
+  // Without an event the hero introduces the store. It never advertises one that does not exist.
+  const rawEvent = (hasEvents ? store.events[currentSlideIndex % store.events.length] : null) as any;
+  const eventPrice = rawEvent?.tickets?.[0]?.price ?? rawEvent?.price;
 
   // Resolved Content
   const eventTitle =
-    activeSlide?.headline || (rawEvent.title ? rawEvent.title : 'Upcoming Event');
+    activeSlide?.headline || rawEvent?.title || store.name || 'Upcoming Events';
   const bannerSrc =
-    activeSlide?.productImageUrl || activeSlide?.imageUrl || rawEvent.bannerUrl || store.bannerUrl || fallbackEvent.bannerUrl;
+    activeSlide?.productImageUrl || activeSlide?.imageUrl || rawEvent?.imageUrl || store.bannerUrl || DEFAULT_BANNER;
   const subline =
     activeSlide?.subline ||
-    rawEvent.description ||
+    rawEvent?.summary ||
+    rawEvent?.description ||
     store.description ||
     'Your ultimate destination for discovering and booking tickets for the most exciting upcoming events.';
   const buttonText = activeSlide?.ctaText || 'Get Tickets';
   const targetUrl = resolveDestination(
     (activeSlide as any)?.destination || (activeSlide?.stats as any)?.__destination,
-    activeSlide?.ctaLink || (rawEvent.id && rawEvent.id !== 'sample-id' ? `/events/products/${rawEvent.id}` : '/events/products')
+    activeSlide?.ctaLink || (rawEvent?.id ? `/events/products/${rawEvent.id}` : '/events/products')
   );
 
   // Formatted Event Date & Location
   const eventDateFormatted = useMemo(() => {
     if (!rawEvent?.startDateTime) return 'Date TBA';
-    const date = new Date(rawEvent.startDateTime);
-    if (isNaN(date.getTime())) return 'Upcoming Date';
-    return new Intl.DateTimeFormat('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: '2-digit',
-    }).format(date);
+    return eventTime(rawEvent.startDateTime);
   }, [rawEvent?.startDateTime]);
 
   const eventLocation = rawEvent?.location || rawEvent?.venue || 'Venue Announced Soon';
@@ -250,14 +236,14 @@ export default function HeroComponent({ storeFormData }: HeroComponentProps) {
                     <div className="absolute inset-0 bg-gradient-to-t from-gray-950 via-gray-950/20 to-transparent" />
 
                     {/* Top Price / Status Pill */}
-                    {rawEvent?.price && (
+                    {rawEvent && typeof eventPrice === 'number' && (
                       <div className="absolute top-4 right-4 bg-black/60 backdrop-blur-md border border-white/15 px-3 py-1 rounded-full text-xs font-semibold text-white">
-                        {rawEvent.price}
+                        {eventPrice > 0 ? `From ${money(eventPrice, rawEvent.tickets?.[0]?.currency)}` : 'Free'}
                       </div>
                     )}
 
                     {/* Floating Glass Event Quick-Info Card */}
-                    <div className="absolute bottom-3 left-3 right-3 bg-gray-950/75 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 text-left">
+                    {rawEvent && <div className="absolute bottom-3 left-3 right-3 bg-gray-950/75 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 text-left">
                       <div className="flex items-center gap-2 text-xs text-purple-300 font-medium mb-1">
                         <CalendarDaysIcon className="h-4 w-4 text-purple-400 shrink-0" />
                         <span className="truncate">{eventDateFormatted}</span>
@@ -266,7 +252,7 @@ export default function HeroComponent({ storeFormData }: HeroComponentProps) {
                         <MapPinIcon className="h-4 w-4 text-pink-400 shrink-0" />
                         <span className="truncate">{eventLocation}</span>
                       </div>
-                    </div>
+                    </div>}
                   </motion.div>
                 </AnimatePresence>
               </EditableElement>

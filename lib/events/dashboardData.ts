@@ -126,7 +126,7 @@ export async function getEventDashboardData(
   const sevenDaysFromNow = new Date(now.getTime() + 7 * 86400000);
   const { start: rangeStart, prevStart } = getRangeBounds(range, now);
 
-  const [company, events, purchases, attendees] = await Promise.all([
+  const [company, events, purchases, attendees, openIssues] = await Promise.all([
     prisma.company.findUnique({
       where: { id: companyId },
       select: { currency: true },
@@ -165,6 +165,12 @@ export async function getEventDashboardData(
         purchase: { select: { paymentStatus: true } },
       },
       orderBy: { updatedAt: "desc" },
+    }),
+    prisma.task.findMany({
+      where: { companyId, kind: "ISSUE", status: { in: ["PENDING", "IN_PROGRESS"] } },
+      select: { taskName: true, priority: true, event: { select: { title: true } } },
+      orderBy: { createdAt: "desc" },
+      take: 50,
     }),
   ]);
 
@@ -415,6 +421,52 @@ export async function getEventDashboardData(
 
   // 8. Actionable Operational Alerts
   const alerts: EventDashboardAlert[] = [];
+
+  const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const flagged = purchases.filter((p) => p.needsAttention && p.paymentStatus !== "REFUNDED");
+  if (flagged.length > 0) {
+    alerts.push({
+      id: "payments-need-decision",
+      severity: "critical",
+      title: `${count(flagged.length, "ticket payment")} need a decision`,
+      description: `${flagged[0].buyerName}: ${flagged[0].needsAttention}`,
+      actionLabel: "Review Orders",
+      actionPath: "manage-event-orders",
+    });
+  }
+  const refundRequests = purchases.filter((p) => p.refundRequestedAt && p.paymentStatus === "PAID");
+  if (refundRequests.length > 0) {
+    alerts.push({
+      id: "refund-requests",
+      severity: "warning",
+      title: `${count(refundRequests.length, "refund request")} waiting`,
+      description: `${refundRequests[0].buyerName} asked for a refund for "${refundRequests[0].event?.title || "an event"}".`,
+      actionLabel: "Decide",
+      actionPath: "manage-event-orders",
+    });
+  }
+  const cancelledIds = new Set(events.filter((e) => e.eventStatus === "CANCELLED").map((e) => e.id));
+  const unrefunded = purchases.filter((p) => cancelledIds.has(p.eventId) && p.paymentStatus === "PAID" && p.totalAmount > 0);
+  if (unrefunded.length > 0) {
+    alerts.push({
+      id: "cancelled-event-refunds",
+      severity: "critical",
+      title: `${count(unrefunded.length, "paid order")} for cancelled events`,
+      description: "These customers have paid for an event that will not happen.",
+      actionLabel: "Refund Orders",
+      actionPath: "manage-event-orders",
+    });
+  }
+  if (openIssues.length > 0) {
+    alerts.push({
+      id: "event-issues",
+      severity: openIssues.some((i) => i.priority === "HIGH") ? "critical" : "warning",
+      title: `${count(openIssues.length, "problem")} reported by staff`,
+      description: `${openIssues[0].taskName}${openIssues[0].event ? ` (${openIssues[0].event.title})` : ""}`,
+      actionLabel: "Open Events",
+      actionPath: "manage-events",
+    });
+  }
 
   if (draftEvents > 0) {
     alerts.push({

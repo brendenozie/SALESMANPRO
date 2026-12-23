@@ -60,7 +60,8 @@ A request passes each in order.
 | Showing an order to someone | `getOrderViewer` and `maySeeOrder` in `lib/orders/orderViewer.ts` |
 | Downloading or uploading a record through sync | `lib/sync/entityAccess.ts` (ADR-027) |
 | Contacting a printer or terminal | `isDeviceAddress` in `lib/devices/access.ts` |
-| Admitting a ticket holder | `checkInProblem` in `lib/events/checkIn.ts` |
+| Admitting a ticket holder, or undoing it (managers only) | `setCheckIn` in `lib/events/checkIn.ts` |
+| Showing a ticket order to its buyer | Signed token checked in `app/api/events/orders/route.ts` |
 | Deliveries shown to a rider | `visibleDeliveries` in `lib/logistics/staffAccess.ts`, for the OWN_RECORDS scope |
 | One staff member changing another's role, access, pay, email or PIN | `lib/rbac/delegation.ts` (ADR-023) |
 | A form that can change someone's sign-in email | `mayEditLogin` in the same file |

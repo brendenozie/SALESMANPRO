@@ -248,3 +248,30 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Limiting sync to owners, which would stop registers, clinics and schools from working offline.
 - **Affects**: `/api/sync/*`, `/api/pos/sync` and the desktop app. A refused upload returns `FAILED` with a reason and is recorded once as a `NOT_PERMITTED` conflict.
 - **Migration**: Adding a collection to `verticalSnapshotService.ts` needs a rule; `test:open-routes` checks this. The desktop app should hide editing for collections that are web only.
+
+## ADR-028: A ticket order changes state in one place, as a whole
+
+- **Date**: 2026-12-23
+- **Decision**: Event tickets keep their own `EventTicketPurchase` record, one per ticket type, joined by `checkoutReference`. Only `lib/events/paymentReconciliation.ts` marks them paid, cancelled or refunded, and always the whole checkout. Orders released for non-payment may take their seats back when the money arrives late; orders cancelled by staff may not. Money that cannot be matched to seats sets `needsAttention` and alerts the store. A confirmation signed with a store's own gateway secret settles only that store's orders.
+- **Reason**: Payments arriving after the 30 minute hold were accepted and ignored, so customers paid and got nothing.
+- **Alternatives**: Creating a `CustomerOrder` for each checkout. Its pricing and stock work on listings, and a paid order would start delivery and commission rules that do not apply to tickets.
+- **Affects**: The payment webhooks, the M-Pesa callback, the cron worker, event checkout and the event order API.
+- **Migration**: `npx prisma db push`. Purchases cancelled before this change have no `statusReason` and are treated as cancelled by staff.
+
+## ADR-029: Work at an event is a Task
+
+- **Date**: 2026-12-23
+- **Decision**: Staff duties and reported problems at an event are `Task` records with an `eventId` and a `kind` (ASSIGNMENT or ISSUE), announced through `NotificationService`. `services.manage` assigns and decides; `services.view` sees its own work, updates it and reports problems. Undoing a check-in or voiding a ticket needs `services.manage`.
+- **Reason**: The store already has a task board and one notification system. A separate event staffing system would split both.
+- **Alternatives**: A new assignment model with event roles.
+- **Affects**: `lib/events/eventStaff.ts`, `lib/events/checkIn.ts`, the event and check-in screens.
+- **Migration**: None. An assignment tells people what to do; it does not limit which events staff with `services.view` can open.
+
+## ADR-030: Ticket money collected by the platform is the store's, less 5%
+
+- **Date**: 2026-12-23
+- **Decision**: When the platform's gateway account receives a ticket payment, the store's withdrawable balance is credited in the same transaction that issues the tickets, less `DEFAULT_GHUBA_COMMISSION_RATE`. Only an amount the gateway confirmed is credited; an order marked paid by staff is not. A confirmation signed with a store's own gateway account cannot settle a platform-collected order. A gateway refund takes the store's share back and returns the commission on it. A refund staff only record does not touch the balance, since the store pays the customer.
+- **Reason**: The money was collected and never reached the store. The balance can be withdrawn, so nothing a store does by itself may raise it.
+- **Alternatives**: No commission, or a separate rate per store.
+- **Affects**: `lib/events/ticketSettlement.ts`, `lib/events/paymentReconciliation.ts`, the store and platform withdrawal screens.
+- **Migration**: None. Ticket orders from before `collectedBy` existed are not credited. Money in another currency than the balance is recorded as a `PaymentException` for the platform to settle.

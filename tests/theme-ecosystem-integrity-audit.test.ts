@@ -535,7 +535,9 @@ test("F4: Zero 'use client' components import server-only prismadb or node:async
 // --- LAYER G: MASTER CERTIFICATION RELEASE GATE (56 NON-GHUBA THEMES) ---
 test("G1: Event checkout, CompanyPortfolioLight blog detail, and Travel listing detail enforce companyId isolation and strip buyingPrice", () => {
   const evtCheckout = fs.readFileSync(path.join(APP_SITE_DIR, "events/checkout/[eventId]/page.tsx"), "utf8");
-  assert.ok(evtCheckout.includes("companyId: raw.id"), "events/checkout/[eventId] must scope event query by companyId: raw.id");
+  assert.ok(evtCheckout.includes("...publicEventWhere(raw.id)"), "events/checkout/[eventId] must scope event query to the store with publicEventWhere(raw.id)");
+  const publicEvents = fs.readFileSync(path.join(ROOT, "lib/events/publicEvents.ts"), "utf8");
+  assert.ok(/publicEventWhere\(companyId: string\) \{\s*return \{ companyId,/.test(publicEvents), "publicEventWhere must filter by companyId");
 
   const cplBlog = fs.readFileSync(path.join(APP_SITE_DIR, "companyprofilelight/blog/[id]/page.tsx"), "utf8");
   assert.ok(cplBlog.includes("companyId: baseCompany.id"), "companyprofilelight/blog/[id] must scope blog query by companyId: baseCompany.id");
@@ -836,8 +838,10 @@ test("G13: Tenant SEO rejects polluted Ghuba/Aurum/placeholder titles and StoreF
 // --- LAYER H: PHASE 4 CERTIFICATION SECURITY, PARITY & RUNTIME REGRESSION GATE ---
 test("H1: Event checkout enforces staff auth on cash/pos PAID bypass and scopes tickets by eventId + companyId", () => {
   const src = fs.readFileSync(path.join(ROOT, "app", "api", "events", "checkout", "route.ts"), "utf8");
-  assert.ok(src.includes("isImmediatePosMethod"), "Missing staff auth gate for immediate POS/cash PAID settlement");
-  assert.ok(src.includes("verifyAuth(req)"), "Missing verifyAuth check for in-person/POS ticket settlement");
+  // Behaviour is covered by tests/event-ticketing-workflows.test.ts ("customers cannot claim a counter payment").
+  assert.ok(src.includes("[...COUNTER_METHODS, ...DEFERRED_METHODS].includes(paymentMethod) && !isStaff"), "Missing staff auth gate for immediate POS/cash PAID settlement");
+  const actor = fs.readFileSync(path.join(ROOT, "lib", "events", "checkoutActor.ts"), "utf8");
+  assert.ok(actor.includes("verifyAuth(request)") && actor.includes("!access.isCustomer"), "Missing verified staff check for in-person/POS ticket settlement");
   assert.ok(src.includes("eventId,") && src.includes("dbEvent.companyId"), "Missing authoritative event/tenant ticket scoping");
 });
 

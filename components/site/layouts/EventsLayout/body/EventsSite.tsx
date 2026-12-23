@@ -4,6 +4,7 @@ import { ThemeSectionContainer } from '@/lib/website-builder/createThemeSectionA
 
 import React from "react";
 import { StoreForm } from "@/types/typings";
+import { toEventCard } from "@/lib/events/eventCard";
 
 // Above-the-fold components - statically imported
 import HeroComponent from "./components/HeroSection";
@@ -21,7 +22,13 @@ import CallToActionSection from './components/CallToActionSection';
 // EventsSite component, using StoreContext
 //----------------------------------------------
 export default function EventsSite({ pageData, companyId }: { pageData: StoreForm, companyId: string }) {
-  const events = pageData?.events || [];
+  // Soonest first, and only what a visitor can still attend.
+  const events = ((pageData?.events || []) as any[])
+    .map((event) => toEventCard({ ...event, tickets: event.tickets || [] }))
+    .filter((event) => event.status !== 'ENDED' && event.status !== 'CANCELLED')
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = new Map(((pageData?.events || []) as any[]).map((event) => [event.id, event]));
+  const heroData = { ...pageData, events: events.map((event) => upcoming.get(event.id)) } as StoreForm;
   const testimonials = pageData?.testimonials || [];
   const faqs = pageData?.faqs || [];
   const hasEvents = events.length > 0;
@@ -29,10 +36,10 @@ export default function EventsSite({ pageData, companyId }: { pageData: StoreFor
   const hasFaqs = faqs.length > 0;
 
   const sectionMap: Record<string, React.ReactNode> = {
-    'events-herocomponent': <HeroComponent storeFormData={pageData} />,
-    'hero-component': <HeroComponent storeFormData={pageData} />,
-    'hero': <HeroComponent storeFormData={pageData} />,
-    'events-hero': <HeroComponent storeFormData={pageData} />,
+    'events-herocomponent': <HeroComponent storeFormData={heroData} />,
+    'hero-component': <HeroComponent storeFormData={heroData} />,
+    'hero': <HeroComponent storeFormData={heroData} />,
+    'events-hero': <HeroComponent storeFormData={heroData} />,
     'events-aboutsection': <AboutSection storeFormData={pageData} />,
     'about': <AboutSection storeFormData={pageData}/>,
     'events-about': <AboutSection storeFormData={pageData}/>,
@@ -65,7 +72,7 @@ export default function EventsSite({ pageData, companyId }: { pageData: StoreFor
   const staticFallback = (
     <>
       <div id="section-events-herocomponent" data-editor-section="events-herocomponent" data-editor-component="HeroComponent">
-        <HeroComponent storeFormData={pageData} />
+        <HeroComponent storeFormData={heroData} />
       </div>
       <div id="section-events-aboutsection" data-editor-section="events-aboutsection" data-editor-component="AboutSection">
         <AboutSection storeFormData={pageData}/>

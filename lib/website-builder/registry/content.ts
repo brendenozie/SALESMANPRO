@@ -440,12 +440,13 @@ const EVENTS_SECTIONS: AuthenticSectionDefinition[] = [
     component: "LiveEventsSection",
     type: "custom",
     category: "content",
-    editableProps: ["title", "subtitle", "description"],
+    editableProps: ["title", "subtitle", "buttonText", "empty"],
     defaultContent: {
-    title: "Upcoming Live Events",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Live Events & Conferences experience delivers the highest standards of quality.",
-  },
+      title: "Upcoming Events",
+      subtitle: "Choose an event and get your tickets in minutes.",
+      buttonText: "See all events",
+      empty: "New events are on the way. Please check back soon.",
+    },
   },
   {
     id: "events-testimonialssection",

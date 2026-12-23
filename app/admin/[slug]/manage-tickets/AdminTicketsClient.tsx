@@ -4,6 +4,7 @@
 // app/admin/[slug]/tickets/AdminTicketsClient.tsx
 // =========================================================
 
+import ModalPortal from "@/components/admin/events/ModalPortal";
 import React, {
   useEffect,
   useMemo,
@@ -200,6 +201,7 @@ export default function AdminTicketsClient({
   // =========================================================
 
   const handleAddTicket = () => {
+    setError(null);
     setEditingTicket(null);
 
     setIsModalOpen(true);
@@ -208,6 +210,7 @@ export default function AdminTicketsClient({
   const handleEditTicket = (
     ticket: Ticket,
   ) => {
+    setError(null);
     setEditingTicket(ticket);
 
     setIsModalOpen(true);
@@ -292,9 +295,8 @@ export default function AdminTicketsClient({
         );
 
         if (!response.ok) {
-          throw new Error(
-            "Failed to delete ticket",
-          );
+          const problem = await response.json().catch(() => null);
+          throw new Error(problem?.message || "Failed to delete ticket");
         }
 
         setTickets((prev) =>
@@ -310,6 +312,7 @@ export default function AdminTicketsClient({
         });
       } catch (err: any) {
         setError(err.message);
+        setDeleteModal({ open: false });
       }
     };
 
@@ -649,6 +652,7 @@ export default function AdminTicketsClient({
         onSave={handleSaveTicket}
         isSaving={saving}
         ticket={editingTicket}
+        error={error}
       />
 
       {/* ================================================= */}
@@ -677,12 +681,20 @@ export default function AdminTicketsClient({
 // FORM MODAL
 // =========================================================
 
+/** A saved date as the value of a date and time field, in this computer's time. */
+function localInput(value?: string | null) {
+  if (!value) return "";
+  const date = new Date(value);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 function TicketFormModal({
   isOpen,
   onClose,
   onSave,
   isSaving,
   ticket,
+  error,
 }: any) {
   const [form, setForm] =
     useState<any>({
@@ -713,6 +725,9 @@ function TicketFormModal({
     if (ticket) {
       setForm({
         ...ticket,
+        salesStartDate: localInput(ticket.salesStartDate),
+        salesEndDate: localInput(ticket.salesEndDate),
+        perksText: (ticket.perks || []).join("\n"),
       });
     }
   }, [ticket]);
@@ -757,6 +772,7 @@ function TicketFormModal({
   };
 
   return (
+    <ModalPortal>
     <AnimatePresence>
       {isOpen && (
         <>
@@ -770,7 +786,7 @@ function TicketFormModal({
             exit={{
               opacity: 0,
             }}
-            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-40"
+            className="fixed inset-0 bg-black/70 backdrop-blur-sm z-[199]"
             onClick={onClose}
           />
 
@@ -790,7 +806,7 @@ function TicketFormModal({
               scale: 0.95,
               y: 20,
             }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+            className="fixed inset-0 z-[200] flex items-center justify-center p-4"
           >
 
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl w-full max-w-2xl p-8 overflow-y-auto max-h-[90vh]">
@@ -1007,11 +1023,42 @@ function TicketFormModal({
                 </div>
               </div>
 
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mt-5 text-sm">
+                {([["salesStartDate", "Sales start (optional)"], ["salesEndDate", "Sales end (optional)"]] as const).map(([key, label]) => (
+                  <label key={key} className="block text-slate-500 dark:text-slate-400">
+                    <span className="block mb-2">{label}</span>
+                    <input
+                      type="datetime-local"
+                      value={form[key] || ""}
+                      onChange={(e) => updateField(key, e.target.value)}
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-slate-900 dark:text-white"
+                    />
+                  </label>
+                ))}
+                <label className="block md:col-span-2 text-slate-500 dark:text-slate-400">
+                  <span className="block mb-2">What is included, one per line (optional)</span>
+                  <textarea
+                    rows={3}
+                    value={form.perksText || ""}
+                    onChange={(e) => updateField("perksText", e.target.value)}
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-slate-900 dark:text-white"
+                  />
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={form.isActive} onChange={(e) => updateField("isActive", e.target.checked)} /> On sale
+                </label>
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" checked={form.isVisible} onChange={(e) => updateField("isVisible", e.target.checked)} /> Shown on the website
+                </label>
+              </div>
+
+              {error && <p role="alert" className="mt-5 text-sm font-medium text-rose-600 dark:text-rose-400">{error}</p>}
+
               <div className="flex justify-end gap-3 mt-8">
 
                 <button
                   onClick={onClose}
-                  className="px-5 py-3 rounded-2xl bg-white dark:bg-slate-900 hover:bg-gray-700 transition"
+                  className="px-5 py-3 rounded-2xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition"
                 >
                   Cancel
                 </button>
@@ -1019,9 +1066,15 @@ function TicketFormModal({
                 <button
                   disabled={isSaving}
                   onClick={() =>
-                    onSave(form)
+                    onSave({
+                      ...form,
+                      maxPerOrder: form.maxPerOrder || null,
+                      salesStartDate: form.salesStartDate ? new Date(form.salesStartDate).toISOString() : null,
+                      salesEndDate: form.salesEndDate ? new Date(form.salesEndDate).toISOString() : null,
+                      perks: String(form.perksText || "").split("\n").map((p) => p.trim()).filter(Boolean),
+                    })
                   }
-                  className="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 transition inline-flex items-center gap-2 font-semibold"
+                  className="px-5 py-3 rounded-2xl text-white bg-indigo-600 hover:bg-indigo-700 transition inline-flex items-center gap-2 font-semibold"
                 >
                   {isSaving && (
                     <ArrowPathIcon className="w-5 h-5 animate-spin" />
@@ -1037,5 +1090,6 @@ function TicketFormModal({
         </>
       )}
     </AnimatePresence>
+    </ModalPortal>
   );
 }

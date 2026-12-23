@@ -21,16 +21,16 @@ const answerVariants = {
 const fallbackFAQs: FAQ[] = [
   {
     id: "sample1",
-    question: "How do I create an event?",
+    question: "How do I get my tickets?",
     answer:
-      "Go to your dashboard, click ‘Create Event’, fill in the details, set your ticketing options, and publish. It's that simple!",
+      "As soon as your payment is confirmed we send you a link to your tickets. Each one has its own QR code to show at the entrance.",
     order: 1,
   },
   {
     id: "sample2",
-    question: "Can I manage RSVPs in real time?",
+    question: "Do I need an account to buy tickets?",
     answer:
-      "Yes! Our platform updates attendee lists in real time, and you can export RSVP data at any time for your records or mailing lists.",
+      "No. You can buy as a guest and open your tickets from the link we send you. With an account you also find them under My Tickets.",
     order: 2,
   },
 ];

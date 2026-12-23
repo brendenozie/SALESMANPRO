@@ -46,6 +46,7 @@ const GUEST_CHECKOUT_PAGES = new Set([
   "/site/[slug]/bookings/checkout",
   "/site/[slug]/restaurent/checkout",
   "/site/[slug]/restaurent/checkoutFlow",
+  "/site/[slug]/events/checkout/[eventId]",
 ]);
 const PUBLIC_ADMIN_FORM_PATHS = new Set([
   "POST:/api/admin/contact",
@@ -558,7 +559,7 @@ function classifyRoute(params: {
       (p) => pattern === p || pattern.startsWith(`${p}/`)
     )
   ) {
-    // Guests can book a service or order a meal, as the APIs behind these pages allow.
+    // Guests can book a service, order a meal or buy a ticket, as the APIs behind these pages allow.
     if (GUEST_CHECKOUT_PAGES.has(pattern)) return "PUBLIC";
     if (pattern.includes("/checkout") || pattern.includes("/orders") || pattern.includes("/seller") || pattern.includes("/profile") || pattern.includes("/rider")) {
       return routeType === "API" ? "API" : "STORE_TENANT";

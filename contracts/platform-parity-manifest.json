@@ -257,6 +257,12 @@
   "ghubaFlutterParityQueue": [
     {
       "date": "2026-12-23",
+      "api": "/api/events/checkout (POST), /api/events/orders (GET, POST), /api/site/[slug]/me/events (GET), /api/site/events (GET)",
+      "change": "Checkout returns orderToken, status, currency and authorizationUrl. Unpaid tickets return ticketCode and qrCodeUrl as null. me/events lists tickets of the store in the address only and no longer lists organised events. site/events returns upcoming public events with isOnline instead of the joining link.",
+      "mobileAction": "After checkout open authorizationUrl if set, then poll /api/events/orders with orderToken. Handle a null ticketCode."
+    },
+    {
+      "date": "2026-12-23",
       "api": "/api/ghuba/orders/track, /api/shop/orders/track, /api/ghuba/orders/[orderId]/download, /api/loyalty/consumer",
       "change": "Contact details, the address and the handover code are shown to the signed-in buyer only (isOwner on shop tracking). Phone and email search returns the signed-in person's own orders. Downloads need the buyer's sign-in or the ref in the link from tracking. Loyalty balance needs a sign-in.",
       "mobileAction": "Send the bearer token on these calls, use downloadUrl as returned, and offer sign-in when details are hidden."
@@ -305,6 +311,12 @@
     }
   ],
   "desktopParityQueue": [
+    {
+      "date": "2026-12-23",
+      "api": "/api/admin/check-in/*, /api/admin/attendees, /api/admin/event-attendees, /api/admin/event-orders/[id]/status, /api/admin/events/[id]/staff",
+      "change": "Checking in twice returns 409. Undoing a check-in needs services.manage (403). Order decisions cover the whole checkout; PENDING is no longer accepted and DECLINE_REFUND is new. Event, EventTicketPurchase and Task have new optional fields.",
+      "desktopAction": "Show the message of a 409 or 403. Check-in still needs a connection. Add the new optional fields when events are next synced."
+    },
     {
       "date": "2026-12-23",
       "api": "/api/sync/push, /api/sync/pull, /api/sync/snapshots, /api/sync/bootstrap, /api/sync/register-device",

@@ -1,8 +1,10 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
+import { afterEventSaved, cleanSchedule } from "@/lib/events/eventChanges";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -81,6 +83,10 @@ function transformEventResponse(event: any) {
     contactPerson: event.contactPerson,
     contactEmail: event.contactEmail,
     contactPhone: event.contactPhone,
+    terms: event.terms,
+    refundPolicy: event.refundPolicy,
+    schedule: event.schedule || [],
+    productCategoryId: event.productCategoryId,
     tickets: event.tickets || [],
     ticketsCount,
     ticketsSold,
@@ -216,6 +222,10 @@ async function createEvent(request: Request, context: any) {
     contactPerson,
     contactEmail,
     contactPhone,
+    terms,
+    refundPolicy,
+    schedule,
+    productCategoryId,
   } = body;
 
   if (rawCompanyId && context.companyId && rawCompanyId !== context.companyId) {
@@ -393,6 +403,10 @@ async function createEvent(request: Request, context: any) {
     contactPerson,
     contactEmail,
     contactPhone,
+    terms: terms || null,
+    refundPolicy: refundPolicy || null,
+    schedule: cleanSchedule(schedule) ?? undefined,
+    productCategoryId: isValidObjectId(productCategoryId) ? productCategoryId : null,
   };
 
   const newEvent = await prisma.event.create({
@@ -404,12 +418,8 @@ async function createEvent(request: Request, context: any) {
     },
   });
 
+  await afterEventSaved(null, newEvent);
   const responseData = transformEventResponse(newEvent);
-
-  try {
-    await cacheDel(`tenant:${companyId}:events:*`);
-    await cacheDel(`admin:events:*`);
-  } catch (e) {}
 
   return formatResponse(true, responseData, "Event created successfully", 201);
 }

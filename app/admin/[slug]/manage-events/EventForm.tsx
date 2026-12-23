@@ -23,6 +23,7 @@ import {
   IEvent
 } from '@/types/typings';
 import { EventStatus } from '@prisma/client';
+import MediaManagerModal from '@/components/media/MediaManagerModal';
 
 // --- Shared Constants (Create a separate file, e.g., constants/event.ts) ---
 export const VALID_EVENT_TYPES = [
@@ -112,17 +113,18 @@ interface EventFormProps {
   // etc.
   companyId: string; // Pass companyId from parent
   allOrganizers?: Agent[]; 
-  // organizerId: string; // Pass organizerId from parent
+  categories?: { id: string; name: string }[];
 }
 
-export default function EventForm({ event, onSave, onClose, isSaving, apiError, companyId, allOrganizers }: EventFormProps) {
+export default function EventForm({ event, onSave, onClose, isSaving, apiError, companyId, allOrganizers, categories = [] }: EventFormProps) {
+  const [choosingImage, setChoosingImage] = useState(false);
 
   const [formData, setFormData] = useState<Partial<IEvent>>({
     title: '',
     summary: '',
     description: '',
     startDateTime: new Date(), // defaults to "now"
-    endDateTime: new Date(), 
+    endDateTime: null, 
     location: '',
     onlineMeetingLink: '',
     imageUrl: '',
@@ -168,7 +170,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
         // startDateTime: '',
         // endDateTime: '',
         startDateTime: new Date(), // defaults to "now"
-        endDateTime: new Date(),
+        endDateTime: null,
         location: '',
         onlineMeetingLink: '',
         imageUrl: '',
@@ -244,6 +246,9 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
     });
   };
 
+  const rows = (Array.isArray((formData as any).schedule) ? (formData as any).schedule : []) as { time: string; title: string; speaker?: string }[];
+  const setRows = (schedule: typeof rows) => setFormData((prev) => ({ ...prev, schedule }) as Partial<IEvent>);
+
   const validateForm = () => {
     const errors: Record<string, string> = {};
 
@@ -298,11 +303,10 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
           : undefined,
         endDateTime: formData.endDateTime
           ? (formData.endDateTime instanceof Date ? formData.endDateTime : new Date(formData.endDateTime))
-          : undefined, // Send as undefined if empty
+          : null, // null clears an end time that was set before
         // Ensure price is null if not paid, as per backend logic
         price: formData.isPaid ? formData.price : null,
-        // Ensure maxCapacity is null if registration is not required
-        maxCapacity: formData.isRegistrationRequired ? formData.maxCapacity : null,
+        maxCapacity: formData.maxCapacity || null,
         id: event?.id, // Include ID if editing
       };
       onSave(dataToSave);
@@ -387,9 +391,9 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
   const renderOrganizers = () => {
     return (
       <div>
-        <label htmlFor="organizerId" className="block text-sm font-medium text-gray-700 mb-1">Organizer <span className="text-red-500">*</span></label>
+        <label htmlFor="organizerId" className="block text-sm font-bold text-slate-700 dark:text-slate-300 mb-1">Organizer <span className="text-red-500">*</span></label>
         <select name="organizerId" id="organizerId" value={formData.organizerId ?? ""} onChange={handleChange} required
-          className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white focus:outline-none focus:ring-1 sm:text-sm text-gray-900"
+          className="w-full px-4 py-3 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500"
         >
           <option value="">-- Select Organizer --</option>
           {allOrganizers && allOrganizers.map(organizer => (
@@ -413,7 +417,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
   ) => (
     <div className="mb-4">
       <label htmlFor={id as string} className="block text-slate-700 dark:text-slate-300 text-sm font-bold mb-2">
-        {icon && <span className="inline-block mr-2 text-indigo-400">{icon}</span>}{label}
+        {icon && <span className="inline-block align-middle mr-2 text-indigo-400 [&>svg]:w-4 [&>svg]:h-4">{icon}</span>}{label}
         {required && <span className="text-red-500">*</span>}
       </label>
       {type === 'textarea' ? (
@@ -432,7 +436,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
           type={type}
           id={id as string}
           name={id as string}
-          value={(formData[id as keyof Partial<IEvent>] ?? '') as string | number}
+          value={type === 'datetime-local' ? formatDateForInput(formData[id as keyof Partial<IEvent>] as string | Date) : (formData[id as keyof Partial<IEvent>] ?? '') as string | number}
           onChange={type === 'number' ? handleNumericChange : handleChange}
           className={`w-full px-4 py-3 rounded-lg bg-white dark:bg-slate-900 border ${validationErrors[id as string] ? 'border-red-500' : 'border-slate-200 dark:border-slate-800'} text-slate-900 dark:text-white focus:outline-none focus:border-indigo-500 transition-colors duration-200`}
           required={required}
@@ -458,7 +462,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
   ) => (
     <div className="mb-4">
       <label htmlFor={id as string} className="block text-slate-700 dark:text-slate-300 text-sm font-bold mb-2">
-        {icon && <span className="inline-block mr-2 text-indigo-400">{icon}</span>}{label}
+        {icon && <span className="inline-block align-middle mr-2 text-indigo-400 [&>svg]:w-4 [&>svg]:h-4">{icon}</span>}{label}
         {required && <span className="text-red-500">*</span>}
       </label>
       <select
@@ -484,19 +488,19 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
 
   return (
     <motion.div
-      className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-50 p-4"
+      className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-[200] p-4"
       initial="hidden"
       animate="visible"
       exit="exit"
       variants={modalVariants}
     >
       <motion.div
-        className="bg-white dark:bg-slate-900 p-8 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-2xl overflow-y-auto max-h-[90vh] relative"
+        className="bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 p-5 sm:p-8 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 w-full max-w-2xl overflow-y-auto max-h-[90vh] relative"
         variants={modalVariants} // Use modalVariants for the content too for consistent animation
       >
         <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white mb-6 text-center">{event ? 'Edit Event' : 'Create New Event'}</h3>
         {apiError && (
-          <div className="bg-red-900/50 text-red-300 border border-red-700 p-3 rounded-lg mb-4 flex items-center gap-2 text-sm animate-fade-in-down">
+          <div className="bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 p-3 rounded-lg mb-4 flex items-center gap-2 text-sm animate-fade-in-down">
             <ExclamationCircleIcon className="w-5 h-5" />
             <p>{apiError}</p>
           </div>
@@ -510,7 +514,10 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
             {renderInputField('title', 'Event Title', 'text', true, 'e.g., Annual Sports Day')}
             {renderInputField('summary', 'Short Summary', 'text', false, 'A brief overview of the event')}
             {renderInputField('description', 'Detailed Description', 'textarea', false, 'Provide full details about the event...')}
-            {renderInputField('imageUrl', 'Image URL', 'url', false, 'https://example.com/event-banner.jpg', <PhotoIcon />)}
+            <button type="button" onClick={() => setChoosingImage(true)} className="mb-3 px-4 py-2 rounded-lg border border-slate-300 dark:border-slate-700 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-800">
+              {formData.imageUrl ? 'Change image' : 'Upload or choose an image'}
+            </button>
+            {renderInputField('imageUrl', 'Or paste an image address', 'url', false, 'https://example.com/event-banner.jpg', <PhotoIcon />)}
             {formData.imageUrl && (
               <div className="mb-4">
                 <img src={formData.imageUrl} alt="Event Preview" className="max-w-full h-auto rounded-lg shadow-md" />
@@ -545,6 +552,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {renderSelectField('eventType', 'Event Type', EVENT_TYPE_LABELS, true, <TagIcon />)}
               {renderSelectField('eventStatus', 'Event Status', EVENT_STATUS_LABELS, true, <InformationCircleIcon />)}
+              {categories.length > 0 && renderSelectField('productCategoryId' as keyof Partial<IEvent>, 'Category on your website', { '': 'No category', ...Object.fromEntries(categories.map((c) => [c.id, c.name])) })}
             </div>
           </div>
 
@@ -600,19 +608,10 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
               <label htmlFor="isRegistrationRequired" className="text-slate-700 dark:text-slate-300 text-base font-medium select-none">Registration Required</label>
             </div>
 
-            <AnimatePresence>
-              {formData.isRegistrationRequired && (
-                <motion.div
-                  initial="hidden"
-                  animate="visible"
-                  exit="exit"
-                  variants={sectionVariants}
-                  className="mt-4 pt-4 border-t border-slate-200 dark:border-slate-800"
-                >
-                  {renderInputField('maxCapacity', 'Max Capacity', 'number', true, 'e.g., 100', <UsersIcon />, "1")}
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {renderInputField('maxCapacity', 'Most people the event can hold', 'number', Boolean(formData.isRegistrationRequired), 'e.g., 100', <UsersIcon />, "1")}
+            <p className="-mt-2 mb-4 text-xs text-slate-500 dark:text-slate-400">
+              Tickets are never sold past this number. If the event has no ticket types when you publish it, one General Admission ticket is made with this number and the price below. Add more under Tickets.
+            </p>
 
             <div className="mb-4 flex items-center">
               <input
@@ -641,6 +640,31 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
             </AnimatePresence>
           </div>
 
+          {/* Section: What customers read before they buy */}
+          <div className="border border-slate-200 dark:border-slate-800 p-6 rounded-lg bg-slate-50 dark:bg-slate-950">
+            <h4 className="text-xl font-semibold text-slate-900 dark:text-white mb-4">Programme and terms</h4>
+            <div className="space-y-2 mb-4">
+              {rows.map((row, i) => (
+                <div key={i} className="grid grid-cols-[5rem_1fr_1fr_auto] gap-2">
+                  {(['time', 'title', 'speaker'] as const).map((key) => (
+                    <input
+                      key={key}
+                      aria-label={`Programme ${key} ${i + 1}`}
+                      placeholder={{ time: '18:00', title: 'What happens', speaker: 'Speaker or performer' }[key]}
+                      value={row[key] || ''}
+                      onChange={(e) => setRows(rows.map((r, n) => (n === i ? { ...r, [key]: e.target.value } : r)))}
+                      className="min-w-0 px-3 py-2 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm"
+                    />
+                  ))}
+                  <button type="button" aria-label={`Remove programme row ${i + 1}`} onClick={() => setRows(rows.filter((_, n) => n !== i))} className="px-2 text-slate-500 hover:text-rose-600">x</button>
+                </div>
+              ))}
+              <button type="button" onClick={() => setRows([...rows, { time: '', title: '', speaker: '' }])} className="text-sm font-semibold text-indigo-600 dark:text-indigo-400">+ Add to the programme</button>
+            </div>
+            {renderInputField('refundPolicy' as keyof Partial<IEvent>, 'Refund and cancellation policy', 'textarea', false, 'e.g., Full refund up to 48 hours before the event')}
+            {renderInputField('terms' as keyof Partial<IEvent>, 'Terms', 'textarea', false, 'e.g., Over 18s only. No re-entry.')}
+          </div>
+
           {/* Section: Contact Information */}
           <div className="border border-slate-200 dark:border-slate-800 p-6 rounded-lg bg-slate-50 dark:bg-slate-950">
             <h4 className="text-xl font-semibold text-slate-900 dark:text-white mb-4 flex items-center">
@@ -655,7 +679,7 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
             <button
               type="button"
               onClick={onClose}
-              className="px-8 py-3 bg-gray-700 text-white font-semibold rounded-xl hover:bg-gray-600 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-gray-500 focus:ring-offset-2 focus:ring-offset-gray-800"
+              className="px-8 py-3 border border-slate-300 dark:border-slate-700 font-semibold rounded-xl hover:bg-slate-100 dark:hover:bg-slate-800 transition"
               disabled={isSaving}
             >
               Cancel
@@ -675,6 +699,16 @@ export default function EventForm({ event, onSave, onClose, isSaving, apiError, 
             </button>
           </div>
         </form>
+        <MediaManagerModal
+          isOpen={choosingImage}
+          onClose={() => setChoosingImage(false)}
+          companyId={companyId}
+          acceptedCategory="image"
+          onSelect={(chosen) => {
+            if (chosen[0]?.url) setFormData((prev) => ({ ...prev, imageUrl: chosen[0].url }));
+            setChoosingImage(false);
+          }}
+        />
       </motion.div>
     </motion.div>
   );

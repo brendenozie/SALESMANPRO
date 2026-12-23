@@ -26,7 +26,7 @@ flowchart LR
 - Admin cancellation restores `InventoryItem` and logs a `RETURN` (`app/api/admin/customer-orders/route.ts`).
 - Revenue reports must exclude cancelled and failed orders.
 
-Not on this path: `lib/orders/createOrder.ts` (legacy, still used by `app/api/shop/events/route.ts`), and about a dozen routes that create orders directly, including KDS, logistics, LMS checkout and service bookings.
+Not on this path: `lib/orders/createOrder.ts` (legacy, no longer called by a live route), and about a dozen routes that create orders directly, including KDS, logistics, LMS checkout and service bookings.
 
 ## 2. Payments
 
@@ -44,6 +44,7 @@ Providers: M-Pesa (STK, paybill, till), Paystack, Stripe, PayPal, Ghuba, cash an
 - Starting a payment proves nothing. Only a verified webhook, or a server-side query to the provider, may complete one.
 - `syncAuthoritativePayment` writes the payment, updates the order and its bookings, and credits settlement in one transaction.
 - Webhook handlers are in `app/api/webhooks/`. The older `app/api/payments/[gateway]/webhook/route.ts` only forwards Paystack events to the signed handler. M-Pesa results are processed by `lib/whatsapp/payments/mpesaCallbackHandler.ts`, which despite its location handles all channels, including AI credits and subscriptions.
+- The Paystack webhook accepts the platform's key or a store's own key. A store's key settles only that store's own orders, tickets, donations and bookings, and never marketplace orders, whose money the platform collects (`isMarketplaceOrder` in `lib/payments/resolver.ts`). Credits, listing slots, subscriptions and sponsor funding need the platform's key. Credits and slots are granted from the recorded purchase, not from the event.
 - An M-Pesa callback is only a hint. `lib/payments/mpesaPrompt.ts` records each prompt sent (`MpesaPrompt`), asks Safaricom for the result with the keys of the account it was sent from, and settles it once with the recorded amount. Code that sends a prompt must call `recordMpesaPrompt`, or its payment is never confirmed. `POST /api/cron/subscriptions/dunning` asks again about prompts without an answer.
 - The default Ghuba commission is 5%; the value in `attribution.ts` is authoritative.
 
@@ -167,8 +168,13 @@ AI may propose content or actions. It is never the source of prices, stock or ba
 | Domain | Location | Rule to know |
 | --- | --- | --- |
 | Fitness | `server/services/fitnessService.ts` | Paid content is gated by `verifyEntitlement` on the server |
-| Events | `app/api/events/checkout/route.ts` | Ticket allocation uses a lock and a guarded increment, so it cannot oversell |
-| Event check-in | `app/api/admin/check-in/scan/route.ts` | A ticket checks in once |
+| Event sales | `app/api/events/checkout/route.ts` | Prices, limits and capacity come from the server. A lock and a guarded increment prevent overselling |
+| Event payments | `lib/events/paymentReconciliation.ts`, `lib/events/ticketPayment.ts` | The only place a ticket order becomes paid, cancelled or refunded, for the whole checkout (ADR-028) |
+| Ticket money held by the platform | `lib/events/ticketSettlement.ts` | Credited to the store less 5% once a gateway confirms it, taken back on a gateway refund (ADR-030) |
+| Public events | `lib/events/publicEvents.ts` | One rule for what customers see and can buy. The joining link is shown to paid ticket holders only |
+| Event messages | `lib/events/ticketNotifier.ts` | Buyers' messages are stored on the purchase and retried by the cron worker. Changes and cancellations go out from `lib/events/eventChanges.ts` |
+| Event check-in | `lib/events/checkIn.ts` | A ticket checks in once, whichever screen is used |
+| Event staff | `lib/events/eventStaff.ts` | Duties and problems are `Task` records (ADR-029) |
 | Benefits and packages | `lib/benefits/`, `lib/packages/` | |
 | Subscriptions and limits | `lib/subscriptions/` | |
 | CRM and outreach | `lib/crm/`, `lib/outreach/` | |

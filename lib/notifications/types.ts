@@ -95,7 +95,16 @@ export type NotificationEventType =
   | "EMAIL_QUOTA_EXCEEDED"
   | "BENEFIT_ENROLLMENT_ACTIVATED"
   | "BENEFIT_PROGRAMME_EXHAUSTING"
-  | "BENEFIT_PROGRAMME_EXPIRED";
+  | "BENEFIT_PROGRAMME_EXPIRED"
+  // Events & Ticketing
+  | "EVENT_TICKETS_SOLD"
+  | "EVENT_PAYMENT_ATTENTION"
+  | "EVENT_REFUND_REQUESTED"
+  | "EVENT_CAPACITY_WARNING"
+  | "EVENT_UPDATED"
+  | "EVENT_STAFF_ASSIGNED"
+  | "EVENT_TASK_UPDATED"
+  | "EVENT_ISSUE_REPORTED";
 
 export type NotificationSeverity = "INFO" | "WARNING" | "CRITICAL";
 
@@ -131,7 +140,7 @@ export interface NotificationEventContract {
   title: string;
   message: string;
   actionUrl?: string;
-  resourceType?: "order" | "mascot_task" | "inventory" | "alert" | "user" | "payment" | "staff" | "delivery" | "chat" | "message" | "customer" | "blog" | "comment" | "ticket";
+  resourceType?: "order" | "mascot_task" | "inventory" | "alert" | "user" | "payment" | "staff" | "delivery" | "chat" | "message" | "customer" | "blog" | "comment" | "ticket" | "event";
   resourceId?: string;
   actorId?: string;
   actorRole?: string;

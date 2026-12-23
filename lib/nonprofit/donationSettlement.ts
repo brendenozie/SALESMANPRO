@@ -11,6 +11,8 @@ export interface ReconcileDonationInput {
   receiptNumber?: string | null;
   failureReason?: string | null;
   donationId?: string | null;
+  /** Set when a store's own gateway account confirmed it: only that store's donations can match. */
+  companyId?: string | null;
 }
 
 /**
@@ -19,10 +21,11 @@ export interface ReconcileDonationInput {
  * Idempotent: if the donation is already SUCCESS, it will not double-increment Campaign.currentAmount.
  */
 export async function reconcileNonprofitDonation(input: ReconcileDonationInput) {
-  const { reference, gateway, isSuccess, amountPaid, receiptNumber, failureReason, donationId } = input;
+  const { reference, gateway, isSuccess, amountPaid, receiptNumber, failureReason, donationId, companyId } = input;
 
   const donation = await prisma.donation.findFirst({
     where: {
+      ...(companyId ? { companyId } : {}),
       OR: [
         { transactionId: reference },
         ...(donationId && /^[0-9a-fA-F]{24}$/.test(donationId) ? [{ id: donationId }] : []),

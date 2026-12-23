@@ -5,7 +5,8 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { cacheDel } from "@/lib/cache";
+import { clearEventCaches } from "@/lib/events/eventCache";
+import { ticketUpdateProblem } from "@/lib/events/ticketRules";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
@@ -43,6 +44,7 @@ async function getTicket(request: Request, context: any) {
   const ticket = await prisma.eventTicket.findFirst({
     where: {
       id: targetId,
+      eventId,
       ...(companyId ? { OR: [{ companyId }, { event: { companyId } }] } : {}),
     },
     include: { event: true },
@@ -81,6 +83,7 @@ async function updateTicket(request: Request, context: any) {
   const existingTicket = await prisma.eventTicket.findFirst({
     where: {
       id: targetId,
+      eventId,
       ...(companyId ? { OR: [{ companyId }, { event: { companyId } }] } : {}),
     },
   });
@@ -88,6 +91,9 @@ async function updateTicket(request: Request, context: any) {
   if (!existingTicket) {
     return formatResponse(false, null, "Ticket not found", 404);
   }
+
+  const problem = ticketUpdateProblem(body, existingTicket);
+  if (problem) return formatResponse(false, null, problem, 400);
 
   const updateData: any = {};
 
@@ -187,9 +193,7 @@ async function updateTicket(request: Request, context: any) {
     },
   });
 
-  try {
-    await cacheDel(`admin:event:tickets:${updatedTicket.eventId}`);
-  } catch (e) {}
+  await clearEventCaches(companyId, updatedTicket.eventId);
 
   return formatResponse(
     true,
@@ -216,6 +220,7 @@ async function deleteTicket(request: Request, context: any) {
   const existingTicket = await prisma.eventTicket.findFirst({
     where: {
       id: targetId,
+      eventId,
       ...(companyId ? { OR: [{ companyId }, { event: { companyId } }] } : {}),
     },
   });
@@ -244,9 +249,7 @@ async function deleteTicket(request: Request, context: any) {
     where: { id: targetId },
   });
 
-  try {
-    await cacheDel(`admin:event:tickets:${existingTicket.eventId}`);
-  } catch (e) {}
+  await clearEventCaches(companyId, existingTicket.eventId);
 
   return formatResponse(
     true,
@@ -266,19 +269,19 @@ export const GET = withApiHandler(getTicket, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.view", "services.manage"],
+  requiredPermissions: ["services.view", "services.manage"], companyRecords: { id: "event", ticketId: "eventTicket" },
 });
 
 export const PATCH = withApiHandler(updateTicket, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { id: "event", ticketId: "eventTicket" },
 });
 
 export const DELETE = withApiHandler(deleteTicket, {
   requireAuth: true,
   requireTenant: true,
   requireRateLimit: true,
-  requiredPermissions: ["services.manage"],
+  requiredPermissions: ["services.manage"], companyRecords: { id: "event", ticketId: "eventTicket" },
 });

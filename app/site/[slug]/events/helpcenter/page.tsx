@@ -1,69 +1,27 @@
+import Link from "next/link";
 
-// 5. Help Center (help-center.tsx)
-import React from 'react';
-import Section from '@/components/site/Section/Section';
-import Link from 'next/link';
-import { useStore } from '@/contexts/StoreContext';
+const TOPICS = [
+  ["profile", "My tickets", "Open your QR codes, check a payment or ask for a refund."],
+  ["returns", "Refunds and cancellation", "What happens when you or the organiser cancel."],
+  ["products", "Find an event", "See what is coming up and get tickets."],
+  ["contact", "Contact us", "Ask us anything that is not answered here."],
+];
 
-
-// Type definitions
-interface Promo { id: string; title: string; subtitle: string; imageUrl: string; }
-interface Category { id: string; name: string; imageUrl: string; }
-interface StoreCategoryUI { id: string; name: string; imageUrl: string; slug: string; icon?: string }
-interface SocialLink { channel: string; url: string }
-interface Policy { type: string; title?: string; content: string }
-interface FAQ { question: string; answer: string }
-interface Testimonial { author: string; quote: string; avatarUrl?: string; rating?: number }
-interface Banner { imageUrl: string; headline?: string; subline?: string; ctaText?: string; ctaLink?: string }
-interface Promotion { code?: string; title: string; description?: string; startsAt?: string; endsAt?: string; bannerUrl?: string }
-interface Product { id: string; name: string; price: number; imageUrl: string; slug?: string }
-
-interface Store {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string;
-  category: string;
-  logoUrl?: string;
-  bannerUrl?: string;
-  contactEmail: string;
-  contactPhone?: string;
-  address?: string;
-  themeSettings:any;
-  StoreCategory: StoreCategoryUI[];
-  socialLinks: SocialLink[];
-  policies: Policy[];
-  faqs: FAQ[];
-  testimonials: Testimonial[];
-  heroSlides: Banner[];
-  promotions: Promotion[];
-  products: Product[];
-}
-
-
-
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => `${src}?w=${width}&q=${quality || 75}`;
-
-
-const HelpCenter: React.FC = () => {
-
-  const store = useStore();
-
+export default async function HelpCenterPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
   return (
-        <Section title="Help Center" background="none">
-          <div className="max-w-4xl mx-auto grid grid-cols-1 sm:grid-cols-2 gap-6">
-            {[
-              { title: 'Returns', href: '/returns' },
-              { title: 'Shipping', href: '/shipping' },
-              { title: 'Track Order', href: '/track-order' }
-            ].map(link => (
-              <Link key={link.href} href={link.href} className="block p-6 bg-white dark:bg-gray-800 rounded-xl shadow hover:shadow-lg transition">
-                <h3 className="text-lg font-semibold text-blue-600">{link.title}</h3>
-                <p className="mt-2 text-sm text-gray-600">Learn more about {link.title.toLowerCase()}.</p>
-              </Link>
-            ))}
-          </div>
-        </Section>
-    )
-};
-export default HelpCenter;
+    <main className="min-h-[70vh] bg-zinc-50 dark:bg-zinc-950 text-zinc-900 dark:text-zinc-100 pt-28 pb-16 px-4">
+      <div className="max-w-4xl mx-auto space-y-6">
+        <h1 className="text-3xl font-extrabold tracking-tight">Help</h1>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {TOPICS.map(([path, title, text]) => (
+            <Link key={path} href={`/site/${slug}/events/${path}`} className="p-5 bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-2xl hover:border-zinc-400">
+              <h2 className="font-bold">{title}</h2>
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{text}</p>
+            </Link>
+          ))}
+        </div>
+      </div>
+    </main>
+  );
+}

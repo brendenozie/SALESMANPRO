@@ -62,6 +62,7 @@ export const POST = withApiHandler(
             companyId: true,
             startDateTime: true,
             location: true,
+            eventStatus: true,
           },
         },
         ticket: {
@@ -116,6 +117,10 @@ export const POST = withApiHandler(
         "Unauthorized: Ticket belongs to a different company organization.",
         403
       );
+    }
+
+    if (attendee.event?.eventStatus === "CANCELLED") {
+      return formatResponse(false, { code: parsedTicketCode, status: "EVENT_CANCELLED" }, "This event has been cancelled.", 400);
     }
 
     // Check cancellation / refund
@@ -199,7 +204,7 @@ export const POST = withApiHandler(
         return formatResponse(
           false,
           { code: parsedTicketCode, status: "ALREADY_CHECKED_IN" },
-          "ALREADY CHECKED IN: Concurrent scan detected for this ticket.",
+          "ALREADY CHECKED IN or no longer valid. Scan again to see why.",
           409
         );
       }

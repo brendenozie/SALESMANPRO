@@ -6,6 +6,7 @@ import { ChatBubbleLeftRightIcon } from "@heroicons/react/24/outline";
 import { StoreForm, Testimonial } from "@/types/typings";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { EditableElement } from "@/components/website-builder/EditableElement";
+import { useEditor } from "@/contexts/EditableContentContext";
 
 // Framer Motion variants for cards
 const testimonialCardVariants = {
@@ -49,6 +50,10 @@ export default function TestimonialsSection({ testimonials }: TestimonialsSectio
   const raw = (testimonials ?? [])
     .slice()
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+
+  // The samples show the layout in the website builder. Customers only ever see real reviews.
+  const { isEditorMode } = useEditor();
+  if (raw.length === 0 && !isEditorMode) return null;
 
   const testimonialsToShow =
     raw.length > 0 ? raw : fallbackTestimonials;

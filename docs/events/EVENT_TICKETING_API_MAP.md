@@ -1,6 +1,14 @@
 # SalesmanPro Event & Ticketing — API Contract Map
 
-> **Authoritative API Endpoint Specifications**
+> Written before the audit of 2026-12-23. Where they differ, the code and [the audit report](EVENT_TICKETING_AUDIT_REPORT.md) are right. The changes are listed first.
+
+## 0. Changed on 2026-12-23
+
+- `POST /api/events/checkout` returns `{ checkoutReference, orderToken, status, currency, totalAmount, purchases, authorizationUrl, message }`. It needs an `Idempotency-Key`. Cash, card, `cod` and `pickupatshop` are for staff.
+- `GET /api/events/orders?token=` returns one order to whoever holds the signed link, and asks the gateway when it is unpaid. `POST` with `action: "requestRefund"` asks for a refund.
+- `PUT /api/admin/event-orders/[id]/status` takes `PAID`, `CANCELLED`, `REFUNDED` or `DECLINE_REFUND`, for the whole checkout.
+- Check-in routes answer 409 for a second check-in. Undoing one needs `services.manage`.
+- `GET, POST, PATCH /api/admin/events/[id]/staff` hold duties and reported problems.
 
 ---
 
