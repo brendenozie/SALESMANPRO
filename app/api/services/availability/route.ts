@@ -17,8 +17,9 @@ export const GET = withApiHandler(
     const serviceId = searchParams.get("serviceId") || undefined;
     const staffId = searchParams.get("staffId") || undefined;
     const resourceId = searchParams.get("resourceId") || undefined;
-    const duration = Number(searchParams.get("duration") || 30);
-    const buffer = Number(searchParams.get("buffer") || 0);
+    // Left out unless asked for, so the service's own length and the business's buffer apply.
+    const duration = Math.min(720, Number(searchParams.get("duration")) || 0) || undefined;
+    const buffer = Math.min(240, Number(searchParams.get("buffer")) || 0) || undefined;
 
     if (!companyId || !/^[0-9a-fA-F]{24}$/.test(companyId)) {
       return NextResponse.json(

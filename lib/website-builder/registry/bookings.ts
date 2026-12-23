@@ -29,7 +29,7 @@ export const SERVICES_SECTIONS: AuthenticSectionDefinition[] = [
     defaultContent: {
       headline: "Professional Quality Services You Can Trust",
       subline: "Certified experts delivering prompt, reliable solutions.",
-      buttonText: "Request Quote",
+      buttonText: "Book a service",
     },
   },
   {
@@ -529,10 +529,10 @@ export const BOOKINGS_TEMPLATES: Record<string, TemplateDefinition> = {
     defaultPages: makeBookingPages("service-provider"),
     authenticSections: SERVICES_SECTIONS,
     shell: makeShell("Header", "Footer", [
-      { id: "nav-services", label: "Services", url: "/services" },
-      { id: "nav-pricing", label: "Pricing", url: "/pricing" },
-      { id: "nav-about", label: "About Us", url: "/about" },
-      { id: "nav-contact", label: "Book Slot", url: "/contact" },
+      { id: "nav-services", label: "Services", url: "/service-provider/products" },
+      { id: "nav-about", label: "About Us", url: "/service-provider/about" },
+      { id: "nav-track", label: "My Booking", url: "/service-provider/trackorder" },
+      { id: "nav-contact", label: "Contact", url: "/service-provider/contact" },
     ]),
   },
   // 33. BOOKINGS

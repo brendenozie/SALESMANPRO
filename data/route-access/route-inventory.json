@@ -12,9 +12,9 @@
     "pagesRouterCount": 0
   },
   "byClassification": {
-    "PUBLIC": 916,
+    "PUBLIC": 918,
     "AUTHENTICATED_USER": 7,
-    "STORE_TENANT": 158,
+    "STORE_TENANT": 156,
     "ADMIN": 1946,
     "SUPER_ADMIN": 153,
     "API": 637,
@@ -30,8 +30,8 @@
     "INTERNAL": 16
   },
   "byRiskLevel": {
-    "LOW": 1314,
-    "MEDIUM": 1344,
+    "LOW": 1316,
+    "MEDIUM": 1342,
     "HIGH": 1076,
     "CRITICAL": 215
   },
@@ -37341,7 +37341,7 @@
       "name": "Site [slug] Bookings Checkout",
       "description": "App Router page at /site/[slug]/bookings/checkout",
       "routeType": "PAGE",
-      "routeClass": "STORE_TENANT",
+      "routeClass": "PUBLIC",
       "module": "services",
       "vertical": "services",
       "sourceFile": "app/site/[slug]/bookings/checkout/page.tsx",
@@ -37359,7 +37359,7 @@
       "isManaged": true,
       "isProtectedCritical": false,
       "status": "ACTIVE",
-      "accessScope": "AUTHORIZED_ROLES",
+      "accessScope": "PUBLIC",
       "requiredRoles": [],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -37378,8 +37378,8 @@
       "rolloutPercentage": 100,
       "testStatus": "PASSED",
       "approvalStatus": "APPROVED",
-      "riskLevel": "MEDIUM",
-      "recommendedPolicy": "Require authenticated user + tenant membership or verified device token.",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
       "tags": [
         "store_tenant",
         "services",
@@ -70430,7 +70430,7 @@
       "name": "Site [slug] Service Provider Checkout",
       "description": "App Router page at /site/[slug]/service-provider/checkout",
       "routeType": "PAGE",
-      "routeClass": "STORE_TENANT",
+      "routeClass": "PUBLIC",
       "module": "services",
       "vertical": "services",
       "sourceFile": "app/site/[slug]/service-provider/checkout/page.tsx",
@@ -70448,7 +70448,7 @@
       "isManaged": true,
       "isProtectedCritical": false,
       "status": "ACTIVE",
-      "accessScope": "AUTHORIZED_ROLES",
+      "accessScope": "PUBLIC",
       "requiredRoles": [],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -70467,8 +70467,8 @@
       "rolloutPercentage": 100,
       "testStatus": "PASSED",
       "approvalStatus": "APPROVED",
-      "riskLevel": "MEDIUM",
-      "recommendedPolicy": "Require authenticated user + tenant membership or verified device token.",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
       "tags": [
         "store_tenant",
         "services",
@@ -127625,7 +127625,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -127682,7 +127682,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -127739,7 +127739,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -127796,7 +127796,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -133668,7 +133668,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -133724,7 +133724,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",
@@ -133780,7 +133780,7 @@
       "requiredPermissions": [],
       "requiresTenant": true,
       "requiredPlanTier": null,
-      "requiredSubscriptionGate": "marketplace",
+      "requiredSubscriptionGate": null,
       "allowedEnvironments": [
         "development",
         "staging",

@@ -51,7 +51,7 @@ function toTimeHHMM(d: Date): string {
 export function normalizeBookingStatus(raw: string): "Scheduled" | "Completed" | "Cancelled" {
   const s = String(raw || "").toUpperCase();
   if (s === "COMPLETED") return "Completed";
-  if (["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(s)) return "Cancelled";
+  if (["CANCELLED", "CANCELED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(s)) return "Cancelled";
   return "Scheduled";
 }
 
@@ -62,17 +62,32 @@ export function normalizeBookingStatus(raw: string): "Scheduled" | "Completed" |
  */
 export async function fetchUnifiedBookingsForCompany(
   companyId: string,
-  options?: { limit?: number; excludeInactive?: boolean },
+  options?: {
+    limit?: number;
+    excludeInactive?: boolean;
+    /** Extra ServiceBooking filter, e.g. bookingScope() for staff limited to their own work. */
+    bookingWhere?: Record<string, any>;
+    /** Leave out the older appointment models, which have no staff assignment to filter on. */
+    serviceBookingsOnly?: boolean;
+  },
 ): Promise<UnifiedBookingRecord[]> {
   const limit = options?.limit ?? 100;
   const excludeInactive = options?.excludeInactive ?? false;
   const excludedStatuses = ["CANCELLED", "REJECTED", "EXPIRED", "NO_SHOW"];
+
+  // One broken source must not blank the diary, but it must not fail silently either.
+  const failed = (err: any) => {
+    console.error("[UNIFIED_BOOKINGS]", companyId, err?.message || err);
+    return [] as any[];
+  };
+  const legacy = <T>(rows: () => Promise<T[]>): Promise<T[]> => (options?.serviceBookingsOnly ? Promise.resolve([]) : rows());
 
   const [serviceBookings, appointments, bookings, financeAppointments] = await Promise.all([
     prisma.serviceBooking
       .findMany({
         where: {
           companyId,
+          ...(options?.bookingWhere || {}),
           ...(excludeInactive ? { status: { notIn: excludedStatuses as any } } : {}),
         },
         orderBy: { bookingDate: "desc" },
@@ -88,54 +103,54 @@ export async function fetchUnifiedBookingsForCompany(
           },
         },
       })
-      .catch(() => []),
+      .catch(failed),
 
-    prisma.appointment
+    legacy(() => prisma.appointment
       .findMany({
         where: {
           companyId,
-          ...(excludeInactive ? { status: { notIn: ["CANCELLED", "NO_SHOW"] as any } } : {}),
+          ...(excludeInactive ? { status: { notIn: ["CANCELED", "NO_SHOW"] as any } } : {}),
         },
         orderBy: { date: "desc" },
         take: limit,
         include: {
           user: { select: { name: true, email: true, phone: true } },
-          Patient: { select: { firstName: true, lastName: true, phone: true, email: true } },
+          Patient: { select: { user: { select: { name: true, phone: true, email: true } } } },
           doctor: { select: { id: true, User: { select: { name: true } } } },
         },
       })
-      .catch(() => []),
+      .catch(failed)),
 
-    prisma.booking
-      .findMany({
-        where: {
-          companyId,
-          ...(excludeInactive ? { status: { notIn: ["CANCELLED", "REJECTED"] as any } } : {}),
-        },
-        orderBy: { createdAt: "desc" },
-        take: limit,
-        include: {
-          client: { select: { name: true, email: true, phone: true } },
-          educator: { select: { id: true, user: { select: { name: true } } } },
-          tourPackage: { select: { title: true } },
-        },
-      })
-      .catch(() => []),
-
-    prisma.financeAppointment
+    legacy(() => prisma.booking
       .findMany({
         where: {
           companyId,
           ...(excludeInactive ? { status: { notIn: ["CANCELLED", "NO_SHOW"] as any } } : {}),
         },
+        orderBy: { createdAt: "desc" },
+        take: limit,
+        include: {
+          client: { select: { user: { select: { name: true, email: true, phone: true } } } },
+          educator: { select: { id: true, user: { select: { name: true } } } },
+          tourPackage: { select: { name: true } },
+        },
+      })
+      .catch(failed)),
+
+    legacy(() => prisma.financeAppointment
+      .findMany({
+        where: {
+          companyId,
+          ...(excludeInactive ? { status: { notIn: ["CANCELED", "NO_SHOW"] as any } } : {}),
+        },
         orderBy: { date: "desc" },
         take: limit,
         include: {
-          client: { select: { name: true, email: true, phone: true } },
+          client: { select: { user: { select: { name: true, email: true, phone: true } } } },
           expert: { select: { id: true, user: { select: { name: true } } } },
         },
       })
-      .catch(() => []),
+      .catch(failed)),
   ]);
 
   const unified: UnifiedBookingRecord[] = [];
@@ -163,7 +178,7 @@ export async function fetchUnifiedBookingsForCompany(
       status: String(b.status || "CONFIRMED"),
       normalizedStatus: normalizeBookingStatus(b.status),
       paymentStatus: String(b.paymentStatus || "PENDING"),
-      totalAmount: Number(b.totalAmount || b.basePrice || 0),
+      totalAmount: Number(b.totalAmount ?? b.basePrice ?? 0),
       depositPaid: Boolean(b.depositPaid),
       depositAmount: Number(b.depositAmount || 0),
       channel: String(b.channel || "WEBSITE"),
@@ -179,16 +194,14 @@ export async function fetchUnifiedBookingsForCompany(
   for (const a of appointments as any[]) {
     const dt = a.date ? new Date(a.date) : new Date(a.createdAt || Date.now());
     const startTime = toTimeHHMM(dt);
-    const patientName = a.Patient
-      ? `${a.Patient.firstName || ""} ${a.Patient.lastName || ""}`.trim()
-      : "";
+    const patientName = a.Patient?.user?.name;
     unified.push({
       id: a.id,
       source: "APPOINTMENT",
       bookingReference: `APT-${String(a.id).slice(-6).toUpperCase()}`,
       customerName: patientName || a.user?.name || "Patient / Client",
-      customerPhone: a.Patient?.phone || a.user?.phone || "",
-      customerEmail: a.Patient?.email || a.user?.email || "",
+      customerPhone: a.Patient?.user?.phone || a.user?.phone || "",
+      customerEmail: a.Patient?.user?.email || a.user?.email || "",
       consumerId: null,
       serviceName: a.service || "Appointment",
       vertical: "GENERAL_SERVICE",
@@ -227,11 +240,11 @@ export async function fetchUnifiedBookingsForCompany(
       id: bk.id,
       source: "BOOKING",
       bookingReference: bk.bookingRef || `BK-${String(bk.id).slice(-6).toUpperCase()}`,
-      customerName: bk.contactName || bk.client?.name || "Customer",
-      customerPhone: bk.contactPhone || bk.client?.phone || "",
-      customerEmail: bk.contactEmail || bk.client?.email || "",
+      customerName: bk.contactName || bk.client?.user?.name || "Customer",
+      customerPhone: bk.contactPhone || bk.client?.user?.phone || "",
+      customerEmail: bk.contactEmail || bk.client?.user?.email || "",
       consumerId: bk.consumerId || null,
-      serviceName: bk.title || bk.tourPackage?.title || bk.bookingType || "Booking",
+      serviceName: bk.title || bk.tourPackage?.name || bk.bookingType || "Booking",
       vertical: "GENERAL_SERVICE",
       pricingModel: "FIXED",
       customerPackageId: null,
@@ -263,9 +276,9 @@ export async function fetchUnifiedBookingsForCompany(
       id: fa.id,
       source: "FINANCE_APPOINTMENT",
       bookingReference: `FIN-${String(fa.id).slice(-6).toUpperCase()}`,
-      customerName: fa.client?.name || "Advisory Client",
-      customerPhone: fa.client?.phone || "",
-      customerEmail: fa.client?.email || "",
+      customerName: fa.client?.user?.name || "Advisory Client",
+      customerPhone: fa.client?.user?.phone || "",
+      customerEmail: fa.client?.user?.email || "",
       consumerId: fa.consumerId || null,
       serviceName: fa.notes || "Advisory Appointment",
       vertical: "CONSULTING_COACHING",

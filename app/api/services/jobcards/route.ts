@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, type HandlerFn } from "@/lib/hooks/withApiHandler";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { isAllowedJobStage, isValidJobStageTransition } from "@/lib/services/verticalProfiles";
 import { executeStockMutation } from "@/lib/inventory/inventory-service";
@@ -19,26 +19,38 @@ import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 import { notifyCustomerJobCardStage } from "@/lib/services/jobCardNotifier";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { fetchUnifiedBookingsForCompany } from "@/lib/services/unifiedBookingsReader";
+import { generateJobNumber } from "@/lib/services/jobCardSync";
+import { moveBookingWithJob, withJobBooking } from "@/lib/services/jobCardLifecycle";
+import {
+  ALLOWED_BOOKING_TRANSITIONS,
+  applyTransition,
+  BookingInputError,
+  SlotConflictError,
+  StateTransitionError,
+} from "@/lib/services/serviceLifecycle";
+import { getBookingBalance } from "@/lib/services/bookingBalance";
+import { recordBookingPayment } from "@/lib/services/bookingPayment";
+import { bookingScope, isOwnRecordsOnly, jobCardScope, SERVICE_PAYMENTS, SERVICE_VIEW } from "@/lib/services/serviceAccess";
+import { hasAnyPermission } from "@/lib/rbac";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const requestPayloadSchema = z.object({}).passthrough();
-function generateJobNumber(vertical: string): string {
-  const prefixMap: Record<string, string> = {
-    DRYCLEANING_LAUNDRY: "DRY",
-    AUTOMOTIVE_REPAIR: "AUTO",
-    CLEANING_MAINTENANCE: "CLN",
-    PLUMBING_ELECTRICAL: "TECH",
-    APPLIANCE_ELECTRONICS: "REP",
-    BARBERSHOP: "BARB",
-    SALON_BEAUTY: "SAL",
-    PHOTOGRAPHY_EVENTS: "PHOTO",
+
+/** Turns expected refusals into a clear answer instead of a server error. */
+const explainRefusals =
+  (handler: HandlerFn): HandlerFn =>
+  async (req, context, routeContext) => {
+    try {
+      return await handler(req, context, routeContext);
+    } catch (error: any) {
+      if (error instanceof SlotConflictError || error instanceof StateTransitionError || error instanceof BookingInputError) {
+        return NextResponse.json({ success: false, error: error.message.replace(/^Slot conflict: /, "") }, { status: error.statusCode === 400 ? 409 : error.statusCode });
+      }
+      throw error;
+    }
   };
-  const prefix = prefixMap[vertical] || "JOB";
-  const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-  return `${prefix}-${Date.now().toString().slice(-4)}${randomSuffix}`;
-}
 
 export const GET = withApiHandler(
   async (req: NextRequest, context) => {
@@ -77,8 +89,9 @@ export const GET = withApiHandler(
     const page = Math.max(1, Number(searchParams.get("page") || 1));
     const limit = Math.min(200, Math.max(1, Number(searchParams.get("limit") || 100)));
 
-    const whereClause: any = { companyId };
-    if (id && /^[0-9a-fA-F]{24}$/.test(id)) whereClause.id = id;
+    const ownOnly = isOwnRecordsOnly(context.authContext);
+    const whereClause: any = { companyId, ...jobCardScope(context.authContext) };
+    if (id && /^[0-9a-fA-F]{24}$/.test(id) && !whereClause.id) whereClause.id = id;
     if (vertical) whereClause.vertical = vertical;
     if (stage) whereClause.stage = stage;
     if (jobNumber) whereClause.jobNumber = jobNumber;
@@ -109,6 +122,7 @@ export const GET = withApiHandler(
       prisma.serviceJobCard.count({ where: whereClause }),
       prisma.serviceJobCard.findMany({
         where: whereClause,
+        // Newest work first; a technician sees what is due next.
         orderBy: { createdAt: "desc" },
         skip: (page - 1) * limit,
         take: limit,
@@ -142,6 +156,7 @@ export const GET = withApiHandler(
     const enriched = jobCards.map((jc: any) => ({
       ...jc,
       trackingToken: buildSignedTrackingToken(companyId, jc.jobNumber),
+      balance: getBookingBalance(jc.booking || { totalAmount: jc.finalAmount, amountPaid: jc.orderId ? jc.finalAmount : 0 }, jc),
     }));
 
     let workspaceMeta: any = undefined;
@@ -149,11 +164,16 @@ export const GET = withApiHandler(
       const now = new Date();
       const [staffProfiles, recentBookings, listings, standaloneServices, products, activeCustomerPackages] = await Promise.all([
         prisma.staffProfile.findMany({
-          where: { companyId, employmentStatus: "ACTIVE" },
-          select: { id: true, jobTitle: true, user: { select: { name: true, phone: true } } },
+          where: { companyId, employmentStatus: "ACTIVE", ...(ownOnly ? { id: context.authContext?.staffProfileId || undefined } : {}) },
+          select: { id: true, jobTitle: true, user: { select: { name: true } } },
           orderBy: { createdAt: "asc" },
         }),
-        fetchUnifiedBookingsForCompany(companyId, { limit: 100, excludeInactive: true }).then((rows) =>
+        fetchUnifiedBookingsForCompany(companyId, {
+          limit: 100,
+          excludeInactive: true,
+          bookingWhere: bookingScope(context.authContext),
+          serviceBookingsOnly: ownOnly,
+        }).then((rows) =>
           rows.map((b) => ({
             id: b.id,
             source: b.source,
@@ -233,7 +253,7 @@ export const GET = withApiHandler(
         // Separate active CustomerPackages for cost-offset / entitlement redemption (never mixed with deliverables)
         prisma.customerPackage.findMany({
           where: {
-            companyId,
+            companyId: ownOnly ? { in: [] } : companyId,
             status: { in: ["ACTIVE", "PARTIALLY_REDEEMED"] },
             OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
           },
@@ -330,7 +350,7 @@ export const GET = withApiHandler(
           return {
             id: p.id,
             name: p.name,
-            costPrice: p.costPrice,
+            costPrice: ownOnly ? undefined : p.costPrice,
             sellingPrice: p.finalPrice || p.sellingPrice || 0,
             availableQuantity,
           };
@@ -347,11 +367,12 @@ export const GET = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
+    requiredPermissions: [...SERVICE_VIEW, "logistics.view", "logistics.manage", "pos.access"],
   }
 );
 
 export const POST = withApiHandler(
-  async (req: NextRequest, context) => {
+  explainRefusals(async (req: NextRequest, context) => {
     const companyId = context.companyId;
     if (!companyId) {
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
@@ -454,7 +475,11 @@ export const POST = withApiHandler(
       }
     }
 
+    // Someone limited to their own work can only open a card for themselves.
+    const ownStaffId = isOwnRecordsOnly(context.authContext) ? context.authContext?.staffProfileId : null;
+
     // Verify booking, order, listing, and consumer belong to this tenant if linked
+    let linkedBooking: any = null;
     let resolvedConsumerId: string | null = null;
     if (consumerId && /^[0-9a-fA-F]{24}$/.test(consumerId)) {
       const consumer = await prisma.consumer.findFirst({
@@ -469,9 +494,13 @@ export const POST = withApiHandler(
 
     if (bookingId && /^[0-9a-fA-F]{24}$/.test(bookingId)) {
       const booking = await prisma.serviceBooking.findFirst({
-        where: { id: bookingId, companyId },
-        select: { id: true, consumerId: true, marketplaceListingId: true, assignedStaffId: true },
+        where: { id: bookingId, companyId, ...bookingScope(context.authContext) },
+        select: { id: true, consumerId: true, marketplaceListingId: true, assignedStaffId: true, status: true },
       });
+      if (booking && ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(booking.status)) {
+        return NextResponse.json({ success: false, error: "This booking is closed, so work cannot start on it." }, { status: 409 });
+      }
+      linkedBooking = booking;
       if (!booking) {
         return NextResponse.json({ success: false, error: "Booking not found in this tenant" }, { status: 404 });
       }
@@ -595,7 +624,17 @@ export const POST = withApiHandler(
       }
     }
 
-    const jobCard = await prisma.serviceJobCard.create({
+    const actor = { id: context.user?.id || "STAFF", role: context.user?.role || "STAFF" };
+    const { jobCard, alreadyExists } = await withJobBooking({ companyId, bookingId: resolvedServiceBookingId }, actor, async (tx, changes) => {
+      // Checked again here, where two simultaneous requests cannot both pass.
+      if (!allowMultiple && resolvedServiceBookingId) {
+        const open = await tx.serviceJobCard.findFirst({
+          where: { companyId, bookingId: resolvedServiceBookingId, stage: { not: "CANCELLED" } },
+          include: { assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } }, marketplaceListing: { select: { id: true, name: true } }, lineItems: true },
+        });
+        if (open) return { jobCard: open, alreadyExists: true };
+      }
+      const jobCard = await tx.serviceJobCard.create({
       data: {
         companyId,
         bookingId: resolvedServiceBookingId,
@@ -605,7 +644,7 @@ export const POST = withApiHandler(
           marketplaceListingId && /^[0-9a-fA-F]{24}$/.test(marketplaceListingId)
             ? marketplaceListingId
             : null,
-        assignedStaffId: assignedStaffId || null,
+        assignedStaffId: ownStaffId || assignedStaffId || linkedBooking?.assignedStaffId || null,
         jobNumber,
         vertical,
         stage,
@@ -629,17 +668,22 @@ export const POST = withApiHandler(
       },
     });
 
-    return NextResponse.json({ success: true, data: jobCard }, { status: 201 });
-  },
+      await moveBookingWithJob(tx, changes, jobCard, stage, actor);
+      return { jobCard, alreadyExists: false };
+    });
+
+    return NextResponse.json({ success: true, alreadyExists, data: jobCard }, { status: alreadyExists ? 200 : 201 });
+  }),
   {
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
+    requiredPermissions: ["services.manage"],
   }
 );
 
 export const PATCH = withApiHandler(
-  async (req: NextRequest, context) => {
+  explainRefusals(async (req: NextRequest, context) => {
     const companyId = context.companyId;
     if (!companyId) {
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
@@ -675,8 +719,11 @@ export const PATCH = withApiHandler(
     }
 
     // Strict tenant ownership check before mutation (Prevents IDOR)
+    const auth = context.authContext;
+    const ownOnly = isOwnRecordsOnly(auth);
+    const actor = { id: context.user?.id || "STAFF", role: context.user?.role || "STAFF" };
     const existing = await prisma.serviceJobCard.findFirst({
-      where: { id, companyId },
+      where: { id, companyId, ...(ownOnly ? jobCardScope(auth) : {}) },
       include: { lineItems: true },
     });
 
@@ -685,6 +732,19 @@ export const PATCH = withApiHandler(
         { success: false, error: "Job card not found or unauthorized" },
         { status: 404 }
       );
+    }
+
+    if (ownOnly && (assignedStaffId !== undefined || finalAmount !== undefined || action === "APPLY_PACKAGE_OFFSET")) {
+      return NextResponse.json(
+        { success: false, error: "Ask a manager to reassign this job or change its price." },
+        { status: 403 }
+      );
+    }
+    if (collectBalance && ownOnly && !hasAnyPermission(auth, SERVICE_PAYMENTS)) {
+      return NextResponse.json({ success: false, error: "You do not have permission to record payments." }, { status: 403 });
+    }
+    if (["COMPLETED", "CANCELLED"].includes(existing.stage) && ["ADD_LINE_ITEM", "REMOVE_LINE_ITEM", "APPLY_PACKAGE_OFFSET"].includes(action)) {
+      return NextResponse.json({ success: false, error: "This job is closed, so its items cannot change." }, { status: 409 });
     }
 
     const recalculateJobCardTotals = async (jcId: string, txClient: any = prisma) => {
@@ -911,7 +971,9 @@ export const PATCH = withApiHandler(
         );
       }
       const prevHist = Array.isArray(existing.auditHistory) ? (existing.auditHistory as any[]) : [];
-      const updated = await prisma.serviceJobCard.update({
+      const updated = await withJobBooking(existing, actor, async (tx, changes) => {
+        await moveBookingWithJob(tx, changes, existing, "COMPLETED", actor);
+        return tx.serviceJobCard.update({
         where: { id: existing.id },
         data: {
           stage: "COMPLETED",
@@ -943,8 +1005,10 @@ export const PATCH = withApiHandler(
           },
         },
       });
+      });
 
-      notifyCustomerJobCardStage({ companyId, jobCard: updated }).catch(() => {});
+      // A linked booking has already told the customer it is complete.
+      if (!existing.bookingId) notifyCustomerJobCardStage({ companyId, jobCard: updated }).catch(() => {});
       return NextResponse.json({ success: true, data: updated }, { status: 200 });
     }
 
@@ -956,6 +1020,13 @@ export const PATCH = withApiHandler(
         );
       }
       const prevHist = Array.isArray(existing.auditHistory) ? (existing.auditHistory as any[]) : [];
+      const delivery = await notifyCustomerJobCardStage({ companyId, jobCard: existing as any, isReminder: true });
+      if (delivery.status !== "SENT") {
+        return NextResponse.json(
+          { success: false, error: "The reminder could not be sent. Connect WhatsApp, SMS or email, or call the customer." },
+          { status: 502 }
+        );
+      }
       const updated = await prisma.serviceJobCard.update({
         where: { id: existing.id },
         data: {
@@ -983,12 +1054,6 @@ export const PATCH = withApiHandler(
           },
         },
       });
-
-      await notifyCustomerJobCardStage({
-        companyId,
-        jobCard: updated,
-        isReminder: true,
-      }).catch(() => {});
 
       return NextResponse.json({ success: true, data: updated }, { status: 200 });
     }
@@ -1180,8 +1245,31 @@ export const PATCH = withApiHandler(
       updateData.actualCompletedDate = actualCompletedDate ? new Date(actualCompletedDate) : new Date();
     }
 
-    const updated = await prisma.$transaction(
-      async (tx) => {
+    // The team member on the job and on the booking are the same person.
+    const updated = await withJobBooking(existing, actor, async (tx, changes) => {
+        if (stage && stage !== existing.stage) {
+          const latest = await tx.serviceJobCard.findFirst({ where: { id: existing.id, companyId }, select: { stage: true } });
+          if (latest?.stage !== existing.stage) {
+            throw new StateTransitionError("Someone else has just updated this job. Refresh and try again.");
+          }
+        }
+        if (updateData.assignedStaffId !== undefined && existing.bookingId) {
+          const linked = await tx.serviceBooking.findFirst({ where: { id: existing.bookingId, companyId }, select: { status: true } });
+          if (linked && ALLOWED_BOOKING_TRANSITIONS[linked.status]?.length) {
+            changes.push(
+              await applyTransition(tx, {
+                bookingId: existing.bookingId,
+                companyId,
+                toStatus: linked.status,
+                assignedStaffId: updateData.assignedStaffId,
+                actorId: actor.id,
+                actorRole: actor.role,
+                reason: `Reassigned on job ${existing.jobNumber}`,
+                skipJobCards: true,
+              })
+            );
+          }
+        }
         if (stage === "CANCELLED" && existing.stage !== "CANCELLED") {
           const partItems = existing.lineItems.filter((li: any) => li.itemType === "PART" && li.productId);
           for (const li of partItems) {
@@ -1210,6 +1298,8 @@ export const PATCH = withApiHandler(
           }
         }
 
+        if (stage && stage !== existing.stage) await moveBookingWithJob(tx, changes, existing, stage, actor);
+
         return await tx.serviceJobCard.update({
           where: { id: existing.id },
           data: updateData,
@@ -1225,18 +1315,22 @@ export const PATCH = withApiHandler(
             },
           },
         });
-      },
-      { maxWait: 10000, timeout: 20000 }
-    );
+    });
 
     if (collectBalance && existing.bookingId) {
-      await prisma.serviceBooking.updateMany({
-        where: { id: existing.bookingId, companyId },
-        data: {
-          depositPaid: true,
-          ...(finalAmount !== undefined ? { totalAmount: Number(finalAmount) } : {}),
-        },
-      });
+      const booking = await prisma.serviceBooking.findFirst({ where: { id: existing.bookingId, companyId } });
+      const { due } = booking ? getBookingBalance(booking, updated) : { due: 0 };
+      if (booking && due > 0) {
+        await recordBookingPayment({
+          booking,
+          amount: due,
+          provider: String(body.paymentMethod || "CASH").toUpperCase(),
+          transactionId: `JOB-${existing.id}-${Math.round(due * 100)}-${prevHistory.length}`,
+          ownership: "MERCHANT_MANAGED",
+          source: "JOB_CARD_BALANCE",
+          metadata: { jobCardId: existing.id, recordedBy: context.user?.id },
+        });
+      }
     }
 
     if (stage && (stage === "READY_FOR_COLLECTION" || stage === "COMPLETED" || stage === "AWAITING_APPROVAL")) {
@@ -1254,17 +1348,17 @@ export const PATCH = withApiHandler(
         metadata: { jobCardId: existing.id, jobNumber: existing.jobNumber, stage },
       }).catch(() => { });
 
-      notifyCustomerJobCardStage({
-        companyId,
-        jobCard: updated,
-      }).catch(() => {});
+      if (!(stage === "COMPLETED" && existing.bookingId)) {
+        notifyCustomerJobCardStage({ companyId, jobCard: updated }).catch(() => {});
+      }
     }
 
     return NextResponse.json({ success: true, data: updated }, { status: 200 });
-  },
+  }),
   {
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
+    requiredPermissions: ["services.manage", "logistics.manage"],
   }
 );

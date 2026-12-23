@@ -1,9 +1,11 @@
 import crypto from "crypto";
 
-const TRACKING_SECRET =
-  process.env.NEXTAUTH_SECRET ||
-  process.env.JWT_SECRET ||
-  "salesmanpro-service-tracking-secret";
+/** Read when used. There is no built-in fallback: anyone could sign links with a published one. */
+function trackingSecret(): string {
+  const secret = process.env.NEXTAUTH_SECRET || process.env.AUTH_SECRET || process.env.JWT_SECRET;
+  if (!secret) throw new Error("NEXTAUTH_SECRET is required to sign booking links.");
+  return secret;
+}
 
 export function generateTrackingToken(): { token: string; tokenHash: string } {
   const token = crypto.randomBytes(20).toString("hex");
@@ -13,7 +15,7 @@ export function generateTrackingToken(): { token: string; tokenHash: string } {
 
 export function hashTrackingToken(token: string): string {
   return crypto
-    .createHmac("sha256", TRACKING_SECRET)
+    .createHmac("sha256", trackingSecret())
     .update(String(token || "").trim())
     .digest("hex");
 }
@@ -33,7 +35,7 @@ export function buildSignedTrackingToken(
     `${companyId}:${reference.trim().toUpperCase()}:${exp}`
   ).toString("base64url");
   const sig = crypto
-    .createHmac("sha256", TRACKING_SECRET)
+    .createHmac("sha256", trackingSecret())
     .update(payload)
     .digest("base64url")
     .slice(0, 24);
@@ -48,7 +50,7 @@ export function verifySignedTrackingToken(
     if (parts.length !== 2) return null;
     const [payload, sig] = parts;
     const expectedSig = crypto
-      .createHmac("sha256", TRACKING_SECRET)
+      .createHmac("sha256", trackingSecret())
       .update(payload)
       .digest("base64url")
       .slice(0, 24);

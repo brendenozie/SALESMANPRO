@@ -40,7 +40,7 @@ A request passes each in order.
 2. **Wrapper** (`lib/hooks/withApiHandler.ts`). Session, rate limit, `allowedRoles`, then tenant. A `companyId` in the query, header or body must agree and be one the user may access, otherwise 403.
 3. **RBAC** (`lib/rbac/authorize.ts`). Builds the effective permissions: owner and SUPER_ADMIN get everything; others get the role template, plus grants, minus revocations. Enforced where the route sets `requiredPermissions`.
 4. **Store scope**. COMPANY, ASSIGNED_STORES, ASSIGNED_BRANCHES, ASSIGNED_LOCATIONS or OWN_RECORDS. Enforced only with `requireStoreScope`, or when the handler applies the scope itself.
-5. **Route access** (`lib/route-access/`). A policy engine that can disable, pilot or restrict routes and features globally or per tenant. See [ROUTE_ACCESS_ARCHITECTURE](ROUTE_ACCESS_ARCHITECTURE.md).
+5. **Route access** (`lib/route-access/`). A policy engine that can disable, pilot or restrict routes and features globally or per tenant. Its defaults come from `data/route-access/route-inventory.json`. On admin pages, staff pass when their role holds the page's permission in `lib/rbac/routePolicies.ts`; a page missing from that table is closed to them. See [ROUTE_ACCESS_ARCHITECTURE](ROUTE_ACCESS_ARCHITECTURE.md).
 
 **Admin pages** apply the same sequence in `app/admin/[slug]/layout.tsx`. A page check does not protect the API behind it.
 

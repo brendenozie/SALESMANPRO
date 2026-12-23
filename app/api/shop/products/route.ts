@@ -1,6 +1,7 @@
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { NOT_WEBSITE_ONLY } from "@/lib/marketplace/websiteOnly";
 import type { ListingStatus, Prisma } from "@prisma/client";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { getCorsHeaders } from "@/lib/cors";
@@ -71,6 +72,7 @@ export async function GET(req: Request) {
     const makes = searchParams.getAll("make");
 
     const where: Prisma.marketplaceListingsWhereInput = {
+      AND: [NOT_WEBSITE_ONLY],
       ...(agentId && { companyId: agentId }),
       company: {
         OR: [

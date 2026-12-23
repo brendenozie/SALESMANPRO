@@ -42,7 +42,6 @@ export async function getServiceAvailability(
     serviceId: args.serviceId,
     staffId: resolvedStaffId,
     date: targetDateStr,
-    durationMinutes: 30,
   });
 
   const availableSlots = availability.slots.filter((s) => s.available).map((s) => s.startTime);
@@ -73,6 +72,11 @@ export async function getServiceAvailability(
     },
   };
 }
+
+/** Limits a lookup to the person writing. A reference alone does not prove whose booking it is. */
+const ownBooking = (context: WhatsAppActionContext) => ({
+  customerPhone: { endsWith: String(context.phoneNumber || "").replace(/\D/g, "").slice(-9) || "none" },
+});
 
 export async function bookService(
   args: { serviceId?: string; listingId?: string; staffId?: string; staffName?: string; date: string; timeSlot: string; notes?: string },
@@ -151,20 +155,26 @@ export async function confirmServiceBooking(
       ...(isObjectId
         ? { id: args.appointmentId }
         : { bookingReference: args.appointmentId }),
+      ...ownBooking(context),
     },
   });
 
   if (booking) {
-    const updated = await transitionServiceBookingStatus({
-      bookingId: booking.id,
-      companyId: context.companyId,
-      toStatus: "CONFIRMED",
-      actorId: context.waId,
-      actorRole: "CUSTOMER",
-      reason: "Confirmed via WhatsApp",
-    });
-
-    const ref = updated.bookingReference || updated.id;
+    const ref = booking.bookingReference || booking.id;
+    // The business approves and payments confirm. A customer's reply does neither.
+    if (booking.status !== "CONFIRMED") {
+      const waiting: Record<string, string> = {
+        PENDING_APPROVAL: "is waiting for the business to approve it. We will message you as soon as it is.",
+        REQUESTED: "is waiting for the business to approve it. We will message you as soon as it is.",
+        AWAITING_DEPOSIT: "is waiting for payment. It is confirmed once we receive it.",
+      };
+      return {
+        success: false,
+        action: "confirm_service_booking",
+        message: `Your booking \`${ref}\` ${waiting[booking.status] || `is currently ${booking.status.toLowerCase().replace(/_/g, " ")}.`}`,
+      };
+    }
+    const updated = booking;
     return {
       success: true,
       action: "confirm_service_booking",
@@ -212,6 +222,7 @@ export async function cancelServiceBooking(
       ...(isObjectId
         ? { id: args.appointmentId }
         : { bookingReference: args.appointmentId }),
+      ...ownBooking(context),
     },
   });
 

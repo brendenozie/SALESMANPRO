@@ -19,6 +19,7 @@ import { useStateContext } from '@/contexts/ContextProvider';
 import { clsx } from 'clsx';
 import CartDrawer from './CartDrawer';
 import { EditableElement } from '@/contexts/EditableContentContext';
+import { useStoreUrl } from '@/components/site/services/useServiceBooking';
 import StoreHeaderSearch from '@/components/search/StoreHeaderSearch';
 
 
@@ -108,6 +109,7 @@ const UserMenu = ({ user, slug, primaryColor, handleSignOut, close }: any) => {
 
 // --- MAIN COMPONENT ---
 const Header = ({ storeFormData }: { storeFormData: any }) => {
+  const storeUrl = useStoreUrl();
   const { data: session } = useSession();
   const user = session?.user;
   const { cart } = useStateContext();
@@ -161,20 +163,23 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchTerm.trim()) {
-      router.push(`/service-provider/products?query=${encodeURIComponent(searchTerm.trim())}`);
+      router.push(storeUrl('/service-provider/products', { search: searchTerm.trim() }));
       setIsSearchOpen(false);
       setSearchTerm('');
     }
   };
 
   const sections = [
-    { id: 'hero', label: 'Home', href: `/` },
-    { id: 'services', label: 'Services', href: `#services` },
-    { id: 'packages', label: 'Packages', href: `#packages` },
-    { id: 'contact', label: 'Contact', href: `#booking` },
+    { id: 'hero', label: 'Home', href: storeUrl('/') },
+    { id: 'services', label: 'Services', href: storeUrl('/service-provider/products') },
+    { id: 'packages', label: 'Packages', href: `${storeUrl('/')}#packages` },
+    { id: 'track', label: 'My booking', href: storeUrl('/service-provider/trackorder') },
+    { id: 'contact', label: 'Contact', href: storeUrl('/service-provider/contact') },
   ];
 
-  const isHomePath = pathname === `/` || pathname === '/';
+  const isHomePath = pathname === '/' || pathname === storeUrl('/') || pathname === `/site/${storeFormData?.slug}`;
+  // Light text only works over the landing page's hero picture.
+  const solid = isScrolled || !isHomePath;
 
   if (!storeFormData) return null; // Or a skeleton loader
 
@@ -199,7 +204,7 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
         >
           {/* --- LEFT: LOGO --- */}
           <div className="flex-shrink-0">
-            <Link href={`/`} className="flex items-center gap-2">
+            <Link href={storeUrl('/')} className="flex items-center gap-2">
               {storeFormData.logoUrl ? (
                 <Image decoding="async"
                   src={storeFormData.logoUrl}
@@ -220,7 +225,7 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
                   {(val) => (
                     <span className={clsx(
                       "text-2xl font-extrabold tracking-tight",
-                      isScrolled ? "text-gray-900 dark:text-white" : "text-white"
+                      solid ? "text-gray-900 dark:text-white" : "text-white"
                     )}>
                       {val || storeFormData.name}
                     </span>
@@ -234,12 +239,12 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
           <div className="hidden lg:flex items-center gap-1">
             <div className={clsx(
               "flex items-center gap-1 px-2 py-1.5 rounded-full transition-colors",
-              isScrolled ? "bg-gray-100/50 dark:bg-gray-800/50" : "bg-black/20 backdrop-blur-sm"
+              solid ? "bg-gray-100/50 dark:bg-gray-800/50" : "bg-black/20 backdrop-blur-sm"
             )}>
               {sections.map((section, idx) => {
                  const isActive = (isHomePath && section.id === 'hero') || pathname === section.href;
                  // Override styling for Transparent Header mode
-                 const labelClass = isActive ? "font-semibold" : (isScrolled ? "text-gray-600" : "text-white/90 hover:text-white");
+                 const labelClass = isActive ? "font-semibold" : (solid ? "text-gray-600" : "text-white/90 hover:text-white");
                  
                  return (
                     <Link 
@@ -263,8 +268,8 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
                         inline
                       >
                         {(val) => (
-                          <span className={clsx("relative z-10 transition-colors", isActive ? (isScrolled ? "text-[var(--primary)]" : "text-gray-900") : labelClass)}
-                                style={isActive && isScrolled ? { color: primaryColor } : {}}
+                          <span className={clsx("relative z-10 transition-colors", isActive ? (solid ? "text-[var(--primary)]" : "text-gray-900") : labelClass)}
+                                style={isActive && solid ? { color: primaryColor } : {}}
                           >
                             {val || section.label}
                           </span>
@@ -284,9 +289,9 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
               variant="button"
               buttonClassName={clsx(
                 "p-2.5 rounded-full transition-colors z-10",
-                isScrolled ? "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200" : "hover:bg-white/20 text-white"
+                solid ? "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200" : "hover:bg-white/20 text-white"
               )}
-              iconClassName="w-5 h-5"
+              iconClassName={solid ? "w-5 h-5" : "w-5 h-5 text-white"}
             />
 
             {/* Cart */}
@@ -294,7 +299,7 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
                 onClick={() => setIsDrawerOpen(true)}
                 className={clsx(
                    "relative p-2.5 rounded-full transition-colors hidden sm:block",
-                   isScrolled ? "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200" : "hover:bg-white/20 text-white"
+                   solid ? "hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-200" : "hover:bg-white/20 text-white"
                 )}>
                 <ShoppingCartIcon className="w-5 h-5" />
                 {cart?.length > 0 && (
@@ -347,7 +352,7 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
               onClick={() => setMobileOpen(!mobileOpen)}
               className={clsx(
                 "lg:hidden p-2 rounded-full transition-colors",
-                isScrolled ? "text-gray-900 dark:text-white hover:bg-gray-100" : "text-white hover:bg-white/20"
+                solid ? "text-gray-900 dark:text-white hover:bg-gray-100" : "text-white hover:bg-white/20"
               )}
             >
               {mobileOpen ? <XMarkIcon className="w-6 h-6" /> : <Bars3Icon className="w-6 h-6" />}
@@ -355,6 +360,8 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
           </div>
         </motion.nav>
       </motion.header>
+      {/* The bar is fixed, so pages without a hero start below it. */}
+      {!isHomePath && <div className="h-20" aria-hidden />}
 
       {/* --- MOBILE MENU OVERLAY --- */}
       <AnimatePresence>
@@ -370,7 +377,7 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
               <form onSubmit={handleSearchSubmit} className="relative w-full">
                 <input
                   type="search"
-                  placeholder="Search products..."
+                  placeholder="Search services..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="w-full py-3 pl-12 pr-4 rounded-2xl bg-gray-100 dark:bg-gray-800 text-lg focus:outline-none focus:ring-2 focus:ring-[var(--primary)]"
@@ -405,7 +412,7 @@ const Header = ({ storeFormData }: { storeFormData: any }) => {
                 {user ? (
                   <div className="space-y-3">
                     <Link 
-                      href={user.role?.toLowerCase() === 'admin' ? `/dashboards` : `/service-provider/profile`}
+                      href={user.role?.toLowerCase() === 'admin' ? `/dashboards` : storeUrl('/service-provider/profile')}
                       onClick={() => setMobileOpen(false)}
                       className="flex items-center justify-center space-x-2 w-full py-4 rounded-2xl bg-gray-100 dark:bg-gray-800 font-bold text-lg"
                     >

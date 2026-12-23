@@ -5,7 +5,10 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
+import { revalidatePath } from "next/cache";
+import { cacheDel } from "@/lib/cache";
 import { sanitizePublicListingData } from "@/lib/marketplace/productListingPolicy";
+import { isWebsiteOnlyService } from "@/lib/marketplace/websiteOnly";
 import { enforceMarketplaceAccess, enforceMarketplaceItemLimit } from "@/lib/subscriptions/enforce-limits";
 
 import { z } from "zod";
@@ -44,6 +47,19 @@ const parseNumber = (
 };
 
 // ----------------- Handler -----------------
+/** Price, text and image edits must show on the service and product pages at once. */
+async function clearListingPages(companyId: string) {
+  await Promise.allSettled(
+    ["product_detail", "product_meta", "related_products"].map((name) => cacheDel(`tenant:${companyId}:${name}:*`))
+  );
+  try {
+    revalidatePath("/site/[slug]/service-provider/products/[id]", "page");
+    revalidatePath("/site/[slug]/service-provider/products", "page");
+  } catch {
+    // Outside a Next.js request, for example in tests.
+  }
+}
+
 async function handlePost(req: Request, context: any) {
   const companyId = context.companyId;
   if (!companyId) {
@@ -192,19 +208,27 @@ async function handlePost(req: Request, context: any) {
   }
 
   // --- Subscription Plan Enforcement: Marketplace Access & Item Limit ---
-  const marketAccessCheck = await enforceMarketplaceAccess(companyId);
-  if (!marketAccessCheck.allowed) {
-    return formatResponse(false, { upgradeRequired: marketAccessCheck.upgradeRequired }, marketAccessCheck.message, 403);
-  }
+  // Services shown only on the store's own website need neither.
+  const sentItemType = ["PRODUCT", "SERVICE"].find((t) => t === String(body.itemType || "").toUpperCase());
+  const before = id
+    ? await prisma.marketplaceListings.findFirst({ where: { id, companyId }, select: { itemType: true, showOnGhuba: true } })
+    : null;
+  const after = { itemType: sentItemType ?? before?.itemType, showOnGhuba: showOnGhuba ?? true };
 
-  // Only enforce item limit on new creations (not updates)
-  if (!id) {
-    const itemLimitCheck = await enforceMarketplaceItemLimit(companyId);
-    if (!itemLimitCheck.allowed) {
-      return formatResponse(false, { upgradeRequired: itemLimitCheck.upgradeRequired, currentCount: itemLimitCheck.currentCount, limit: itemLimitCheck.limit }, itemLimitCheck.message, 403);
+  if (!isWebsiteOnlyService(after)) {
+    const marketAccessCheck = await enforceMarketplaceAccess(companyId);
+    if (!marketAccessCheck.allowed) {
+      return formatResponse(false, { upgradeRequired: marketAccessCheck.upgradeRequired }, marketAccessCheck.message, 403);
+    }
+
+    // A listing takes a slot when it is created, or when a website-only service moves to the marketplace.
+    if (!id || isWebsiteOnlyService(before)) {
+      const itemLimitCheck = await enforceMarketplaceItemLimit(companyId);
+      if (!itemLimitCheck.allowed) {
+        return formatResponse(false, { upgradeRequired: itemLimitCheck.upgradeRequired, currentCount: itemLimitCheck.currentCount, limit: itemLimitCheck.limit }, itemLimitCheck.message, 403);
+      }
     }
   }
-
 
   // Normalize arrays
   const safeTags = normalizeArray(tags).filter((v) => typeof v === "string");
@@ -361,6 +385,9 @@ async function handlePost(req: Request, context: any) {
     bedrooms,
     studios,
     serviceSchedule,
+    // Only when sent, so other listing forms do not clear them.
+    ...(body.duration !== undefined ? { duration: String(body.duration ?? "").trim() || null } : {}),
+    ...(body.deliveryMethod !== undefined ? { deliveryMethod: String(body.deliveryMethod ?? "").trim() || null } : {}),
     digitalUrl,
     autoDeliver: Boolean(autoDeliver),
     bookingSlots: safeBooking,
@@ -425,6 +452,8 @@ async function handlePost(req: Request, context: any) {
     listingMarketStatus,
     listingSystemStatus,
     listingTransactionType,
+    // Decides pricing, stock and where the listing appears. Left as it was when not sent.
+    ...(sentItemType ? { itemType: sentItemType } : {}),
   };
 
   const sanitizedData = sanitizePublicListingData(data);
@@ -459,6 +488,7 @@ async function handlePost(req: Request, context: any) {
 
     if (listing?.company?.slug) {
       await revalidateCompanyCache(listing.company.slug);
+      await clearListingPages(listing.company.id);
     }
 
     return formatResponse(
@@ -551,6 +581,7 @@ async function handleDelete(
 
     if (listing?.company?.slug) {
       await revalidateCompanyCache(listing.company.slug);
+      await clearListingPages(listing.company.id);
     }
 
     return formatResponse(

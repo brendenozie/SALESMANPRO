@@ -9,6 +9,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { hasAnyPermission } from "@/lib/rbac";
+import { isOwnRecordsOnly } from "@/lib/services/serviceAccess";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -22,7 +24,12 @@ export const GET = withApiHandler(
     }
 
     const { searchParams } = new URL(req.url);
-    const staffId = searchParams.get("staffId");
+    // People without staff access may read their own shifts only.
+    const seesAll = hasAnyPermission(context.authContext, ["staff.view", "staff.edit"]) && !isOwnRecordsOnly(context.authContext);
+    const staffId = seesAll ? searchParams.get("staffId") : context.authContext?.staffProfileId;
+    if (!seesAll && !staffId) {
+      return NextResponse.json({ success: false, error: "You do not have access to staff schedules." }, { status: 403 });
+    }
 
     const [staff, schedules] = await Promise.all([
       prisma.staffProfile.findMany({
@@ -36,7 +43,7 @@ export const GET = withApiHandler(
           id: true,
           jobTitle: true,
           department: true,
-          user: { select: { name: true, email: true } },
+          user: { select: { name: true, ...(seesAll ? { email: true } : {}) } },
         },
       }),
       prisma.staffSchedule.findMany({
@@ -89,6 +96,25 @@ export const POST = withApiHandler(
       );
     }
 
+    const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+    const days = new Set<number>();
+    for (const s of schedules) {
+      const day = Number(s?.dayOfWeek);
+      if (!Number.isInteger(day) || day < 0 || day > 6 || days.has(day)) {
+        return NextResponse.json({ success: false, error: "Each weekday can have one shift." }, { status: 400 });
+      }
+      days.add(day);
+      if (s.isWorking === false) continue;
+      const start = s.startTime || "09:00";
+      const end = s.endTime || "17:00";
+      if (!HHMM.test(start) || !HHMM.test(end) || start >= end) {
+        return NextResponse.json({ success: false, error: "Each shift must end after it starts." }, { status: 400 });
+      }
+      if ((s.breakStart || s.breakEnd) && !(HHMM.test(s.breakStart || "") && HHMM.test(s.breakEnd || "") && s.breakStart < s.breakEnd)) {
+        return NextResponse.json({ success: false, error: "Each break needs a start and a later end." }, { status: 400 });
+      }
+    }
+
     const staff = await prisma.staffProfile.findFirst({
       where: { id: staffId, companyId },
       select: { id: true },
@@ -129,6 +155,7 @@ export const POST = withApiHandler(
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
+    requiredPermissions: ["staff.edit"],
   }
 );
 

@@ -135,6 +135,9 @@ const ServiceAdvancedOptionsTab: React.FC<ServiceAdvancedOptionsTabProps> = ({
                 />
                 <span className="text-gray-700 dark:text-gray-300 font-medium">Show on Ghuba Marketplace?</span>
             </motion.label>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+                Leave this off to show the service only on your own website. No marketplace plan is needed for that.
+            </p>
 
             {/* Provider Rating */}
             <motion.label className="block" variants={fieldVariants}>

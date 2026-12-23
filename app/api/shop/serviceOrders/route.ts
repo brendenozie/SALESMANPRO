@@ -6,9 +6,22 @@ import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { PosPaymentError, preparePosMpesaPayment, settlePosMpesaPayment } from "@/lib/pos/posMpesaSettlement";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth, type VerifiedUser } from "@/lib/verifyAuth";
-import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
-import { calculateServiceAvailability } from "@/lib/services/availabilityEngine";
+import {
+  BookingInputError,
+  createAuthoritativeServiceBooking,
+  SlotConflictError,
+  transitionServiceBookingStatus,
+} from "@/lib/services/serviceLifecycle";
+import { businessNow, normalizeBookingPolicies, toStartTime } from "@/lib/services/bookingPolicies";
+import { PAYMENT_HOLD_MINUTES } from "@/lib/services/bookingPayment";
+import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
+import { calculateServiceAvailability, parseDurationStringToMinutes } from "@/lib/services/availabilityEngine";
+import { moveBookingWithJob, withJobBooking } from "@/lib/services/jobCardLifecycle";
 import { getVerticalProfile } from "@/lib/services/verticalProfiles";
+import { generateJobNumber } from "@/lib/services/jobCardSync";
+import { getBookingBalance } from "@/lib/services/bookingBalance";
+import { resolveServiceStaff } from "@/lib/services/serviceAccess";
+import { getServiceAddons, PricingError } from "@/lib/pricing";
 import { getCorsHeaders } from "@/lib/cors";
 
 const CORS_HEADERS = {
@@ -39,6 +52,48 @@ export function OPTIONS() {
     headers: CORS_HEADERS,
   });
 }
+
+/** The vertical decides the job card stages, so take it from the business when the page does not say. */
+async function defaultVertical(companyId: string): Promise<string> {
+  const c = await prisma.company.findUnique({ where: { id: companyId }, select: { category: true, variant: true } });
+  const text = `${c?.category || ""} ${c?.variant || ""}`.toLowerCase();
+  const match: Array<[RegExp, string]> = [
+    [/barber/, "BARBERSHOP"],
+    [/spa|massage/, "SPA_MASSAGE"],
+    [/salon|beauty/, "SALON_BEAUTY"],
+    [/dry ?-?clean|laundry/, "DRYCLEANING_LAUNDRY"],
+    [/clean/, "CLEANING_MAINTENANCE"],
+    [/plumb|electric(?!al appliance)/, "PLUMBING_ELECTRICAL"],
+    [/auto|garage|mechanic/, "AUTOMOTIVE_REPAIR"],
+    [/photo/, "PHOTOGRAPHY_EVENTS"],
+    [/consult|coach/, "CONSULTING_COACHING"],
+  ];
+  return match.find(([re]) => re.test(text))?.[1] || "GENERAL_SERVICE";
+}
+
+/** Guests see their own confirmation, not the stored records. */
+const publicOrder = (o: any) => ({
+  id: o.id,
+  trackingNumber: o.trackingNumber,
+  status: o.status,
+  paymentStatus: o.paymentStatus,
+  totalFinalPrice: o.totalFinalPrice,
+});
+const publicBooking = (b: any) => ({
+  serviceBooking: b
+    ? {
+        id: b.id,
+        bookingReference: b.bookingReference,
+        status: b.status,
+        bookingDate: b.bookingDate,
+        startTime: b.startTime,
+        endTime: b.endTime,
+        totalAmount: b.totalAmount,
+        holdExpiresAt: b.holdExpiresAt,
+      }
+    : null,
+  trackingToken: b?.bookingReference ? buildSignedTrackingToken(b.companyId, b.bookingReference) : null,
+});
 
 export const POST = withApiHandler(
   async (req, context: any) => {
@@ -98,13 +153,15 @@ export const POST = withApiHandler(
             incoming.serviceName ??
             null,
           appointmentId: item.appointmentId ?? incoming.appointmentId,
+          tierId: item.tierId ?? incoming.tierId ?? undefined,
+          selectedAddons: item.selectedAddons ?? incoming.selectedAddons ?? undefined,
         })),
         shippingAddress: incoming.shippingAddress ?? incoming.address ?? undefined,
         shippingMethod: incoming.shippingMethod ?? undefined,
         promoCode: incoming.promoCode ?? undefined,
         notes: incoming.notes ?? incoming.serviceNotes ?? undefined,
         trackingNumber: incoming.trackingNumber ?? undefined,
-        idempotencyKey: incoming.idempotencyKey ?? undefined,
+        idempotencyKey: incoming.idempotencyKey ?? req.headers.get("idempotency-key") ?? undefined,
         paymentData: incoming.paymentData ?? {
           locationType: appointment.locationType,
           provider: appointment.provider,
@@ -141,6 +198,10 @@ export const POST = withApiHandler(
        * VALIDATE
        * --------------------------------------------------
        */
+      if (!isPos && (!normalized.phone || String(normalized.phone).replace(/\D/g, "").length < 9)) {
+        return response({ success: false, error: "Please enter a phone number we can reach you on." }, 400);
+      }
+
       const parsed = unifiedOrderSchema.safeParse(normalized);
 
       if (!parsed.success) {
@@ -161,10 +222,19 @@ export const POST = withApiHandler(
        * PRE-PAYMENT SLOT AVAILABILITY CHECK (Prevents charging for taken slots)
        * --------------------------------------------------
        */
+      const isOnlineBooking = !isPos;
+      if (isOnlineBooking && data.companyId) {
+        const store = await prisma.company.findUnique({ where: { id: data.companyId }, select: { serviceBookingPolicies: true } });
+        if (!store) return response({ success: false, error: "Business not found." }, 404);
+        const rules = normalizeBookingPolicies(store.serviceBookingPolicies);
+        if (["cod", "pickupatshop", "pending"].includes(data.paymentOption) && !rules.allowPayOnSite) {
+          return response({ success: false, error: "This business asks for payment when booking. Please choose a payment method." }, 400);
+        }
+      }
       const preCheckItem = data.items?.[0];
       const preCheckDate = preCheckItem?.date || appointment.date;
       const preCheckRawSlot = String(preCheckItem?.timeSlot || appointment.timeSlot || "");
-      const preCheckStartTime = preCheckRawSlot.split(/\s*-\s*/)[0].trim();
+      const preCheckStartTime = toStartTime(preCheckRawSlot) || "";
       const requestedStaffId =
         incoming.assignedStaffId ||
         appointment.assignedStaffId ||
@@ -173,17 +243,32 @@ export const POST = withApiHandler(
         (appointment.provider && /^[0-9a-fA-F]{24}$/.test(String(appointment.provider))
           ? String(appointment.provider)
           : undefined);
-      if (!isPos && !data.isWalkIn && data.companyId && preCheckDate && preCheckStartTime) {
+      // Memberships, e-books and the like are sold here too and have no appointment.
+      const isTimed = Boolean(preCheckDate && preCheckStartTime);
+      if (isOnlineBooking && !isTimed) {
+        const service = /^[0-9a-fA-F]{24}$/.test(String(preCheckItem?.marketplaceListingId))
+          ? await prisma.marketplaceListings.findUnique({ where: { id: preCheckItem.marketplaceListingId }, select: { itemType: true } })
+          : null;
+        if (preCheckDate || preCheckRawSlot || (service?.itemType === "SERVICE" && incoming.productType !== "ebook")) {
+          return response({ success: false, error: "Please choose a date and time for your appointment." }, 400);
+        }
+      }
+      if (isOnlineBooking && isTimed && data.companyId) {
         const preAvail = await calculateServiceAvailability({
           companyId: data.companyId,
           serviceId: preCheckItem?.marketplaceListingId || undefined,
           staffId: requestedStaffId,
           date: preCheckDate,
         });
+        if (!preAvail.success) return response({ success: false, error: "Please choose a valid date." }, 400);
         const slotOk = preAvail.slots.some((s) => s.startTime === preCheckStartTime && s.available);
-        if (!slotOk && preAvail.slots.length > 0) {
+        // An idempotent retry finds its own slot taken, so let createOrder recognise it first.
+        const isRetry = data.idempotencyKey
+          ? await prisma.customerOrder.findFirst({ where: { idempotencyKey: data.idempotencyKey, companyId: data.companyId }, select: { id: true } })
+          : null;
+        if (!slotOk && !isRetry) {
           return response(
-            { success: false, error: "Selected time slot is no longer available. Please pick another slot." },
+            { success: false, error: preAvail.closedReason || "Selected time slot is no longer available. Please pick another slot." },
             409
           );
         }
@@ -196,6 +281,9 @@ export const POST = withApiHandler(
           : null;
       let existingJobCardToSettle: any = null;
       let existingBookingToSettle: any = null;
+      if (settleJobCardId && !isPos) {
+        return response({ success: false, error: "Job cards are settled at the counter." }, 403);
+      }
       if (settleJobCardId && data.companyId) {
         existingJobCardToSettle = await prisma.serviceJobCard.findFirst({
           where: { id: settleJobCardId, companyId: data.companyId },
@@ -212,14 +300,22 @@ export const POST = withApiHandler(
           if (!existingBookingToSettle) {
             return response({ success: false, error: "Job card or booking not found for this store" }, 404);
           }
-          if (existingBookingToSettle.paymentStatus === "COMPLETED" || existingBookingToSettle.orderId) {
+          if (existingBookingToSettle.paymentStatus === "COMPLETED") {
             return response(
               { success: false, error: "This appointment has already been settled and paid." },
               409
             );
           }
         }
-        if (existingJobCardToSettle.stage === "COMPLETED" || existingJobCardToSettle.orderId) {
+        const settledOrder = existingJobCardToSettle?.orderId
+          ? await prisma.customerOrder.findFirst({
+              where: { id: existingJobCardToSettle.orderId, companyId: data.companyId },
+              select: { paymentStatus: true },
+            })
+          : null;
+        const linkedBooking = existingJobCardToSettle?.booking;
+        const balance = linkedBooking ? getBookingBalance(linkedBooking, existingJobCardToSettle) : null;
+        if (settledOrder?.paymentStatus === "COMPLETED" || balance?.isPaid) {
           return response(
             { success: false, error: "This job card has already been settled and completed." },
             409
@@ -238,6 +334,12 @@ export const POST = withApiHandler(
           select: { id: true },
         });
         resolvedConsumerId = directConsumer?.id || null;
+        // Online, a customer can only book as themselves.
+        if (resolvedConsumerId && !isPos) {
+          const { user } = await verifyAuth(req).catch(() => ({ user: undefined }) as any);
+          const own = user?.id ? await prisma.consumer.findFirst({ where: { userId: user.id }, select: { id: true } }) : null;
+          if (own?.id !== resolvedConsumerId) resolvedConsumerId = null;
+        }
       } else if (existingJobCardToSettle?.consumerId) {
         resolvedConsumerId = existingJobCardToSettle.consumerId;
       }
@@ -256,6 +358,10 @@ export const POST = withApiHandler(
         const isStaffCaller = ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "STAFF", "STAFF_MEMBER", "EDUCATOR", "SERVICE_PROVIDER"].includes(callerRole);
         if (!staffUser?.id || !isStaffCaller) {
           return response({ success: false, error: "Staff authentication required for POS / counter payment completion." }, 403);
+        }
+        const counter = data.companyId ? await resolveServiceStaff(req, data.companyId, ["pos.create_sale", "services.manage", "orders.create"]) : null;
+        if (!counter) {
+          return response({ success: false, error: "You cannot record sales for this store." }, 403);
         }
       }
       // Older POS screens send only the typed code.
@@ -313,6 +419,141 @@ export const POST = withApiHandler(
         },
       });
 
+      if (result.alreadyExists && isOnlineBooking && result.order.status === "CANCELLED") {
+        // A double click can leave a cancelled duplicate beside the real order. The booking decides.
+        const booked = await prisma.serviceBooking.findFirst({
+          where: {
+            companyId: data.companyId,
+            idempotencyKey: `order-bk-${data.idempotencyKey}`,
+            status: { notIn: ["CANCELLED", "REJECTED", "EXPIRED"] },
+          },
+          include: { order: true },
+        });
+        if (!booked?.order) {
+          return response({ success: false, error: "That attempt did not go through. Please try again." }, 409);
+        }
+        result.order = booked.order as typeof result.order;
+        result.trackingNumber = booked.order.trackingNumber as typeof result.trackingNumber;
+      }
+
+      const firstItem = data.items?.[0];
+      let serviceBooking: any = null;
+      const payLater = ["cod", "pickupatshop", "pending"].includes(data.paymentOption);
+
+      /**
+       * --------------------------------------------------
+       * RESERVE THE SLOT (online bookings, before any money moves)
+       * --------------------------------------------------
+       */
+      if (isOnlineBooking && isTimed && firstItem) {
+        if (result.alreadyExists) {
+          serviceBooking = await prisma.serviceBooking.findFirst({ where: { orderId: result.order.id } });
+          if (serviceBooking && result.order.companyId !== data.companyId) serviceBooking = null;
+        }
+        if (!serviceBooking) {
+          try {
+            const extras = await getServiceAddons(result.order.companyId, firstItem.marketplaceListingId, firstItem.selectedAddons);
+            const listing = await prisma.marketplaceListings.findFirst({
+              where: { id: firstItem.marketplaceListingId, companyId: result.order.companyId },
+              select: { name: true, duration: true },
+            });
+            const base = parseDurationStringToMinutes(listing?.duration) || 30;
+            const serviceMinutes = base < 24 * 60 ? base : 30;
+            const locationType = String(appointment.locationType || "").toLowerCase();
+            const created = await createAuthoritativeServiceBooking({
+              companyId: result.order.companyId,
+              marketplaceListingId: firstItem.marketplaceListingId,
+              orderId: result.order.id,
+              consumerId: resolvedConsumerId,
+              customerName: data.name,
+              customerPhone: data.phone,
+              customerEmail: data.email || null,
+              assignedStaffId: requestedStaffId || null,
+              vertical: incoming.vertical || (await defaultVertical(result.order.companyId)),
+              pricingModel: firstItem.tierId ? "PACKAGE" : "FIXED",
+              bookingDate: String(preCheckDate),
+              startTime: preCheckStartTime,
+              durationMinutes: extras.minutes > 0 ? serviceMinutes + extras.minutes : undefined,
+              basePrice: Number(result.order.totalFinalPrice || 0),
+              totalAmount: Number(result.order.totalFinalPrice || 0),
+              totalIsFinal: true,
+              initialStatus: payLater ? undefined : "AWAITING_DEPOSIT",
+              holdExpiresAt: payLater ? null : new Date(Date.now() + PAYMENT_HOLD_MINUTES * 60_000),
+              depositRequired: !payLater,
+              depositAmount: payLater ? 0 : Number(result.order.totalFinalPrice || 0),
+              channel: incoming.channel || "WEBSITE",
+              serviceLocationType: ["customer", "customer_location"].includes(locationType)
+                ? "CUSTOMER_LOCATION"
+                : ["online", "remote"].includes(locationType)
+                  ? "REMOTE"
+                  : "ON_SITE",
+              serviceAddress: String(appointment.address || (typeof data.shippingAddress === "string" ? data.shippingAddress : "")).slice(0, 300) || null,
+              customerInstructions: String(incoming.customerInstructions || data.notes || "").slice(0, 1000) || null,
+              propertyDetails: firstItem.tierId ? { packageName: firstItem.tierId } : null,
+              notes: listing?.name || null,
+              items: extras.addons.length
+                ? [
+                    {
+                      marketplaceListingId: firstItem.marketplaceListingId,
+                      title: `${listing?.name || "Service"}${firstItem.tierId ? ` (${firstItem.tierId})` : ""}`,
+                      unitPrice: Math.max(0, Number(result.order.totalFinalPrice || 0) - extras.total),
+                      durationMinutes: serviceMinutes,
+                    },
+                    ...extras.addons.map((a: any) => ({ addonId: a.id, title: a.name, quantity: a.quantity, unitPrice: a.price, durationMinutes: a.durationMinutes })),
+                  ]
+                : undefined,
+              // Keyed by the checkout, not the order: two clicks can each create an order before either is saved.
+              idempotencyKey: `order-bk-${data.idempotencyKey || result.order.id}`,
+            });
+            serviceBooking = created.booking;
+            if (created.alreadyExists && created.booking.orderId !== result.order.id) {
+              await prisma.customerOrder.update({
+                where: { id: result.order.id },
+                data: { status: "CANCELLED", deliveryStatus: "Duplicate submission" },
+              });
+              const original = await prisma.customerOrder.findFirst({ where: { id: created.booking.orderId, companyId: result.order.companyId } });
+              return response({
+                success: true,
+                message: "Existing service order returned.",
+                data: {
+                  order: original ? publicOrder(original) : null,
+                  pricing: result.pricing,
+                  trackingNumber: original?.trackingNumber,
+                  payment: null,
+                  appointment,
+                  ...publicBooking(created.booking),
+                  orderType: "SERVICE",
+                  alreadyExists: true,
+                },
+              });
+            }
+          } catch (error) {
+            // Nothing was charged. Close the order so it does not look like a sale.
+            await prisma.customerOrder.update({
+              where: { id: result.order.id },
+              data: { status: "CANCELLED", deliveryStatus: "Slot not available" },
+            });
+            throw error;
+          }
+        }
+        if (result.alreadyExists) {
+          return response({
+            success: true,
+            message: "Existing service order returned.",
+            data: {
+              order: publicOrder(result.order),
+              pricing: result.pricing,
+              trackingNumber: result.trackingNumber,
+              payment: null,
+              appointment,
+              ...publicBooking(serviceBooking),
+              orderType: "SERVICE",
+              alreadyExists: true,
+            },
+          });
+        }
+      }
+
       /**
        * --------------------------------------------------
        * PAYMENT (with double M-Pesa STK guard for POS)
@@ -322,15 +563,37 @@ export const POST = withApiHandler(
       if (posMpesa) {
         payment = await settlePosMpesaPayment(result.order, posMpesa);
       } else {
-        payment = await processOrderPayment({
-          order: result.order,
-          companyId: data.companyId,
-          paymentOption: data.paymentOption,
-          email: data.email,
-          phone: data.phone,
-          mpesaPhone: data.mpesaPhone,
-          paymentData: data.paymentData,
-        });
+        try {
+          payment = await processOrderPayment({
+            order: result.order,
+            companyId: data.companyId,
+            paymentOption: data.paymentOption,
+            email: data.email,
+            phone: data.phone,
+            mpesaPhone: data.mpesaPhone,
+            paymentData: data.paymentData,
+          });
+        } catch (error: any) {
+          if (!isOnlineBooking || !serviceBooking) throw error;
+          // The gateway refused to start, so free the slot at once instead of holding it for nothing.
+          console.error("[SERVICE_ORDER_PAYMENT]", error?.message || error);
+          await transitionServiceBookingStatus({
+            bookingId: serviceBooking.id,
+            companyId: serviceBooking.companyId,
+            toStatus: "EXPIRED",
+            actorId: "SYSTEM",
+            actorRole: "SYSTEM",
+            reason: "Payment could not be started",
+          }).catch(() => {});
+          await prisma.customerOrder.update({
+            where: { id: result.order.id },
+            data: { status: "CANCELLED", deliveryStatus: "Payment could not be started" },
+          });
+          return response(
+            { success: false, error: "We could not start the payment, so nothing was booked or charged. Please try again or choose another payment method." },
+            502
+          );
+        }
       }
 
       // Activate FitnessMembership if any POS/Service item is a MembershipPlan and payment is verified
@@ -382,15 +645,19 @@ export const POST = withApiHandler(
       }
 
       // Bridge into authoritative ServiceBooking / ServiceJobCard so Storefront, Ghuba & POS share one source of truth
-      let serviceBooking = null;
-      let serviceJobCard = null;
+      let serviceJobCard: any = null;
       let bookingWarning: string | null = null;
-      const firstItem = data.items?.[0];
-
-      if (existingJobCardToSettle && !result.alreadyExists && data.companyId) {
+      // Money counts once it is confirmed, not when a payment has merely been started.
+      const paidOrder = isPos
+        ? await prisma.customerOrder.findUnique({ where: { id: result.order.id }, select: { paymentStatus: true } })
+        : null;
+      const isPaid = paidOrder?.paymentStatus === "COMPLETED";
+      if (settleJobCardId && !isPaid) {
+        bookingWarning = "Payment is not confirmed yet, so the job stays open.";
+      } else if (existingJobCardToSettle && !result.alreadyExists && data.companyId) {
         // Settlement Mode: link CustomerOrder & Invoice to existing ServiceJobCard, do NOT spawn duplicate ServiceBooking
         try {
-          serviceJobCard = await prisma.$transaction(async (tx) => {
+          serviceJobCard = await withJobBooking(existingJobCardToSettle, { id: data.operatorId || "POS", role: "STAFF" }, async (tx, changes) => {
             const acceptedOrSentQuote = existingJobCardToSettle.quotations?.find(
               (q: any) => !q.convertedInvoiceId && (q.status === "ACCEPTED" || q.status === "SENT")
             );
@@ -426,13 +693,14 @@ export const POST = withApiHandler(
             if (existingJobCardToSettle.bookingId) {
               serviceBooking = await tx.serviceBooking.update({
                 where: { id: existingJobCardToSettle.bookingId },
-                data: { paymentStatus: "COMPLETED" },
+                data: { paymentStatus: "COMPLETED", depositPaid: true, amountPaid: Number(result.order.totalFinalPrice || 0), orderId: result.order.id },
               });
             }
 
             const existingAudit = Array.isArray(existingJobCardToSettle.auditHistory)
               ? existingJobCardToSettle.auditHistory
               : [];
+            await moveBookingWithJob(tx, changes, existingJobCardToSettle, "COMPLETED", { id: data.operatorId || "POS", role: "STAFF" });
             return await tx.serviceJobCard.update({
               where: { id: existingJobCardToSettle.id },
               data: {
@@ -472,6 +740,7 @@ export const POST = withApiHandler(
               consumerId: resolvedConsumerId || existingBookingToSettle.consumerId || null,
               paymentStatus: "COMPLETED",
               depositPaid: true,
+              amountPaid: Number(result.order.totalFinalPrice || 0),
               auditHistory: [
                 ...existingAudit,
                 {
@@ -490,11 +759,28 @@ export const POST = withApiHandler(
           bookingWarning = settleErr?.message || "Booking POS settlement update failed";
           console.warn("[SERVICE_ORDER_BOOKING_SETTLE]", bookingWarning);
         }
-      } else if (!result.alreadyExists && data.companyId && firstItem) {
+      }
+      const replacedOrderId = existingBookingToSettle?.orderId || existingJobCardToSettle?.booking?.orderId || null;
+      if (settleJobCardId && isPaid && replacedOrderId && replacedOrderId !== result.order.id) {
+        // The order from the online booking was never paid. Left open, it would look like money still owed.
+        const original = await prisma.customerOrder.findFirst({
+          where: { id: replacedOrderId, companyId: data.companyId },
+          select: { id: true, paymentStatus: true },
+        });
+        if (original && !["COMPLETED", "REFUNDED", "PARTIALLY_REFUNDED"].includes(String(original.paymentStatus))) {
+          await prisma.customerOrder.update({
+            where: { id: original.id },
+            data: { status: "CANCELLED", deliveryStatus: "Settled at the counter" },
+          });
+        }
+      }
+      if (!settleJobCardId && isPos && !result.alreadyExists && data.companyId && firstItem) {
         try {
-          const bookingDate = firstItem.date || appointment.date || new Date().toISOString().split("T")[0];
-          const rawTimeSlot = String(firstItem.timeSlot || appointment.timeSlot || "09:00");
-          const startTime = rawTimeSlot.split(/\s*-\s*/)[0].trim() || "09:00";
+          const store = await prisma.company.findUnique({ where: { id: data.companyId }, select: { serviceBookingPolicies: true } });
+          const now = businessNow(normalizeBookingPolicies(store?.serviceBookingPolicies));
+          const bookingDate = firstItem.date || appointment.date || now.date;
+          // A walk-in starts now. Filing every one at 09:00 made them clash with each other.
+          const startTime = toStartTime(firstItem.timeSlot || appointment.timeSlot) || now.time;
           const providerStaffId = requestedStaffId || null;
           const resolvedIsWalkIn = Boolean(
             data.isWalkIn || (isPos && (!appointment.date || appointment.mode === "walk-in"))
@@ -513,8 +799,11 @@ export const POST = withApiHandler(
             startTime,
             basePrice: Number(result.order.totalFinalPrice || 0),
             totalAmount: Number(result.order.totalFinalPrice || 0),
-            depositPaid: data.paymentOption !== "cod" && Boolean((payment as any)?.success !== false),
-            channel: isPos ? "POS" : incoming.channel || "WEBSITE",
+            totalIsFinal: true,
+            depositPaid: isPaid,
+            actorId: staffUser?.id || data.operatorId || "POS",
+            actorRole: "STAFF",
+            channel: "POS",
             isWalkIn: resolvedIsWalkIn,
             serviceLocationType: appointment.locationType === "customer" ? "CUSTOMER_LOCATION" : "ON_SITE",
             serviceAddress: typeof data.shippingAddress === "string" ? data.shippingAddress : null,
@@ -535,7 +824,7 @@ export const POST = withApiHandler(
             if (existingCard) {
               serviceJobCard = existingCard;
             } else {
-              const jobNum = `JOB-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+              const jobNum = generateJobNumber(incoming.vertical);
               serviceJobCard = await prisma.serviceJobCard.create({
                 data: {
                   companyId: data.companyId,
@@ -578,12 +867,12 @@ export const POST = withApiHandler(
             ? "Existing service order returned."
             : "Service order created successfully.",
           data: {
-            order: result.order,
+            order: isPos ? result.order : publicOrder(result.order),
             pricing: result.pricing,
             trackingNumber: result.trackingNumber,
             payment,
             appointment,
-            serviceBooking,
+            ...(isPos ? { serviceBooking } : publicBooking(serviceBooking)),
             serviceJobCard,
             bookingWarning,
             orderType: "SERVICE",
@@ -595,6 +884,16 @@ export const POST = withApiHandler(
     } catch (error: any) {
       if (error instanceof PosPaymentError) {
         return response({ success: false, error: error.message }, error.status);
+      }
+      if (error instanceof SlotConflictError) {
+        return response({ success: false, error: error.message.replace(/^Slot conflict: /, "") }, 409);
+      }
+      if (error instanceof BookingInputError) {
+        return response({ success: false, error: error.message }, error.statusCode);
+      }
+      if (error instanceof PricingError) {
+        const status = Number((error as any).statusCode || (error as any).status) || 400;
+        return response({ success: false, error: error.message }, status);
       }
       console.error("[SERVICE_ORDER_ERROR]", error);
 

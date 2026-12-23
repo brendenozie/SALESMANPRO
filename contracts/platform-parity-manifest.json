@@ -260,6 +260,24 @@
       "api": "/api/ghuba/orders/track",
       "change": "GET returns escrowStatus NOT_FUNDED and the real paymentStatus for unpaid orders (previously always HELD / ESCROW_HELD). POST returns 409 when payment is not confirmed.",
       "mobileAction": "Handle NOT_FUNDED, hide the release action unless escrowStatus is HELD, and show the 409 error message."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/services/bookings (POST), /api/shop/serviceOrders",
+      "change": "Guests now receive a short booking object plus trackingToken. A time that is taken, closed or in the past returns 409 with a message. An online payment returns the booking as AWAITING_DEPOSIT with holdExpiresAt until the gateway confirms it. serviceOrders accepts tierId and selectedAddons, and requires a date and time for SERVICE listings.",
+      "mobileAction": "Show the 409 message and reload times. Do not show AWAITING_DEPOSIT as confirmed. Open tracking with trackingToken."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/services/quote (GET), /api/services/availability (GET)",
+      "change": "New quote endpoint returns the price that will be charged, packages, extras and booking terms. Availability returns closedReason, and no longer returns past dates.",
+      "mobileAction": "Use the quote for service prices. Show closedReason when there are no slots."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "/api/ghuba/feed, /api/ghuba/listings/similar, /api/ghuba/stores/[slug], /api/shop/products, /api/shop/homepage",
+      "change": "SERVICE listings with showOnGhuba false are no longer returned. The response shape is unchanged.",
+      "mobileAction": "None required. Cached services may disappear on refresh."
     }
   ],
   "desktopParityQueue": [
@@ -268,6 +286,12 @@
       "api": "/api/shop/orders, /api/shop/serviceOrders",
       "change": "POS M-Pesa sales accept posMpesa: { type: 'STK', checkoutRequestId } or { type: 'TILL', code, amount }. Additive; other clients are unaffected.",
       "desktopAction": "Send posMpesa when online. Keep M-Pesa sales pending while offline, because the code cannot be checked for reuse."
+    },
+    {
+      "date": "2026-12-23",
+      "api": "SYNC BOOKING, /api/services/*",
+      "change": "Synced bookings now go through the booking lifecycle: optional marketplaceListingId, assignedStaffId, durationMinutes and isWalkIn. A clash is saved as PENDING_APPROVAL. Service APIs need services.view or services.manage, and staff with OWN_RECORDS get only their own bookings and job cards.",
+      "desktopAction": "Send the optional fields, show PENDING_APPROVAL bookings as needing a decision, and handle 403 on service screens."
     }
   ]
 }

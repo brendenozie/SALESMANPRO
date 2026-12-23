@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowRightIcon, ArrowDownIcon } from "@heroicons/react/24/solid";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import { useStoreUrl } from "@/components/site/services/useServiceBooking";
 
 // --- UTILS ---
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => 
@@ -36,6 +37,7 @@ const getContrastYIQ = (hexcolor: string) => {
 
 
 export default function AboutSectionEditorial() {
+  const storeUrl = useStoreUrl();
   const { storeFormData } = useStoreContext();
   const containerRef = useRef(null);
 
@@ -164,7 +166,7 @@ export default function AboutSectionEditorial() {
                        )}
                      </EditableElement>
 
-                    <Link href={`/service-provider/about`} className="group inline-flex items-center gap-4 font-bold text-gray-900 dark:text-white">
+                    <Link href={storeUrl('/service-provider/about')} className="group inline-flex items-center gap-4 font-bold text-gray-900 dark:text-white">
                         <EditableElement
                           targetId="services.home.about.ctaText"
                           componentKey="AboutUs"

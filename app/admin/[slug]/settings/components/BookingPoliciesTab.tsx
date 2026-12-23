@@ -12,6 +12,11 @@ interface BookingPolicies {
   closeTime: string;
   allowCustomerReschedule: boolean;
   allowCustomerCancel: boolean;
+  changeCutoffHours: number;
+  closedDays: number[];
+  closedDates: string[];
+  allowPayOnSite: boolean;
+  depositPercent: number;
 }
 
 const DEFAULT_STATE: BookingPolicies = {
@@ -23,7 +28,14 @@ const DEFAULT_STATE: BookingPolicies = {
   closeTime: '18:00',
   allowCustomerReschedule: true,
   allowCustomerCancel: true,
+  changeCutoffHours: 0,
+  closedDays: [],
+  closedDates: [],
+  allowPayOnSite: true,
+  depositPercent: 50,
 };
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 export function BookingPoliciesTab({
   companyId,
@@ -207,7 +219,69 @@ export function BookingPoliciesTab({
         </div>
       </div>
 
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <fieldset>
+          <legend className="block text-sm font-semibold text-gray-700 mb-1.5">Closed every week on</legend>
+          <div className="flex flex-wrap gap-2">
+            {WEEKDAYS.map((name, day) => {
+              const closed = policies.closedDays.includes(day);
+              return (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={closed}
+                  onClick={() =>
+                    setPolicies((p) => ({ ...p, closedDays: closed ? p.closedDays.filter((d) => d !== day) : [...p.closedDays, day] }))
+                  }
+                  className={`rounded-lg border px-3 py-2 text-sm font-medium ${closed ? 'bg-[var(--primary-color)] text-white border-transparent' : 'border-gray-200 text-gray-700'}`}
+                >
+                  {name}
+                </button>
+              );
+            })}
+          </div>
+        </fieldset>
+        <div>
+          <label htmlFor="closed-date" className="block text-sm font-semibold text-gray-700 mb-1.5">Holidays and other closed dates</label>
+          <input
+            id="closed-date"
+            type="date"
+            value=""
+            onChange={(e) => {
+              const date = e.target.value;
+              if (date) setPolicies((p) => ({ ...p, closedDates: [...new Set([...p.closedDates, date])].sort() }));
+            }}
+            className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
+          />
+          <div className="mt-2 flex flex-wrap gap-2">
+            {policies.closedDates.map((date) => (
+              <button key={date} type="button" aria-label={`Open on ${date}`} onClick={() => setPolicies((p) => ({ ...p, closedDates: p.closedDates.filter((d) => d !== date) }))} className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs text-gray-700">
+                {date} ×
+              </button>
+            ))}
+          </div>
+        </div>
+        <div>
+          <label htmlFor="change-cutoff" className="block text-sm font-semibold text-gray-700 mb-1.5">Customers can change a booking until (hours before)</label>
+          <input id="change-cutoff" type="number" min={0} max={720} value={policies.changeCutoffHours} onChange={(e) => setPolicies((p) => ({ ...p, changeCutoffHours: Math.max(0, Number(e.target.value) || 0) }))} className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]" />
+          <p className="text-xs text-gray-500 mt-1">0 lets them change it any time before it starts.</p>
+        </div>
+        <div>
+          <label htmlFor="deposit" className="block text-sm font-semibold text-gray-700 mb-1.5">Deposit after a missed appointment (%)</label>
+          <input id="deposit" type="number" min={1} max={100} value={policies.depositPercent} onChange={(e) => setPolicies((p) => ({ ...p, depositPercent: Math.min(100, Math.max(1, Number(e.target.value) || 1)) }))} className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]" />
+          <p className="text-xs text-gray-500 mt-1">Customers who missed a visit before pay this share to book again.</p>
+        </div>
+      </div>
+
       <div className="bg-gray-50 rounded-xl p-4 space-y-3 border border-gray-100">
+        <label className="flex items-center justify-between cursor-pointer pb-2 border-b border-gray-200/70">
+          <div>
+            <span className="text-sm font-semibold text-gray-800 block">Let customers pay at the appointment</span>
+            <span className="text-xs text-gray-500">Turn off to take payment when they book online.</span>
+          </div>
+          <input type="checkbox" checked={policies.allowPayOnSite} onChange={(e) => setPolicies((p) => ({ ...p, allowPayOnSite: e.target.checked }))} className="h-4 w-4 rounded accent-[var(--primary-color)]" />
+        </label>
+
         <label className="flex items-center justify-between cursor-pointer">
           <div>
             <span className="text-sm font-semibold text-gray-800 block">

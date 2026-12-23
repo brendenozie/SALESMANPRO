@@ -114,8 +114,11 @@ check(8, "Refresh cart and retain configuration", () => {
   const ctx = read("contexts/ContextProvider.tsx");
   const sp = read("app/site/[slug]/service-provider/products/[id]/ProductDetail.tsx");
   assert(ctx.includes('localStorage.setItem("cart", JSON.stringify(cart))'));
-  assert(sp.includes("serializableTier"));
-  return "localStorage cart persistence + JSX-free serializable tier configuration verified";
+  // A service is booked directly, so its package travels in the checkout URL and is priced by the server.
+  const checkout = read("components/site/services/ServiceCheckout.tsx");
+  const quote = read("app/api/services/quote/route.ts");
+  assert(sp.includes("{ tierId }") && checkout.includes("params.get('tierId')") && quote.includes("tierId"));
+  return "localStorage cart persistence + service package kept in the checkout URL and priced by the server";
 });
 
 // 9. Complete checkout using M-Pesa
@@ -180,7 +183,7 @@ check(14, "Redeem individual package components", () => {
 check(15, "Book a service using a purchased package", () => {
   const api = read("app/api/site/[slug]/me/packages/route.ts");
   const panel = read("components/site/shared/CustomerPackagesPanel.tsx");
-  assert(api.includes("prisma.serviceBooking.create") && api.includes('pricingModel: "PACKAGE"') && api.includes("redeemPackageEntitlement"));
+  assert(api.includes("createAuthoritativeServiceBooking") && api.includes('pricingModel: "PACKAGE"') && api.includes("redeemPackageEntitlement"));
   assert(panel.includes("Book from Package"));
   return "Customer self-service booking from active package entitlement verified";
 });

@@ -7,6 +7,7 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { NOT_WEBSITE_ONLY } from "@/lib/marketplace/websiteOnly";
 import { ListingStatus, Prisma } from "@prisma/client";
 import { fetchWithCache } from "@/lib/cache";
 import { resolveProductType, withCapabilities } from "./ghuba-product-type";
@@ -490,7 +491,7 @@ async function fetchFeedItemsInternal(options: GetFeedOptions = {}): Promise<Ghu
     ],
   };
 
-  const andConditions: any[] = [];
+  const andConditions: any[] = [NOT_WEBSITE_ONLY];
 
   if (category && category.trim().length > 0 && category.toLowerCase() !== "all") {
     andConditions.push({

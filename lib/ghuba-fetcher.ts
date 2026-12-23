@@ -1,5 +1,6 @@
 import { unstable_cache } from "next/cache";
 import prisma from "@/server/db/prismadb";
+import { NOT_WEBSITE_ONLY } from "@/lib/marketplace/websiteOnly";
 import { ListingStatus } from "@prisma/client";
 import { resolveProductMedia } from "./product-media-resolver";
 export { isGhubaMarketplace } from "./ghuba-helpers";
@@ -47,6 +48,7 @@ const listingWhere = {
   status: "ACTIVE" as ListingStatus,
   isAvailable: true,
   AND: [
+    NOT_WEBSITE_ONLY,
     {
       OR: [
         { ghubaAdminApproved: true },

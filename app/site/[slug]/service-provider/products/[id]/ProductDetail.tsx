@@ -1,283 +1,217 @@
-/* eslint-disable react-hooks/rules-of-hooks */
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import Image from 'next/image';
-import { useRouter, useParams } from 'next/navigation';
-import { motion, AnimatePresence } from 'framer-motion';
-import { StarIcon, EyeIcon, CalendarDaysIcon, RocketLaunchIcon } from '@heroicons/react/24/solid';
-import {
-  CheckBadgeIcon,
-  ClockIcon,
-  ShieldCheckIcon,
-  UserGroupIcon,
-  SparklesIcon,
-  HashtagIcon,
-  CheckIcon,
-  InformationCircleIcon,
-  ArrowRightIcon,
-  ChatBubbleBottomCenterTextIcon
-} from '@heroicons/react/24/outline';
-import { useStateContext } from '@/contexts/ContextProvider';
-import ProductCard from '@/components/site/layouts/EcommerceLayout/body/components/ProductCard';
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { CheckIcon, ClockIcon, MapPinIcon, PhoneIcon, StarIcon as StarOutline } from '@heroicons/react/24/outline';
+import { StarIcon } from '@heroicons/react/24/solid';
+import { useStoreContext } from '@/contexts/StoreContext';
 import { MarketListingForm } from '@/types/typings';
+import type { ServiceReviews } from '@/lib/services/bookingReviews';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
 import PackageCoverageBanner from '@/components/site/shared/PackageCoverageBanner';
+import ServiceCard from '@/components/site/services/ServiceCard';
+import { formatMinutes, formatMoney, useServiceQuote, useStoreUrl } from '@/components/site/services/useServiceBooking';
 
-// Service-specific tiers (mapped from your LensOptions structure)
-const SERVICE_TIERS = [
-  { id: 'standard', name: 'Essential Care', price: 0, description: 'Complete diagnostic and standard maintenance.', icon: <CheckBadgeIcon className="w-5 h-5" /> },
-  { id: 'priority', name: 'Priority Express', price: 2500, description: 'Same-day turnaround and premium reporting.', icon: <RocketLaunchIcon className="w-5 h-5" /> },
-  { id: 'vip', name: 'White Glove', price: 5000, description: 'On-site concierge service and 1-year coverage.', icon: <SparklesIcon className="w-5 h-5" /> },
-];
+interface Props {
+  product: MarketListingForm;
+  related: MarketListingForm[];
+  companyId: string;
+  reviews: ServiceReviews;
+}
 
-export function ServiceDetail({ product, related }: { product: MarketListingForm; related: MarketListingForm[] }) {
+const Stars = ({ value }: { value: number }) => (
+  <span className="inline-flex" role="img" aria-label={`${value} out of 5`}>
+    {[1, 2, 3, 4, 5].map((n) =>
+      n <= Math.round(value) ? <StarIcon key={n} className="h-4 w-4 text-amber-500" /> : <StarOutline key={n} className="h-4 w-4 text-gray-300 dark:text-gray-600" />
+    )}
+  </span>
+);
+
+export function ServiceDetail({ product, related, companyId, reviews }: Props) {
   const router = useRouter();
-  const params = useParams();
-  const slug = String(params?.slug || '');
-  const { addToCart } = useStateContext();
-  const dynamicTiers = useMemo(() => {
-    const raw = (product as any)?.pricingTiers;
-    if (Array.isArray(raw) && raw.length > 0) {
-      return raw.map((t: any, idx: number) => ({
-        id: String(t.id || t.name || `tier-${idx}`),
-        name: String(t.name || t.label || `Tier ${idx + 1}`),
-        price: Number(t.price ?? t.additionalPrice ?? 0),
-        description: String(t.description || ''),
-        icon: <CheckBadgeIcon className="w-5 h-5" />,
-      }));
-    }
-    return SERVICE_TIERS;
-  }, [product]);
-  const [selectedTier, setSelectedTier] = useState(dynamicTiers[0]);
-  const [showProcess, setShowProcess] = useState(false);
+  const storeUrl = useStoreUrl();
+  const { storeFormData } = useStoreContext();
+  const listing = product as any;
+  const primary = storeFormData?.themeSettings?.primaryColor || '#4F46E5';
+  const [tierId, setTierId] = useState('');
+  const [image, setImage] = useState(0);
+  const { quote, error } = useServiceQuote({ companyId, serviceId: product.id, tierId });
 
-  const totalPrice = (product.finalPrice || (product.sellingPrice || 0)) + (selectedTier?.price || 0);
+  const images: string[] = (product.images || []).map((i: any) => (typeof i === 'string' ? i : i?.url)).filter(Boolean);
+  const videos: string[] = (listing.videos || []).map((v: any) => (typeof v === 'string' ? v : v?.url)).filter(Boolean);
+  const currency = quote?.currency || storeFormData?.currency || 'KES';
+  const price = quote?.total ?? product.finalPrice ?? product.sellingPrice ?? 0;
+  const bookable = listing.isAvailable !== false && !error;
+  const phone = storeFormData?.contactPhone || '';
+  const chosen = quote?.packages.find((p) => p.id === tierId);
+  const faqs = (storeFormData?.faqs || []) as any[];
 
-  const handleSecureBooking = () => {
-    const serializableTier = selectedTier
-      ? {
-          id: selectedTier.id,
-          name: selectedTier.name,
-          price: selectedTier.price,
-          description: selectedTier.description,
-        }
-      : null;
-    addToCart({
-      ...product,
-      finalPrice: totalPrice,
-      tierId: serializableTier?.id ?? null,
-      tierName: serializableTier?.name ?? null,
-      selectedTier: serializableTier,
-    });
-    if (slug) {
-      const qs = new URLSearchParams({
-        listingId: product.id,
-        name: serializableTier ? `${product.name} (${serializableTier.name})` : product.name,
-        price: String(totalPrice),
-        productType: 'service',
-        ...(serializableTier?.id ? { tierId: String(serializableTier.id) } : {}),
-        ...(serializableTier?.name ? { tierName: String(serializableTier.name) } : {}),
-      });
-      router.push(`/site/${slug}/service-provider/checkout?${qs.toString()}`);
-    }
-  };
+  const book = () => router.push(storeUrl('/service-provider/checkout', { listingId: product.id, ...(tierId ? { tierId } : {}) }));
 
   return (
-    <div className="min-h-screen bg-zinc-50 dark:bg-[#050505] transition-colors duration-700">
-      <div className="max-w-[1440px] mx-auto flex flex-col lg:flex-row min-h-screen relative">
+    <div className="bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+      <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:py-12">
+        <nav aria-label="Breadcrumb" className="mb-6 text-sm text-gray-600 dark:text-gray-400">
+          <Link href={storeUrl('/')} className="hover:underline">Home</Link>
+          {' / '}
+          <Link href={storeUrl('/service-provider/products')} className="hover:underline">Services</Link>
+        </nav>
 
-        {/* --- LEFT: SERVICE IMMERSION --- */}
-        <div className="w-full lg:w-7/12 lg:sticky lg:top-0 h-[50vh] lg:h-screen flex items-center justify-center p-6 lg:p-20 overflow-hidden">
-          {/* Ambient Background Element */}
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-blue-500/5 dark:bg-white/5 blur-[120px] rounded-full" />
-
-          <div className="relative w-full max-w-3xl aspect-[16/10] group">
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-              className="relative w-full h-full rounded-[3rem] overflow-hidden shadow-2xl"
-            >
-              <Image
-                src={product.images[0]?.url || product.images[0] || 'https://images.unsplash.com/photo-1502877338535-766e1452684a?auto=format&fit=crop&w=800&q=80'}
-                alt={product.name}
-                loader={({ src }) => src}
-                fill
-                className="object-cover transition-transform duration-1000 group-hover:scale-110"
-                priority
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-zinc-900/80 via-transparent to-transparent" />
-
-              {/* Overlay Content */}
-              <div className="absolute bottom-10 left-10 right-10 flex justify-between items-end">
-                <div className="text-white">
-                  <p className="text-[10px] font-black uppercase tracking-[0.3em] opacity-60 mb-2">Service Identity</p>
-                  <h2 className="text-3xl font-light italic tracking-tight">{product.name}</h2>
-                </div>
-                <div className="bg-white/10 backdrop-blur-md p-4 rounded-3xl border border-white/20">
-                  <UserGroupIcon className="w-6 h-6 text-white" />
-                </div>
-              </div>
-            </motion.div>
-
-            {/* Step-by-Step Methodology Overlay */}
-            <AnimatePresence>
-              {showProcess && (
-                <motion.div
-                  initial={{ opacity: 0, backdropFilter: "blur(0px)" }}
-                  animate={{ opacity: 1, backdropFilter: "blur(12px)" }}
-                  exit={{ opacity: 0 }}
-                  className="absolute inset-0 bg-white/60 dark:bg-black/60 z-20 rounded-[3rem] p-10 flex flex-col justify-center"
-                >
-                  <h4 className="text-[10px] font-black uppercase tracking-[0.2em] mb-8 dark:text-white">Our Methodical Approach</h4>
-                  <div className="space-y-6">
-                    {['Initial Consultation', 'Expert Analysis', 'Precision Execution', 'Quality Assurance'].map((step, i) => (
-                      <motion.div
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: i * 0.1 }}
-                        key={step}
-                        className="flex items-center gap-4 group"
-                      >
-                        <span className="text-2xl font-light text-zinc-300 dark:text-zinc-700">0{i + 1}</span>
-                        <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800 group-hover:bg-blue-500 transition-colors" />
-                        <p className="text-sm font-bold dark:text-white">{step}</p>
-                      </motion.div>
-                    ))}
-                  </div>
-                  <button onClick={() => setShowProcess(false)} className="mt-12 self-start flex items-center gap-2 text-[10px] font-black uppercase tracking-widest hover:gap-4 transition-all dark:text-white">
-                    Close Process <ArrowRightIcon className="w-4 h-4" />
-                  </button>
-                </motion.div>
+        <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
+          <div className="min-w-0">
+            <div className={`overflow-hidden rounded-2xl bg-gray-100 dark:bg-gray-900 ${images.length ? "aspect-[4/3]" : "h-40"}`}>
+              {images.length > 0 ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={images[image]} alt={product.name} className="h-full w-full object-cover" />
+              ) : (
+                <div className="flex h-full items-center justify-center px-6 text-center text-2xl font-bold text-gray-400">{product.name}</div>
               )}
-            </AnimatePresence>
-          </div>
-        </div>
-
-        {/* --- RIGHT: SERVICE CONFIGURATION --- */}
-        <div className="w-full lg:w-5/12 bg-white dark:bg-[#0a0a0a] p-8 lg:p-20 border-l border-zinc-100 dark:border-zinc-900 shadow-[-30px_0_60px_rgba(0,0,0,0.02)]">
-          <div className="max-w-md mx-auto">
-            {slug && (
-              <PackageCoverageBanner
-                slug={slug}
-                listingId={product.id}
-                productId={(product as any).productId}
-                itemName={product.name}
-                isService
-                className="mb-8"
-              />
-            )}
-
-            <header className="mb-12">
-              <div className="flex items-center gap-2 mb-6">
-                <div className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-[10px] font-black uppercase tracking-[0.3em] text-zinc-400">Available in Nairobi</span>
-              </div>
-              <h1 className="text-5xl lg:text-6xl font-light tracking-tighter text-zinc-900 dark:text-white mb-6">
-                {product.name}
-              </h1>
-              <div className="flex items-center justify-between">
-                <p className="text-3xl font-medium dark:text-zinc-100">KSh {totalPrice.toLocaleString()}</p>
-                <div className="flex items-center gap-1.5 px-3 py-1 bg-zinc-50 dark:bg-zinc-900 rounded-full">
-                  <StarIcon className="w-3.5 h-3.5 text-orange-400" />
-                  <span className="text-[10px] font-black">4.97 (240+ Reviews)</span>
-                </div>
-              </div>
-            </header>
-
-            <p className="text-zinc-500 dark:text-zinc-400 leading-relaxed mb-12 font-light text-lg">
-              {product.description || "A master-level service designed for professionals. We combine industry-leading techniques with precision tools to deliver results that exceed global standards."}
-            </p>
-
-            {/* SERVICE TIER SELECTION */}
-            <section className="mb-12">
-              <h3 className="text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 mb-6">01. Service Tier</h3>
-              <div className="space-y-4">
-                {dynamicTiers.map((tier: any) => (
-                  <button
-                    key={tier.id}
-                    onClick={() => setSelectedTier(tier)}
-                    className={`w-full text-left p-6 rounded-[2rem] border transition-all duration-500 ${selectedTier.id === tier.id
-                        ? 'border-zinc-900 dark:border-white bg-zinc-900 dark:bg-white text-white dark:text-black shadow-xl translate-x-2'
-                        : 'border-zinc-100 dark:border-zinc-800 bg-zinc-50/50 dark:bg-zinc-900/50 hover:bg-zinc-100 dark:hover:bg-zinc-800'
-                      }`}
-                  >
-                    <div className="flex items-center justify-between mb-2">
-                      <div className="flex items-center gap-3">
-                        {tier.icon}
-                        <span className="text-sm font-bold tracking-tight">{tier.name}</span>
-                      </div>
-                      <span className="text-xs font-black">{tier.price === 0 ? 'BASE' : `+${tier.price.toLocaleString()}`}</span>
-                    </div>
-                    <p className={`text-[10px] font-medium leading-relaxed ${selectedTier.id === tier.id ? 'text-zinc-400' : 'text-zinc-500'}`}>
-                      {tier.description}
-                    </p>
+            </div>
+            {images.length > 1 && (
+              <div className="mt-3 flex gap-2 overflow-x-auto">
+                {images.map((src, i) => (
+                  <button key={src + i} type="button" onClick={() => setImage(i)} aria-label={`Show photo ${i + 1}`} aria-pressed={i === image} className={`h-16 w-20 shrink-0 overflow-hidden rounded-lg border-2 ${i === image ? '' : 'border-transparent opacity-70'}`} style={i === image ? { borderColor: primary } : undefined}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={src} alt="" className="h-full w-full object-cover" />
                   </button>
                 ))}
               </div>
-            </section>
+            )}
+            {videos[0] && <video src={videos[0]} controls preload="metadata" className="mt-4 w-full rounded-2xl" />}
+          </div>
 
-            {/* ACTION DOCK */}
-            <footer className="space-y-6">
-              <div className="flex gap-4">
-                <motion.button
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.98 }}
-                  onClick={handleSecureBooking}
-                  className="flex-[4] h-18 py-6 bg-zinc-900 dark:bg-white text-white dark:text-black rounded-[2.5rem] font-black uppercase text-[10px] tracking-[0.3em] flex items-center justify-center gap-3 shadow-2xl"
-                >
-                  <CalendarDaysIcon className="w-5 h-5" />
-                  Secure Booking
-                </motion.button>
-                <button className="flex-1 h-18 bg-zinc-100 dark:bg-zinc-900 rounded-[2.5rem] flex items-center justify-center group hover:bg-blue-500 transition-colors">
-                  <ChatBubbleBottomCenterTextIcon className="w-6 h-6 text-zinc-400 group-hover:text-white" />
-                </button>
-              </div>
+          <div>
+            <PackageCoverageBanner slug={storeFormData?.slug || ''} listingId={product.id} productId={listing.productId} itemName={product.name} isService className="mb-5" />
+            {product.category && <p className="text-sm font-medium" style={{ color: primary }}>{product.category}</p>}
+            <h1 className="mt-1 text-3xl font-bold sm:text-4xl">{product.name}</h1>
+            {reviews.count > 0 && (
+              <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm">
+                <Stars value={reviews.average!} /> {reviews.average} from {reviews.count} review{reviews.count === 1 ? '' : 's'}
+              </a>
+            )}
+            <p className="mt-4 text-3xl font-bold">{formatMoney(price, currency)}</p>
+            <ul className="mt-4 space-y-2 text-sm text-gray-700 dark:text-gray-300">
+              {quote && (
+                <li className="flex items-center gap-2">
+                  <ClockIcon className="h-5 w-5 text-gray-400" aria-hidden />
+                  {quote.turnaround ? `Ready in ${quote.turnaround}` : `Takes about ${formatMinutes(quote.durationMinutes)}`}
+                </li>
+              )}
+              {(listing.deliveryMethod || listing.locationName || storeFormData?.address) && (
+                <li className="flex items-center gap-2">
+                  <MapPinIcon className="h-5 w-5 text-gray-400" aria-hidden />
+                  {[listing.deliveryMethod, listing.locationName || storeFormData?.address].filter(Boolean).join(' - ')}
+                </li>
+              )}
+            </ul>
 
-              <div className="pt-8 grid grid-cols-2 gap-8 border-t border-zinc-100 dark:border-zinc-900">
-                <div className="flex flex-col gap-2">
-                  <ClockIcon className="w-5 h-5 text-blue-500" />
-                  <p className="text-[10px] font-black uppercase tracking-widest dark:text-zinc-500">Fast Turnaround</p>
-                  <p className="text-[10px] text-zinc-400">Usually 24-48 Hours</p>
+            {quote && quote.packages.length > 0 && (
+              <fieldset className="mt-6">
+                <legend className="mb-2 font-semibold">Choose a package</legend>
+                <div className="space-y-2">
+                  {[{ id: '', name: 'Standard', price: quote.price, description: '', features: [] as string[] }, ...quote.packages].map((p) => (
+                    <button key={p.id} type="button" aria-pressed={tierId === p.id} onClick={() => setTierId(p.id)} className={`w-full rounded-xl border p-4 text-left ${tierId === p.id ? 'border-2' : 'border-gray-200 dark:border-gray-800'}`} style={tierId === p.id ? { borderColor: primary } : undefined}>
+                      <span className="flex justify-between gap-4 font-semibold">
+                        <span>{p.name}</span>
+                        <span>{formatMoney(p.price, currency)}</span>
+                      </span>
+                      {p.description && <span className="mt-1 block text-sm text-gray-600 dark:text-gray-400">{p.description}</span>}
+                    </button>
+                  ))}
                 </div>
-                <div className="flex flex-col gap-2">
-                  <ShieldCheckIcon className="w-5 h-5 text-emerald-500" />
-                  <p className="text-[10px] font-black uppercase tracking-widest dark:text-zinc-500">Service Guarantee</p>
-                  <p className="text-[10px] text-zinc-400">100% Satisfaction</p>
-                </div>
-              </div>
+              </fieldset>
+            )}
+            {chosen && chosen.features.length > 0 && (
+              <ul className="mt-3 space-y-1.5 text-sm">
+                {chosen.features.map((f) => (
+                  <li key={f} className="flex gap-2"><CheckIcon className="h-5 w-5 shrink-0" style={{ color: primary }} aria-hidden /> {f}</li>
+                ))}
+              </ul>
+            )}
 
-              <button
-                onClick={() => setShowProcess(true)}
-                className="w-full py-4 border border-zinc-100 dark:border-zinc-900 rounded-[2rem] text-[10px] font-black uppercase tracking-[0.2em] text-zinc-400 hover:text-zinc-900 dark:hover:text-white transition-colors"
-              >
-                Explore our Workflow
+            <div className="mt-6 flex flex-wrap gap-3">
+              <button type="button" onClick={book} disabled={!bookable} className="flex-1 rounded-xl px-6 py-3.5 font-semibold text-white disabled:opacity-50" style={{ backgroundColor: primary }}>
+                {bookable ? 'Check times and book' : 'Not taking bookings right now'}
               </button>
-            </footer>
-
+              {phone && (
+                <a href={`tel:${phone}`} className="inline-flex items-center gap-2 rounded-xl border border-gray-300 px-5 py-3.5 font-semibold dark:border-gray-700">
+                  <PhoneIcon className="h-5 w-5" aria-hidden /> Call
+                </a>
+              )}
+            </div>
+            <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
+              <Link href={storeUrl('/service-provider/contact')} className="underline">Ask a question</Link>
+            </p>
           </div>
         </div>
+
+        <div className="mt-12 grid gap-10 lg:grid-cols-[2fr_1fr]">
+          <div className="space-y-10">
+            {(product.description || listing.longDescription) && (
+              <section>
+                <h2 className="text-xl font-bold">About this service</h2>
+                <p className="mt-3 max-w-prose whitespace-pre-line leading-relaxed text-gray-700 dark:text-gray-300">{listing.longDescription || product.description}</p>
+              </section>
+            )}
+            <section id="reviews">
+              <h2 className="text-xl font-bold">Reviews</h2>
+              {reviews.count === 0 ? (
+                <p className="mt-3 text-gray-600 dark:text-gray-400">No reviews yet. Customers can leave one after their visit.</p>
+              ) : (
+                <ul className="mt-4 space-y-5">
+                  {reviews.latest.map((r) => (
+                    <li key={r.id}>
+                      <div className="flex flex-wrap items-center gap-2 text-sm">
+                        <Stars value={r.rating} /> <span className="font-semibold">{r.name}</span>
+                        {r.verified && <span className="text-gray-500 dark:text-gray-400">Verified booking</span>}
+                      </div>
+                      {r.comment && <p className="mt-1 text-gray-700 dark:text-gray-300">{r.comment}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            {faqs.length > 0 && (
+              <section>
+                <h2 className="text-xl font-bold">Common questions</h2>
+                <div className="mt-3 divide-y divide-gray-200 dark:divide-gray-800">
+                  {faqs.slice(0, 8).map((f, i) => (
+                    <details key={f.id || i} className="py-3">
+                      <summary className="cursor-pointer font-medium">{f.question}</summary>
+                      <p className="mt-2 text-gray-700 dark:text-gray-300">{f.answer}</p>
+                    </details>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+          {quote && (
+            <section className="h-fit rounded-2xl border border-gray-200 p-5 text-sm dark:border-gray-800">
+              <h2 className="text-base font-bold">Good to know</h2>
+              <ul className="mt-3 space-y-2 text-gray-700 dark:text-gray-300">
+                <li>Appointments run {quote.terms.openTime} to {quote.terms.closeTime}.</li>
+                <li>{quote.terms.approvalNeeded ? 'The business approves each booking.' : 'Your booking is confirmed straight away.'}</li>
+                <li>{quote.terms.allowPayOnSite ? 'You can pay online or at the appointment.' : 'Payment is taken when you book.'}</li>
+                {(quote.terms.allowCustomerCancel || quote.terms.allowCustomerReschedule) && (
+                  <li>Change or cancel online{quote.terms.changeCutoffHours ? ` up to ${quote.terms.changeCutoffHours} hours before` : ' any time before'} your appointment.</li>
+                )}
+                {quote.requiredClientInfo.length > 0 && <li>Have ready: {quote.requiredClientInfo.join(', ')}.</li>}
+              </ul>
+            </section>
+          )}
+        </div>
+
+        {related.length > 0 && (
+          <section className="mt-14">
+            <h2 className="text-xl font-bold">Related services</h2>
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+              {related.slice(0, 4).map((r) => <ServiceCard key={r.id} service={r} currency={currency} primaryColor={primary} />)}
+            </div>
+          </section>
+        )}
       </div>
-
-      {/* --- ADD-ON / RELATED SERVICES --- */}
-      <section className="px-8 lg:px-20 py-32 bg-zinc-50 dark:bg-[#050505]">
-        <div className="max-w-7xl mx-auto">
-          <h2 className="text-4xl font-light italic tracking-tighter dark:text-white mb-16">Recommended Add-ons</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-            {related.slice(0, 4).map(r => (
-              <ProductCard key={r.id} product={r as any} />
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <WhatsAppInquiry
-        productName={product.name}
-        productPrice={product.finalPrice || product.sellingPrice || 0}
-        productUrl={window.location.href}
-        phoneNumber="254712345678"
-      />
+      {phone && <WhatsAppInquiry productName={product.name} productPrice={price} phoneNumber={phone.replace(/\D/g, '').replace(/^0/, '254')} />}
     </div>
   );
 }

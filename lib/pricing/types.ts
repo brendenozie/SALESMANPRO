@@ -76,6 +76,8 @@ export type PricingRequest = {
    */
   mode?: PricingMode;
   isMarketplace?: boolean;
+  /** Set by the server for service checkouts, never from the request body. */
+  isServiceOrder?: boolean;
 };
 
 export type PricingItemResult = {

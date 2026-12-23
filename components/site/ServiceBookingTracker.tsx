@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { useStore } from '@/contexts/StoreContext';
+import { useStoreContext } from '@/contexts/StoreContext';
 import {
   CalendarDaysIcon,
   ClockIcon,
@@ -34,6 +34,16 @@ interface LookupResult {
     depositAmount: number;
     depositPaid: boolean;
     totalPrice: number;
+    amountPaid: number;
+    balanceDue: number;
+    payable: boolean;
+    staffName?: string | null;
+    serviceAddress?: string | null;
+    cancellationReason?: string | null;
+    timeline: { status: string; label: string; at: string }[];
+    messages: { id: string; from: 'CUSTOMER' | 'BUSINESS'; name: string; text: string; at: string }[];
+    review: { rating: number; comment: string } | null;
+    canReview: boolean;
   } | null;
   jobCard: {
     id: string;
@@ -57,8 +67,26 @@ interface LookupResult {
   policies: {
     allowCustomerReschedule: boolean;
     allowCustomerCancel: boolean;
+    changeBlockedReason?: string | null;
   };
+  token?: string;
 }
+
+const STATUS_TEXT: Record<string, string> = {
+  REQUESTED: 'Request received',
+  PENDING_APPROVAL: 'Waiting for approval',
+  AWAITING_DEPOSIT: 'Waiting for payment',
+  CONFIRMED: 'Confirmed',
+  RESCHEDULE_REQUESTED: 'New time requested',
+  CHECKED_IN: 'Checked in',
+  IN_PROGRESS: 'In progress',
+  COMPLETED: 'Completed',
+  CANCELLED: 'Cancelled',
+  REJECTED: 'Declined',
+  NO_SHOW: 'Missed',
+  EXPIRED: 'Expired',
+};
+const plain = (code: string) => STATUS_TEXT[code] || code.charAt(0) + code.slice(1).toLowerCase().replace(/_/g, ' ');
 
 interface SlotOption {
   startTime: string;
@@ -67,7 +95,7 @@ interface SlotOption {
 }
 
 export default function ServiceBookingTracker() {
-  const store = useStore();
+  const store = useStoreContext().storeFormData;
   const searchParams = useSearchParams();
 
   const [reference, setReference] = useState(searchParams.get('ref') || '');
@@ -86,6 +114,10 @@ export default function ServiceBookingTracker() {
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [result, setResult] = useState<LookupResult | null>(null);
 
+  const [message, setMessage] = useState('');
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const [rescheduleOpen, setRescheduleOpen] = useState(false);
   const [newDate, setNewDate] = useState('');
   const [slots, setSlots] = useState<SlotOption[]>([]);
@@ -121,6 +153,7 @@ export default function ServiceBookingTracker() {
           throw new Error(json.error || 'Booking not found');
         }
         setResult(json.data);
+        if (json.data?.token) setTrackingToken(json.data.token);
         if (json.data?.booking?.bookingDate) {
           setNewDate(json.data.booking.bookingDate);
         }
@@ -204,9 +237,9 @@ export default function ServiceBookingTracker() {
   };
 
   const handleAction = async (
-    action: 'CANCEL' | 'RESCHEDULE' | 'APPROVE_QUOTE' | 'REJECT_QUOTE',
-    extra: Record<string, string> = {}
-  ) => {
+    action: 'CANCEL' | 'RESCHEDULE' | 'APPROVE_QUOTE' | 'REJECT_QUOTE' | 'MESSAGE' | 'REVIEW',
+    extra: Record<string, any> = {}
+  ): Promise<boolean> => {
     setActionLoading(true);
     setError(null);
     setSuccessMsg(null);
@@ -229,18 +262,27 @@ export default function ServiceBookingTracker() {
         throw new Error(extractError(json.error, `Failed to ${action.toLowerCase()}`));
       }
       setResult(json.data);
+      setConfirmCancel(false);
       setRescheduleOpen(false);
       setSuccessMsg(
         action === 'CANCEL'
           ? 'Your booking has been cancelled.'
+          : action === 'MESSAGE'
+            ? 'Your message has been sent.'
+          : action === 'REVIEW'
+            ? 'Thank you for your review.'
           : action === 'RESCHEDULE'
-            ? 'Your booking has been rescheduled.'
+            ? json.data?.booking?.status === 'RESCHEDULE_REQUESTED'
+              ? 'We have asked the business to confirm the new time.'
+              : 'Your booking has been moved.'
             : action === 'REJECT_QUOTE'
               ? 'Quote declined. Our team has been notified.'
               : 'Quote approved! Your booking is confirmed.'
       );
+      return true;
     } catch (err: any) {
       setError(err?.message || 'Action failed');
+      return false;
     } finally {
       setActionLoading(false);
     }
@@ -252,11 +294,8 @@ export default function ServiceBookingTracker() {
     (jobCard?.finalAmount || 0) > 0
       ? jobCard!.finalAmount
       : (jobCard?.estimatedLaborCost || 0) + (jobCard?.estimatedPartsCost || 0);
-  const balanceDue = Math.max(
-    0,
-    (totalEstimated || booking?.totalPrice || 0) -
-    (booking?.depositPaid ? booking.depositAmount : 0)
-  );
+  // The server's figure: total less everything received.
+  const balanceDue = booking?.payable ? booking.balanceDue : 0;
 
   const handleMpesaBalancePay = async () => {
     if (!result?.companyId || !booking || balanceDue <= 0) return;
@@ -357,7 +396,7 @@ export default function ServiceBookingTracker() {
   };
   const canModifyBooking =
     booking &&
-    ['REQUESTED', 'PENDING_APPROVAL', 'CONFIRMED', 'AWAITING_DEPOSIT', 'DEPOSIT_PAID', 'RESCHEDULED'].includes(
+    ['REQUESTED', 'PENDING_APPROVAL', 'CONFIRMED', 'AWAITING_DEPOSIT', 'RESCHEDULE_REQUESTED'].includes(
       booking.status
     );
 
@@ -428,7 +467,7 @@ export default function ServiceBookingTracker() {
                   <p className="text-sm text-slate-500">Booked for {booking.customerName}</p>
                 </div>
                 <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  {booking.status}
+                  {plain(booking.status)}
                 </span>
               </div>
 
@@ -453,11 +492,8 @@ export default function ServiceBookingTracker() {
                 <div>
                   <div className="text-xs text-slate-500">Payment Summary</div>
                   <div className="text-sm font-semibold text-slate-900">
-                    {booking.depositPaid
-                      ? `Deposit Paid (KES ${booking.depositAmount.toLocaleString()})`
-                      : booking.depositRequired
-                        ? `Deposit Due: KES ${booking.depositAmount.toLocaleString()}`
-                        : `Total: KES ${(booking.totalPrice || totalEstimated).toLocaleString()}`}
+                    KES {booking.totalPrice.toLocaleString()}
+                    {booking.amountPaid > 0 && ` (KES ${booking.amountPaid.toLocaleString()} received)`}
                   </div>
                   {balanceDue > 0 && (
                     <div className="text-xs text-amber-700 font-medium">
@@ -519,15 +555,20 @@ export default function ServiceBookingTracker() {
                     <button
                       type="button"
                       disabled={actionLoading}
-                      onClick={() => handleAction('CANCEL')}
+                      onClick={() => (confirmCancel ? handleAction('CANCEL') : setConfirmCancel(true))}
                       className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-rose-200 bg-rose-50 text-sm font-semibold text-rose-700 hover:bg-rose-100"
                     >
                       <XCircleIcon className="w-4 h-4" />
-                      Cancel Booking
+                      {confirmCancel ? 'Yes, cancel it' : 'Cancel Booking'}
                     </button>
                   )}
                 </div>
               )}
+
+              {canModifyBooking && result.policies.changeBlockedReason && (
+                <p className="text-sm text-slate-600">{result.policies.changeBlockedReason}</p>
+              )}
+              {booking.cancellationReason && <p className="text-sm text-slate-600">Reason: {booking.cancellationReason}</p>}
 
               {rescheduleOpen && canModifyBooking && (
                 <div className="mt-4 p-4 rounded-xl border border-indigo-200 bg-indigo-50/40 space-y-4">
@@ -595,6 +636,61 @@ export default function ServiceBookingTracker() {
             </div>
           )}
 
+          {booking && booking.timeline.length > 0 && (
+            <section className="border-t border-slate-200 pt-5">
+              <h3 className="text-base font-bold text-slate-900">Progress</h3>
+              <ol className="mt-3 space-y-2 text-sm text-slate-700">
+                {booking.timeline.map((t, i) => (
+                  <li key={i} className="flex justify-between gap-4">
+                    <span className={i === booking.timeline.length - 1 ? 'font-semibold text-slate-900' : ''}>{t.label}</span>
+                    <span className="text-slate-500">
+                      {new Date(t.at).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
+
+          {booking?.canReview && (
+            <section className="border-t border-slate-200 pt-5">
+              <h3 className="text-base font-bold text-slate-900">{booking.review ? 'Your review' : 'How did it go?'}</h3>
+              {booking.review ? (
+                <p className="mt-2 text-sm text-slate-700">{booking.review.rating} out of 5. {booking.review.comment}</p>
+              ) : (
+                <form className="mt-3 space-y-3" onSubmit={(e) => { e.preventDefault(); if (rating) handleAction('REVIEW', { rating, comment }); }}>
+                  <div className="flex gap-1" role="radiogroup" aria-label="Rating">
+                    {[1, 2, 3, 4, 5].map((n) => (
+                      <button key={n} type="button" role="radio" aria-checked={rating === n} aria-label={`${n} out of 5`} onClick={() => setRating(n)} className={`h-11 w-11 text-2xl ${n <= rating ? 'text-amber-500' : 'text-slate-300'}`}>★</button>
+                    ))}
+                  </div>
+                  <textarea aria-label="Comment" rows={2} maxLength={1000} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Tell others about your visit (optional)" className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900" />
+                  <button type="submit" disabled={!rating || actionLoading} className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Send review</button>
+                </form>
+              )}
+            </section>
+          )}
+
+          {booking && (
+            <section className="border-t border-slate-200 pt-5">
+              <h3 className="text-base font-bold text-slate-900">Messages with {result.companyName}</h3>
+              {booking.messages.length > 0 && (
+                <ul className="mt-3 space-y-2 text-sm">
+                  {booking.messages.map((m) => (
+                    <li key={m.id} className={`rounded-xl p-3 text-slate-800 ${m.from === 'BUSINESS' ? 'bg-slate-100' : 'ml-8 bg-indigo-50'}`}>
+                      <p className="whitespace-pre-line">{m.text}</p>
+                      <p className="mt-1 text-xs text-slate-500">{m.from === 'BUSINESS' ? result.companyName : 'You'}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <form className="mt-3 flex flex-col gap-2 sm:flex-row" onSubmit={async (e) => { e.preventDefault(); if (message.trim() && (await handleAction('MESSAGE', { message: message.trim() }))) setMessage(''); }}>
+                <input aria-label="Your message" value={message} maxLength={1000} onChange={(e) => setMessage(e.target.value)} placeholder="Ask a question about this booking" className="flex-1 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900" />
+                <button type="submit" disabled={!message.trim() || actionLoading} className="rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50">Send</button>
+              </form>
+            </section>
+          )}
+
           {jobCard && (
             <div className="border-t border-slate-200 pt-5 space-y-3">
               <div className="flex items-center justify-between">
@@ -605,7 +701,7 @@ export default function ServiceBookingTracker() {
                   <h3 className="text-base font-bold text-slate-900">{jobCard.serviceName}</h3>
                 </div>
                 <span className="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
-                  {jobCard.stage}
+                  {plain(jobCard.stage)}
                 </span>
               </div>
 

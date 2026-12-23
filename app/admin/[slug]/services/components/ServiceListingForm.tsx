@@ -939,7 +939,7 @@ const ServiceListingForm: React.FC<ServiceListingFormProps> = ({
                                             {activeTabId === 'advanced' && (
                                                 <ServiceAdvancedOptionsTab
                                                     MarketListingForm={MarketListingForm}
-                                                    setMarketListingForm={setMarketListingForm}
+                                                    setMarketListingForm={setFormData}
                                                     companyId={storeFormData?.id}
                                                     handleChange={handleChange}
                                                     handleArrayFieldChange={handleArrayFieldChange}

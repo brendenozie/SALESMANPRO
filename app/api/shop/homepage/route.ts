@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { NOT_WEBSITE_ONLY } from "@/lib/marketplace/websiteOnly";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { fetchWithCache } from "@/lib/cache";
 import { ListingStatus } from "@prisma/client";
@@ -44,6 +45,7 @@ const listingSelect = {
 };
 
 const listingWhere = {
+  AND: [NOT_WEBSITE_ONLY],
   status: "ACTIVE" as ListingStatus,
   isAvailable: true,
   ghubaAdminApproved: true,

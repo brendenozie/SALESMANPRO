@@ -1,60 +1,34 @@
+import React from 'react';
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { getTenantProductDetail, getTenantProductMetadata } from '@/lib/tenant-product-service';
 import { extractListingId } from '@/lib/ghuba-slug';
-import type { Metadata } from 'next';
-// app/[slug]/products/[productId]/page.tsx
-// Hybrid (Option B) refactor — server page + client ProductDetail
-
-import React from 'react';
-import { notFound } from 'next/navigation';
-import prisma from '@/server/db/prismadb'; // server-only
-import { ServiceDetail } from './ProductDetail'; // client component
+import { getServiceReviews } from '@/lib/services/bookingReviews';
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
-import { MarketListingForm } from '@/types/typings';
+import { ServiceDetail } from './ProductDetail';
 
 export const revalidate = 60;
 
-interface PageParams {
-  slug: string;
-  id: string;
-}
-
 interface PageProps {
-  params: Promise<PageParams> | PageParams;
+  params: Promise<{ slug: string; id: string }>;
 }
-
-// Server component: fetch data, prepare props for the client ProductDetail
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const resolved = (params as any) instanceof Promise ? await params : params as PageParams;
-  const realId = extractListingId(resolved.id);
-  return getTenantProductMetadata(resolved.slug, realId);
+  const { slug, id } = await params;
+  return getTenantProductMetadata(slug, extractListingId(id));
 }
 
-export default async function ProductPage({ params }: PageProps) {
-  // support both direct and promised params
-  const resolved = (params as any) instanceof Promise ? await params : params as PageParams;
-  const { slug, id } = resolved;
-
-  // validate params quickly
+export default async function ServicePage({ params }: PageProps) {
+  const { slug, id } = await params;
   if (!slug || !id) notFound();
-
-  const realId = extractListingId(id);
-  const data = await getTenantProductDetail(slug, realId);
+  const data = await getTenantProductDetail(slug, extractListingId(id));
   if (!data) notFound();
+  const reviews = await getServiceReviews(data.company.id, data.product.id!).catch(() => ({ average: null, count: 0, latest: [] }));
 
-  const productForClient = data.product;
-  const relatedForClient = data.related;
-
-  // Pass only necessary props to the client component (smaller bundle)
   return (
     <div>
-      {/* ProductDetail is a client component, defined below */}
-      <ServiceDetail
-        product={productForClient}
-        related={relatedForClient}
-      />
-
-      <NewsletterSection />
+      <ServiceDetail product={data.product} related={data.related} companyId={data.company.id} reviews={reviews} />
+      <NewsletterSection storeSlug={data.company.slug || slug} />
     </div>
   );
 }

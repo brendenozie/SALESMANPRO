@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { CheckIcon, SparklesIcon, RocketLaunchIcon, CubeIcon, CalendarIcon } from '@heroicons/react/24/outline';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PricingTier } from '@/types/typings';
-import { EditableElement } from '@/contexts/EditableContentContext';
+import { EditableElement, useEditableContent } from '@/contexts/EditableContentContext';
 
 const defaultPricingPlans: Array<{
   name: string;
@@ -60,6 +60,7 @@ export default function PricingSectionLight({ slug, currency, pricingTiers, them
   const primaryColor = themeSettings?.primaryColor || '#4CAF50';
   const secondaryColor = themeSettings?.secondaryColor || '#FFC107';
 
+  const { isEditorMode, isPreviewMode, componentOverrides, buildUrl } = useEditableContent();
   const [livePackages, setLivePackages] = useState<any[]>([]);
   const [storeCurrency, setStoreCurrency] = useState<string>(currency || 'KES');
   const [resolvedSlug, setResolvedSlug] = useState<string>(slug || '');
@@ -133,6 +134,9 @@ export default function PricingSectionLight({ slug, currency, pricingTiers, them
         ? pricingTiers
         : defaultPricingPlans;
 
+  const isSample = allPlans === defaultPricingPlans;
+  const edited = Object.keys(componentOverrides || {}).some((k) => /^services\.home\.pricing\.(plan|item|tier|plans|items)/.test(k));
+
   // Extract valid frequencies
   const availableCycles = Array.from(
     new Set(allPlans.map((p) => p.frequency).filter(Boolean))
@@ -166,6 +170,9 @@ export default function PricingSectionLight({ slug, currency, pricingTiers, them
     const b = parseInt(cleanHex.substring(4, 6), 16);
     return `rgba(${r}, ${g}, ${b}, ${alpha})`;
   };
+
+  // Sample plans help in the builder. A visitor must only see prices this business charges.
+  if (isSample && !edited && !(isEditorMode || isPreviewMode)) return null;
 
   return (
     <section id="packages" className="relative bg-slate-50 dark:bg-slate-900 py-24 lg:py-32 px-4 overflow-hidden">
@@ -393,12 +400,9 @@ export default function PricingSectionLight({ slug, currency, pricingTiers, them
                   <button
                     type="button"
                     onClick={() => {
-                      const targetSlug = resolvedSlug || slug;
-                      if (typeof window !== 'undefined' && targetSlug) {
-                        window.location.href = plan.isUnifiedPackage && plan.slug
-                          ? `/site/${targetSlug}/packages/${plan.slug}`
-                          : `/site/${targetSlug}/packages`;
-                      }
+                      window.location.href = buildUrl(
+                        plan.isUnifiedPackage && plan.slug ? `/packages/${plan.slug}` : '/service-provider/products'
+                      );
                     }}
                     className="mt-8 px-6 py-3.5 w-full rounded-2xl font-bold text-sm tracking-wide shadow-sm transition-all duration-200 transform active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-offset-2 border"
                     style={{

@@ -1,5 +1,5 @@
 export async function sendWhatsApp(phone: string, message: string) {
-  await fetch(process.env.WHATSAPP_API_URL!, {
+  const res = await fetch(process.env.WHATSAPP_API_URL!, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${process.env.WHATSAPP_TOKEN}`,
@@ -7,4 +7,5 @@ export async function sendWhatsApp(phone: string, message: string) {
     },
     body: JSON.stringify({ to: phone, message }),
   });
+  if (!res.ok) throw new Error(`WhatsApp gateway responded with ${res.status}`);
 }

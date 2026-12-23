@@ -41,6 +41,7 @@ const SKIP_DIRS = new Set([
   "storage",
 ]);
 
+const GUEST_BOOKING_PAGES = new Set(["/site/[slug]/service-provider/checkout", "/site/[slug]/bookings/checkout"]);
 const PUBLIC_ADMIN_FORM_PATHS = new Set([
   "POST:/api/admin/contact",
   "POST:/api/admin/inquiries",
@@ -414,6 +415,9 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
     subscriptionChecked = true;
     requiredPlanTier = "Business Pro";
     requiredSubscriptionGate = "whatsAppAi";
+  } else if (/isWebsiteOnlyService/.test(sourceText)) {
+    // The handler decides per listing: website-only services need no plan.
+    subscriptionChecked = true;
   } else if (/enforceMarketplaceAccess|enforceMarketplaceItemLimit/.test(sourceText)) {
     subscriptionChecked = true;
     requiredSubscriptionGate = "marketplace";
@@ -549,6 +553,8 @@ function classifyRoute(params: {
       (p) => pattern === p || pattern.startsWith(`${p}/`)
     )
   ) {
+    // Guests can book a service, as /api/services/bookings and /api/shop/serviceOrders allow.
+    if (GUEST_BOOKING_PAGES.has(pattern)) return "PUBLIC";
     if (pattern.includes("/checkout") || pattern.includes("/orders") || pattern.includes("/seller") || pattern.includes("/profile") || pattern.includes("/rider")) {
       return routeType === "API" ? "API" : "STORE_TENANT";
     }

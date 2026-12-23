@@ -16355,6 +16355,22 @@ model ServiceBooking {
   conversationId       String?                 @db.ObjectId
   auditHistory         Json?                   // Array of { actorId, actorRole, fromStatus, toStatus, reason, timestamp }
 
+  // Money received so far. Null on older bookings: derive it with getBookingBalance()
+  amountPaid           Float?
+  // Set while an online payment is outstanding. After this time the hold no longer blocks the slot
+  holdExpiresAt        DateTime?
+  // Customer and business messages about this booking: { id, from, name, text, at }
+  messages             Json?
+  // Customer update log used for retries: { event, message, status, channel, attempts, error, at }
+  customerUpdates      Json?
+  // When the next customer update should be sent or retried. Null when nothing is outstanding
+  customerUpdateDueAt  DateTime?
+  // Review left by the customer after the visit. Verified because it can only come from a completed booking
+  reviewRating         Int?
+  reviewComment        String?
+  reviewedAt           DateTime?
+  reviewHidden         Boolean?
+
   // Related Operational Job Card, Resource, Items, Recurrence, Queue & Quotations
   resourceId           String?                 @db.ObjectId
   resource             ServiceResource?        @relation(fields: [resourceId], references: [id], onDelete: SetNull)
@@ -16380,6 +16396,19 @@ model ServiceBooking {
   @@index([orderId])
   @@index([companyId, idempotencyKey])
   @@index([bookingReference])
+  @@index([customerUpdateDueAt])
+  @@index([status, holdExpiresAt])
+}
+
+/// One row per company and day. Every booking write touches it inside its transaction, so two
+/// writes for the same day conflict in the database and one retries. The id is `companyId:YYYY-MM-DD`.
+model ServiceDayGuard {
+  id        String   @id @map("_id")
+  companyId String   @db.ObjectId
+  version   Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@index([updatedAt])
 }
 
 model ServiceJobCard {

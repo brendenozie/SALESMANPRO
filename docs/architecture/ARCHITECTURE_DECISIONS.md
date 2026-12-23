@@ -122,3 +122,39 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Generated documentation, which cannot explain intent; git hooks, which slow every commit.
 - **Affects**: `AGENTS.md`, `docs/architecture/`, pull request checks.
 - **Migration**: None.
+
+## ADR-014: Booking conflicts are decided in the database
+
+- **Date**: 2026-12-23
+- **Decision**: Every booking write also writes one `ServiceDayGuard` row for that company and day, inside its transaction. Two simultaneous writes conflict, and one retries and sees the other.
+- **Reason**: MongoDB transactions do not stop two requests that each read "free" and insert different documents. The previous lock was per start time and depended on Redis, so overlapping times and separate processes could both succeed.
+- **Alternatives**: A Redis lock, which fails open when Redis is unavailable; a unique index on the slot, which cannot express overlaps or capacity above one.
+- **Affects**: `lib/services/dayGuard.ts` and everything that writes bookings.
+- **Migration**: None. The row id is the key, so no index has to be created first.
+
+## ADR-015: Online bookings are reserved before they are paid
+
+- **Date**: 2026-12-23
+- **Decision**: Checkout reserves the slot, then starts the payment. The reservation lasts 30 minutes and is confirmed only by `syncAuthoritativePayment`.
+- **Reason**: Charging first meant a customer could pay for a slot someone else had taken, and starting a payment was treated as having paid.
+- **Alternatives**: Confirm on payment without a hold, which moves the conflict to after the charge.
+- **Affects**: `app/api/shop/serviceOrders/route.ts`, `lib/services/bookingPayment.ts`, `workers/cron-worker.ts`.
+- **Migration**: Older bookings have no `holdExpiresAt` and keep blocking until someone changes them.
+
+## ADR-016: Staff reach admin pages through their permissions
+
+- **Date**: 2026-12-23
+- **Decision**: For staff, the route access engine accepts an admin page when their role holds that page's permission. Its built-in role list (ADMIN, SUPER_ADMIN, MANAGER) applies only when they do not.
+- **Reason**: Every admin page carried that list, so no staff role could open any of them. This refines ADR-007: availability stays separate, and permissions decide who.
+- **Alternatives**: Listing staff roles per page, which would duplicate `lib/rbac/`.
+- **Affects**: `lib/route-access/evaluator.ts`, all `/admin/[slug]` pages. APIs are unchanged.
+- **Migration**: A new admin page needs an entry in `lib/rbac/routePolicies.ts` before staff can open it.
+
+## ADR-017: Services on a store's own website need no marketplace plan
+
+- **Date**: 2026-12-23
+- **Decision**: A `SERVICE` listing with `showOnGhuba: false` skips the marketplace plan and listing limit. Both apply when it is moved to Ghuba. Products are unchanged.
+- **Reason**: Each service carries its own price and is sold on the store's own site, so it is not a marketplace listing.
+- **Alternatives**: A separate limit for website services, which would bill for something that costs the marketplace nothing.
+- **Affects**: `lib/marketplace/websiteOnly.ts`, the listing write routes, Ghuba feeds and the route inventory.
+- **Migration**: Sync the route access registry where policies are stored in the database, or the old gate still applies.

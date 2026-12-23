@@ -12,7 +12,9 @@ import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
 import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
 import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
 import { sendWhatsApp } from "@/lib/whatsapp";
-import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
+// Links are signed with buildSignedTrackingToken inside bookingTrackingUrl.
+import { bookingTrackingUrl, deliverToCustomer } from "@/lib/services/bookingNotifier";
+import { appointmentInstant, normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
 
 export interface BookingReminderReport {
   scanned: number;
@@ -23,14 +25,6 @@ export interface BookingReminderReport {
   hoursAhead: number;
 }
 
-function buildBookingStartDateTime(bookingDate: Date, startTime: string): Date {
-  const dateStr = bookingDate.toISOString().split("T")[0];
-  const [hh = "09", mm = "00"] = String(startTime || "09:00").split(":");
-  const h = String(Math.max(0, Math.min(23, Number(hh) || 0))).padStart(2, "0");
-  const m = String(Math.max(0, Math.min(59, Number(mm) || 0))).padStart(2, "0");
-  return new Date(`${dateStr}T${h}:${m}:00.000Z`);
-}
-
 export async function scanAndSendUpcomingBookingReminders(
   hoursAhead = 24,
   companyId?: string
@@ -38,6 +32,8 @@ export async function scanAndSendUpcomingBookingReminders(
   const now = new Date();
   const windowEnd = new Date(now.getTime() + hoursAhead * 60 * 60 * 1000);
   const queryStart = new Date(now);
+  // A day either side covers every timezone. The exact time is checked per booking.
+  queryStart.setUTCDate(queryStart.getUTCDate() - 1);
   queryStart.setUTCHours(0, 0, 0, 0);
   const queryEnd = new Date(windowEnd);
   queryEnd.setUTCDate(queryEnd.getUTCDate() + 1);
@@ -49,14 +45,15 @@ export async function scanAndSendUpcomingBookingReminders(
   const bookings = await prisma.serviceBooking.findMany({
     where: {
       ...(companyId && /^[0-9a-fA-F]{24}$/.test(companyId) ? { companyId } : {}),
-      status: { in: ["CONFIRMED", "RESCHEDULED"] },
+      status: "CONFIRMED",
       bookingDate: { gte: queryStart, lte: queryEnd },
     },
     include: {
-      company: { select: { id: true, name: true, slug: true } },
+      company: { select: { id: true, name: true, slug: true, serviceBookingPolicies: true } },
       marketplaceListing: { select: { name: true } },
     },
-    take: 250,
+    orderBy: { bookingDate: "asc" },
+    take: 2000,
   });
 
   const report: BookingReminderReport = {
@@ -69,7 +66,11 @@ export async function scanAndSendUpcomingBookingReminders(
   };
 
   for (const booking of bookings) {
-    const startDt = buildBookingStartDateTime(booking.bookingDate, booking.startTime);
+    const startDt = appointmentInstant(
+      booking.bookingDate,
+      booking.startTime,
+      normalizeBookingPolicies(booking.company?.serviceBookingPolicies)
+    );
     if (startDt <= now || startDt > windowEnd) {
       continue;
     }
@@ -79,8 +80,10 @@ export async function scanAndSendUpcomingBookingReminders(
     const auditHistory = Array.isArray(booking.auditHistory)
       ? (booking.auditHistory as Array<Record<string, any>>)
       : [];
+    // A booking that moved after its reminder gets one for the new time.
+    const slotKey = `${booking.bookingDate.toISOString().slice(0, 10)} ${booking.startTime}`;
     const alreadySent = auditHistory.some(
-      (entry) => typeof entry?.reason === "string" && entry.reason.startsWith(reminderTag)
+      (entry) => typeof entry?.reason === "string" && entry.reason.startsWith(reminderTag) && (!entry.slot || entry.slot === slotKey)
     );
 
     if (alreadySent) {
@@ -89,7 +92,7 @@ export async function scanAndSendUpcomingBookingReminders(
     }
 
     const normalizedPhone = normalizePhoneNumber(booking.customerPhone);
-    if (!normalizedPhone) {
+    if (!normalizedPhone && !booking.customerEmail) {
       report.skippedNoPhone += 1;
       continue;
     }
@@ -99,39 +102,26 @@ export async function scanAndSendUpcomingBookingReminders(
       booking.notes ||
       "Service Appointment";
     const companyName = booking.company?.name || "Service Provider";
-    const companySlug = booking.company?.slug || booking.companyId;
     const dateStr = booking.bookingDate.toISOString().split("T")[0];
-    const isSalonOrBarber = ["SALON_BEAUTY", "BARBERSHOP", "SPA_MASSAGE"].includes(String(booking.vertical || ""));
-    const token = booking.bookingReference
-      ? buildSignedTrackingToken(booking.companyId, booking.bookingReference)
-      : "";
-    const manageUrl = isSalonOrBarber
-      ? `https://${appDomain}/site/${companySlug}/bookings?ref=${encodeURIComponent(booking.bookingReference)}&token=${encodeURIComponent(token)}`
-      : `https://${appDomain}/site/${companySlug}/service-provider/trackorder?ref=${encodeURIComponent(booking.bookingReference)}&phone=${encodeURIComponent(booking.customerPhone)}`;
+    const manageUrl = bookingTrackingUrl({ id: booking.companyId, slug: booking.company?.slug }, booking.bookingReference);
 
     const message =
       `Hello ${booking.customerName}! Reminder from *${companyName}*:\n\n` +
       `Your *${serviceName}* appointment (${booking.bookingReference}) is scheduled for *${dateStr}* at *${booking.startTime}*.\n\n` +
-      `Need to reschedule or view details? Open:\n${manageUrl}`;
+      `Need to reschedule or view details? Open your booking.`;
 
     try {
-      const waAccount = await prisma.whatsAppAccount.findFirst({
-        where: { companyId: booking.companyId, isActive: true },
-        orderBy: { createdAt: "desc" },
+      const delivery = await deliverToCustomer({
+        companyId: booking.companyId,
+        phone: booking.customerPhone,
+        email: booking.customerEmail,
+        name: booking.customerName,
+        subject: `Reminder: ${serviceName} on ${dateStr} at ${booking.startTime}`,
+        text: message,
+        actionUrl: manageUrl,
+        idempotencyKey: `booking-reminder-${booking.id}-${dateStr}-${booking.startTime}-${hoursAhead}`,
       });
-
-      const token = waAccount ? decryptWhatsAppAccessToken(waAccount) : null;
-      if (waAccount?.phoneNumberId && token) {
-        const client = new MetaWhatsAppClient({
-          accessToken: token,
-          phoneNumberId: waAccount.phoneNumberId,
-        });
-        await client.sendTextMessage({ to: normalizedPhone, body: message });
-      } else if (process.env.WHATSAPP_API_URL) {
-        await sendWhatsApp(normalizedPhone, message);
-      } else {
-        throw new Error("No active WhatsApp channel configured for this tenant");
-      }
+      if (delivery.status !== "SENT") throw new Error(delivery.error || "No messaging channel is set up for this business");
 
       await prisma.serviceBooking.update({
         where: { id: booking.id },
@@ -143,7 +133,8 @@ export async function scanAndSendUpcomingBookingReminders(
               actorRole: "SYSTEM",
               fromStatus: booking.status,
               toStatus: booking.status,
-              reason: `${reminderTag}: Sent WhatsApp reminder to ${normalizedPhone}`,
+              reason: `${reminderTag}: Sent by ${delivery.channel}`,
+              slot: slotKey,
               timestamp: new Date().toISOString(),
             },
           ],

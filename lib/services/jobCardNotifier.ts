@@ -1,10 +1,6 @@
 import prisma from "@/server/db/prismadb";
-import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
-import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
-import { sendWhatsApp } from "@/lib/whatsapp";
-import { sendSms } from "@/lib/sms";
-import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
+import { bookingTrackingUrl, deliverToCustomer } from "@/lib/services/bookingNotifier";
 
 export async function notifyCustomerJobCardStage(params: {
   companyId: string;
@@ -17,74 +13,59 @@ export async function notifyCustomerJobCardStage(params: {
     finalAmount?: number | null;
   };
   isReminder?: boolean;
-}) {
+}): Promise<{ status: "SENT" | "FAILED" | "NO_CHANNEL" | "SKIPPED"; channel?: string; error?: string }> {
   const { companyId, jobCard, isReminder = false } = params;
   const stage = jobCard.stage;
   if (!isReminder && !["AWAITING_APPROVAL", "READY_FOR_COLLECTION", "COMPLETED"].includes(stage)) {
-    return;
+    return { status: "SKIPPED" };
   }
 
   const normalizedPhone = normalizePhoneNumber(jobCard.customerPhone);
-  if (!normalizedPhone || normalizedPhone.length < 9) return;
+  if (!normalizedPhone || normalizedPhone.length < 9) return { status: "NO_CHANNEL" };
 
   const company = await prisma.company.findUnique({
     where: { id: companyId },
     select: { name: true, slug: true },
   });
   const companyName = company?.name || "Our Service Team";
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXTAUTH_URL || "https://salesmanpro.store";
-  const token = buildSignedTrackingToken(companyId, jobCard.jobNumber);
-  const trackUrl = company?.slug
-    ? `${baseUrl}/site/${company.slug}/service-provider/trackorder?token=${encodeURIComponent(token)}`
-    : null;
+  const trackUrl = bookingTrackingUrl({ id: companyId, slug: company?.slug }, jobCard.jobNumber);
 
   let message = "";
   if (isReminder) {
     message =
-      `Hello ${jobCard.customerName}, friendly reminder: your garments (${jobCard.jobNumber}) at ${companyName} are pressed, packed, and ready on the rack for collection.` +
-      (trackUrl ? `\nView status & balance: ${trackUrl}` : "");
+      `Hello ${jobCard.customerName}, friendly reminder: your items (${jobCard.jobNumber}) at ${companyName} are ready for collection.` +
+      "";
   } else if (stage === "AWAITING_APPROVAL") {
     const amountText = Number(jobCard.finalAmount || 0) > 0
       ? ` for KES ${Number(jobCard.finalAmount).toLocaleString()}`
       : "";
     message =
       `Hello ${jobCard.customerName}, your service quote (${jobCard.jobNumber})${amountText} from ${companyName} is ready for your approval.` +
-      (trackUrl ? `\nReview & approve here: ${trackUrl}` : "");
+      " Open the link to review and answer it.";
   } else if (stage === "READY_FOR_COLLECTION") {
     message =
       `Hello ${jobCard.customerName}, great news! Your work order ${jobCard.jobNumber} at ${companyName} is ready for collection.` +
-      (trackUrl ? `\nView status & balance: ${trackUrl}` : "");
+      "";
   } else if (stage === "COMPLETED") {
     message =
       `Hello ${jobCard.customerName}, thank you for choosing ${companyName}! Work order ${jobCard.jobNumber} is now completed.`;
   }
 
-  try {
-    const waAccount = await prisma.whatsAppAccount.findFirst({
-      where: { companyId, isActive: true },
-      orderBy: { createdAt: "desc" },
-    });
-    const waToken = waAccount ? decryptWhatsAppAccessToken(waAccount) : null;
-
-    if (waAccount?.phoneNumberId && waToken) {
-      const client = new MetaWhatsAppClient({
-        accessToken: waToken,
-        phoneNumberId: waAccount.phoneNumberId,
-      });
-      await client.sendTextMessage({ to: normalizedPhone, body: message });
-      return;
-    }
-
-    if (process.env.WHATSAPP_API_URL) {
-      await sendWhatsApp(normalizedPhone, message);
-      return;
-    }
-
-    // Fallback to SMS if configured
-    await sendSms({ mobile: normalizedPhone, message }).catch(() => { });
-  } catch (err) {
-    console.warn("[JOB_CARD_CUSTOMER_NOTIFY]", (err as any)?.message || err);
-  }
+  const booking = await prisma.serviceJobCard.findUnique({
+    where: { id: jobCard.id },
+    select: { booking: { select: { customerEmail: true } } },
+  });
+  const delivery = await deliverToCustomer({
+    companyId,
+    phone: normalizedPhone,
+    email: booking?.booking?.customerEmail,
+    name: jobCard.customerName,
+    subject: `${companyName}: ${jobCard.jobNumber}`,
+    text: message,
+    actionUrl: trackUrl,
+  });
+  if (delivery.status !== "SENT") console.warn("[JOB_CARD_CUSTOMER_NOTIFY]", jobCard.jobNumber, delivery.status, delivery.error || "");
+  return delivery;
 }
 
 export async function scanAndSendUnclaimedRackReminders(
@@ -125,11 +106,12 @@ export async function scanAndSendUnclaimedRackReminders(
     );
     if (recentlyReminded) continue;
 
-    await notifyCustomerJobCardStage({
+    const delivery = await notifyCustomerJobCardStage({
       companyId: jc.companyId,
       jobCard: jc,
       isReminder: true,
     });
+    if (delivery.status !== "SENT") continue; // Tried again on the next run.
 
     await prisma.serviceJobCard
       .update({

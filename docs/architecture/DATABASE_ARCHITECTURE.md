@@ -59,6 +59,7 @@ Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quanti
 | --- | --- |
 | `ServiceBooking` | Booking for a service listing. Use this for new service work |
 | `ServiceJobCard` | Work performed against a booking |
+| `ServiceDayGuard` | One row per company and day, written with every booking change so simultaneous bookings conflict. Holds no business data |
 | `Appointment` | Older appointment model, still used |
 | `Booking` | Property and accommodation booking |
 | `FinanceAppointment` | Legal and finance appointments |

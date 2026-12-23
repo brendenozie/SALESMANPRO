@@ -50,6 +50,14 @@ const {
   cancelServiceBooking,
 } = require("../lib/whatsapp/actions/services/getServiceAvailability");
 
+// The next Wednesday at least two weeks away, and the day after. Fixed dates end up in the past,
+// where nothing can be booked.
+const wed = new Date(Date.now() + 14 * 86_400_000);
+wed.setUTCDate(wed.getUTCDate() + ((3 - wed.getUTCDay() + 7) % 7));
+const WEDNESDAY = wed.toISOString().slice(0, 10);
+const NEXT_WEDNESDAY = new Date(wed.getTime() + 7 * 86_400_000).toISOString().slice(0, 10);
+const THURSDAY = new Date(wed.getTime() + 86_400_000).toISOString().slice(0, 10);
+
 // Helper to create an isolated in-memory Prisma mock for deterministic CI runs
 // when local MongoDB is offline.
 function installPrismaMock() {
@@ -101,8 +109,8 @@ function installPrismaMock() {
       userId: "507f1f77bcf86cd799439044",
       companyId: "507f1f77bcf86cd799439011",
       status: "APPROVED",
-      startDate: new Date("2026-11-19T00:00:00.000Z"),
-      endDate: new Date("2026-11-19T23:59:59.999Z"),
+      startDate: new Date(`${THURSDAY}T00:00:00.000Z`),
+      endDate: new Date(`${THURSDAY}T23:59:59.999Z`),
     },
   ];
 
@@ -205,7 +213,13 @@ function installPrismaMock() {
             l.endDate >= where?.endDate?.gte
         ),
     },
+    leaveRequest: { findMany: async () => [] },
+    serviceDayGuard: { upsert: async () => ({}), deleteMany: async () => ({ count: 0 }) },
+    serviceResource: { findFirst: async () => null },
+    customerOrder: { findUnique: async () => null, update: async () => null },
+    inventoryItem: { updateMany: async () => ({ count: 0 }) },
     serviceJobCard: {
+      findMany: async () => [],
       create: async ({ data }: any) => ({ id: "jc-1", ...data }),
     },
     appointment: {
@@ -225,6 +239,9 @@ function installPrismaMock() {
     serviceJobCard: txProxy.serviceJobCard,
     staffSchedule: txProxy.staffSchedule,
     staffLeave: txProxy.staffLeave,
+    leaveRequest: txProxy.leaveRequest,
+    serviceDayGuard: txProxy.serviceDayGuard,
+    serviceResource: txProxy.serviceResource,
     appointment: txProxy.appointment,
     $transaction: async (cb: any) => cb(txProxy),
   });
@@ -247,7 +264,7 @@ async function runTests() {
   const availWed = await calculateServiceAvailability({
     companyId: mockCompany.id,
     serviceId: mockListing.id,
-    date: "2026-11-18",
+    date: WEDNESDAY,
     durationMinutes: 60,
   });
   assert.equal(availWed.staffMembers.length, 1);
@@ -262,7 +279,7 @@ async function runTests() {
   const availThuLeave = await calculateServiceAvailability({
     companyId: mockCompany.id,
     serviceId: mockListing.id,
-    date: "2026-11-19",
+    date: THURSDAY,
     durationMinutes: 60,
   });
   assert.equal(
@@ -280,7 +297,7 @@ async function runTests() {
       assignedStaffId: mockStaff[0].id,
       customerName: "Client A",
       customerPhone: "+254700000001",
-      bookingDate: "2026-11-18",
+      bookingDate: WEDNESDAY,
       startTime: "11:00",
       durationMinutes: 60,
       bufferTimeMinutes: 15,
@@ -292,7 +309,7 @@ async function runTests() {
       assignedStaffId: mockStaff[0].id,
       customerName: "Client B",
       customerPhone: "+254700000002",
-      bookingDate: "2026-11-18",
+      bookingDate: WEDNESDAY,
       startTime: "11:00",
       durationMinutes: 60,
       bufferTimeMinutes: 15,
@@ -322,7 +339,7 @@ async function runTests() {
     assignedStaffId: mockStaff[0].id,
     customerName: "Client C",
     customerPhone: "+254700000003",
-    bookingDate: "2026-11-18",
+    bookingDate: WEDNESDAY,
     startTime: "09:00",
     durationMinutes: 60,
     idempotencyKey: "idem-key-123",
@@ -334,7 +351,7 @@ async function runTests() {
     assignedStaffId: mockStaff[0].id,
     customerName: "Client C",
     customerPhone: "+254700000003",
-    bookingDate: "2026-11-18",
+    bookingDate: WEDNESDAY,
     startTime: "09:00",
     durationMinutes: 60,
     idempotencyKey: "idem-key-123",
@@ -408,8 +425,8 @@ async function runTests() {
   const waBook = await bookService(
     {
       listingId: mockListing.id,
-      date: "2026-11-18",
-      timeSlot: "10:30",
+      date: NEXT_WEDNESDAY, // the only barber is full on the first one
+      timeSlot: "09:00",
       notes: "Beard Trim",
     },
     waContext

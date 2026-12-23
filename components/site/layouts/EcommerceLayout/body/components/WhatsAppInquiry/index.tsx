@@ -36,12 +36,15 @@ export default function WhatsAppInquiry({
   productName, 
   productPrice, 
   productUrl, 
-  phoneNumber = "254712345678" // Default Kenyan Format
+  phoneNumber: givenNumber
 }: WhatsAppModalProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [showPulse, setShowPulse] = useState(true);
   const [currentUrl, setCurrentUrl] = useState("");
   const { storeFormData } = useStoreContext();
+  // Several themes passed this sample number. Customers must reach the store itself, or see no button.
+  const own = String((givenNumber && givenNumber !== "254712345678" ? givenNumber : (storeFormData as any)?.contactPhone) || "").replace(/\D/g, "");
+  const phoneNumber = own.replace(/^0/, "254");
 
   // Hide pulse after first interaction
   const toggleModal = () => {
@@ -55,7 +58,9 @@ export default function WhatsAppInquiry({
 
   // Pre-filled message for the customer
   const message = `Hi! I'm interested in the *${productName}* (KES ${productPrice?.toLocaleString()}). Is it still in stock? \n\nLink: ${currentUrl}`;
-  const whatsappUrl = `https://wa.me/${storeFormData?.contactPhone || phoneNumber}?text=${encodeURIComponent(message)}`;
+  const whatsappUrl = `https://wa.me/${phoneNumber}?text=${encodeURIComponent(message)}`;
+
+  if (!phoneNumber) return null;
 
   return (
     <>

@@ -12,6 +12,7 @@ import {
   ArrowUpRightIcon,
 } from "@heroicons/react/24/solid";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import { useStoreUrl } from "@/components/site/services/useServiceBooking";
 
 interface AddressItem {
   label?: string;
@@ -69,14 +70,30 @@ const Footer: React.FC<FooterProps> = ({ storeFormData = {} }) => {
   const regionalAddresses: AddressItem[] =
     addresses.length > 0
       ? addresses.slice(0, 3)
-      : [
+      : !legacyAddress
+        ? []
+        : [
           {
-            label: "Global Headquarters",
-            address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+            label: "Our location",
+            address: legacyAddress,
             contactPhone: contactPhone,
             contactEmail: contactEmail,
           },
         ];
+
+  const storeUrl = useStoreUrl();
+  const [email, setEmail] = React.useState("");
+  const [joined, setJoined] = React.useState<"" | "sending" | "done" | "error">("");
+  const subscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setJoined("sending");
+    const res = await fetch(`/api/site/${encodeURIComponent(slug)}/newsletter/subscribe`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, consentSource: "site_footer" }),
+    }).catch(() => null);
+    setJoined(res?.ok ? "done" : "error");
+  };
 
   const iconMapper: Record<string, React.ReactNode> = {
     facebook: (
@@ -132,12 +149,12 @@ const Footer: React.FC<FooterProps> = ({ storeFormData = {} }) => {
               componentKey="Footer"
               elementKey="bioText"
               label="Brand Bio / Mission"
-              defaultValue={tagline || description || "Your trusted platform for innovative digital solutions."}
+              defaultValue={tagline || description || ""}
               type="textarea"
             >
               {(val) => (
                 <p className="text-sm text-gray-600 leading-relaxed">
-                  {val || tagline || description || "Your trusted platform for innovative digital solutions."}
+                  {val || tagline || description || ""}
                 </p>
               )}
             </EditableElement>
@@ -171,22 +188,22 @@ const Footer: React.FC<FooterProps> = ({ storeFormData = {} }) => {
             <h3 className="text-lg font-semibold mb-4 text-gray-900">Quick Links</h3>
             <ul className="space-y-3 text-sm text-gray-600 font-medium">
               <li>
-                <Link href={`/${slug}#services`} className="hover:text-gray-900 transition-colors">
+                <Link href={storeUrl("/service-provider/products")} className="hover:text-gray-900 transition-colors">
                   Services
                 </Link>
               </li>
               <li>
-                <Link href={`/${slug}#featured`} className="hover:text-gray-900 transition-colors">
-                  Featured
+                <Link href={storeUrl("/service-provider/about")} className="hover:text-gray-900 transition-colors">
+                  About us
                 </Link>
               </li>
               <li>
-                <Link href={`/${slug}#testimonials`} className="hover:text-gray-900 transition-colors">
-                  Testimonials
+                <Link href={storeUrl("/service-provider/trackorder")} className="hover:text-gray-900 transition-colors">
+                  My booking
                 </Link>
               </li>
               <li>
-                <Link href={`/${slug}#contact`} className="hover:text-gray-900 transition-colors">
+                <Link href={storeUrl("/service-provider/contact")} className="hover:text-gray-900 transition-colors">
                   Contact Us
                 </Link>
               </li>
@@ -220,22 +237,30 @@ const Footer: React.FC<FooterProps> = ({ storeFormData = {} }) => {
           <div>
             <h3 className="text-lg font-semibold mb-4 text-gray-900">Newsletter</h3>
             <p className="text-sm text-gray-600 mb-3">Stay updated with our latest offers.</p>
-            <form onSubmit={(e) => e.preventDefault()} className="flex flex-col space-y-3">
-              <input
-                type="email"
-                placeholder="Enter your email"
-                className="px-4 py-2 border border-gray-300 rounded-md text-sm text-gray-900 focus:outline-none focus:ring-2"
-                aria-label="Enter your email"
-                required
-              />
-              <button
-                type="submit"
-                style={{ backgroundColor: primary }}
-                className="text-white py-2 rounded-md text-sm font-medium hover:opacity-90 transition-opacity"
-              >
-                Subscribe
-              </button>
-            </form>
+            {joined === "done" ? (
+              <p role="status" className="text-sm text-gray-700">Thank you. You are on the list.</p>
+            ) : (
+              <form onSubmit={subscribe} className="flex flex-col space-y-3">
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Enter your email"
+                  className="px-4 py-2 border border-gray-300 rounded-md text-sm text-gray-900 focus:outline-none focus:ring-2"
+                  aria-label="Enter your email"
+                  required
+                />
+                <button
+                  type="submit"
+                  disabled={joined === "sending"}
+                  style={{ backgroundColor: primary }}
+                  className="text-white py-2 rounded-md text-sm font-medium hover:opacity-90 transition-opacity disabled:opacity-60"
+                >
+                  Subscribe
+                </button>
+                {joined === "error" && <p role="alert" className="text-sm text-red-600">That did not work. Please try again.</p>}
+              </form>
+            )}
           </div>
         </div>
 

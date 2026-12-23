@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
+import { NOT_WEBSITE_ONLY } from "@/lib/marketplace/websiteOnly";
 import { getCorsHeaders } from "@/lib/cors";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { clampLimit } from "@/lib/api/pagination";
@@ -60,6 +61,7 @@ export async function GET(
       where: {
         companyId: store.id,
         status: "ACTIVE",
+        AND: [NOT_WEBSITE_ONLY],
         isAvailable: true,
         ghubaAdminApproved: true,
         ghubaStatus: "APPROVED",

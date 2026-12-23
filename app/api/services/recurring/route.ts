@@ -1,12 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
+import { BookingInputError, createAuthoritativeServiceBooking, SlotConflictError } from "@/lib/services/serviceLifecycle";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const requestPayloadSchema = z.object({}).passthrough();
+
+const book = async (input: Parameters<typeof createAuthoritativeServiceBooking>[0]) => {
+  try {
+    return { booking: (await createAuthoritativeServiceBooking(input)).booking as any, refused: null };
+  } catch (error: any) {
+    if (!(error instanceof SlotConflictError) && !(error instanceof BookingInputError)) throw error;
+    return {
+      booking: null as any,
+      refused: NextResponse.json({ success: false, error: error.message.replace(/^Slot conflict: /, "") }, { status: error.statusCode }),
+    };
+  }
+};
 function computeNextRunDate(current: Date, frequency: string, interval: number): Date {
   const next = new Date(current);
   const step = Math.max(1, interval || 1);
@@ -32,7 +44,7 @@ export const GET = withApiHandler(
 
     return NextResponse.json({ success: true, data: rules });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"] }
 );
 
 export const POST = withApiHandler(
@@ -69,6 +81,25 @@ export const POST = withApiHandler(
     const firstRun = new Date(`${String(firstDate).slice(0, 10)}T00:00:00.000Z`);
     const nextRunDate = computeNextRunDate(firstRun, frequency, Number(interval));
 
+    const { booking, refused } = await book({
+      companyId,
+      marketplaceListingId: marketplaceListingId || null,
+      consumerId: consumerId || null,
+      assignedStaffId: assignedStaffId || null,
+      customerName,
+      customerPhone,
+      customerEmail: customerEmail || null,
+      vertical,
+      bookingDate: firstRun,
+      startTime,
+      durationMinutes: Number(durationMinutes) || 60,
+      channel: "POS",
+      notes: `Recurring (${frequency})`,
+      actorId: context.user?.id || "STAFF",
+      actorRole: context.user?.role || "ADMIN",
+    });
+    if (refused) return refused;
+
     const rule = await (prisma as any).serviceRecurrenceRule.create({
       data: {
         companyId,
@@ -89,24 +120,6 @@ export const POST = withApiHandler(
       },
     });
 
-    const { booking } = await createAuthoritativeServiceBooking({
-      companyId,
-      marketplaceListingId: marketplaceListingId || null,
-      consumerId: consumerId || null,
-      assignedStaffId: assignedStaffId || null,
-      customerName,
-      customerPhone,
-      customerEmail: customerEmail || null,
-      vertical,
-      bookingDate: firstRun,
-      startTime,
-      durationMinutes: Number(durationMinutes) || 60,
-      channel: "POS",
-      notes: `Recurring (${frequency})`,
-      actorId: context.user?.id || "STAFF",
-      actorRole: context.user?.role || "ADMIN",
-    });
-
     await prisma.serviceBooking.update({
       where: { id: booking.id },
       data: { recurrenceRuleId: rule.id } as any,
@@ -114,7 +127,7 @@ export const POST = withApiHandler(
 
     return NextResponse.json({ success: true, data: { rule, firstBooking: booking } }, { status: 201 });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"] }
 );
 
 export const PATCH = withApiHandler(
@@ -139,7 +152,7 @@ export const PATCH = withApiHandler(
 
     if (action === "GENERATE_NEXT") {
       const targetDate = new Date(rule.nextRunDate);
-      const { booking } = await createAuthoritativeServiceBooking({
+      const { booking, refused } = await book({
         companyId,
         marketplaceListingId: rule.marketplaceListingId || null,
         consumerId: rule.consumerId || null,
@@ -154,7 +167,10 @@ export const PATCH = withApiHandler(
         channel: "POS",
         notes: `Recurring (${rule.frequency})`,
         idempotencyKey: `recur-${rule.id}-${targetDate.toISOString().split("T")[0]}`,
+        actorId: context.user?.id || "STAFF",
+        actorRole: context.user?.role || "ADMIN",
       });
+      if (refused) return refused;
       await prisma.serviceBooking.update({
         where: { id: booking.id },
         data: { recurrenceRuleId: rule.id } as any,
@@ -173,6 +189,6 @@ export const PATCH = withApiHandler(
 
     return NextResponse.json({ success: true, data: updated });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage"] }
 );
 

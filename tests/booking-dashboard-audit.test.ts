@@ -228,11 +228,19 @@ async function run() {
   (prisma as any).serviceBooking = {
     findFirst: async () => mockBookings[2], // BK-103 (staffB, 14:00)
     findMany: async () => [
-      { id: "other-booking", startTime: "10:00", endTime: "11:00", bufferTimeMinutes: 0 },
+      { id: "other-booking", assignedStaffId: staffB, startTime: "10:00", endTime: "11:00", bufferTimeMinutes: 0 },
     ],
   };
-  (prisma as any).staffLeave = { findFirst: async () => null };
-  (prisma as any).staffSchedule = { findFirst: async () => null };
+  const none = { findMany: async () => [], findFirst: async () => null };
+  (prisma as any).staffLeave = none;
+  (prisma as any).staffSchedule = none;
+  (prisma as any).leaveRequest = none;
+  (prisma as any).appointment = none;
+  (prisma as any).serviceResource = none;
+  (prisma as any).marketplaceListings = none;
+  (prisma as any).company = { findUnique: async () => ({ id: companyId, name: "Test Salon", serviceBookingPolicies: {} }) };
+  (prisma as any).serviceDayGuard = { upsert: async () => ({}) };
+  (prisma as any).$transaction = async (work: any) => work(prisma);
 
   let caughtConflict = false;
   try {

@@ -40,6 +40,56 @@ const ServiceAvailabilityTab: React.FC<ServiceAvailabilityTabProps> = ({
             <h4 className="text-2xl font-bold mb-4 text-gray-900 dark:text-gray-100">Availability & Deals</h4>
             <motion.div className="grid grid-cols-1 md:grid-cols-2 gap-6" variants={fieldVariants}>
                 <label className="block">
+                    <span className="text-gray-700 dark:text-gray-300 font-medium text-sm">How long it takes</span>
+                    <input
+                        type="text"
+                        name="duration"
+                        value={(MarketListingForm as any).duration || ''}
+                        onChange={handleChange}
+                        placeholder="45 mins or 2 hours"
+                        className="mt-1 block w-full rounded-lg border border-gray-300 dark:border-gray-600 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    />
+                    <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">Sets the length of each appointment. Without it, 30 minutes is used.</span>
+                </label>
+                <label className="block">
+                    <span className="text-gray-700 dark:text-gray-300 font-medium text-sm">Where it takes place</span>
+                    <input
+                        type="text"
+                        name="deliveryMethod"
+                        value={(MarketListingForm as any).deliveryMethod || ''}
+                        onChange={handleChange}
+                        placeholder="On-site, Mobile or Remote"
+                        className="mt-1 block w-full rounded-lg border border-gray-300 dark:border-gray-600 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    />
+                    <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">Shown to customers and used as the default when they book.</span>
+                </label>
+                <label className="block">
+                    <span className="text-gray-700 dark:text-gray-300 font-medium text-sm">Notice needed</span>
+                    <input
+                        type="text"
+                        name="minNoticePeriod"
+                        value={(MarketListingForm as any).minNoticePeriod || ''}
+                        onChange={handleChange}
+                        placeholder="2 hours or 1 day"
+                        className="mt-1 block w-full rounded-lg border border-gray-300 dark:border-gray-600 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    />
+                    <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">The earliest a customer can book ahead of time.</span>
+                </label>
+                <label className="block">
+                    <span className="text-gray-700 dark:text-gray-300 font-medium text-sm">How far ahead</span>
+                    <input
+                        type="text"
+                        name="maxBookingAhead"
+                        value={(MarketListingForm as any).maxBookingAhead || ''}
+                        onChange={handleChange}
+                        placeholder="30 days"
+                        className="mt-1 block w-full rounded-lg border border-gray-300 dark:border-gray-600 p-3 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-gray-100"
+                    />
+                    <span className="mt-1 block text-xs text-gray-600 dark:text-gray-400">The furthest ahead a customer can book.</span>
+                </label>
+            </motion.div>
+            <motion.div className="grid grid-cols-1 md:grid-cols-2 gap-6" variants={fieldVariants}>
+                <label className="block">
                     <span className="text-gray-700 dark:text-gray-300 font-medium text-sm">Overall Availability Start Date</span>
                     <input
                         type="datetime-local"

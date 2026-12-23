@@ -326,6 +326,7 @@ export async function createOrder(
     beneficiaryEmail: email ?? undefined,
     shippingMethod: input.shippingMethod ?? undefined,
     isMarketplace: isMarketplaceOrder,
+    isServiceOrder: input.orderType === "SERVICE",
   });
 
   // 4b. Atomically reserve applied benefits (coupons, grants, scholarships, automatic offers)

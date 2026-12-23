@@ -3,11 +3,8 @@
 import React, { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import DatePicker from "react-datepicker";
-import "react-datepicker/dist/react-datepicker.css";
 import { 
   ChevronDownIcon,
-  CalendarDaysIcon,
   ArrowRightIcon,
   XMarkIcon,
   SparklesIcon,
@@ -18,14 +15,9 @@ import { HeroSlide, MarketListingForm } from "@/types/typings";
 import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 import { useStoreContext } from "@/contexts/StoreContext";
 
+import SlotPicker from "@/components/site/services/SlotPicker";
+import { formatMoney, localDate } from "@/components/site/services/useServiceBooking";
 import bannerLaundry from "@/assets/homebanner.png";
-
-const TIME_SLOTS = [
-  "09:00 AM - 11:30 AM",
-  "11:30 AM - 02:00 PM",
-  "02:00 PM - 04:30 PM",
-  "04:30 PM - 07:00 PM",
-];
 
 export default function HeroSection({
   storeFormData,
@@ -58,25 +50,23 @@ export default function HeroSection({
   const primaryColor = themeSettings?.primaryColor ?? "#4CAF50"; 
   const secondaryColor = themeSettings?.secondaryColor ?? "#FFC107"; 
 
-  const firstSlide = heroSlides?.[0] || {
-    productImageUrl: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80",
-    imageUrl: "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=800&q=80",
+  const firstSlide: Partial<HeroSlide> = heroSlides?.[0] || {
     headline: name,
     subline: "Simplified.",
     badgeText: description,
     ctaText: "Book Your Session",
   };
 
-  // --- Functional Booking Core Engine ---
-  const verifiedListings: MarketListingForm[] =
-    marketplaceListings?.length
-      ? marketplaceListings
-      : currentStoreData?.marketplaceListings?.length
-        ? currentStoreData.marketplaceListings
-        : [];
+  // Only services this business is taking bookings for.
+  const verifiedListings: MarketListingForm[] = (
+    marketplaceListings?.length ? marketplaceListings : currentStoreData?.marketplaceListings || []
+  ).filter((l: any) => l?.isAvailable !== false);
+  const imageOf = (l: any) => l?.images?.[0]?.url || (typeof l?.images?.[0] === "string" ? l.images[0] : "");
+  // The business's own picture: the slide's, else one from its services. With neither, its brand colours.
+  const heroImage =
+    firstSlide.productImageUrl || firstSlide.imageUrl || verifiedListings.map(imageOf).find(Boolean) || "";
   const [selectedServiceId, setSelectedServiceId] = useState<string>("");
-  const [date, setDate] = useState<Date | null>(new Date());
-  const [timeSlot, setTimeSlot] = useState<string>("");
+  const [slot, setSlot] = useState({ date: localDate(), time: "", staffId: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -91,26 +81,24 @@ export default function HeroSection({
     setError("");
 
     const currentService = verifiedListings.find(item => String(item.id) === selectedServiceId);
-    if (!currentService && verifiedListings.length > 0) {
-      setError("Please select a service experience.");
+    if (!currentService) {
+      setError("Please choose a service.");
       return;
     }
-    if (!date || !timeSlot) {
-      setError("Please designate your preferred date and timeline window slot.");
+    if (!slot.date || !slot.time) {
+      setError("Please choose a date and time.");
       return;
     }
 
     setLoading(true);
-
-    const query: Record<string, string> = {
-      listingId: currentService ? String(currentService.id) : "",
-      name: currentService?.name ?? "General Premium Session",
-      price: currentService?.finalPrice !== undefined ? String(currentService.finalPrice) : String(currentService?.sellingPrice ?? 0),
-      date: date.toISOString().split("T")[0],
-      timeSlot,
-    };
-    const params = new URLSearchParams(query);
-    router.push(buildUrl(`/service-provider/checkout?${params.toString()}`));
+    router.push(
+      buildUrl("/service-provider/checkout", {
+        listingId: String(currentService.id),
+        date: slot.date,
+        timeSlot: slot.time,
+        ...(slot.staffId ? { staffId: slot.staffId } : {}),
+      })
+    );
   };
 
   // --- Unified Animation Presets ---
@@ -148,7 +136,7 @@ export default function HeroSection({
             elementKey="imageUrl"
             label="Hero Image"
             type="image"
-            defaultValue={firstSlide.productImageUrl || firstSlide.imageUrl}
+            defaultValue={heroImage}
             className="absolute inset-0 w-full h-full"
           >
             {(val) => (
@@ -157,7 +145,9 @@ export default function HeroSection({
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
                 className="absolute inset-0 bg-cover bg-center"
-                style={{ backgroundImage: `url(${val || firstSlide.productImageUrl || firstSlide.imageUrl})` }}
+                style={{
+                  backgroundImage: val || heroImage ? `url("${val || heroImage}")` : `linear-gradient(145deg, ${primaryColor}, ${secondaryColor})`,
+                }}
               >
                 {/* Soft Contrast Shading Overlay */}
                 <div className="absolute inset-0 bg-gradient-to-t from-black/30 via-transparent to-black/10 mix-blend-multiply" />
@@ -234,7 +224,9 @@ export default function HeroSection({
             {/* Cinematic Interaction Trigger Button */}
             <div className="mt-10 w-full sm:w-auto">
               <motion.button
-                onClick={() => setIsDrawerOpen(true)}
+                onClick={() =>
+                  verifiedListings.length > 0 ? setIsDrawerOpen(true) : router.push(buildUrl("/service-provider/contact"))
+                }
                 className="group relative w-full sm:w-auto px-10 py-5 overflow-hidden rounded-xl font-bold tracking-widest text-xs uppercase shadow-xl transition-all duration-300"
                 style={{ backgroundColor: primaryColor, color: "#fff" }}
                 whileHover={{ scale: 1.03, boxShadow: `0 20px 35px -10px ${primaryColor}50` }}
@@ -264,18 +256,30 @@ export default function HeroSection({
             <div className="mt-16 w-full pt-8 border-t border-gray-200/60 grid grid-cols-3 gap-4 text-left">
               <div className="flex flex-col gap-1">
                 <ShieldCheckIcon className="h-5 w-5 text-gray-400" />
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-900 mt-1">Verified</span>
-                <span className="text-[11px] text-gray-400">Top Tier Services</span>
+                <EditableElement targetId="services.home.hero.trust1Title" componentKey="HeroSection" elementKey="trust1Title" label="Point 1 Title" defaultValue="Real times" inline>
+                  {(val) => <span className="text-sm font-bold text-gray-900 mt-1">{val}</span>}
+                </EditableElement>
+                <EditableElement targetId="services.home.hero.trust1Text" componentKey="HeroSection" elementKey="trust1Text" label="Point 1 Text" defaultValue="See what is free and book it" inline>
+                  {(val) => <span className="text-xs text-gray-600">{val}</span>}
+                </EditableElement>
               </div>
               <div className="flex flex-col gap-1">
                 <ClockIcon className="h-5 w-5 text-gray-400" />
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-900 mt-1">Flexible</span>
-                <span className="text-[11px] text-gray-400">Easy Rescheduling</span>
+                <EditableElement targetId="services.home.hero.trust2Title" componentKey="HeroSection" elementKey="trust2Title" label="Point 2 Title" defaultValue="Flexible" inline>
+                  {(val) => <span className="text-sm font-bold text-gray-900 mt-1">{val}</span>}
+                </EditableElement>
+                <EditableElement targetId="services.home.hero.trust2Text" componentKey="HeroSection" elementKey="trust2Text" label="Point 2 Text" defaultValue="Change your booking online" inline>
+                  {(val) => <span className="text-xs text-gray-600">{val}</span>}
+                </EditableElement>
               </div>
               <div className="flex flex-col gap-1">
                 <div className="h-5 w-5 flex items-center justify-center text-xs font-mono font-bold bg-gray-200 text-gray-700 rounded-full scale-90 -ml-1">★</div>
-                <span className="text-xs font-bold uppercase tracking-wider text-gray-900 mt-1">Premium</span>
-                <span className="text-[11px] text-gray-400">5-Star Experiences</span>
+                <EditableElement targetId="services.home.hero.trust3Title" componentKey="HeroSection" elementKey="trust3Title" label="Point 3 Title" defaultValue="Clear prices" inline>
+                  {(val) => <span className="text-sm font-bold text-gray-900 mt-1">{val}</span>}
+                </EditableElement>
+                <EditableElement targetId="services.home.hero.trust3Text" componentKey="HeroSection" elementKey="trust3Text" label="Point 3 Text" defaultValue="Know the cost before you book" inline>
+                  {(val) => <span className="text-xs text-gray-600">{val}</span>}
+                </EditableElement>
               </div>
             </div>
 
@@ -308,11 +312,11 @@ export default function HeroSection({
               {/* Header Configuration Panel */}
               <div className="flex items-center justify-between pb-6 border-b border-gray-100">
                 <div>
-                  <h3 className="text-2xl font-black uppercase tracking-tight text-gray-900">Configure Session</h3>
-                  <p className="text-xs font-medium text-gray-400 uppercase tracking-widest mt-1">Tailor your next experience</p>
+                  <h3 className="text-2xl font-black uppercase tracking-tight text-gray-900">Book an appointment</h3>
                 </div>
                 <button 
                   onClick={() => setIsDrawerOpen(false)}
+                  aria-label="Close"
                   className="p-2 rounded-full hover:bg-gray-50 transition-colors text-gray-400 hover:text-gray-900"
                 >
                   <XMarkIcon className="h-6 w-6" />
@@ -325,18 +329,22 @@ export default function HeroSection({
                 {/* Dynamic Selection Input Matrix Column */}
                 <div className="group">
                   <label className="block text-xs font-bold uppercase tracking-widest text-gray-400 mb-2.5">
-                    Select Desired Experience
+                    Service
                   </label>
                   {verifiedListings.length > 0 ? (
                     <div className="relative flex items-center border-b-2 border-gray-100 group-focus-within:border-gray-900 transition-colors pb-2">
                       <select
                         value={selectedServiceId}
-                        onChange={(e) => setSelectedServiceId(e.target.value)}
+                        aria-label="Service"
+                        onChange={(e) => {
+                          setSelectedServiceId(e.target.value);
+                          setSlot((s) => ({ ...s, time: "" }));
+                        }}
                         className="bg-transparent w-full text-gray-900 outline-none cursor-pointer text-base font-semibold appearance-none pr-8"
                       >
                         {verifiedListings.map((service) => (
                           <option key={service.id} value={service.id}>
-                            {service.name} — {currency} {service.finalPrice ?? service.sellingPrice ?? "0.00"}
+                            {service.name} — {formatMoney(service.finalPrice || service.sellingPrice || 0, currency)}
                           </option>
                         ))}
                       </select>
@@ -349,49 +357,19 @@ export default function HeroSection({
                   )}
                 </div>
 
-                {/* Date Selection Layer Configuration Row */}
-                <div className="group">
-                  <label className="block text-xs font-bold uppercase tracking-widest text-gray-400 mb-2.5">
-                    Designated Calendar Date
-                  </label>
-                  <div className="flex items-center border-b-2 border-gray-100 group-focus-within:border-gray-900 transition-colors pb-2 custom-service-picker">
-                    <CalendarDaysIcon className="h-5 w-5 text-gray-400 mr-3 shrink-0" />
-                    <DatePicker
-                      selected={date}
-                      onChange={(d) => setDate(d)}
-                      minDate={new Date()}
-                      className="bg-transparent w-full text-gray-900 outline-none cursor-pointer text-base font-semibold"
-                      dateFormat="EEEE, MMMM d, yyyy"
-                    />
-                  </div>
-                </div>
-
-                {/* Grid-based Time Allocation Framework Row */}
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-widest text-gray-400 mb-4">
-                    Preferred Timing Window Slot
-                  </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {TIME_SLOTS.map((slot) => {
-                      const isSelected = timeSlot === slot;
-                      return (
-                        <button
-                          key={slot}
-                          type="button"
-                          onClick={() => setTimeSlot(slot)}
-                          className={`p-4 text-left text-sm font-bold rounded-xl transition-all border-2 ${
-                            isSelected
-                              ? "text-white shadow-md"
-                              : "bg-gray-50 border-transparent text-gray-600 hover:bg-gray-100"
-                          }`}
-                          style={isSelected ? { backgroundColor: primaryColor, borderColor: primaryColor } : {}}
-                        >
-                          {slot}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
+                <SlotPicker
+                  companyId={currentStoreData?.id}
+                  serviceId={selectedServiceId || undefined}
+                  date={slot.date}
+                  time={slot.time}
+                  staffId={slot.staffId}
+                  allowStaff
+                  primaryColor={primaryColor}
+                  onChange={(next) => {
+                    setError("");
+                    setSlot((s) => ({ ...s, ...next }));
+                  }}
+                />
 
                 {/* Validation Response Overlay Block */}
                 {error && (
@@ -414,7 +392,7 @@ export default function HeroSection({
                     <div className="h-5 w-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
                   ) : (
                     <>
-                      Confirm & Checkout <ArrowRightIcon className="h-4 w-4" />
+                      Continue to checkout <ArrowRightIcon className="h-4 w-4" />
                     </>
                   )}
                 </button>
@@ -430,35 +408,6 @@ export default function HeroSection({
         <ChevronDownIcon className="w-6 h-6" />
       </div>
 
-      {/* Global CSS Styling Framework Adaptations for Datepicker */}
-      <style jsx global>{`
-        .custom-service-picker .react-datepicker-wrapper {
-          width: 100%;
-        }
-        .react-datepicker {
-          border: 1px solid #f3f4f6 !important;
-          border-radius: 16px !important;
-          box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.05), 0 10px 10px -5px rgba(0, 0, 0, 0.04) !important;
-          font-family: inherit !important;
-          padding: 8px;
-        }
-        .react-datepicker__header {
-          background-color: #ffffff !important;
-          border-bottom: 1px solid #f3f4f6 !important;
-          border-radius: 16px 16px 0 0 !important;
-        }
-        .react-datepicker__day--selected, 
-        .react-datepicker__day--keyboard-selected {
-          background-color: ${primaryColor} !important;
-          color: white !important;
-          border-radius: 8px !important;
-          font-weight: bold;
-        }
-        .react-datepicker__day:hover {
-          background-color: #f3f4f6 !important;
-          border-radius: 8px !important;
-        }
-      `}</style>
     </section>
   );
 }

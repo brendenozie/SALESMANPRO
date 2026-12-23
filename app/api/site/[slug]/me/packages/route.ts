@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { z } from "zod";
 import { redeemPackageEntitlement } from "@/lib/packages/packageFulfilment";
+import { createAuthoritativeServiceBooking, SlotConflictError, transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle";
 
 const bookFromPackageSchema = z.object({
   customerPackageId: z.string().min(1),
@@ -198,60 +199,77 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Please select a booking date" }, { status: 400 });
     }
 
-    const bookingDateObj = new Date(parsed.data.bookingDate);
-    if (isNaN(bookingDateObj.getTime())) {
-      return NextResponse.json({ success: false, message: "Invalid booking date" }, { status: 400 });
+    if (!["ACTIVE", "PARTIALLY_REDEEMED"].includes(cp.status) || (cp.expiresAt && cp.expiresAt < new Date())) {
+      return NextResponse.json({ success: false, message: "This package can no longer be used." }, { status: 400 });
     }
 
-    const booking = await prisma.serviceBooking.create({
-      data: {
-        companyId: company.id,
-        marketplaceListingId: ent.targetId && /^[0-9a-fA-F]{24}$/.test(ent.targetId) ? ent.targetId : null,
-        orderId: cp.orderId,
-        customerPackageId: cp.id,
-        consumerId: consumer?.id ?? cp.consumerId ?? null,
-        customerName: cp.customerName || session.user.name || "Customer",
-        customerPhone: cp.customerPhone || "N/A",
-        customerEmail: cp.customerEmail || email || null,
-        pricingModel: "PACKAGE",
-        bookingDate: bookingDateObj,
-        startTime: parsed.data.startTime,
-        endTime: parsed.data.startTime,
-        durationMinutes: 60,
-        basePrice: 0,
-        totalAmount: 0,
-        paymentStatus: "COMPLETED",
-        status: "CONFIRMED",
-        channel: "WEBSITE",
-        notes: parsed.data.notes || `Booked via Package ${cp.voucherCode}: ${ent.title}`,
-      },
+    const listing =
+      ent.targetId && /^[0-9a-fA-F]{24}$/.test(ent.targetId)
+        ? await prisma.marketplaceListings.findFirst({ where: { id: ent.targetId, companyId: company.id }, select: { id: true } })
+        : null;
+
+    // The same slot check, opening hours and approval rule as any other customer booking.
+    const { booking } = await createAuthoritativeServiceBooking({
+      companyId: company.id,
+      marketplaceListingId: listing?.id ?? null,
+      orderId: cp.orderId,
+      consumerId: consumer?.id ?? cp.consumerId ?? null,
+      customerName: cp.customerName || session.user.name || "Customer",
+      customerPhone: cp.customerPhone || "N/A",
+      customerEmail: cp.customerEmail || email || null,
+      pricingModel: "PACKAGE",
+      bookingDate: parsed.data.bookingDate,
+      startTime: parsed.data.startTime || "10:00",
+      totalAmount: 0,
+      totalIsFinal: true,
+      channel: "WEBSITE",
+      actorId: userId,
+      actorRole: "CUSTOMER",
+      notes: parsed.data.notes || `Booked via Package ${cp.voucherCode}: ${ent.title}`,
     });
 
-    const redemptionResult = await redeemPackageEntitlement({
-      companyId: company.id,
-      customerPackageId: cp.id,
-      entitlementId: ent.id,
-      unitsUsed: qty,
-      actorUserId: userId,
-      serviceBookingId: booking.id,
-      notes: `Customer self-booking for ${parsed.data.bookingDate} ${parsed.data.startTime}`,
-      idempotencyKey: `booking:${booking.id}`,
-    });
+    let redemptionResult;
+    try {
+      redemptionResult = await redeemPackageEntitlement({
+        companyId: company.id,
+        customerPackageId: cp.id,
+        entitlementId: ent.id,
+        unitsUsed: qty,
+        actorUserId: userId,
+        serviceBookingId: booking.id,
+        notes: `Customer self-booking for ${parsed.data.bookingDate} ${parsed.data.startTime}`,
+        idempotencyKey: `booking:${booking.id}`,
+      });
+    } catch (err) {
+      // The last visit went to another request. Free the slot instead of leaving an unpaid visit in the diary.
+      await transitionServiceBookingStatus({
+        bookingId: booking.id,
+        companyId: company.id,
+        toStatus: "CANCELLED",
+        actorId: "SYSTEM",
+        actorRole: "SYSTEM",
+        reason: "No visits left on this package",
+      });
+      throw err;
+    }
 
     await prisma.serviceBooking.update({
       where: { id: booking.id },
-      data: { packageRedemptionId: redemptionResult.redemption.id },
+      data: { customerPackageId: cp.id, packageRedemptionId: redemptionResult.redemption.id, paymentStatus: "COMPLETED" },
     });
 
     return NextResponse.json({
       success: true,
       data: { booking, redemption: redemptionResult },
-      message: "Service booked from your package successfully!",
+      message:
+        booking.status === "PENDING_APPROVAL"
+          ? "Request sent. The business will confirm your time."
+          : "Service booked from your package successfully!",
     });
   } catch (err: any) {
     return NextResponse.json(
       { success: false, message: err?.message || "Failed to book service from package" },
-      { status: 400 },
+      { status: err instanceof SlotConflictError ? 409 : 400 },
     );
   }
 }

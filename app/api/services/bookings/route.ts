@@ -11,21 +11,51 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import {
+  BookingInputError,
   createAuthoritativeServiceBooking,
   transitionServiceBookingStatus,
   SlotConflictError,
   StateTransitionError,
 } from "@/lib/services/serviceLifecycle";
-import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
-import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
-import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
+import { bookingTrackingUrl, deliverToCustomer } from "@/lib/services/bookingNotifier";
+import { addBookingMessage } from "@/lib/services/bookingMessages";
+import { getBookingBalance } from "@/lib/services/bookingBalance";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
-import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
+// Completes the payment through syncAuthoritativePayment and keeps order, payment and booking together.
+import { recordBookingPayment } from "@/lib/services/bookingPayment";
+import {
+  bookingScope,
+  isOwnRecordsOnly,
+  OWN_BOOKING_STATUSES,
+  resolveServiceStaff,
+  SERVICE_PAYMENTS,
+  SERVICE_VIEW,
+} from "@/lib/services/serviceAccess";
+import { hasAnyPermission } from "@/lib/rbac";
+import { verifyAuth } from "@/lib/verifyAuth";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const requestPayloadSchema = z.object({}).passthrough();
+
+/** What a guest gets back: enough to confirm and track, nothing internal. */
+const toPublicBooking = (b: any) => ({
+  id: b.id,
+  bookingReference: b.bookingReference,
+  status: b.status,
+  bookingDate: b.bookingDate,
+  startTime: b.startTime,
+  endTime: b.endTime,
+  durationMinutes: b.durationMinutes,
+  customerName: b.customerName,
+  totalAmount: b.totalAmount,
+  depositRequired: b.depositRequired,
+  depositAmount: b.depositAmount,
+  paymentStatus: b.paymentStatus,
+  marketplaceListing: b.marketplaceListing ? { id: b.marketplaceListing.id, name: b.marketplaceListing.name } : null,
+});
+
 export const GET = withApiHandler(
   async (req: NextRequest, context) => {
     const companyId = context.companyId;
@@ -41,7 +71,9 @@ export const GET = withApiHandler(
     const phone = searchParams.get("phone")?.trim();
     const date = searchParams.get("date");
 
-    const whereClause: any = { companyId };
+    const whereClause: any = { companyId, ...bookingScope(context.authContext) };
+    const id = searchParams.get("id");
+    if (id && /^[0-9a-fA-F]{24}$/.test(id)) whereClause.id = whereClause.id ? { in: [] } : id;
     if (vertical) whereClause.vertical = vertical;
     if (status) whereClause.status = status;
     if (staffId && /^[0-9a-fA-F]{24}$/.test(staffId)) whereClause.assignedStaffId = staffId;
@@ -80,22 +112,28 @@ export const GET = withApiHandler(
           select: { id: true, jobTitle: true, user: { select: { name: true, phone: true } } },
         },
         jobCards: {
-          select: { id: true, jobNumber: true, stage: true },
+          select: { id: true, jobNumber: true, stage: true, finalAmount: true },
+          orderBy: { createdAt: "desc" },
         },
       },
     });
 
-    return NextResponse.json({ success: true, data: bookings }, { status: 200 });
+    const data = bookings.map((b: any) => ({ ...b, balance: getBookingBalance(b, b.jobCards?.[0]) }));
+    // What this person may change, so screens do not offer buttons that PATCH refuses.
+    const ownOnly = isOwnRecordsOnly(context.authContext);
+    const access = { schedule: !ownOnly, payments: !ownOnly || hasAnyPermission(context.authContext, SERVICE_PAYMENTS) };
+    return NextResponse.json({ success: true, data, access }, { status: 200 });
   },
   {
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
+    requiredPermissions: SERVICE_VIEW,
   }
 );
 
 export const POST = withApiHandler(
-  async (req: NextRequest, context) => {
+  async (req: NextRequest) => {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
@@ -152,40 +190,45 @@ export const POST = withApiHandler(
       );
     }
 
-    const isAuthorizedStaff =
-      Boolean(context.user) &&
-      (context.companyId === companyId ||
-        context.user?.role === "SUPER_ADMIN" ||
-        context.user?.role === "GHUBA_ADMIN") &&
-      context.user?.role !== "CUSTOMER" &&
-      context.user?.role !== "CONSUMER" &&
-      context.user?.role !== "CLIENT";
+    // Guests may call this route, so the wrapper does not load the session.
+    const staff = await resolveServiceStaff(req, companyId);
+    const isAuthorizedStaff = Boolean(staff);
+    let ownConsumerId: string | null = null;
+    if (!staff) {
+      const { user } = await verifyAuth(req).catch(() => ({ user: undefined }) as any);
+      if (user?.id) {
+        const own = await prisma.consumer.findFirst({ where: { userId: user.id }, select: { id: true } });
+        ownConsumerId = own?.id || null;
+      }
+    }
 
     try {
       const { booking, alreadyExists } = await createAuthoritativeServiceBooking({
         companyId,
         marketplaceListingId,
-        orderId,
-        consumerId,
-        customerName,
-        customerPhone,
+        // Only staff may link a booking to an order or to a customer other than the caller.
+        orderId: isAuthorizedStaff ? orderId : null,
+        consumerId: isAuthorizedStaff ? consumerId : ownConsumerId,
+        customerName: String(customerName).slice(0, 120),
+        customerPhone: String(customerPhone).slice(0, 30),
         customerEmail,
         assignedStaffId,
-        resourceId,
+        resourceId: isAuthorizedStaff ? resourceId : null,
         items: isAuthorizedStaff ? items : undefined,
         vertical,
-        pricingModel,
+        pricingModel: isAuthorizedStaff ? pricingModel : undefined,
         bookingDate,
         startTime,
-        endTime,
-        durationMinutes,
-        bufferTimeMinutes,
+        endTime: isAuthorizedStaff ? endTime : undefined,
+        durationMinutes: isAuthorizedStaff ? durationMinutes : undefined,
+        bufferTimeMinutes: isAuthorizedStaff ? bufferTimeMinutes : undefined,
         basePrice: isAuthorizedStaff ? basePrice : undefined,
         depositRequired: isAuthorizedStaff ? depositRequired : undefined,
         depositAmount: isAuthorizedStaff ? depositAmount : undefined,
-        depositPaid: isAuthorizedStaff ? depositPaid : false,
+        // Money is recorded as a payment, never as a flag on the request.
+        depositPaid: false,
         totalAmount: isAuthorizedStaff ? totalAmount : undefined,
-        channel: channel || (isWalkIn ? "POS" : "WEBSITE"),
+        channel: isAuthorizedStaff ? channel || "POS" : String(channel).toUpperCase() === "GHUBA" ? "GHUBA" : "WEBSITE",
         isWalkIn: isAuthorizedStaff ? isWalkIn : false,
         serviceLocationType,
         serviceAddress,
@@ -193,23 +236,29 @@ export const POST = withApiHandler(
         notes,
         customerInstructions,
         idempotencyKey: idempotencyKey || headerIdempotency || null,
-        actorId: context.user?.id || "PUBLIC_GUEST",
-        actorRole: context.user?.role || "CUSTOMER",
+        actorId: staff?.userId || "PUBLIC_GUEST",
+        actorRole: staff?.role || "CUSTOMER",
       });
 
       return NextResponse.json(
-        { success: true, data: booking, alreadyExists },
+        {
+          success: true,
+          data: staff ? booking : toPublicBooking(booking),
+          trackingToken: booking.bookingReference ? buildSignedTrackingToken(companyId, booking.bookingReference) : null,
+          alreadyExists,
+        },
         { status: alreadyExists ? 200 : 201 }
       );
     } catch (error: any) {
       if (error instanceof SlotConflictError) {
         const conflictMsg = error?.message || "Time slot is unavailable";
-        return NextResponse.json({ success: false, error: conflictMsg }, { status: 409 });
+        return NextResponse.json({ success: false, error: conflictMsg.replace(/^Slot conflict: /, "") }, { status: 409 });
       }
-      return NextResponse.json(
-        { success: false, error: "Failed to create service booking" },
-        { status: 400 }
-      );
+      if (error instanceof BookingInputError) {
+        return NextResponse.json({ success: false, error: error.message }, { status: error.statusCode });
+      }
+      console.error("[SERVICE_BOOKING_CREATE]", error);
+      return NextResponse.json({ success: false, error: "Failed to create service booking" }, { status: 500 });
     }
   },
   {
@@ -253,15 +302,62 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ success: false, error: "Valid booking id is required" }, { status: 400 });
     }
 
+    const auth = context.authContext;
+    const ownOnly = isOwnRecordsOnly(auth);
+    const mayTakePayment = !ownOnly || hasAnyPermission(auth, SERVICE_PAYMENTS);
     const isRescheduleRequest = Boolean(newDate || newStartTime || assignedStaffId !== undefined);
     const isReminderAction = action === "SEND_REMINDER";
     const hasMetaUpdate = tipAmount !== undefined || cutNotes !== undefined || beautyProfile !== undefined;
-    const ALLOWED_PAYMENT_STATUSES = new Set([
-      "PENDING",
-      "COMPLETED",
-      "REFUNDED",
-      "PARTIALLY_REFUNDED",
-    ]);
+    // Refunds go through the order, where the money is. Setting a label here would only hide a debt.
+    const ALLOWED_PAYMENT_STATUSES = new Set(["COMPLETED"]);
+
+    if (action === "MESSAGE") {
+      try {
+        const sent = await addBookingMessage({
+          bookingId: id,
+          companyId,
+          from: "BUSINESS",
+          name: (context.user as any)?.name || "Team",
+          text: body.message,
+        });
+        return NextResponse.json({ success: true, data: sent }, { status: 200 });
+      } catch (error) {
+        if (!(error instanceof BookingInputError)) throw error;
+        return NextResponse.json({ success: false, error: error.message }, { status: error.statusCode });
+      }
+    }
+
+    if (action === "DECLINE_RESCHEDULE") {
+      const asked = await prisma.serviceBooking.findFirst({
+        where: { id, companyId, status: "RESCHEDULE_REQUESTED" },
+        select: { propertyDetails: true },
+      });
+      const previous = (asked?.propertyDetails as any)?.previousSlot;
+      if (!asked) {
+        return NextResponse.json({ success: false, error: "There is no reschedule request to decline." }, { status: 409 });
+      }
+      try {
+        const restored = await transitionServiceBookingStatus({
+          bookingId: id,
+          companyId,
+          toStatus: "CONFIRMED",
+          actorId: context.user?.id || "STAFF",
+          actorRole: context.user?.role || "ADMIN",
+          reason: reason || "New time declined, original time kept",
+          newDate: previous?.date,
+          newStartTime: previous?.startTime,
+        });
+        return NextResponse.json({ success: true, data: restored }, { status: 200 });
+      } catch (error) {
+        if (error instanceof SlotConflictError) {
+          return NextResponse.json(
+            { success: false, error: "The original time has since been taken. Pick another time with the customer." },
+            { status: 409 }
+          );
+        }
+        throw error;
+      }
+    }
 
     if (
       !status &&
@@ -279,9 +375,26 @@ export const PATCH = withApiHandler(
       );
     }
 
+    if (ownOnly) {
+      const mine = await prisma.serviceBooking.findFirst({
+        where: { id, companyId, ...bookingScope(auth) },
+        select: { id: true },
+      });
+      if (!mine) return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
+      if (isRescheduleRequest || Array.isArray(crewStaffIds) || (status && !OWN_BOOKING_STATUSES.has(String(status)))) {
+        return NextResponse.json(
+          { success: false, error: "You can update progress on your own appointments. Ask a manager for other changes." },
+          { status: 403 }
+        );
+      }
+    }
+    if ((paymentStatus || tipAmount !== undefined) && !mayTakePayment) {
+      return NextResponse.json({ success: false, error: "You do not have permission to record payments." }, { status: 403 });
+    }
+
     if (paymentStatus && !ALLOWED_PAYMENT_STATUSES.has(String(paymentStatus).toUpperCase())) {
       return NextResponse.json(
-        { success: false, error: "Invalid paymentStatus value" },
+        { success: false, error: "Only a received payment can be recorded here. Refund from the order instead." },
         { status: 400 }
       );
     }
@@ -313,9 +426,13 @@ export const PATCH = withApiHandler(
           const apptStatus =
             normStatus === "COMPLETED"
               ? "COMPLETED"
-              : ["CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(normStatus)
-                ? "CANCELLED"
-                : "SCHEDULED";
+              : normStatus === "NO_SHOW"
+                ? "NO_SHOW"
+                : ["CANCELLED", "REJECTED", "EXPIRED"].includes(normStatus)
+                  ? "CANCELED"
+                  : normStatus === "CONFIRMED"
+                    ? "CONFIRMED"
+                    : "SCHEDULED";
 
           const appt = await prisma.appointment.findFirst({
             where: { id, companyId },
@@ -393,11 +510,19 @@ export const PATCH = withApiHandler(
           ? [...(existing.auditHistory as any[])]
           : [];
 
+        const crew = Array.isArray(crewStaffIds)
+          ? (
+              await prisma.staffProfile.findMany({
+                where: { companyId, employmentStatus: "ACTIVE", id: { in: crewStaffIds.filter((v: any) => /^[0-9a-fA-F]{24}$/.test(String(v))) } },
+                select: { id: true },
+              })
+            ).map((m: any) => m.id)
+          : null;
         const updatePayload: any = {
           ...(dispatchStatus ? { dispatchStatus } : {}),
           ...(serviceLatitude !== undefined ? { serviceLatitude: Number(serviceLatitude) } : {}),
           ...(serviceLongitude !== undefined ? { serviceLongitude: Number(serviceLongitude) } : {}),
-          ...(Array.isArray(crewStaffIds) ? { crewStaffIds } : {}),
+          ...(crew ? { crewStaffIds: crew } : {}),
         };
 
         if (tipAmount !== undefined) {
@@ -437,150 +562,81 @@ export const PATCH = withApiHandler(
         }
 
         if (isReminderAction) {
-          let whatsappSent = false;
-          try {
-            const normalized = normalizePhoneNumber(existing.customerPhone);
-            if (normalized && normalized.replace(/\D/g, "").length >= 7) {
-              const account = await prisma.whatsAppAccount.findFirst({
-                where: { companyId, status: "CONNECTED" } as any,
-              });
-              if (account && account.phoneNumberId) {
-                const accessToken = decryptWhatsAppAccessToken(account);
-                if (accessToken) {
-                  const client = new MetaWhatsAppClient({
-                    accessToken,
-                    phoneNumberId: account.phoneNumberId,
-                  });
-                  const dateLabel = existing.bookingDate.toISOString().slice(0, 10);
-                  const serviceLabel = existing.marketplaceListing?.name || existing.notes || "Appointment";
-                  const staffLabel = existing.assignedStaff?.user?.name || existing.assignedStaff?.jobTitle || "our team";
-                  const token = existing.bookingReference
-                    ? buildSignedTrackingToken(companyId, existing.bookingReference)
-                    : "";
-                  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXTAUTH_URL || "";
-                  const trackUrl =
-                    baseUrl && existing.company?.slug && existing.bookingReference
-                      ? `\nManage / Reschedule: ${baseUrl}/site/${existing.company.slug}/bookings?ref=${encodeURIComponent(existing.bookingReference)}${token ? `&token=${encodeURIComponent(token)}` : ""}`
-                      : "";
-                  await client.sendTextMessage({
-                    to: normalized,
-                    body: `Hi ${existing.customerName}, reminder for your ${serviceLabel} at ${existing.company?.name || "our shop"} on ${dateLabel} at ${existing.startTime} with ${staffLabel}. Ref: ${existing.bookingReference || existing.id.slice(-6)}.${trackUrl}`,
-                  });
-                  whatsappSent = true;
-                }
-              }
-            }
-          } catch (waErr) {
-            console.warn("[Booking WhatsApp Reminder] skipped:", waErr);
+          const day = existing.bookingDate.toISOString().slice(0, 10);
+          const service = existing.marketplaceListing?.name || "your appointment";
+          const who = existing.assignedStaff?.user?.name || existing.assignedStaff?.jobTitle || "our team";
+          const delivery = await deliverToCustomer({
+            companyId,
+            phone: existing.customerPhone,
+            email: existing.customerEmail,
+            name: existing.customerName,
+            subject: `Appointment reminder: ${existing.bookingReference || ""}`,
+            text: `Hi ${existing.customerName}, a reminder for ${service} at ${existing.company?.name || "our shop"} on ${day} at ${existing.startTime} with ${who}. Ref: ${existing.bookingReference || existing.id.slice(-6)}.`,
+            actionUrl: bookingTrackingUrl({ id: companyId, slug: existing.company?.slug }, existing.bookingReference),
+          });
+          if (delivery.status !== "SENT") {
+            return NextResponse.json(
+              {
+                success: false,
+                error:
+                  delivery.status === "NO_CHANNEL"
+                    ? "The reminder was not sent. Connect WhatsApp, SMS or email, or call the customer."
+                    : "The reminder could not be delivered. Please call the customer.",
+              },
+              { status: 502 }
+            );
           }
 
           prevProps.reminderSentAt = new Date().toISOString();
-          prevProps.reminderChannel = whatsappSent ? "WHATSAPP" : "LOGGED";
+          prevProps.reminderChannel = delivery.channel;
           updatePayload.propertyDetails = prevProps;
           prevHistory.push({
             actorId: context.user?.id || "STAFF",
             actorRole: context.user?.role || "ADMIN",
             fromStatus: existing.status,
             toStatus: existing.status,
-            reason: whatsappSent
-              ? "WhatsApp appointment reminder sent"
-              : "Reminder logged (WhatsApp account not connected)",
+            reason: `Appointment reminder sent (${delivery.channel})`,
             timestamp: new Date().toISOString(),
           });
           updatePayload.auditHistory = prevHistory;
         }
 
         if (paymentStatus) {
-          const normalizedPay = String(paymentStatus).toUpperCase();
-          updatePayload.paymentStatus = normalizedPay;
-          if (normalizedPay === "COMPLETED") {
-            updatePayload.depositPaid = true;
-
-            // Synchronize CustomerOrder + Payment so payment method breakdowns & financial reports reconcile
-            try {
-              const serviceTotal = Number(existing.totalAmount || existing.basePrice || 0);
-              const tipVal = Math.max(0, Number(tipAmount ?? prevProps.tipAmount ?? 0) || 0);
-              const grossPaid = Math.max(0, serviceTotal + tipVal);
-              const methodNorm = String(paymentMethod || "CASH").toUpperCase();
-
-              let targetOrderId = existing.orderId;
-              if (!targetOrderId) {
-                const createdOrder = await prisma.customerOrder.create({
-                  data: {
-                    companyId,
-                    consumerId: existing.consumerId || null,
-                    name: existing.customerName,
-                    email: existing.customerEmail || null,
-                    phone: existing.customerPhone,
-                    orderType: "SERVICE",
-                    channel: (existing.channel as any) || "POS",
-                    paymentStatus: "COMPLETED",
-                    paymentMethod: (["MPESA", "CASH", "CARD", "BANK_TRANSFER", "PAYSTACK", "STRIPE", "PAYPAL"].includes(methodNorm)
-                      ? methodNorm
-                      : "CASH") as any,
-                    totalPrice: serviceTotal,
-                    totalFinalPrice: grossPaid,
-                    status: "COMPLETED",
-                    notes: `Appointment ${existing.bookingReference || existing.id.slice(-6)}`,
-                    items: existing.marketplaceListingId
-                      ? {
-                          create: [
-                            {
-                              marketplaceListingId: existing.marketplaceListingId,
-                              companyId,
-                              quantity: 1,
-                              price: serviceTotal,
-                              totalPrice: serviceTotal,
-                              name: existing.marketplaceListing?.name || "Service Appointment",
-                            },
-                          ],
-                        }
-                      : undefined,
-                  } as any,
-                });
-                targetOrderId = createdOrder.id;
-                updatePayload.orderId = targetOrderId;
-              } else {
-                await prisma.customerOrder.update({
-                  where: { id: targetOrderId },
-                  data: {
-                    paymentStatus: "COMPLETED",
-                    paymentMethod: (["MPESA", "CASH", "CARD", "BANK_TRANSFER", "PAYSTACK", "STRIPE", "PAYPAL"].includes(methodNorm)
-                      ? methodNorm
-                      : "CASH") as any,
-                  },
-                });
-              }
-
-              await syncAuthoritativePayment({
-                orderId: targetOrderId,
-                companyId,
-                transactionId: `BK-${existing.id}-${Date.now()}`,
-                amount: grossPaid,
-                provider: methodNorm,
-                channel: (existing.channel as any) || "POS",
-                status: "COMPLETED",
-                paidAt: new Date(),
-                metadata: {
-                  bookingId: existing.id,
-                  bookingReference: existing.bookingReference,
-                  tipAmount: tipVal,
-                  source: "ADMIN_BOOKING_PAYMENT",
-                },
-              });
-            } catch (syncErr) {
-              console.warn("[BOOKING_PAYMENT_SYNC_WARN]", syncErr);
-            }
-          }
-          prevHistory.push({
-            actorId: context.user?.id || "STAFF",
-            actorRole: context.user?.role || "ADMIN",
-            fromStatus: existing.status,
-            toStatus: existing.status,
-            reason: `Payment ${normalizedPay}${paymentMethod ? ` (${paymentMethod})` : ""}${tipAmount ? ` + Tip ${tipAmount}` : ""}${reason ? `: ${reason}` : ""}`,
-            timestamp: new Date().toISOString(),
+          const jobCard = await prisma.serviceJobCard.findFirst({
+            where: { bookingId: existing.id, companyId, stage: { not: "CANCELLED" } },
+            orderBy: { createdAt: "desc" },
+            select: { finalAmount: true, stage: true },
           });
-          updatePayload.auditHistory = prevHistory;
+          const { due } = getBookingBalance(existing, jobCard);
+          if (due > 0) {
+            // The business already holds counter money, so it must never be added to its payout balance.
+            await recordBookingPayment({
+              booking: existing,
+              amount: due,
+              tip: Number(tipAmount) || 0,
+              provider: String(paymentMethod || "CASH").toUpperCase(),
+              // The same for a double click, different for a later payment.
+              transactionId: `BK-${existing.id}-${Math.round(due * 100)}-${prevHistory.length}`,
+              ownership: "MERCHANT_MANAGED",
+              source: "ADMIN_BOOKING_PAYMENT",
+              metadata: { recordedBy: context.user?.id, paymentMethod: paymentMethod || "CASH" },
+            });
+          }
+          const latest = await prisma.serviceBooking.findUnique({ where: { id }, select: { auditHistory: true } });
+          updatePayload.auditHistory = [
+            ...(Array.isArray(latest?.auditHistory) ? (latest!.auditHistory as any[]) : []),
+            {
+              actorId: context.user?.id || "STAFF",
+              actorRole: context.user?.role || "ADMIN",
+              fromStatus: existing.status,
+              toStatus: existing.status,
+              reason:
+                due > 0
+                  ? `Recorded payment of ${due}${paymentMethod ? ` (${paymentMethod})` : ""}${tipAmount ? ` + Tip ${tipAmount}` : ""}${reason ? `: ${reason}` : ""}`
+                  : "Payment check: nothing was due",
+              timestamp: new Date().toISOString(),
+            },
+          ];
         }
         updated = await prisma.serviceBooking.update({
           where: { id },
@@ -604,15 +660,17 @@ export const PATCH = withApiHandler(
         const transMsg = error?.message || "Invalid state transition";
         return NextResponse.json({ success: false, error: transMsg }, { status: 400 });
       }
-      return NextResponse.json(
-        { success: false, error: error?.message || "Failed to update booking" },
-        { status: 404 }
-      );
+      if (error instanceof BookingInputError) {
+        return NextResponse.json({ success: false, error: error.message }, { status: error.statusCode });
+      }
+      console.error("[SERVICE_BOOKING_UPDATE]", error);
+      return NextResponse.json({ success: false, error: "Failed to update booking" }, { status: 500 });
     }
   },
   {
     requireAuth: true,
     requireTenant: true,
     requireRateLimit: true,
+    requiredPermissions: ["services.manage"],
   }
 );

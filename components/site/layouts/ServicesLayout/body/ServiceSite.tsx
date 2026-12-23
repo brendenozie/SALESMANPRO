@@ -25,8 +25,8 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
 
   // Use pageData for all content
   const siteData = pageData || storeFormData;
-  const hasTestimonials = (siteData?.testimonials?.length ?? 0) > 0;
-  const hasFaqs = (siteData?.faqs?.length ?? 0) > 0;
+  // Services switched off in the admin are not offered here.
+  const listings = (siteData?.marketplaceListings || []).filter((l) => l?.isAvailable !== false);
 
   // If there's any chance data is not yet loaded, guard early:
   if (!siteData) {
@@ -38,14 +38,15 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
   }
 
   const sectionMap: Record<string, React.ReactNode> = {
-    'hero': <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} marketplaceListings={siteData.marketplaceListings} />,
-    'services-hero': <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} marketplaceListings={siteData.marketplaceListings} />,
+    'hero': <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} marketplaceListings={listings} />,
+    'services-hero': <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} marketplaceListings={listings} />,
     'about': <AboutSection />,
     'services-about': <AboutSection />,
     'excellence': <ExcellenceSection slug={siteData.slug} themeSettings={siteData.themeSettings} promotions={siteData.promotions} />,
     'services-excellence': <ExcellenceSection slug={siteData.slug} themeSettings={siteData.themeSettings} promotions={siteData.promotions} />,
-    'services': <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={siteData.marketplaceListings} />,
-    'services-services': <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={siteData.marketplaceListings} />,
+    'services': <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={listings} />,
+    'services-services': <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={listings} />,
+    'services-list': <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={listings} />,
     'pricing': <PricingSection slug={siteData.slug} currency={siteData.currency} pricingTiers={siteData.pricingTiers} themeSettings={siteData.themeSettings} />,
     'services-pricing': <PricingSection slug={siteData.slug} currency={siteData.currency} pricingTiers={siteData.pricingTiers} themeSettings={siteData.themeSettings} />,
     'testimonial': <TestimonialSection />,
@@ -56,10 +57,11 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
     'faqs': <FAQSection />,
     'services-faq': <FAQSection />,
     'services-faqs': <FAQSection />,
-    'cleaning-tips': <CleaningTipsSection />,
-    'services-cleaning-tips': <CleaningTipsSection />,
-    'booking-form': <BookingFormSection />,
-    'services-booking-form': <BookingFormSection />,
+    'cleaning-tips': <CleaningTipsSection blogs={siteData.blogs} themeSettings={siteData.themeSettings} />,
+    'services-tips': <CleaningTipsSection blogs={siteData.blogs} themeSettings={siteData.themeSettings} />,
+    'services-cleaning-tips': <CleaningTipsSection blogs={siteData.blogs} themeSettings={siteData.themeSettings} />,
+    'booking-form': <BookingFormSection marketplaceListings={listings} />,
+    'services-booking-form': <BookingFormSection marketplaceListings={listings} />,
     'get-started': <GetStartedSection />,
     'services-get-started': <GetStartedSection />,
   };
@@ -67,7 +69,7 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
   const staticFallback = (
     <>
       <div id="section-hero" data-editor-section="hero" data-editor-component="HeroSection">
-        <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} marketplaceListings={siteData.marketplaceListings} />
+        <HeroSection storeFormData={siteData} heroSlides={siteData.heroSlides} marketplaceListings={listings} />
       </div>
       <div id="section-about" data-editor-section="about" data-editor-component="AboutSection">
         <AboutSection />
@@ -76,7 +78,7 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
         <ExcellenceSection slug={siteData.slug} themeSettings={siteData.themeSettings} promotions={siteData.promotions} />
       </div>
       <div id="section-services" data-editor-section="services" data-editor-component="ServicesSection">
-        <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={siteData.marketplaceListings} />
+        <ServicesSection slug={siteData.slug} themeSettings={siteData.themeSettings} marketplaceListings={listings} />
       </div>
       <div id="section-pricing" data-editor-section="pricing" data-editor-component="PricingSection">
         <PricingSection slug={siteData.slug} currency={siteData.currency} pricingTiers={siteData.pricingTiers} themeSettings={siteData.themeSettings} />
@@ -88,10 +90,10 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
         <FAQSection />
       </div>
       <div id="section-cleaning-tips" data-editor-section="cleaning-tips" data-editor-component="CleaningTipsSection">
-        <CleaningTipsSection />
+        <CleaningTipsSection blogs={siteData.blogs} themeSettings={siteData.themeSettings} />
       </div>
       <div id="section-booking-form" data-editor-section="booking-form" data-editor-component="BookingFormSection">
-        <BookingFormSection />
+        <BookingFormSection marketplaceListings={listings} />
       </div>
       <div id="section-get-started" data-editor-section="get-started" data-editor-component="GetStartedSection">
         <GetStartedSection />

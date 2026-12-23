@@ -37,7 +37,7 @@
 
 | Feature | Status | Location | Tests | Notes |
 | --- | --- | --- | --- | --- |
-| Services and bookings | Implemented | `lib/services/` | | Coexists with older booking models |
+| Services and bookings | Implemented | `lib/services/` | `npm run test:services` (passed 2026-12-23) | Coexists with older booking models |
 | School management | Implemented | `lib/school/`, `app/school/` | | |
 | Online courses | Implemented | `lib/lms/`, `lib/education/` | | |
 | Adaptive learning | Unverified | `lib/learning-engine/` | | |

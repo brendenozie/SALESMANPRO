@@ -2,37 +2,31 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
-import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
-import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
-import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
+import { transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle";
+import { businessNow, normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
+import { deliverToCustomer } from "@/lib/services/bookingNotifier";
 import { NotificationService } from "@/lib/notifications/notificationService";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const requestPayloadSchema = z.object({}).passthrough();
-async function sendQueueWhatsAppAlert(companyId: string, phone: string, text: string) {
-  try {
-    const normalized = normalizePhoneNumber(phone);
-    if (!normalized || normalized.replace(/\D/g, "").length < 7) return;
-
-    const account = await prisma.whatsAppAccount.findFirst({
-      where: { companyId, status: "CONNECTED" } as any,
-    });
-    if (!account || !account.phoneNumberId) return;
-
-    const accessToken = decryptWhatsAppAccessToken(account);
-    if (!accessToken) return;
-
-    const client = new MetaWhatsAppClient({
-      accessToken,
-      phoneNumberId: account.phoneNumberId,
-    });
-    await client.sendTextMessage({ to: normalized, body: text });
-  } catch (err) {
-    console.warn("[Queue WhatsApp Alert] skipped:", err);
-  }
+async function sendQueueAlert(companyId: string, phone: string, name: string, text: string) {
+  const delivery = await deliverToCustomer({ companyId, phone, name, subject: "Your place in the queue", text });
+  if (delivery.status === "FAILED") console.warn("[QUEUE_ALERT]", delivery.error);
 }
+
+/** Queue tickets belong to the business's own day, not the UTC one. */
+async function startOfBusinessDay(companyId: string) {
+  const company = await prisma.company.findUnique({ where: { id: companyId }, select: { serviceBookingPolicies: true } });
+  const policies = normalizeBookingPolicies(company?.serviceBookingPolicies);
+  const now = businessNow(policies);
+  return { now, start: new Date(Date.parse(`${now.date}T00:00:00Z`) - policies.timezoneOffsetMinutes * 60_000) };
+}
+
+const QUEUE_STATUSES = ["WAITING", "CALLED", "SERVING", "COMPLETED", "NO_SHOW"];
+/** What a queue step means for the visit itself. */
+const BOOKING_STATUS: Record<string, string> = { CALLED: "CHECKED_IN", SERVING: "IN_PROGRESS", COMPLETED: "COMPLETED", NO_SHOW: "NO_SHOW" };
 
 export const GET = withApiHandler(
   async (req: NextRequest, context) => {
@@ -41,8 +35,7 @@ export const GET = withApiHandler(
       return NextResponse.json({ success: false, error: "Authorized companyId required" }, { status: 403 });
     }
 
-    const startOfDay = new Date();
-    startOfDay.setUTCHours(0, 0, 0, 0);
+    const { start: startOfDay } = await startOfBusinessDay(companyId);
 
     const tickets = await (prisma as any).serviceQueueTicket.findMany({
       take: 500,
@@ -63,7 +56,7 @@ export const GET = withApiHandler(
       },
     });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage", "pos.access"] }
 );
 
 export const POST = withApiHandler(
@@ -82,8 +75,7 @@ export const POST = withApiHandler(
       return NextResponse.json({ success: false, error: "customerName and customerPhone are required" }, { status: 400 });
     }
 
-    const startOfDay = new Date();
-    startOfDay.setUTCHours(0, 0, 0, 0);
+    const { now, start: startOfDay } = await startOfBusinessDay(companyId);
     const [todayCount, waitingCount] = await Promise.all([
       (prisma as any).serviceQueueTicket.count({ where: { companyId, createdAt: { gte: startOfDay } } }),
       (prisma as any).serviceQueueTicket.count({ where: { companyId, status: "WAITING", createdAt: { gte: startOfDay } } }),
@@ -94,8 +86,6 @@ export const POST = withApiHandler(
 
     let bookingId: string | null = null;
     if (body.createBooking !== false) {
-      const now = new Date();
-      const startTime = `${String(now.getUTCHours()).padStart(2, "0")}:${String(now.getUTCMinutes()).padStart(2, "0")}`;
       try {
         const { booking } = await createAuthoritativeServiceBooking({
           companyId,
@@ -103,8 +93,8 @@ export const POST = withApiHandler(
           assignedStaffId: staffId || null,
           customerName,
           customerPhone,
-          bookingDate: now.toISOString().split("T")[0],
-          startTime,
+          bookingDate: now.date,
+          startTime: now.time,
           durationMinutes: Number(durationMinutes) || 30,
           isWalkIn: true,
           channel: "POS",
@@ -113,8 +103,9 @@ export const POST = withApiHandler(
           actorRole: context.user?.role || "STAFF",
         });
         bookingId = booking.id;
-      } catch {
-        // Queue ticket still issues even if instant walk-in slot collides
+      } catch (err: any) {
+        // The customer still gets a ticket; the visit can be recorded at the counter.
+        console.warn("[QUEUE_WALK_IN_BOOKING]", err?.message || err);
       }
     }
 
@@ -134,9 +125,10 @@ export const POST = withApiHandler(
 
     const queuePosition = waitingCount + 1;
     // Best-effort customer WhatsApp + staff notification
-    void sendQueueWhatsAppAlert(
+    void sendQueueAlert(
       companyId,
       customerPhone,
+      customerName,
       `Hi ${customerName}, your queue ticket is ${ticketNumber} for ${serviceName || "Walk-In Service"}. Position: #${queuePosition} (~${estimatedWaitMinutes} mins est. wait).`
     );
     void NotificationService.publishEvent({
@@ -153,7 +145,7 @@ export const POST = withApiHandler(
 
     return NextResponse.json({ success: true, data: ticket, position: queuePosition }, { status: 201 });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage", "pos.access"] }
 );
 
 export const PATCH = withApiHandler(
@@ -171,6 +163,10 @@ export const PATCH = withApiHandler(
       return NextResponse.json({ success: false, error: "id and status are required" }, { status: 400 });
     }
 
+    if (!QUEUE_STATUSES.includes(status)) {
+      return NextResponse.json({ success: false, error: "Unknown queue status" }, { status: 400 });
+    }
+
     const existing = await (prisma as any).serviceQueueTicket.findFirst({ where: { id, companyId } });
     if (!existing) {
       return NextResponse.json({ success: false, error: "Queue ticket not found" }, { status: 404 });
@@ -186,10 +182,23 @@ export const PATCH = withApiHandler(
       },
     });
 
+    // Keep the visit in step with the queue, so the diary, job card and dashboard agree.
+    if (existing.bookingId && BOOKING_STATUS[status] && status !== existing.status) {
+      await transitionServiceBookingStatus({
+        bookingId: existing.bookingId,
+        companyId,
+        toStatus: BOOKING_STATUS[status],
+        actorId: context.user?.id || "STAFF",
+        actorRole: context.user?.role || "STAFF",
+        reason: `Queue ticket ${existing.ticketNumber}: ${status.toLowerCase()}`,
+      }).catch((err: any) => console.warn("[QUEUE_BOOKING_SYNC]", err?.message || err));
+    }
+
     if (status === "CALLED") {
-      void sendQueueWhatsAppAlert(
+      void sendQueueAlert(
         companyId,
         existing.customerPhone,
+        existing.customerName,
         `Hi ${existing.customerName}, your queue ticket ${existing.ticketNumber} is NOW BEING CALLED for ${existing.serviceName}. You're up next — please proceed to the counter/station.`
       );
       void NotificationService.publishEvent({
@@ -207,6 +216,6 @@ export const PATCH = withApiHandler(
 
     return NextResponse.json({ success: true, data: updated });
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["services.manage", "pos.access"] }
 );
 
