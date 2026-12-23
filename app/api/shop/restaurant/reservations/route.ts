@@ -4,9 +4,19 @@ import prisma from "@/server/db/prismadb";
 import { createReservation } from "@/lib/pos/restaurantReservationService";
 
 import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { DEFAULT_ORDER_POLICIES, isOpenAt, isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
 
-const storefrontPayloadSchema = z.object({}).passthrough();
+const storefrontPayloadSchema = z.object({
+  companyId: z.string().optional(),
+  slug: z.string().optional(),
+  customerName: z.string({ required_error: "Enter your name." }).trim().min(2, "Enter your name.").max(120),
+  customerPhone: z.string({ required_error: "Enter your phone number." }).trim().refine((v) => v.replace(/\D/g, "").length >= 9, "Enter a valid phone number."),
+  customerEmail: z.union([z.literal(""), z.string().email("Enter a valid email address.")]).nullish(),
+  partySize: z.coerce.number().int().min(1).max(100, "Please call us for parties over 100.").default(2),
+  startTime: z.string({ required_error: "Choose a date and time." }),
+  durationMinutes: z.coerce.number().optional(),
+  specialRequests: z.string().max(500).nullish(),
+});
 export const dynamic = "force-dynamic";
 
 export async function POST(req: Request) {
@@ -16,9 +26,12 @@ export async function POST(req: Request) {
   }
 
   try {
-    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
-    if (!parsedBody.success) return parsedBody.response;
-    const body = parsedBody.data as any;
+    const raw = await req.json().catch(() => null);
+    const parsedBody = storefrontPayloadSchema.safeParse(raw);
+    if (!parsedBody.success) {
+      return NextResponse.json({ success: false, error: parsedBody.error.issues[0]?.message || "Check the form and try again." }, { status: 400 });
+    }
+    const body = parsedBody.data;
     const {
       companyId: rawCompanyId,
       slug,
@@ -41,16 +54,23 @@ export async function POST(req: Request) {
       );
     }
 
-    let companyId = rawCompanyId;
-    if (!companyId || !/^[0-9a-fA-F]{24}$/.test(companyId)) {
-      const comp = await prisma.company.findFirst({
-        where: { OR: [{ slug: slug || rawCompanyId }, { id: rawCompanyId || undefined }] },
-        select: { id: true },
-      });
-      companyId = comp?.id;
+    const comp = await prisma.company.findFirst({
+      where: rawCompanyId && /^[0-9a-fA-F]{24}$/.test(rawCompanyId) ? { id: rawCompanyId } : { slug: slug || rawCompanyId },
+      select: { id: true, category: true, variant: true, openingHours: true },
+    });
+    const start = new Date(startTime);
+    if (Number.isNaN(start.getTime()) || start.getTime() < Date.now()) {
+      return NextResponse.json({ success: false, error: "Choose a time that is still to come." }, { status: 400 });
     }
+    if (start.getTime() > Date.now() + 180 * 86_400_000) {
+      return NextResponse.json({ success: false, error: "Tables can be booked up to six months ahead." }, { status: 400 });
+    }
+    if (comp && isOpenAt(comp.openingHours, DEFAULT_ORDER_POLICIES, start.getTime()) === false) {
+      return NextResponse.json({ success: false, error: "We are closed at that time. Please choose another." }, { status: 409 });
+    }
+    const companyId = comp?.id;
 
-    if (!companyId) {
+    if (!comp || !companyId || !isRestaurantCompany(comp)) {
       return NextResponse.json({ success: false, error: "Restaurant not found" }, { status: 404 });
     }
 
@@ -71,11 +91,13 @@ export async function POST(req: Request) {
       {
         success: true,
         message: "Reservation request received",
-        data: reservation,
+        // Only what the guest needs. The record also holds staff notes.
+        data: { id: reservation.id, status: reservation.status, startTime: reservation.startTime, partySize: reservation.partySize },
       },
       { status: 201 }
     );
   } catch (err: any) {
+    console.error("[SHOP_RESERVATION_ERROR]", err);
     return NextResponse.json(
       { success: false, error: "Failed to submit reservation" },
       { status: 409 }

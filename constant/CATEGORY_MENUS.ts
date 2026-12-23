@@ -4897,6 +4897,27 @@ export const getCategoryMenus = (
         ],
       },
       {
+        label: "Kitchen & Tables",
+        icon: ClipboardDocumentListIcon,
+        subItems: [
+          {
+            label: "Kitchen Display (KDS)",
+            href: `/admin/${adminSlug}/pos/kds`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Tables & Floor Plan",
+            href: `/admin/${adminSlug}/settings/tables`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Table Reservations",
+            href: `/admin/${adminSlug}/reservations`,
+            minTier: "Ghuba Starter",
+          },
+        ],
+      },
+      {
         label: "Menu & Products",
         icon: ClipboardDocumentListIcon,
         subItems: [
@@ -4933,6 +4954,17 @@ export const getCategoryMenus = (
         icon: UsersIcon,
         minTier: "Ghuba Starter",
       },
+      {
+        label: "Staff",
+        icon: UserGroupIcon,
+        subItems: [
+          { label: "Team", href: `/admin/${adminSlug}/staff-members`, minTier: "Ghuba Starter" },
+          { label: "Roles & Permissions", href: `/admin/${adminSlug}/staff-roles`, minTier: "Ghuba Starter" },
+          { label: "Schedules", href: `/admin/${adminSlug}/staff-schedules`, minTier: "Ghuba Starter" },
+        ],
+      },
+      { label: "Enquiries", href: `/admin/${adminSlug}/inquiries`, icon: UsersIcon, minTier: "Ghuba Starter" },
+      { label: "Promotions", href: `/admin/${adminSlug}/promotions`, icon: ClipboardDocumentListIcon, minTier: "Ghuba Starter" },
       {
         label: "Gallery",
         href: `/admin/${adminSlug}/gallery`,

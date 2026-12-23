@@ -45,6 +45,8 @@ import POSPackageCreditPanel, {
   type POSPackageCreditSelection,
 } from "@/components/pos/POSPackageCreditPanel";
 import POSHeldOrdersModal from "@/components/pos/POSHeldOrdersModal";
+import { dishPrice } from "@/lib/restaurant/dishOptions";
+import { isExtraGroup, lineOptions, splitExtras, toggleChoice } from "@/components/site/restaurant/useRestaurant";
 import { standardReceipt } from "@/lib/receipts/standardReceipt";
 import { executeUnifiedPrint, NormalizedPrintPayload } from "@/lib/printing/unifiedPrintClient";
 import { useBarcodeScannerWedge, scanAudio } from "@/lib/pos/useBarcodeScannerWedge";
@@ -68,6 +70,11 @@ export type RestaurantOrderItem = MarketListingForm & {
   course: "STARTER" | "MAIN" | "DESSERT" | "BEVERAGE";
   kitchenStatus?: "PENDING" | "SENT" | "COOKING" | "READY" | "SERVED";
   notes?: string;
+  /** Already with the kitchen, as part of an order that exists. */
+  sent?: boolean;
+  /** The size and extras chosen for this line. */
+  dishChoices?: Array<{ category: string; name: string }>;
+  choiceKey?: string;
 };
 
 interface PosClientProps {
@@ -118,6 +125,8 @@ export default function PosClient({
   const [orderNotes, setOrderNotes] = useState<string>("");
   const [discountPercent, setDiscountPercent] = useState<number>(0);
   const [kitchenSent, setKitchenSent] = useState<boolean>(false);
+  // Orders already placed for this ticket. Paying settles these instead of placing another.
+  const [openBill, setOpenBill] = useState<Array<{ id: string; total: number }>>([]);
 
   // Held Orders State & Persistence
   const [heldOrders, setHeldOrders] = useState<POSHeldOrder[]>([]);
@@ -299,24 +308,28 @@ export default function PosClient({
     }
 
     // Load active order if table has an open order
-    if (table.currentOrder && table.currentOrder.orderItems) {
-      const items: RestaurantOrderItem[] = table.currentOrder.orderItems.map((oi: any) => ({
+    const rounds: any[] = (table as any).openOrders || [];
+    setOpenBill(rounds.map((o) => ({ id: o.id, total: Number(o.totalFinalPrice || 0) })));
+    if (rounds.length > 0) {
+      const items = rounds.flatMap((o) => o.items || []).map((oi: any) => ({
         id: oi.marketplaceListingId,
         cartItemId: `${oi.id || oi.marketplaceListingId}-${Date.now()}`,
-        name: oi.name,
+        name: oi.marketplaceListing?.name || "Item",
+        sent: true,
+        dishChoices: Array.isArray(oi.selectedOptions) ? oi.selectedOptions : [],
         price: oi.price,
         finalPrice: oi.price,
         sellingPrice: oi.price,
         quantity: oi.quantity,
-        subtotal: oi.totalPrice,
+        subtotal: oi.totalPrice ?? oi.price * oi.quantity,
         course: (oi.course as any) || "MAIN",
         kitchenStatus: oi.kitchenStatus || "SENT",
-        images: oi.images || [],
+        images: oi.marketplaceListing?.images || [],
         category: oi.category || "Food",
-      }));
+      })) as unknown as RestaurantOrderItem[];
       setOrderItems(items);
       setKitchenSent(true);
-      if (table.currentOrder.customer) {
+      if (table.currentOrder?.customer) {
         setCurrentCustomer({
           id: table.currentOrder.customer.id,
           name: table.currentOrder.customer.name,
@@ -325,6 +338,7 @@ export default function PosClient({
         });
       }
     } else {
+      setOpenBill([]);
       setOrderItems([]);
       setKitchenSent(false);
       setCurrentCustomer(null);
@@ -372,11 +386,22 @@ export default function PosClient({
   };
 
   // Add Item to Ticket
-  const handleAddItemToTicket = (product: MarketListingForm) => {
+  const [choosing, setChoosing] = useState<{ product: MarketListingForm; chosen: Record<string, string> } | null>(null);
+  const dishOptions = (product: any): any[] => (Array.isArray(product?.option) ? product.option.filter((o: any) => o?.name) : []);
+  const handleAddItemToTicket = (product: MarketListingForm, chosen?: Record<string, string>) => {
+    const options = dishOptions(product);
+    if (options.length > 0 && !chosen) {
+      const first: Record<string, string> = {};
+      for (const o of options) if (!isExtraGroup(o.category || "Option")) first[o.category || "Option"] ??= o.name;
+      setChoosing({ product, chosen: first });
+      return;
+    }
+    const selectedOptions = chosen ? lineOptions({ selectedOptions: chosen }) : [];
+    const choiceKey = selectedOptions.map((o) => `${o.category}:${o.name}`).sort().join("|");
     setOrderItems((prev) => {
-      const price = Number(product.sellingPrice || product.finalPrice || 0);
+      const { price } = dishPrice(product, selectedOptions);
       const existingIndex = prev.findIndex(
-        (i) => i.id === product.id && i.course === activeCourse && i.kitchenStatus !== "SENT"
+        (i) => i.id === product.id && i.course === activeCourse && !i.sent && (i.choiceKey || "") === choiceKey
       );
 
       if (existingIndex > -1) {
@@ -394,6 +419,8 @@ export default function PosClient({
       const newItem: RestaurantOrderItem = {
         ...product,
         cartItemId: `${product.id}-${activeCourse}-${Date.now()}`,
+        choiceKey,
+        dishChoices: selectedOptions,
         price,
         finalPrice: price,
         quantity: 1,
@@ -410,6 +437,7 @@ export default function PosClient({
       return prev
         .map((item) => {
           if (item.cartItemId === cartItemId) {
+            if (item.sent) return item; // The kitchen has it. Cancel the order to remove it.
             const newQty = item.quantity + delta;
             if (newQty <= 0) return null;
             return {
@@ -435,12 +463,18 @@ export default function PosClient({
     subtotal,
     (subtotal * discountPercent) / 100 + (selectedPackageCredit?.offsetAmount || 0)
   );
-  const taxAmount = Math.max(0, subtotal - discountAmount) * 0.16; // 16% standard VAT
-  const totalAmount = Math.max(0, subtotal - discountAmount + taxAmount);
+  const unsentItems = orderItems.filter((i) => !i.sent);
+  const billTotal = openBill.reduce((sum, o) => sum + o.total, 0);
+  // A bill that exists is charged at the total the server worked out.
+  // Each dish carries its own tax rate, the one the server charges.
+  const taxOn = (items: RestaurantOrderItem[]) =>
+    items.reduce((sum, i) => sum + Math.round(i.subtotal * dishPrice(i).taxRate) / 100, 0);
+  const taxAmount = taxOn(openBill.length > 0 ? unsentItems : orderItems);
+  const totalAmount = openBill.length > 0 ? billTotal + unsentItems.reduce((s, i) => s + i.subtotal, 0) + taxAmount : Math.max(0, subtotal - discountAmount + taxAmount);
 
   // Send Order to Kitchen
   const handleSendToKitchen = async () => {
-    if (orderItems.length === 0) return alert("Ticket has no items to send to the kitchen.");
+    if (unsentItems.length === 0) return alert("There is nothing new to send to the kitchen.");
     try {
       // If table has no existing active order, create/hold order first
       const orderPayload = {
@@ -469,16 +503,19 @@ export default function PosClient({
               email: "walkin@pos.local",
               phone: "0000000000",
             },
-        items: orderItems.map((item) => ({
+        paymentOption: "pending",
+        kitchenStatus: "SENT",
+        items: unsentItems.map((item) => ({
           marketplaceListingId: item.id,
           name: item.name,
           quantity: item.quantity,
           price: item.price,
           totalPrice: item.subtotal,
           course: item.course,
-          kitchenStatus: "COOKING",
+          selectedOptions: item.dishChoices || [],
         })),
-        isHeld: true,
+        notes: orderNotes || undefined,
+        isHeld: false,
         heldNote: `Restaurant Floor Order - Table ${activeTable?.tableNumber || "Direct"}`,
         totalPrice: totalAmount,
         subTotal: subtotal,
@@ -495,23 +532,12 @@ export default function PosClient({
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Failed to dispatch to kitchen");
 
-      const createdOrderId = json.order?.id || json.data?.id;
-
-      if (createdOrderId) {
-        await fetch("/api/pos/restaurant/kitchen", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            companyId,
-            orderId: createdOrderId,
-            staffName: operator?.name || userName,
-          }),
-        });
-      }
-
+      const placed = json.data?.order;
+      if (!placed?.id) throw new Error("The order was not saved. Please try again.");
+      setOpenBill((prev) => [...prev, { id: placed.id, total: Number(placed.totalFinalPrice || 0) }]);
       setKitchenSent(true);
       setOrderItems((prev) =>
-        prev.map((i) => ({ ...i, kitchenStatus: "COOKING" }))
+        prev.map((i) => ({ ...i, sent: true, kitchenStatus: "SENT" }))
       );
 
       // Print Kitchen Order Ticket (KOT)
@@ -523,11 +549,11 @@ export default function PosClient({
             <div>Server: ${operator?.name || userName} | Time: ${new Date().toLocaleTimeString()}</div>
           </div>
           <div style="font-size: 14px;">
-            ${orderItems
+            ${unsentItems
               .map(
                 (item) => `
               <div style="display: flex; justify-content: space-between; margin-bottom: 4px;">
-                <span>[${item.course}] ${item.name}</span>
+                <span>[${item.course}] ${item.name}${item.dishChoices?.length ? ` (${item.dishChoices.map((o) => o.name).join(", ")})` : ""}</span>
                 <strong>x${item.quantity}</strong>
               </div>
             `
@@ -539,7 +565,7 @@ export default function PosClient({
       `;
       printHtml(kotContent);
       await fetchRestaurantLayout();
-      alert(`Order sent to kitchen for Table ${activeTable?.tableNumber}!`);
+      alert(activeTable ? `Order sent to kitchen for Table ${activeTable.tableNumber}!` : "Order sent to kitchen!");
     } catch (err: any) {
       alert(err.message || "Failed to dispatch order to kitchen");
     }
@@ -602,6 +628,9 @@ export default function PosClient({
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.message || "Transfer failed");
 
+      setOpenBill([]);
+      setOrderItems([]);
+      setActiveSession(null);
       setShowTransferModal(false);
       setTransferTargetTableId("");
       setTransferReason("");
@@ -646,6 +675,9 @@ export default function PosClient({
       setMergeSourceTableId("");
       await fetchRestaurantLayout();
       alert(`Bills merged successfully into Table ${activeTable.tableNumber}.`);
+      setActiveTable(null); // Opened again, it shows the joined bill
+      setOpenBill([]);
+      setOrderItems([]);
     } catch (err: any) {
       alert(err.message || "Bill merge failed");
     } finally {
@@ -865,6 +897,8 @@ export default function PosClient({
       ? buildPosMpesa({ till: tillEntry, stkStatus: mpesaStatus, checkoutRequestId: mpesaCheckoutId, total: totalAmount })
       : null;
     if (mpesaTender?.error) return alert(mpesaTender.error);
+    if (openBill.length > 0 && unsentItems.length > 0) return alert("Send the new items to the kitchen first, so they are on the bill.");
+    if (openBill.length > 0 && !["cash", "card", "mpesa"].includes(paymentMethod)) return alert("A bill the kitchen already has can be paid by cash, card or M-Pesa.");
 
     setIsProcessingPayment(true);
     try {
@@ -914,7 +948,7 @@ export default function PosClient({
           price: item.price,
           totalPrice: item.subtotal,
           course: item.course,
-          kitchenStatus: "SERVED",
+          selectedOptions: item.dishChoices || [],
         })),
         totalPrice: totalAmount,
         subTotal: subtotal,
@@ -929,22 +963,30 @@ export default function PosClient({
         posMpesa: mpesaTender?.posMpesa,
       };
 
-      const res = await fetch("/api/shop/orders", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(paymentPayload),
-      });
+      // The kitchen already has this bill, so pay it. Placing it again would count it twice.
+      const res = openBill.length > 0
+        ? await fetch("/api/pos/restaurant/orders", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ companyId, action: "TAKE_PAYMENT", orderId: openBill[0].id, withOrderIds: openBill.slice(1).map((o) => o.id), method: paymentMethod, posMpesa: mpesaTender?.posMpesa }),
+          })
+        : await fetch("/api/shop/orders", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(paymentPayload),
+          });
 
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Failed to process payment");
+      if (!res.ok) throw new Error(json.error || json.message || "Failed to process payment");
 
-      const orderId = json.order?.id || json.data?.id;
+      const orderId = json.data?.order?.id || json.data?.id;
+      const paidReference = json.data?.trackingNumber || json.data?.reference;
 
       if (selectedPackageCredit) {
         redeemPOSPackageCredit(
           companyId,
           selectedPackageCredit,
-          orderId || json.order?.trackingNumber || json.data?.trackingNumber
+          orderId || paidReference
         ).catch((err) => console.error("[POS] Package redemption error:", err));
         setSelectedPackageCredit(null);
       }
@@ -999,7 +1041,7 @@ export default function PosClient({
         storeName: storeFormData?.name || "Restaurant & Bar",
         storeAddress: storeFormData?.address || "",
         storePhone: storeFormData?.contactPhone || "",
-        transactionId: json.order?.trackingNumber || json.data?.trackingNumber || `TXN-${Date.now()}`,
+        transactionId: paidReference || `TXN-${Date.now()}`,
         cashierName: operator?.name || userName,
         customerName: currentCustomer ? currentCustomer.name : "Walk-in Guest",
         currencySymbol,
@@ -1054,6 +1096,7 @@ export default function PosClient({
       });
       setShowSuccessModal(true);
       setShowPaymentModal(false);
+      setOpenBill([]);
       setOrderItems([]);
       setActiveTable(null);
       setActiveSession(null);
@@ -1490,7 +1533,7 @@ export default function PosClient({
               </div>
 
               {/* Menu Grid */}
-              <div className="flex-1 overflow-y-auto custom-scroll pr-1 sm:pr-2 grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 pb-20 lg:pb-0">
+              <div className="flex-1 overflow-y-auto custom-scroll pr-1 sm:pr-2 grid content-start grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-2.5 sm:gap-3 pb-20 lg:pb-0">
                 {filteredProducts.map((product) => (
                   <motion.div
                     key={product.id}
@@ -1515,7 +1558,7 @@ export default function PosClient({
                     </div>
                     <div className="mt-2 flex items-center justify-between">
                       <span className="font-black text-indigo-400 text-sm">
-                        {currencySymbol} {(product.sellingPrice || product.finalPrice || 0).toFixed(2)}
+                        {currencySymbol} {dishPrice(product).price.toFixed(2)}
                       </span>
                       <div className="p-1 rounded-lg bg-indigo-600/30 text-indigo-300 group-hover:bg-indigo-600 group-hover:text-white transition">
                         <PlusIcon className="w-3.5 h-3.5" />
@@ -1599,6 +1642,7 @@ export default function PosClient({
                             {item.course}
                           </span>
                           <h5 className="font-bold text-xs text-white truncate">{item.name}</h5>
+                          {!!item.dishChoices?.length && <p className="text-[11px] text-slate-400">{item.dishChoices.map((o) => o.name).join(", ")}</p>}
                         </div>
                         <p className="text-[11px] text-slate-400 mt-0.5">
                           {currencySymbol} {item.price.toFixed(2)} each
@@ -1703,7 +1747,7 @@ export default function PosClient({
                   </span>
                 </div>
                 <div className="flex justify-between text-slate-400">
-                  <span>Tax (16% VAT)</span>
+                  <span>Tax</span>
                   <span className="font-mono text-slate-200">
                     {currencySymbol} {taxAmount.toFixed(2)}
                   </span>
@@ -2134,7 +2178,7 @@ export default function PosClient({
 
                 {/* Quick Cash Presets */}
                 <div className="flex gap-2">
-                  {[totalAmount, Math.ceil(totalAmount / 10) * 10, Math.ceil(totalAmount / 50) * 50, Math.ceil(totalAmount / 100) * 100].map(
+                  {[...new Set([totalAmount, Math.ceil(totalAmount / 10) * 10, Math.ceil(totalAmount / 50) * 50, Math.ceil(totalAmount / 100) * 100])].map(
                     (preset, idx) => (
                       <button
                         key={idx}
@@ -2491,6 +2535,34 @@ export default function PosClient({
         onDeleteHeldOrder={handleDeleteHeldOrder}
         currencySymbol={currencySymbol}
       />
+
+      {/* SIZE AND EXTRAS */}
+      {choosing && (
+        <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={`Options for ${choosing.product.name}`}>
+          <div className="max-h-[85vh] w-full max-w-md overflow-y-auto rounded-2xl border border-slate-700 bg-slate-900 p-5 text-white">
+            <h3 className="text-lg font-bold">{choosing.product.name}</h3>
+            {Array.from(new Set(dishOptions(choosing.product).map((o) => o.category || "Option"))).map((category) => (
+              <fieldset key={category} className="mt-4">
+                <legend className="mb-2 text-sm font-semibold">{category}{isExtraGroup(category) ? " (optional)" : ""}</legend>
+                <div className="grid grid-cols-2 gap-2">
+                  {dishOptions(choosing.product).filter((o) => (o.category || "Option") === category).map((o) => {
+                    const on = splitExtras(category, choosing.chosen[category]).includes(o.name);
+                    return (
+                      <button key={o.name} type="button" aria-pressed={on} onClick={() => setChoosing({ ...choosing, chosen: toggleChoice(choosing.chosen, category, o.name) })} className={`rounded-xl border p-3 text-left text-sm ${on ? "border-emerald-500 bg-emerald-500/20" : "border-slate-700"}`}>
+                        {o.name}{Number(o.extraPrice) > 0 && <span className="block text-xs text-slate-400">+{Number(o.extraPrice).toLocaleString()}</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            ))}
+            <div className="mt-5 flex gap-2">
+              <button type="button" className="flex-1 rounded-xl border border-slate-700 py-3 font-semibold" onClick={() => setChoosing(null)}>Back</button>
+              <button type="button" className="flex-1 rounded-xl bg-emerald-600 py-3 font-semibold" onClick={() => { handleAddItemToTicket(choosing.product, choosing.chosen); setChoosing(null); }}>Add</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

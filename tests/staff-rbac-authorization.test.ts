@@ -186,7 +186,8 @@ test("Core staff/roles/payroll/withdrawals/inventory/orders/products APIs enforc
   assert(readSrc("app/api/admin/withdrawals/route.ts").includes('requiredPermissions: ["finance.approve"]'));
   assert(readSrc("app/api/admin/inventory/adjust/route.ts").includes('requiredPermissions: ["inventory.adjust"]'));
   assert(readSrc("app/api/admin/orders/route.ts").includes('requiredPermissions: ["orders.view", "orders.process"]'));
-  assert(readSrc("app/api/admin/products/route.ts").includes('requiredPermissions: ["products.create"]'));
+  // Whoever manages a restaurant also manages its menu.
+  assert(readSrc("app/api/admin/products/route.ts").includes('requiredPermissions: ["products.create", "restaurant.manage"]'));
 });
 
 // ---------------------------------------------------------------------------

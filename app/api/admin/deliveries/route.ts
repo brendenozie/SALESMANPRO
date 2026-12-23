@@ -5,6 +5,7 @@
 // ==========================================================
 
 import { NextResponse } from "next/server";
+import { retryOnConflict } from "@/lib/retryOnConflict";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { calculateDeliveryQuote, type LogisticsServiceType, type PricingParams } from "@/lib/logistics-pricing";
@@ -321,7 +322,7 @@ export const POST = withApiHandler(
       const validOrderIds = validOrders.map((o) => o.id);
 
       // Create delivery record atomically
-      const delivery = await prisma.$transaction(async (tx) => {
+      const delivery = await retryOnConflict(() => prisma.$transaction(async (tx) => {
         const newDel = await tx.delivery.create({
           data: {
             companyId,
@@ -387,8 +388,8 @@ export const POST = withApiHandler(
           await tx.customerOrder.updateMany({
             where: { id: { in: validOrderIds }, companyId },
             data: {
+              // The order keeps its own tracking number: the customer already has it.
               deliveryId: newDel.id,
-              trackingNumber: generatedTracking,
               deliveryStatus: resolvedRiderId ? "Assigned" : "Scheduled",
               delivery: true,
             },
@@ -414,7 +415,7 @@ export const POST = withApiHandler(
         }
 
         return newDel;
-      });
+      }, { maxWait: 10_000, timeout: 20_000 }));
 
       // Automatically notify customer via SMS/WhatsApp with live tracking link and handover PIN
       try {

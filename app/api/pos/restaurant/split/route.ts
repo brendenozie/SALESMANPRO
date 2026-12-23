@@ -1,5 +1,6 @@
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { restaurantApi } from "@/lib/restaurant/api";
 import { splitBill } from "@/lib/pos/restaurantService";
 
 import { z } from "zod";
@@ -38,4 +39,4 @@ async function handlePostSplit(req: Request, context: HandlerContext) {
   return formatResponse(true, result, "Bill split configured successfully", 200);
 }
 
-export const POST = withApiHandler(handlePostSplit, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["pos.create_sale", "restaurant.manage"], handlePostSplit, { requireAuth: true, requireTenant: true });

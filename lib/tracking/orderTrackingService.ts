@@ -1,4 +1,44 @@
 import prisma from "@/server/db/prismadb";
+import { awaitsPayment, getOrderStage, isDeliveryOrder, isPaid as isOrderPaid } from "@/lib/restaurant/orderLifecycle";
+import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
+
+const clock = (d: Date | string | null | undefined) => (d ? new Date(d).toISOString() : null);
+
+/** A meal's progress, in the customer's words. Only a delivery has a rider. */
+function restaurantSteps(order: any, riderName?: string | null): { steps: TrackingTimelineStep[]; label: string; done: boolean } {
+  const stage = getOrderStage(order);
+  const paid = isOrderPaid(order);
+  const delivery = isDeliveryOrder(order);
+  const dineIn = !delivery && String(order.serviceMode).toUpperCase() === "DINE_IN";
+  const at = (state: string) => clock((Array.isArray(order.orderAudits) ? order.orderAudits : []).filter((a: any) => a?.newState === state).at(-1)?.timestamp);
+  const payment = paid
+    ? "Paid"
+    : awaitsPayment(order)
+      ? "Waiting for your payment"
+      : delivery ? "Pay the rider when it arrives" : "Pay at the restaurant";
+  const list: Array<[string, string, string, string | null]> = [
+    ["PENDING", "Order placed", payment, clock(order.createdAt)],
+    ["CONFIRMED", "Accepted", order.estimatedPrepTime ? `Ready in about ${order.estimatedPrepTime}` : "The restaurant has accepted your order", at("CONFIRMED")],
+    ["PREPARING", "In the kitchen", "Your food is being prepared", at("PREPARING")],
+    ["READY", delivery ? "Ready for the rider" : dineIn ? "Ready to serve" : "Ready to collect", delivery ? "Waiting for a rider" : dineIn ? "On its way to your table" : "Come to the counter with your order number", clock(order.readyForPickupAt)],
+    ...(delivery ? ([["DISPATCHED", "On the way", riderName ? `${riderName} is bringing it` : "A rider has your order", at("DISPATCHED")]] as any) : []),
+    ["COMPLETED", delivery ? "Delivered" : dineIn ? "Served" : "Collected", "Enjoy your meal!", at("COMPLETED")],
+  ];
+  if (stage === "CANCELLED" || stage === "REJECTED") {
+    return {
+      done: false,
+      label: stage === "REJECTED" ? "Not accepted" : "Cancelled",
+      steps: [
+        { title: "Order placed", description: payment, completed: true, current: false, date: clock(order.createdAt) },
+        { title: stage === "REJECTED" ? "Not accepted" : "Cancelled", description: `${order.storeDeclineReason || "This order was cancelled."}${paid ? " The restaurant will refund you." : ""}`, completed: true, current: true, date: at(stage) },
+      ],
+    };
+  }
+  const position = stage === "PENDING_PAYMENT" ? 0 : stage === "DELIVERY_FAILED" ? list.findIndex((s) => s[0] === "DISPATCHED") : list.findIndex((s) => s[0] === stage);
+  const steps = list.map(([, title, description, date], i) => ({ title, description: i <= position ? description : "", completed: i <= position, current: i === position, date: i <= position ? date : null }));
+  if (stage === "DELIVERY_FAILED") Object.assign(steps[position], { title: "Delivery did not succeed", description: "The restaurant will contact you" });
+  return { steps, done: stage === "COMPLETED", label: stage === "PENDING_PAYMENT" ? "Waiting for payment" : steps[position]?.title || "Order placed" };
+}
 
 const isValidObjectId = (id: string) => /^[0-9a-fA-F]{24}$/.test(id);
 
@@ -59,6 +99,8 @@ export interface TrackingResultData {
   estimatedDelivery?: string | null;
   deliveredAt?: string | null;
   handoverOtp?: string | null;
+  /** Set for restaurant orders, which show kitchen progress instead of parcel steps. */
+  restaurant?: { stage: string; paid: boolean } | null;
   customer?: {
     name?: string | null;
     phone?: string | null;
@@ -213,6 +255,8 @@ async function fetchFullOrderTracking(
     { transactionReference: { equals: cleanQuery, mode: "insensitive" } },
     { externalReference: { equals: cleanQuery, mode: "insensitive" } },
     { transactionId: { equals: cleanQuery, mode: "insensitive" } },
+    // The rider's reference, sent in dispatch messages
+    { Delivery: { is: { trackingNumber: cleanQuery.toUpperCase() } } },
     isObjectId ? { id: cleanQuery } : undefined,
   ].filter(Boolean) as any;
 
@@ -231,6 +275,8 @@ async function fetchFullOrderTracking(
             logoUrl: true,
             bannerUrl: true,
             address: true,
+            category: true,
+            variant: true,
           },
         },
         deliveryRequests: {
@@ -490,6 +536,7 @@ async function fetchFullOrderTracking(
     order.paymentOption === "cod" ||
     escrowInfo?.isEscrowSecured
   );
+  const meal = isRestaurantCompany(order.Company) ? restaurantSteps(order, riderInfo?.name) : null;
 
   const reqStatus = activeDeliveryReq?.status;
   const isRiderAssigned = Boolean(
@@ -510,7 +557,7 @@ async function fetchFullOrderTracking(
     order.deliveryStatus?.toLowerCase().includes("delivered")
   );
 
-  const steps: TrackingTimelineStep[] = [
+  const steps: TrackingTimelineStep[] = meal ? meal.steps : [
     {
       title: "Order Placed",
       description: `Order received on ${order.createdAt ? new Date(order.createdAt).toLocaleDateString() : "recently"}`,
@@ -576,12 +623,17 @@ async function fetchFullOrderTracking(
       paymentStatus: order.paymentStatus,
       paymentOption: order.paymentOption,
       paymentMethod: order.paymentMethod,
-      deliveryStatus: activeDeliveryReq ? activeDeliveryReq.status.replace(/_/g, " ") : order.deliveryStatus || (isPaid ? "Processing" : "Pending Payment"),
-      shippingMethod: order.shippingMethod || (activeDeliveryReq ? "Ghuba On-Demand Express" : "Standard Delivery"),
+      deliveryStatus: meal ? meal.label : activeDeliveryReq ? activeDeliveryReq.status.replace(/_/g, " ") : order.deliveryStatus || (isPaid ? "Processing" : "Pending Payment"),
+      shippingMethod: meal
+        ? isDeliveryOrder(order) ? "Delivery" : order.tableNumber ? `Table ${order.tableNumber}` : "Takeaway"
+        : order.shippingMethod || (activeDeliveryReq ? "Ghuba On-Demand Express" : "Standard Delivery"),
       shippingAddress: order.shippingAddress || (activeDeliveryReq ? { display_name: activeDeliveryReq.dropoffAddress } : null),
       deliveryInstructions: order.deliveryInstructions || activeDeliveryReq?.dropoffInstructions || null,
       createdAt: order.createdAt.toISOString(),
-      estimatedDelivery: order.estimatedArrival
+      restaurant: meal ? { stage: getOrderStage(order), paid: isOrderPaid(order) } : null,
+      estimatedDelivery: meal
+        ? order.estimatedArrival && !meal.done ? order.estimatedArrival.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Nairobi" }) : null
+        : order.estimatedArrival
         ? order.estimatedArrival.toLocaleDateString()
         : new Date(new Date(order.createdAt).getTime() + 2 * 24 * 60 * 60 * 1000).toLocaleDateString(undefined, {
             weekday: "short",

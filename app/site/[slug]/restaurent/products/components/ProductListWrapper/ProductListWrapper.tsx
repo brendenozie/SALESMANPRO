@@ -67,10 +67,10 @@ export default function ProductListWrapper({ products, categories }: any) {
           <header className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-zinc-200 dark:border-zinc-800 pb-8">
             <div>
               <h1 className="text-5xl font-black tracking-tighter text-zinc-900 dark:text-white uppercase italic">
-                The Collection
+                Menu
               </h1>
               <p className="text-zinc-500 dark:text-zinc-400 font-medium mt-2">
-                Curated for the modern explorer. {products.length} found.
+                {products.length} {products.length === 1 ? "dish" : "dishes"}
               </p>
             </div>
 

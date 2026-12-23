@@ -41,6 +41,9 @@ const updateProductSchema = z.object({
     kind: z.string().optional(),
     attributes: z.record(z.string(), z.string()).optional(),
   }).passthrough()).optional(),
+  /** false = made to order: selling it never uses up a quantity. */
+  trackStock: z.boolean().optional(),
+  quantity: z.coerce.number().int().min(0).max(1_000_000).optional(),
   publishToMarketplace: z.boolean().optional(),
 });
 
@@ -78,7 +81,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, product, "Product fetched successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.edit", "restaurant.view"] },
 );
 
 // PUT /api/admin/products/:id
@@ -167,6 +170,8 @@ export const PUT = withApiHandler(
         profitMargin,
         discount: data.discount !== undefined ? data.discount : undefined,
         isAvailable: data.isAvailable,
+        trackStock: data.trackStock,
+        quantity: data.quantity,
         isOnOffer: data.isOnOffer,
         isFlashDeal: data.isFlashDeal,
         isNewArrival: data.isNewArrival,
@@ -178,10 +183,19 @@ export const PUT = withApiHandler(
       },
     });
 
+    // The portions field on the menu is this company's stock count, when there is one.
+    if (data.quantity !== undefined) {
+      const stock = await prisma.inventoryItem.findMany({ where: { productId: id, companyId }, select: { id: true } });
+      if (stock.length === 1) await prisma.inventoryItem.update({ where: { id: stock[0].id }, data: { quantity: data.quantity } });
+    }
+
+    let publishError: string | null = null;
     if (data.publishToMarketplace) {
-      await publishProductToMarketplace(id, { actorId: context?.user?.id }).catch((err) =>
-        console.warn("[PRODUCT_PUBLISH_WARN]", err),
-      );
+      const published: any = await publishProductToMarketplace(id, { actorId: context?.user?.id }).catch((err) => {
+        console.warn("[PRODUCT_PUBLISH_WARN]", err);
+        return { success: false };
+      });
+      if (!published.success) publishError = published.error || "It could not be published. Please try again.";
     }
 
     // Synchronize approved shared technical specs and derived availability
@@ -192,9 +206,10 @@ export const PUT = withApiHandler(
       await cacheDel(`tenant:${companyId}:admin_products:*`);
     } catch (e) {}
 
-    return formatResponse(true, updatedProduct, "Product updated successfully", 200);
+    if (publishError && Object.keys(data).length === 1) return formatResponse(false, null, publishError, 409);
+    return formatResponse(true, { ...updatedProduct, publishError }, publishError ? `Saved, but not published: ${publishError}` : "Product updated successfully", 200);
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit", "products.create", "restaurant.manage"] },
 );
 
 // DELETE /api/admin/products/:id
@@ -284,5 +299,5 @@ export const DELETE = withApiHandler(
       200
     );
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.edit", "restaurant.manage"] },
 );

@@ -122,7 +122,8 @@ const fallbackGalleryImages: GalleryImage[] = [
   }
 ]
 
-export default function RestaurantGallery() {
+export default function RestaurantGallery({ showEmpty = false }: { showEmpty?: boolean }) {
+  const { isEditorMode } = useEditableContent();
   const { storeFormData } = useStoreContext() as { storeFormData : StoreForm };
   const { name, slug, themeSettings, galleryImages } = storeFormData;
 
@@ -132,13 +133,17 @@ export default function RestaurantGallery() {
   // Determine which gallery images to render: dynamic or fallback
   const imagesToRender = Array.isArray(galleryImages) && galleryImages.length > 0
     ? [...galleryImages].sort((a, b) => (a.order || 0) - (b.order || 0))
-    : fallbackGalleryImages;
+    : isEditorMode ? fallbackGalleryImages : [];
 
   const handleImageClick = (image: GalleryImage) => {
     console.log(`Viewing image: ${image.altText}. In a real app, this would open a lightbox.`);
     // You would typically open a lightbox component here
     // e.g., setIsLightboxOpen(true); setSelectedImage(image);
   };
+
+  const isEmpty = imagesToRender.length === 0;
+  if (isEmpty && !showEmpty) return null;
+  if (isEmpty) return <p className="px-6 py-24 text-center text-gray-600 dark:text-gray-300">Photos are coming soon.</p>;
 
   const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
     e.currentTarget.onerror = null; // Prevents infinite loop if placeholder also fails

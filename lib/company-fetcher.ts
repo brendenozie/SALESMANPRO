@@ -365,6 +365,7 @@ export function pageDataInclude() {
         isAvailable: true,
         isFeatured: true,
         category: true,
+        productCategoryId: true,
         option: true,
       },
     },

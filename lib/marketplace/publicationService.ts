@@ -75,7 +75,7 @@ export async function publishProductToMarketplace(
   );
   const isAvailable = isServiceItem
     ? Boolean(product.isAvailable ?? true)
-    : Boolean((product.isAvailable ?? true) && authoritativeQty > 0);
+    : Boolean((product.isAvailable ?? true) && (product.trackStock === false || authoritativeQty > 0));
 
   // Enforce authoritative marketplace item limits when a listing first takes a marketplace slot
   const goesToGhuba = (options.showOnGhuba ?? product.showOnGhuba ?? true) !== false;
@@ -103,6 +103,7 @@ export async function publishProductToMarketplace(
         showOnGhuba: options.showOnGhuba ?? (product.showOnGhuba ?? true),
         isAvailable,
         quantity: authoritativeQty,
+        trackStock: product.trackStock,
         images: Array.isArray(product.images) ? product.images : [],
         videos: Array.isArray(product.videos) ? product.videos : [],
         ebooks: Array.isArray(product.ebooks) ? product.ebooks : [],
@@ -142,6 +143,7 @@ export async function publishProductToMarketplace(
     dimensions: product.dimensions,
     material: Array.isArray(product.material) ? product.material : [],
     quantity: authoritativeQty,
+    trackStock: product.trackStock,
     images: Array.isArray(product.images) ? product.images : [],
     videos: Array.isArray(product.videos) ? product.videos : [],
     ebooks: Array.isArray(product.ebooks) ? product.ebooks : [],
@@ -367,12 +369,13 @@ export async function syncApprovedSharedFields(
       ? product.inventoryItems.reduce((sum, inv) => sum + Math.max(0, inv.quantity || 0), 0)
       : Math.max(0, product.quantity ?? 0);
 
-  // Derived availability
-  const isAvailable = Boolean((product.isAvailable ?? true) && authoritativeQty > 0);
+  // Derived availability. A made-to-order item has no stock to run out of.
+  const isAvailable = Boolean((product.isAvailable ?? true) && (product.trackStock === false || authoritativeQty > 0));
 
   // Determine fields to sync
   const updateData: Record<string, any> = {
     quantity: authoritativeQty,
+    trackStock: product.trackStock,
     isAvailable,
     listingMarketStatus: isAvailable ? "AVAILABLE" : "SOLD",
     updatedAt: new Date(),
@@ -384,7 +387,8 @@ export async function syncApprovedSharedFields(
   for (const field of fieldsToCheck) {
     if (canSyncProductFieldToListing(field, false, false)) {
       if (productRecord[field] !== undefined) {
-        updateData[field] = productRecord[field];
+        // A listing's sub-category cannot be null, the same as when it is first published.
+        updateData[field] = field === "subCategory" ? productRecord[field] ?? {} : productRecord[field];
       }
     }
   }
@@ -418,6 +422,7 @@ export async function resolveListingAvailability(productId: string) {
     select: {
       id: true,
       isAvailable: true,
+      trackStock: true,
       quantity: true,
       companyId: true,
       inventoryItems: { select: { id: true, quantity: true } },
@@ -431,7 +436,7 @@ export async function resolveListingAvailability(productId: string) {
       ? product.inventoryItems.reduce((sum, inv) => sum + Math.max(0, inv.quantity || 0), 0)
       : Math.max(0, product.quantity ?? 0);
 
-  const isAvailable = Boolean((product.isAvailable ?? true) && authoritativeQty > 0);
+  const isAvailable = Boolean((product.isAvailable ?? true) && (product.trackStock === false || authoritativeQty > 0));
 
   await prisma.marketplaceListings.updateMany({
     where: { productId: product.id },

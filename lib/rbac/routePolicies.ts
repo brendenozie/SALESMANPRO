@@ -76,7 +76,7 @@ export const ADMIN_ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "bulkcsvlistingsgenerator", anyOf: ["products.create", "products.edit"], label: "Bulk Product Import" },
 
   // Orders
-  { prefix: "orders", anyOf: ["orders.view", "orders.process"], label: "Orders" },
+  { prefix: "orders", anyOf: ["orders.view", "orders.process", "logistics.view"], label: "Orders" },
   { prefix: "customerorders", anyOf: ["orders.view", "orders.process"], label: "Customer Orders" },
   { prefix: "clientorders", anyOf: ["orders.view", "orders.process"], label: "Client Orders" },
   { prefix: "agentorders", anyOf: ["orders.view", "orders.process"], label: "Agent Orders" },
@@ -118,7 +118,7 @@ export const ADMIN_ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "manage-", anyOf: ["services.view", "services.manage"], label: "Events & Ticketing" },
   { prefix: "menu", anyOf: ["restaurant.view", "restaurant.manage"], label: "Restaurant Menu" },
   { prefix: "recipes", anyOf: ["restaurant.view", "restaurant.manage"], label: "Recipes" },
-  { prefix: "reservations", anyOf: ["restaurant.view", "services.view"], label: "Reservations" },
+  { prefix: "reservations", anyOf: ["restaurant.view", "services.view", "pos.access"], label: "Reservations" },
   { prefix: "health-", anyOf: ["healthcare.view", "healthcare.manage"], label: "Healthcare" },
   { prefix: "dashboarddaktari", anyOf: ["healthcare.view", "healthcare.manage"], label: "Doctor Dashboard" },
   { prefix: "properties", anyOf: ["property.view", "property.manage"], label: "Real Estate" },
@@ -242,6 +242,9 @@ const STAFF_API_POLICIES: Array<{ path: RegExp; anyOf: PermissionId[] }> = [
     anyOf: ["cms.view", "cms.publish"],
   },
   { path: /^\/api\/admin\/writers(\/[^/]+)?$/, anyOf: ["cms.view", "cms.publish", "staff.view"] },
+  { path: /^\/api\/admin\/(orders|customer-orders)(\/[^/]+)?$/, anyOf: ["orders.view", "orders.process", "orders.create", "orders.cancel"] },
+  { path: /^\/api\/admin\/products(\/[^/]+)?$/, anyOf: ["products.view", "products.create", "products.edit", "restaurant.view", "restaurant.manage"] },
+  { path: /^\/api\/admin\/dashboard\/restaurent\/[^/]+$/, anyOf: ["reports.sales", "restaurant.manage"] },
   { path: /^\/api\/admin\/inquiries(\/[^/]+(\/(status|reply))?)?$/, anyOf: ["customers.view"] },
 ];
 

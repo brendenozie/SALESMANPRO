@@ -17,6 +17,8 @@ import {
 import { getRefundedShare } from "@/lib/orders/payoutEligibility";
 import { applyOrderPaymentToBookings } from "@/lib/services/bookingPayment";
 import { sendCustomerUpdates } from "@/lib/services/bookingNotifier";
+import { afterRestaurantPayment, restaurantPaymentChanges } from "@/lib/restaurant/orderLifecycle";
+import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { processTelemetryBatch } from "@/lib/analytics/aggregationService";
 import { InteractionEventType, InteractionChannel, TelemetryEventPayload } from "@/lib/analytics/types";
@@ -253,6 +255,7 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       orderUpdateData.status = "PAID";
       orderUpdateData.transactionDate = resolvedPaidAt || new Date();
       orderUpdateData.deliveryStatus = "Payment Confirmed";
+      Object.assign(orderUpdateData, restaurantPaymentChanges(order) || {});
     } else if (normStatus === PaymentStatus.CANCELLED) {
       // Do not mark PAID. Keep order open for retry/recovery.
       if (order.status !== "PAID" && order.status !== "COMPLETED") {
@@ -310,6 +313,10 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
     };
   });
 
+  if (normStatus === PaymentStatus.COMPLETED && !result.isRefundedCharge) {
+    await afterRestaurantPayment(order).catch((err) => console.warn("[syncPayment] Restaurant order warning:", err?.message || err));
+  }
+
   for (const booking of result.paidBookings) {
     sendCustomerUpdates(booking.id).catch((err) =>
       console.warn("[syncPayment] Booking update warning:", err?.message || err)
@@ -358,7 +365,9 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
       String(order.orderSource || "").toUpperCase() === "GHUBA" ||
       (order.items || []).some((i: any) => !!i.marketplaceListingId);
 
-    if (isGhubaOrder) {
+    // Every listed dish has a marketplace listing, so that alone does not make a restaurant's own order a Ghuba one.
+    const isOwnMeal = isRestaurantCompany((order as any).Company) && (order.channelMetadata as any)?.isMarketplace !== true;
+    if (isGhubaOrder && !isOwnMeal) {
       import("@/lib/orders/ghubaOrderNotificationService")
         .then(({ GhubaOrderNotificationService }) => {
           GhubaOrderNotificationService.notifyStoresOnVerifiedPayment(order.id);

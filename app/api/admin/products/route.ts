@@ -49,6 +49,10 @@ const createProductSchema = z.object({
     kind: z.string().optional(),
     attributes: z.record(z.string(), z.string()).optional(),
   }).passthrough()).optional(),
+  /** false = made to order: selling it never uses up a quantity. */
+  trackStock: z.boolean().optional(),
+  quantity: z.coerce.number().int().min(0).max(1_000_000).optional(),
+  delivery: z.boolean().optional(),
   publishToMarketplace: z.boolean().default(false),
 });
 
@@ -69,8 +73,8 @@ export const GET = withApiHandler(
     }
 
     const queryParsed = productQuerySchema.safeParse({
-      page: searchParams.get("page"),
-      limit: searchParams.get("limit"),
+      page: searchParams.get("page") || undefined,
+      limit: searchParams.get("limit") || undefined,
       search: searchParams.get("search") || searchParams.get("q") || searchParams.get("query") || undefined,
       categoryId: searchParams.get("categoryId") || undefined,
     });
@@ -142,7 +146,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, responseData, "Products fetched successfully", 200);
   },
-  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.create"], requireStoreScope: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.view", "products.create", "products.edit", "restaurant.manage"], requireStoreScope: true },
 );
 
 // POST /api/admin/products
@@ -185,6 +189,9 @@ export const POST = withApiHandler(
       ingredients,
       option,
       publishToMarketplace,
+      trackStock,
+      quantity,
+      delivery,
     } = parsed.data;
 
     // Verify product category belongs to authorized company or is a platform global category
@@ -252,7 +259,9 @@ export const POST = withApiHandler(
         contact: null,
         location: null,
         amenities: [],
-        delivery: false,
+        delivery: delivery ?? false,
+        ...(trackStock !== undefined ? { trackStock } : {}),
+        ...(quantity !== undefined ? { quantity } : {}),
         paymentOption: "AT SHOP",
         showOnGhuba: true,
         subCategoryName: null,
@@ -279,12 +288,16 @@ export const POST = withApiHandler(
     });
 
     // Controlled marketplace publication (only if explicitly requested)
+    // Saving works even when publishing does not, and the screen is told why.
+    let publishError: string | null = null;
     try {
       if (publishToMarketplace) {
-        await publishProductToMarketplace(newProduct.id);
+        const published = await publishProductToMarketplace(newProduct.id);
+        if (!published.success) publishError = published.error || "It could not be published.";
       }
     } catch (syncErr) {
       console.warn("[CREATE_PRODUCT_MARKETPLACE_SYNC_ERROR]", syncErr);
+      publishError = "It could not be published. Please try again.";
     }
 
     // Targeted cache invalidation using tenant pattern
@@ -293,7 +306,7 @@ export const POST = withApiHandler(
       await cacheDel(`tenant:${companyId}:products:*`);
     } catch (e) { }
 
-    return formatResponse(true, newProduct, "Product created successfully", 201);
+    return formatResponse(true, { ...newProduct, publishError }, publishError ? `Saved, but not published: ${publishError}` : "Product created successfully", 201);
   },
-  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.create"], requireStoreScope: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["products.create", "restaurant.manage"], requireStoreScope: true },
 );

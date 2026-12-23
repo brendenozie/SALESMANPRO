@@ -41,6 +41,10 @@ const pricingSchema = z.object({
 
   shippingMethod: z.string().nullable().optional(),
 
+  serviceMode: z.string().max(20).nullable().optional(),
+
+  deliveryZone: z.string().max(80).nullable().optional(),
+
   shippingAddress: z.record(z.string(), z.unknown()).nullable().optional(),
 
   mode: z
@@ -120,7 +124,7 @@ const pricingSchema = z.object({
         return NextResponse.json(
           {
             success: false,
-            error: "Pricing calculation failed",
+            error: error.message,
             code: error.code,
           },
           {

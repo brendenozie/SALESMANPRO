@@ -310,8 +310,11 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       "dashboard.view",
       "restaurant.view", "restaurant.manage",
       "pos.access", "pos.create_sale", "pos.discount", "pos.refund", "pos.open_shift", "pos.close_shift", "pos.print",
-      "inventory.view", "inventory.adjust",
-      "orders.view", "orders.process", "orders.cancel",
+      "products.view", "products.create", "products.edit", "products.publish",
+      "inventory.view", "inventory.create", "inventory.edit", "inventory.adjust",
+      "orders.view", "orders.create", "orders.process", "orders.cancel",
+      "customers.view",
+      "logistics.view", "logistics.manage",
       "staff.view", "staff.edit",
       "reports.sales", "reports.inventory",
     ],
@@ -339,7 +342,8 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     landingSection: "kds",
     permissions: [
       "dashboard.view",
-      "restaurant.view", "restaurant.manage",
+      // Not restaurant.manage: the kitchen works tickets, it does not change menus, tables or recipes.
+      "restaurant.view",
       "orders.view", "orders.process",
     ],
   },

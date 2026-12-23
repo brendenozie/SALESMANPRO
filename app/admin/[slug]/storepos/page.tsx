@@ -123,38 +123,7 @@ export default async function PosPage({ params, searchParams }: PageProps) {
       }),
     ]);
 
-    // Fallback: If tenant store has 0 direct marketplace listings, fall back to global active inventory
-    if (total === 0) {
-      whereClause = { isAvailable: true, status: "ACTIVE" };
-      [total, listings] = await Promise.all([
-        prisma.marketplaceListings.count({ where: whereClause }),
-        prisma.marketplaceListings.findMany({
-          where: whereClause,
-          orderBy: { createdAt: "desc" },
-          skip: offset,
-          take: limitNum,
-          select: {
-            id: true,
-            name: true,
-            sellingPrice: true,
-            finalPrice: true,
-            quantity: true,
-            isAvailable: true,
-            images: true,
-            productCategory: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
-            option: true,
-            category: true,
-            productCategoryId: true,
-            description: true,
-          },
-        }),
-      ]);
-    }
+    // This store's products only: never fall back to other companies' listings.
 
     initialProducts = listings.map((item: any) => ({
       ...item,

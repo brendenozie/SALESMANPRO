@@ -16,7 +16,8 @@ const PAGES: Record<Kind, { title: string; match: RegExp }> = {
 };
 
 /** Shows what the business itself has written. Nothing is made up when it has not written anything. */
-export default function PolicyPage({ kind }: { kind: Kind }) {
+export default function PolicyPage({ kind, base = '/service-provider' }: { kind: Kind; base?: '/service-provider' | '/restaurent' }) {
+  const isRestaurant = base === '/restaurent';
   const { storeFormData } = useStoreContext();
   const storeUrl = useStoreUrl();
   const store = (storeFormData || {}) as any;
@@ -26,7 +27,7 @@ export default function PolicyPage({ kind }: { kind: Kind }) {
   const link = 'font-semibold underline';
 
   return (
-    <main className="mx-auto min-h-[50vh] max-w-3xl px-4 py-12 text-gray-900 dark:text-gray-100 sm:px-6">
+    <main className={`mx-auto min-h-[50vh] max-w-3xl px-4 ${isRestaurant ? 'pb-20 pt-36' : 'py-12'} text-gray-900 dark:text-gray-100 sm:px-6`}>
       <h1 className="text-3xl font-bold">{page.title}</h1>
       {policies.map((p, i) => (
         <section key={p.id || i} className="mt-6">
@@ -46,14 +47,14 @@ export default function PolicyPage({ kind }: { kind: Kind }) {
       )}
       {kind !== 'help' && policies.length === 0 && (
         <p className="mt-6 text-gray-700 dark:text-gray-300">
-          {store.name || 'This business'} has not published this yet. <Link href={storeUrl('/service-provider/contact')} className={link}>Ask them</Link> if you have a question.
+          {store.name || 'This business'} has not published this yet. <Link href={storeUrl(`${base}/contact`)} className={link}>Ask them</Link> if you have a question.
         </p>
       )}
       {(kind === 'help' || kind === 'cancellation') && (
         <ul className="mt-8 space-y-3">
-          <li><Link href={storeUrl('/service-provider/trackorder')} className={link}>View, move or cancel a booking</Link></li>
-          <li><Link href={storeUrl('/service-provider/contact')} className={link}>Contact {store.name || 'the business'}</Link></li>
-          {kind === 'help' && <li><Link href={storeUrl('/service-provider/returns')} className={link}>Cancellations and refunds</Link></li>}
+          <li><Link href={storeUrl(`${base}/trackorder`)} className={link}>{isRestaurant ? 'Follow your order' : 'View, move or cancel a booking'}</Link></li>
+          <li><Link href={storeUrl(`${base}/contact`)} className={link}>Contact {store.name || 'the business'}</Link></li>
+          {kind === 'help' && <li><Link href={storeUrl(`${base}/returns`)} className={link}>Cancellations and refunds</Link></li>}
         </ul>
       )}
     </main>

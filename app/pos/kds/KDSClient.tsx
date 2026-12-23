@@ -12,8 +12,6 @@ import {
   ArrowUturnLeftIcon,
   TableCellsIcon,
   UserIcon,
-  SunIcon,
-  MoonIcon,
 } from "@heroicons/react/24/outline";
 
 export interface KDSTicketItem {
@@ -37,6 +35,7 @@ export interface KDSTicket {
   kitchenStatus: string;
   createdAt: string;
   kitchenSentAt: string;
+  notes?: string;
   elapsedMinutes: number;
   urgency: "normal" | "warning" | "critical";
   items: KDSTicketItem[];
@@ -48,9 +47,9 @@ export default function KDSClient({ companyId, initialStation = "ALL" }: { compa
   const [isLoading, setIsLoading] = useState(true);
   const [showCompleted, setShowCompleted] = useState(false);
   const [isAudioEnabled, setIsAudioEnabled] = useState(true);
-  const [darkMode, setDarkMode] = useState(true);
+  const [error, setError] = useState("");
+  const seenRef = useRef<Set<string> | null>(null);
   const [lastRefreshed, setLastRefreshed] = useState<Date>(new Date());
-  const prevTicketCountRef = useRef<number>(0);
 
   // Play audio chime using Web Audio API synthesize
   const playChime = useCallback(() => {
@@ -85,14 +84,18 @@ export default function KDSClient({ companyId, initialStation = "ALL" }: { compa
       );
       const data = await res.json();
       if (data.success && Array.isArray(data.tickets)) {
-        if (data.tickets.length > prevTicketCountRef.current && prevTicketCountRef.current > 0) {
-          playChime();
-        }
-        prevTicketCountRef.current = data.tickets.length;
+        // Chime for a ticket not seen before, even when another left at the same time or the board was empty.
+        const ids = new Set<string>(data.tickets.map((t: KDSTicket) => t.id));
+        if (seenRef.current && data.tickets.some((t: KDSTicket) => !seenRef.current!.has(t.id))) playChime();
+        seenRef.current = new Set([...(seenRef.current || []), ...ids]);
+        setError("");
         setTickets(data.tickets);
         setLastRefreshed(new Date());
+      } else {
+        setError(data.message || data.error || "Tickets could not be loaded.");
       }
     } catch (err) {
+      setError("No connection. These tickets may be out of date.");
       console.error("[KDS] Fetch error:", err);
     } finally {
       setIsLoading(false);
@@ -123,17 +126,20 @@ export default function KDSClient({ companyId, initialStation = "ALL" }: { compa
               items: t.items.map((i) => ({ ...i, kitchenStatus: nextStatus })),
             };
           })
-          .filter((t) => (showCompleted ? true : nextStatus !== "SERVED"))
+          .filter((t) => showCompleted || t.id !== orderId || nextStatus !== "SERVED" || Boolean(itemId))
       );
 
-      await fetch("/api/pos/kds", {
+      const res = await fetch("/api/pos/kds", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ companyId, orderId, itemId, status: nextStatus }),
       });
-
-      fetchTickets();
+      const result = await res.json().catch(() => ({}));
+      await fetchTickets();
+      if (!res.ok || !result.success) setError(result.message || result.error || "That change was not saved.");
     } catch (err) {
+      setError("That change was not saved. Check the connection.");
+      fetchTickets();
       console.error("[KDS] Update error:", err);
     }
   };
@@ -148,7 +154,7 @@ export default function KDSClient({ companyId, initialStation = "ALL" }: { compa
   };
 
   return (
-    <div className={`${darkMode ? "dark" : ""} min-h-screen font-sans select-none`}>
+    <div className="min-h-screen font-sans select-none">
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col transition-colors duration-200">
 
         {/* HEADER BAR */}
@@ -232,15 +238,6 @@ export default function KDSClient({ companyId, initialStation = "ALL" }: { compa
               {isAudioEnabled ? <SpeakerWaveIcon className="w-4 h-4 text-emerald-500" /> : <SpeakerXMarkIcon className="w-4 h-4 text-slate-400" />}
             </button>
 
-            {/* Light / Dark Mode Toggle */}
-            <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 transition"
-              title="Toggle Theme"
-            >
-              {darkMode ? <SunIcon className="w-4 h-4 text-amber-400" /> : <MoonIcon className="w-4 h-4 text-indigo-600" />}
-            </button>
-
             {/* Manual Refresh */}
             <button
               onClick={fetchTickets}
@@ -261,6 +258,8 @@ export default function KDSClient({ companyId, initialStation = "ALL" }: { compa
           </div>
         </header>
 
+        {error && <p role="alert" className="bg-rose-600 px-6 py-2 text-sm font-semibold text-white">{error}</p>}
+
         {/* TICKETS GRID */}
         <main className="flex-1 p-4 sm:p-6 overflow-y-auto">
           {tickets.length === 0 ? (
@@ -270,7 +269,7 @@ export default function KDSClient({ companyId, initialStation = "ALL" }: { compa
               </div>
               <h2 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">All Orders Bumped & Clear!</h2>
               <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-sm mt-1">
-                No active tickets waiting at this station. New tickets sent from the POS register will appear instantly.
+                No active tickets waiting at this station. New orders from the website and the register appear here.
               </p>
             </div>
           ) : (
@@ -303,13 +302,13 @@ export default function KDSClient({ companyId, initialStation = "ALL" }: { compa
                     <div className={`${headerBg} p-4 flex items-center justify-between transition-colors`}>
                       <div>
                         <div className="flex items-center gap-2">
-                          <span className="font-mono font-black text-lg">#{ticket.orderNumber}</span>
+                          <span className="font-mono font-black text-lg" title={ticket.orderNumber}>#{ticket.orderNumber.split("-").pop()}</span>
                           <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-black/20 tracking-wider backdrop-blur-sm">
                             {ticket.serviceMode.replace("_", " ")}
                           </span>
                         </div>
                         <div className="flex items-center gap-2 text-xs font-medium opacity-90 mt-1">
-                          <span className="flex items-center gap-1"><TableCellsIcon className="w-3.5 h-3.5" /> Table {ticket.tableNumber}</span>
+                          <span className="flex items-center gap-1"><TableCellsIcon className="w-3.5 h-3.5" /> {/^(Delivery|Takeaway|Counter)$/.test(ticket.tableNumber) ? ticket.tableNumber : `Table ${ticket.tableNumber}`}</span>
                           <span>•</span>
                           <span className="flex items-center gap-1"><UserIcon className="w-3.5 h-3.5" /> {ticket.guestCount} Guests</span>
                         </div>
@@ -328,15 +327,17 @@ export default function KDSClient({ companyId, initialStation = "ALL" }: { compa
 
                     {/* ITEMS LIST */}
                     <div className="p-4 flex-1 space-y-2.5 overflow-y-auto max-h-[340px]">
+                      {ticket.notes && <p className="rounded-lg bg-amber-100 p-2 text-sm font-semibold text-amber-900 dark:bg-amber-950/60 dark:text-amber-200">{ticket.notes}</p>}
                       {ticket.items.map((item) => {
                         const itemReady = item.kitchenStatus === "READY";
-                        const itemCooking = item.kitchenStatus === "COOKING";
+                        const itemCooking = item.kitchenStatus === "PREPARING";
 
                         return (
                           <div
                             key={item.id}
                             onClick={() => {
-                              const next = item.kitchenStatus === "PENDING" ? "COOKING" : item.kitchenStatus === "COOKING" ? "READY" : "PENDING";
+                              if (isServed) return;
+                              const next = item.kitchenStatus === "SENT" ? "PREPARING" : item.kitchenStatus === "PREPARING" ? "READY" : "PREPARING";
                               handleUpdateStatus(ticket.id, next, item.id);
                             }}
                             className={`p-3 rounded-xl border transition-all cursor-pointer flex items-start gap-3 ${itemReady

@@ -43,7 +43,7 @@
 | Online courses | Implemented | `lib/lms/`, `lib/education/` | | |
 | Adaptive learning | Unverified | `lib/learning-engine/` | | |
 | Property and rent | Implemented | `lib/properties/` | | |
-| Restaurant and kitchen display | Implemented | `lib/pos/restaurantService.ts` | | |
+| Restaurant, kitchen, tables and food delivery | Implemented | `lib/restaurant/`, `lib/pos/restaurantService.ts` | `npm run test:restaurant` (passed 2026-12-23) | Split bills are recorded but not paid share by share. Report: [restaurant-certification](../restaurant-certification.md) |
 | Fitness | Implemented | `server/services/fitnessService.ts` | | |
 | Events and ticketing | Implemented | `app/api/events/` | | `app/api/shop/events/route.ts` uses legacy order creation |
 | Finance and legal | Implemented | `lib/finance/` | `npm run test:finance-legal` | |

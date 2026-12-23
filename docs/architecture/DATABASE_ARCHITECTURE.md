@@ -113,6 +113,7 @@ erDiagram
 - `Student.admissionNumber` and `Student.loginCode` are unique across all schools, so two schools cannot both issue the same admission number.
 - `Company.slug` and `Company.domain` are unique and used for routing.
 - A `null` filter does not match a field that was never written. Prisma leaves unset optional fields out of the document, so use `{ OR: [{ field: { isSet: false } }, { field: null }] }`.
+- `trackStock: false` on Product and marketplaceListings means made to order: ignore `quantity`. Unset means counted, as before.
 - `contains` and case-insensitive `equals` reach MongoDB as a pattern. Escape text that people type, or `(` fails and `.*` matches everything.
 - Every `StaffProfile` has `posRole: CASHIER` by default, so do not read it as a job.
 - `PaymentStatus` has `COMPLETED`, not `PAID`. `OrderStatus` has both `PAID` and `COMPLETED`.

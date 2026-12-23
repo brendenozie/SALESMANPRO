@@ -1,11 +1,27 @@
 import prisma from "@/server/db/prismadb";
 import { TableStatus } from "@prisma/client";
+import { OrderRefusedError } from "@/lib/restaurant/orderPolicies";
+import { awaitsPayment, withAudit } from "@/lib/restaurant/orderLifecycle";
 import type {
   RestaurantAreaRecord,
   RestaurantTableRecord,
   TableSessionRecord,
   SplitBillGroup,
 } from "@/types/pos";
+
+/** Throws when a record is not this company's. Every change below matches it before writing by id. */
+async function own(model: "restaurantArea" | "restaurantTable" | "tableSession", id: string, companyId: string) {
+  const row = /^[0-9a-f]{24}$/i.test(String(id)) ? await (prisma[model] as any).findFirst({ where: { id, companyId } }) : null;
+  if (!row) throw new OrderRefusedError(`${model === "restaurantArea" ? "Area" : model === "restaurantTable" ? "Table" : "Table session"} not found.`, 404);
+  return row;
+}
+
+/** A bill that is paid or closed can no longer be moved, merged or split. */
+function assertOpenBill(order: any, what: string) {
+  if (order.paymentStatus === "COMPLETED" || ["PAID", "COMPLETED", "CANCELLED", "REFUNDED"].includes(order.status)) {
+    throw new OrderRefusedError(`The ${what} bill is already paid or closed.`);
+  }
+}
 
 /* -------------------------------------------------------------------------- */
 /* AREA MANAGEMENT                                                            */
@@ -81,6 +97,7 @@ export async function updateRestaurantArea(
     isActive?: boolean;
   }
 ) {
+  await own("restaurantArea", areaId, companyId);
   const updateData: any = {};
   if (data.name !== undefined) {
     updateData.name = data.name.trim();
@@ -97,9 +114,10 @@ export async function updateRestaurantArea(
 }
 
 export async function deleteRestaurantArea(companyId: string, areaId: string) {
+  await own("restaurantArea", areaId, companyId);
   // Disassociate tables from this area so tables aren't broken
   await prisma.restaurantTable.updateMany({
-    where: { areaId },
+    where: { areaId, companyId },
     data: { areaId: null },
   });
 
@@ -178,7 +196,7 @@ export async function listRestaurantTables(
 
   const orders = orderIds.length > 0
     ? await prisma.customerOrder.findMany({
-        where: { id: { in: orderIds } },
+        where: { id: { in: orderIds }, companyId },
         include: {
           items: {
             include: {
@@ -192,6 +210,13 @@ export async function listRestaurantTables(
     : [];
 
   const orderMap = new Map(orders.map((o) => [o.id, o]));
+
+  // Every unpaid order on a table. A table that orders twice has two until the bill is paid.
+  const unpaid = await prisma.customerOrder.findMany({
+    where: { companyId, tableId: { in: tables.map((t) => t.id) }, paymentStatus: { not: "COMPLETED" }, status: { notIn: ["CANCELLED", "FAILED", "REFUNDED"] }, createdAt: { gte: new Date(Date.now() - 48 * 60 * 60_000) } },
+    include: { items: { include: { marketplaceListing: { select: { id: true, name: true, images: true } } } } },
+    orderBy: { createdAt: "asc" },
+  });
 
   return tables.map((t) => {
     const activeSession = t.sessions[0];
@@ -216,6 +241,7 @@ export async function listRestaurantTables(
       currentOrderId: activeOrder?.id || t.currentOrderId || null,
       currentSessionId: activeSession?.id || t.currentSessionId || null,
       currentOrder: activeOrder,
+      openOrders: unpaid.filter((o) => o.tableId === t.id && (!activeSession || !o.tableSessionId || o.tableSessionId === activeSession.id)),
       currentSession: activeSession
         ? {
             id: activeSession.id,
@@ -241,6 +267,7 @@ export async function createRestaurantTable(input: {
   areaId?: string;
 }) {
   const { companyId, tableNumber, name, capacity = 4, areaId } = input;
+  if (areaId) await own("restaurantArea", areaId, companyId);
   return prisma.restaurantTable.create({
     data: {
       companyId,
@@ -258,6 +285,7 @@ export async function updateTableStatus(
   tableId: string,
   status: TableStatus
 ) {
+  await own("restaurantTable", tableId, companyId);
   return prisma.restaurantTable.update({
     where: { id: tableId },
     data: { status },
@@ -277,6 +305,8 @@ export async function updateRestaurantTable(
     qrCode?: string | null;
   }
 ) {
+  await own("restaurantTable", tableId, companyId);
+  if (data.areaId) await own("restaurantArea", data.areaId, companyId);
   const updateData: any = {};
   if (data.tableNumber !== undefined) updateData.tableNumber = data.tableNumber.trim();
   if (data.name !== undefined) updateData.name = data.name.trim();
@@ -293,6 +323,15 @@ export async function updateRestaurantTable(
 }
 
 export async function deleteRestaurantTable(companyId: string, tableId: string) {
+  await own("restaurantTable", tableId, companyId);
+  // Past sessions and reservations refer to the table, so one that has been used is retired instead.
+  const [sessions, reservations] = await Promise.all([
+    prisma.tableSession.count({ where: { tableId } }),
+    prisma.restaurantReservation.count({ where: { tableId } }),
+  ]);
+  if (sessions + reservations > 0) {
+    return prisma.restaurantTable.update({ where: { id: tableId }, data: { isActive: false, tableNumber: `retired-${tableId.slice(-6)}`, currentOrderId: null, currentSessionId: null } });
+  }
   return prisma.restaurantTable.delete({
     where: { id: tableId },
   });
@@ -323,7 +362,9 @@ export async function openTableSession(input: {
     where: { id: tableId, companyId },
   });
 
-  if (!table) throw new Error("Table not found in this company");
+  if (!table) throw new OrderRefusedError("Table not found.", 404);
+  const active = await prisma.tableSession.findFirst({ where: { tableId, companyId, status: "ACTIVE" } });
+  if (active) return active; // Two waiters opening the same table share it
 
   // Create active session
   const session = await prisma.tableSession.create({
@@ -358,6 +399,7 @@ export async function updateTableSession(input: {
   notes?: string;
 }) {
   const { companyId, sessionId, guestCount, notes } = input;
+  await own("tableSession", sessionId, companyId);
   return prisma.tableSession.update({
     where: { id: sessionId },
     data: {
@@ -372,7 +414,11 @@ export async function closeTableSession(companyId: string, sessionId: string) {
     where: { id: sessionId, companyId },
   });
 
-  if (!session) throw new Error("Table session not found");
+  if (!session) throw new OrderRefusedError("Table session not found.", 404);
+  const unpaid = await prisma.customerOrder.count({
+    where: { companyId, tableSessionId: sessionId, paymentStatus: { not: "COMPLETED" }, status: { notIn: ["CANCELLED", "FAILED", "REFUNDED"] } },
+  });
+  if (unpaid > 0) throw new OrderRefusedError("This table still has an unpaid bill.");
 
   await prisma.tableSession.update({
     where: { id: sessionId },
@@ -409,7 +455,7 @@ export async function transferTable(input: {
   const { companyId, fromTableId, toTableId, staffId, staffName, reason } = input;
 
   if (fromTableId === toTableId) {
-    throw new Error("Source and target tables cannot be the same");
+    throw new OrderRefusedError("Source and target tables cannot be the same");
   }
 
   const [fromTable, toTable] = await Promise.all([
@@ -427,11 +473,11 @@ export async function transferTable(input: {
     }),
   ]);
 
-  if (!fromTable) throw new Error("Source table not found");
-  if (!toTable) throw new Error("Target table not found");
+  if (!fromTable) throw new OrderRefusedError("Source table not found.", 404);
+  if (!toTable) throw new OrderRefusedError("Target table not found.", 404);
 
   if (toTable.status === TableStatus.OCCUPIED && toTable.sessions.length > 0) {
-    throw new Error(`Target table ${toTable.tableNumber} is currently occupied. Please choose an available table or merge the orders.`);
+    throw new OrderRefusedError(`Target table ${toTable.tableNumber} is currently occupied. Please choose an available table or merge the orders.`);
   }
 
   const activeSession = fromTable.sessions[0];
@@ -455,6 +501,11 @@ export async function transferTable(input: {
           tableId: toTableId,
           tableNumber: toTable.tableNumber,
         },
+      });
+      // Earlier rounds of the same bill move too.
+      await tx.customerOrder.updateMany({
+        where: { companyId, tableId: fromTableId, id: { not: orderId }, paymentStatus: { not: "COMPLETED" }, status: { notIn: ["CANCELLED", "FAILED", "REFUNDED"] } },
+        data: { tableId: toTableId, tableNumber: toTable.tableNumber },
       });
     }
 
@@ -516,7 +567,7 @@ export async function mergeBills(input: {
   const { companyId, sourceOrderId, targetOrderId, staffId, staffName, reason } = input;
 
   if (sourceOrderId === targetOrderId) {
-    throw new Error("Cannot merge an order into itself");
+    throw new OrderRefusedError("Cannot merge an order into itself");
   }
 
   const [sourceOrder, targetOrder] = await Promise.all([
@@ -530,12 +581,11 @@ export async function mergeBills(input: {
     }),
   ]);
 
-  if (!sourceOrder) throw new Error("Source order not found");
-  if (!targetOrder) throw new Error("Target order not found");
+  if (!sourceOrder) throw new OrderRefusedError("Source order not found.", 404);
+  if (!targetOrder) throw new OrderRefusedError("Target order not found.", 404);
 
-  if (sourceOrder.status === "PAID" || sourceOrder.status === "COMPLETED") {
-    throw new Error("Cannot merge an order that has already been paid/finalized");
-  }
+  assertOpenBill(sourceOrder, "first");
+  assertOpenBill(targetOrder, "second");
 
   await prisma.$transaction(async (tx) => {
     // 1. Move all items from sourceOrder to targetOrder
@@ -563,6 +613,7 @@ export async function mergeBills(input: {
         totalTax: newTotalTax,
         totalFinalPrice: newFinalPrice,
         mergedFromIds: mergedFrom,
+        orderAudits: withAudit(targetOrder, { id: `AUD-${Date.now()}`, timestamp: new Date().toISOString(), actor: { id: staffId, name: staffName, role: "STAFF" }, action: "MERGE", newState: targetOrder.status, description: `Merged in ${sourceOrder.trackingNumber || sourceOrderId}` }),
       },
     });
 
@@ -576,8 +627,10 @@ export async function mergeBills(input: {
       },
     });
 
-    // 4. Release source table if linked
-    if (sourceOrder.tableId) {
+    await tx.payment.updateMany({ where: { orderId: sourceOrderId, status: "PENDING" }, data: { status: "CANCELLED" } });
+
+    // 4. Release source table if linked. Two rounds of one table's bill leave the table as it is.
+    if (sourceOrder.tableId && sourceOrder.tableId !== targetOrder.tableId) {
       await tx.restaurantTable.update({
         where: { id: sourceOrder.tableId },
         data: {
@@ -633,17 +686,21 @@ export async function splitBill(input: {
     include: { items: true },
   });
 
-  if (!order) throw new Error("Order not found");
+  if (!order) throw new OrderRefusedError("Order not found.", 404);
   if (!Array.isArray(splits) || splits.length < 2) {
-    throw new Error("Splitting a bill requires at least 2 split shares");
+    throw new OrderRefusedError("Splitting a bill requires at least 2 split shares");
   }
 
+  assertOpenBill(order, "table's");
+  if (splits.some((s) => !Number.isFinite(Number(s.amount)) || Number(s.amount) <= 0)) {
+    throw new OrderRefusedError("Every share must be more than zero.", 400);
+  }
   const totalBill = order.totalFinalPrice || 0;
   const splitTotal = splits.reduce((sum, s) => sum + s.amount, 0);
 
   // Strict check: sum(splits) must match original bill (tolerance 0.05 for rounding)
   if (Math.abs(splitTotal - totalBill) > 0.05) {
-    throw new Error(
+    throw new OrderRefusedError(
       `Sum of split amounts (${splitTotal.toFixed(2)}) must equal the order total (${totalBill.toFixed(2)})`
     );
   }
@@ -692,7 +749,7 @@ export async function transferOrderItems(input: {
   const { companyId, sourceOrderId, targetOrderId, itemIds, staffName } = input;
 
   if (sourceOrderId === targetOrderId) {
-    throw new Error("Source and target order must be different");
+    throw new OrderRefusedError("Source and target order must be different");
   }
 
   const [sourceOrder, targetOrder] = await Promise.all([
@@ -706,11 +763,13 @@ export async function transferOrderItems(input: {
     }),
   ]);
 
-  if (!sourceOrder || !targetOrder) throw new Error("Orders not found");
+  if (!sourceOrder || !targetOrder) throw new OrderRefusedError("Order not found.", 404);
+  assertOpenBill(sourceOrder, "first");
+  assertOpenBill(targetOrder, "second");
 
   const itemsToMove = sourceOrder.items.filter((i) => itemIds.includes(i.id));
   if (itemsToMove.length === 0) {
-    throw new Error("No matching items found to transfer");
+    throw new OrderRefusedError("No matching items found to transfer");
   }
 
   const moveSum = itemsToMove.reduce((sum, i) => sum + (i.totalPrice || (i.price * i.quantity)), 0);
@@ -765,7 +824,11 @@ export async function sendOrderToKitchen(
     where: { id: orderId, companyId },
   });
 
-  if (!order) throw new Error("Order not found");
+  if (!order) throw new OrderRefusedError("Order not found.", 404);
+  if (awaitsPayment(order)) throw new OrderRefusedError("The customer has not paid yet.");
+  if (["CANCELLED", "COMPLETED", "REFUNDED"].includes(order.status)) throw new OrderRefusedError("This order is closed.");
+  // Sending it again must not take a ticket the kitchen is working on back to the start.
+  if (!["", "NOT_SENT", "PENDING"].includes(order.kitchenStatus || "")) return { success: true, orderId, kitchenStatus: order.kitchenStatus };
 
   await prisma.$transaction([
     prisma.customerOrder.update({
@@ -773,11 +836,12 @@ export async function sendOrderToKitchen(
       data: {
         kitchenStatus: "SENT",
         kitchenSentAt: new Date(),
+        orderAudits: withAudit(order, { id: `AUD-${Date.now()}`, timestamp: new Date().toISOString(), actor: { id: null, name: staffName || "Staff", role: "STAFF" }, action: "SEND_TO_KITCHEN", newState: "SENT", description: "Sent to the kitchen" }),
       },
     }),
     prisma.orderItem.updateMany({
       where: { orderId, kitchenStatus: "PENDING" },
-      data: { kitchenStatus: "COOKING" },
+      data: { kitchenStatus: "SENT" },
     }),
   ]);
 

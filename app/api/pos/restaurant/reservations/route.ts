@@ -1,6 +1,8 @@
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { restaurantApi } from "@/lib/restaurant/api";
 import {
+  ReservationError,
   listReservations,
   createReservation,
   updateReservation,
@@ -11,6 +13,13 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const posBodySchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
+
+/** Our own rules explain themselves. Database errors stay in the log. */
+function reservationError(err: any, fallback: string): string {
+  if (err instanceof ReservationError) return err.message;
+  console.error("[RESERVATION_ERROR]", err);
+  return fallback;
+}
 
 async function handleGetReservations(req: Request, context: HandlerContext) {
   const companyId = context.companyId;
@@ -74,7 +83,7 @@ async function handlePostReservation(req: Request, context: HandlerContext) {
     });
     return formatResponse(true, created, "Reservation created", 201);
   } catch (err: any) {
-    return formatResponse(false, null, "Failed to create reservation", 409);
+    return formatResponse(false, null, reservationError(err, "Failed to create reservation"), 409);
   }
 }
 
@@ -101,10 +110,10 @@ async function handlePatchReservation(req: Request, context: HandlerContext) {
     });
     return formatResponse(true, updated, "Reservation updated", 200);
   } catch (err: any) {
-    return formatResponse(false, null, "Failed to update reservation", 409);
+    return formatResponse(false, null, reservationError(err, "Failed to update reservation"), 409);
   }
 }
 
-export const GET = withApiHandler(handleGetReservations, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(handlePostReservation, { requireAuth: true, requireTenant: true });
-export const PATCH = withApiHandler(handlePatchReservation, { requireAuth: true, requireTenant: true });
+export const GET = restaurantApi(["restaurant.view", "restaurant.manage", "pos.access"], handleGetReservations, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["restaurant.manage", "pos.access"], handlePostReservation, { requireAuth: true, requireTenant: true });
+export const PATCH = restaurantApi(["restaurant.manage", "pos.access"], handlePatchReservation, { requireAuth: true, requireTenant: true });

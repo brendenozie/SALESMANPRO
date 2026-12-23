@@ -52,7 +52,7 @@ export default async function ProductPage({ params }: PageProps) {
       {/* ProductDetail is a client component, defined below */}
       <RestaurantDishDetail
         product={productForClient}
-        // related={relatedForClient}
+        related={relatedForClient}
       />
 
       <NewsletterSection />

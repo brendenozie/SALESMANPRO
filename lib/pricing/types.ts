@@ -50,6 +50,10 @@ export type PricingItemInput = {
 };
 
 export type PricingRequest = {
+  /** Restaurants: DELIVERY, TAKEAWAY or DINE_IN. */
+  serviceMode?: string | null;
+  /** Restaurants: one of the store's delivery areas. */
+  deliveryZone?: string | null;
   companyId: string;
   items: PricingItemInput[];
 

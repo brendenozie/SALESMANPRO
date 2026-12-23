@@ -1,6 +1,9 @@
 import prisma from "@/server/db/prismadb";
+import { retryOnConflict } from "@/lib/retryOnConflict";
 import { DeliveryStatus } from "@prisma/client";
 import { invalidateLogisticsDashboardCache } from "@/lib/logistics/tenantGuards";
+import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
+import { transitionRestaurantOrder, type OrderAction } from "@/lib/restaurant/orderLifecycle";
 
 export const VALID_DELIVERY_TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]> = {
   DRAFT: ['REQUESTED', 'QUOTED', 'PENDING_PAYMENT', 'CANCELLED'],
@@ -77,6 +80,14 @@ export function isValidTransition(currentStatus: DeliveryStatus, nextStatus: Del
 
 export const isValidDeliveryTransition = isValidTransition;
 
+/** What a delivery step means for the restaurant order it carries. */
+function restaurantActionFor(status: DeliveryStatus): OrderAction | null {
+  if (["PICKED_UP", "ORDER_COLLECTED", "IN_TRANSIT", "INPROGRESS", "OUT_FOR_DELIVERY"].includes(status)) return "DISPATCH";
+  if (status === "DELIVERED" || status === "COMPLETED") return "COMPLETE";
+  if (["FAILED", "FAILED_PICKUP", "FAILED_DELIVERY", "RETURNED"].includes(status)) return "FAIL_DELIVERY";
+  return null;
+}
+
 /**
  * Executes an atomic status transition on a delivery record:
  * 1. Validates the transition state machine
@@ -111,7 +122,7 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
   const currentDelivery = await prisma.delivery.findUnique({
     where: { id: deliveryId },
     include: {
-      CustomerOrders: true,
+      CustomerOrders: { include: { Company: { select: { category: true, variant: true } } } },
       stops: true,
       proofs: { take: 1 },
     },
@@ -146,8 +157,12 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     }
   }
 
+  // Restaurant orders have their own lifecycle, which also tells the customer and keeps the history.
+  const restaurantOrders = currentDelivery.CustomerOrders.filter((o) => isRestaurantCompany(o.Company));
+  const otherOrderIds = currentDelivery.CustomerOrders.filter((o) => !isRestaurantCompany(o.Company)).map((o) => o.id);
+
   // Execute in Prisma Transaction for absolute data integrity
-  const updatedDelivery = await prisma.$transaction(async (tx) => {
+  const updatedDelivery = await retryOnConflict(() => prisma.$transaction(async (tx) => {
     // 1. Update Delivery Record
     const updateData: any = {
       status: nextStatus,
@@ -174,7 +189,7 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     });
 
     // 2. Synchronize connected CustomerOrders
-    if (currentDelivery.CustomerOrders.length > 0) {
+    if (otherOrderIds.length > 0) {
       const orderStatusMap: Partial<Record<DeliveryStatus, { status: string; deliveryStatus: string }>> = {
         CONFIRMED: { status: 'PROCESSING', deliveryStatus: 'Confirmed' },
         SCHEDULED: { status: 'PROCESSING', deliveryStatus: 'Scheduled' },
@@ -193,8 +208,9 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
         FAILED_PICKUP: { status: 'FAILED', deliveryStatus: 'Pickup Failed' },
         FAILED_DELIVERY: { status: 'FAILED', deliveryStatus: 'Delivery Failed' },
         CANCELLED: { status: 'CANCELLED', deliveryStatus: 'Cancelled' },
-        RETURNED: { status: 'RETURNED', deliveryStatus: 'Returned' },
-        ON_HOLD: { status: 'ON_HOLD', deliveryStatus: 'On Hold' },
+        // OrderStatus has no RETURNED or ON_HOLD: writing them failed the whole change.
+        RETURNED: { status: 'FAILED', deliveryStatus: 'Returned' },
+        ON_HOLD: { status: 'PROCESSING', deliveryStatus: 'On Hold' },
         SEARCHING_FOR_RIDER: { status: 'PROCESSING', deliveryStatus: 'Searching for Rider' },
         OFFERED: { status: 'PROCESSING', deliveryStatus: 'Offered to Rider' },
         BIDDING: { status: 'PROCESSING', deliveryStatus: 'Bidding Open' },
@@ -203,13 +219,13 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
         ORDER_COLLECTED: { status: 'SHIPPED', deliveryStatus: 'Order Collected' },
         ARRIVED_AT_DROPOFF: { status: 'OUT_FOR_DELIVERY', deliveryStatus: 'Arrived at Dropoff' },
         EXPIRED: { status: 'PENDING', deliveryStatus: 'Request Expired' },
-        DISPUTED: { status: 'ON_HOLD', deliveryStatus: 'Disputed' },
+        DISPUTED: { status: 'DISPUTED', deliveryStatus: 'Disputed' },
       };
 
       const mapped = orderStatusMap[nextStatus];
       if (mapped) {
         await tx.customerOrder.updateMany({
-          where: { deliveryId },
+          where: { id: { in: otherOrderIds } },
           data: {
             deliveryStatus: mapped.deliveryStatus,
             status: mapped.status as any,
@@ -262,7 +278,23 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     }
 
     return updatedDelivery;
-  });
+  }, { maxWait: 10_000, timeout: 20_000 }));
+
+  const orderAction = restaurantActionFor(nextStatus);
+  if (orderAction && restaurantOrders.length > 0) {
+    const code = await prisma.deliveryProof.findFirst({ where: { deliveryId, otpCode: { not: null } }, select: { otpCode: true }, orderBy: { createdAt: "asc" } });
+    const rider = currentDelivery.riderName ? `Your rider is ${currentDelivery.riderName}.` : "";
+    for (const order of restaurantOrders) {
+      await transitionRestaurantOrder({
+        companyId: order.companyId!,
+        orderId: order.id,
+        action: orderAction,
+        actor: { id: actorId, name: actorName || "Courier", role: payload.actorRole || "COURIER" },
+        reason: failureReason || note || "Delivery unsuccessful",
+        customerNote: orderAction === "DISPATCH" ? `${rider}${code?.otpCode ? ` Give them code ${code.otpCode} when they arrive.` : ""}`.trim() : undefined,
+      }).catch((e) => console.warn("[delivery] Restaurant order not updated:", e?.message || e));
+    }
+  }
 
   await invalidateLogisticsDashboardCache(currentDelivery.companyId);
   return updatedDelivery;

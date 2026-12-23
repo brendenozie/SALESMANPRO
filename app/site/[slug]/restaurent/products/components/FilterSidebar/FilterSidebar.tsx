@@ -73,7 +73,7 @@ export default function FilterSidebar({ filters, setFilters, categories }: Filte
               : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800"
             }`}
           >
-            All Collection
+            Everything
           </button>
 
           {categories.map((cat) => (

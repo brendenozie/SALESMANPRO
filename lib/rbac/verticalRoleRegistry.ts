@@ -186,11 +186,11 @@ export const VERTICAL_ROLE_REGISTRY: Record<string, VerticalRegistryEntry> = {
     label: "Restaurant & Food Delivery",
     roles: [
       { roleKey: "restaurant_owner", label: "Restaurant Owner", category: "ADMIN", experience: "ADMIN_DASHBOARD", landingSubpath: "", defaultScope: "COMPANY", permissions: [...FULL_ADMIN_PERMS, "restaurant.view", "restaurant.manage", "pos.access"] },
-      { roleKey: "restaurant_manager", label: "Restaurant Manager", category: "OPERATIONAL", experience: "STAFF_OPERATIONAL_WORKSPACE", landingSubpath: "", defaultScope: "ASSIGNED_STORES", permissions: ["dashboard.view", "restaurant.view", "restaurant.manage", "pos.access", "pos.discount", "inventory.view", "staff.view"] },
+      { roleKey: "restaurant_manager", label: "Restaurant Manager", category: "OPERATIONAL", experience: "STAFF_OPERATIONAL_WORKSPACE", landingSubpath: "", defaultScope: "ASSIGNED_STORES", permissions: ["dashboard.view", "restaurant.view", "restaurant.manage", "pos.access", "pos.create_sale", "pos.discount", "products.view", "products.create", "products.edit", "inventory.view", "inventory.adjust", "orders.view", "orders.create", "orders.process", "orders.cancel", "logistics.view", "logistics.manage", "staff.view"] },
       { roleKey: "chef", label: "Chef / Kitchen Staff", category: "OPERATIONAL", experience: "KITCHEN_DISPLAY", landingSubpath: "/pos/kds", defaultScope: "ASSIGNED_STORES", permissions: ["dashboard.view", "restaurant.view", "orders.view", "orders.process"] },
       { roleKey: "waiter", label: "Waiter", category: "OPERATIONAL", experience: "POS_TERMINAL", landingSubpath: "/pos", defaultScope: "ASSIGNED_STORES", permissions: ["dashboard.view", "restaurant.view", "pos.access", "pos.create_sale", "orders.create"] },
       { roleKey: "cashier", label: "Cashier", category: "OPERATIONAL", experience: "POS_TERMINAL", landingSubpath: "/pos", defaultScope: "ASSIGNED_STORES", permissions: ["dashboard.view", "pos.access", "pos.create_sale", "pos.open_shift", "pos.close_shift", "pos.print"] },
-      { roleKey: "delivery_rider", label: "Delivery Rider", category: "OPERATIONAL", experience: "DELIVERY_WORKSPACE", landingSubpath: "/riders", defaultScope: "OWN_RECORDS", permissions: ["dashboard.view", "logistics.view", "orders.view"] },
+      { roleKey: "delivery_rider", label: "Delivery Rider", category: "OPERATIONAL", experience: "DELIVERY_WORKSPACE", landingSubpath: "/orders", defaultScope: "OWN_RECORDS", permissions: ["dashboard.view", "logistics.view", "orders.view"] },
       { roleKey: "customer", label: "Customer", category: "CUSTOMER_PORTAL", experience: "CUSTOMER_ACCOUNT", landingSubpath: "", defaultScope: "OWN_RECORDS", permissions: [] },
     ],
   },

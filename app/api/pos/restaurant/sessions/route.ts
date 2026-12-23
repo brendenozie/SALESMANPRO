@@ -1,5 +1,6 @@
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { restaurantApi } from "@/lib/restaurant/api";
 import {
   openTableSession,
   updateTableSession,
@@ -21,7 +22,7 @@ async function handlePostSession(req: Request, context: HandlerContext) {
   if (!parsedBody.success) return parsedBody.response;
   const body = parsedBody.data as any;
   const { tableId, openedById, guestCount, serviceMode, notes } = body;
-  const effectiveOpenedById = openedById || context.user?.id;
+  const effectiveOpenedById = /^[0-9a-f]{24}$/i.test(String(openedById || "")) ? openedById : context.user?.id;
 
   if (!tableId || !effectiveOpenedById) {
     return formatResponse(
@@ -84,6 +85,6 @@ async function handleDeleteSession(req: Request, context: HandlerContext) {
   return formatResponse(true, result, "Table session closed", 200);
 }
 
-export const POST = withApiHandler(handlePostSession, { requireAuth: true, requireTenant: true });
-export const PUT = withApiHandler(handlePutSession, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(handleDeleteSession, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["pos.access", "restaurant.manage"], handlePostSession, { requireAuth: true, requireTenant: true });
+export const PUT = restaurantApi(["pos.access", "restaurant.manage"], handlePutSession, { requireAuth: true, requireTenant: true });
+export const DELETE = restaurantApi(["pos.access", "restaurant.manage"], handleDeleteSession, { requireAuth: true, requireTenant: true });

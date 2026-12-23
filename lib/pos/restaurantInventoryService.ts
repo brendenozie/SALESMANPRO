@@ -1,4 +1,5 @@
 import prisma from "@/server/db/prismadb";
+import { NotificationService } from "@/lib/notifications/notificationService";
 
 const MASS_TO_G: Record<string, number> = {
   mg: 0.001,
@@ -386,6 +387,8 @@ export async function deductRecipeInventoryForOrder(
           productId: true,
           quantity: true,
           selectedOptions: true,
+          // Recipes are usually written for the product, while a sale may name only its listing.
+          marketplaceListing: { select: { productId: true } },
         },
       },
     },
@@ -394,6 +397,7 @@ export async function deductRecipeInventoryForOrder(
   if (!order || order.inventoryDeducted) {
     return { deducted: false, ingredientsUpdated: 0 };
   }
+  for (const item of order.items) item.productId ??= item.marketplaceListing?.productId ?? null;
 
   const listingIds = order.items
     .map((i) => i.marketplaceListingId)
@@ -461,7 +465,9 @@ export async function deductRecipeInventoryForOrder(
     return { deducted: false, ingredientsUpdated: 0 };
   }
 
+  const low: Array<{ id: string; name: string; unit: string; left: number }> = [];
   await prisma.$transaction(async (tx) => {
+    low.length = 0;
     const claim = await tx.customerOrder.updateMany({
       where: { id: orderId, companyId, inventoryDeducted: false },
       data: { inventoryDeducted: true },
@@ -471,11 +477,15 @@ export async function deductRecipeInventoryForOrder(
     for (const [ingredientId, amount] of deductions.entries()) {
       const ing = await tx.restaurantIngredient.findUnique({
         where: { id: ingredientId },
-        select: { id: true, currentStock: true },
+        select: { id: true, currentStock: true, name: true, unit: true, minStock: true },
       });
       if (!ing) continue;
       const stockBefore = ing.currentStock;
       const stockAfter = Math.max(0, stockBefore - amount);
+      // Told once, when it crosses the line.
+      if ((stockBefore > ing.minStock && stockAfter <= ing.minStock) || (stockBefore > 0 && stockAfter === 0)) {
+        low.push({ id: ing.id, name: ing.name, unit: ing.unit, left: stockAfter });
+      }
 
       await tx.restaurantIngredient.update({
         where: { id: ingredientId },
@@ -487,7 +497,8 @@ export async function deductRecipeInventoryForOrder(
           ingredientId,
           orderId,
           changeType: "SALE_DEDUCTION",
-          quantityDelta: -amount,
+          // What actually left the shelf, so a cancellation never gives back more.
+          quantityDelta: stockAfter - stockBefore,
           stockBefore,
           stockAfter,
           reason: `Order ${order.trackingNumber || order.id.slice(-6)}`,
@@ -497,6 +508,15 @@ export async function deductRecipeInventoryForOrder(
     }
   });
 
+  for (const item of low) {
+    await NotificationService.publishEvent({
+      companyId, eventType: item.left === 0 ? "STOCKOUT_WARNING" : "LOW_STOCK_WARNING", severity: item.left === 0 ? "CRITICAL" : "WARNING",
+      title: item.left === 0 ? `Out of ${item.name}` : `${item.name} is running low`,
+      message: item.left === 0 ? `There is no ${item.name} left. Dishes that use it cannot be made.` : `${Number(item.left.toFixed(3))} ${item.unit} left.`,
+      resourceType: "inventory", resourceId: item.id, actionUrl: "/admin/recipes", recipientPolicy: { type: "STORE_ADMINS" },
+      channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"], idempotencyKey: `ingredient_${item.id}_${item.left === 0 ? "out" : "low"}_${orderId}`,
+    }).catch(() => null);
+  }
   return { deducted: true, ingredientsUpdated: deductions.size };
 }
 

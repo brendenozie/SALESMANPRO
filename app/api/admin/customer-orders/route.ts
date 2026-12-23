@@ -1,8 +1,11 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { retryOnConflict } from "@/lib/retryOnConflict";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { z } from "zod";
+import { applyRestaurantStatus } from "@/lib/restaurant/statusRequest";
+import { OrderRefusedError } from "@/lib/restaurant/orderPolicies";
 
 const createOrderSchema = z.object({
   companyId: z.string().optional(),
@@ -147,7 +150,7 @@ export const GET = withApiHandler(
       200,
     );
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["orders.view", "orders.process"] },
 );
 
 export const POST = withApiHandler(
@@ -183,6 +186,11 @@ export const POST = withApiHandler(
     }
 
     const { customerId, delivery, items } = parsed.data;
+
+    const customer = /^[0-9a-f]{24}$/i.test(customerId)
+      ? await prisma.consumer.findFirst({ where: { id: customerId, companyId }, select: { id: true } })
+      : null;
+    if (!customer) return formatResponse(false, null, "Customer not found", 404);
 
     // Fetch authoritative prices from DB scoped to companyId
     const listingIds = items.map((i) => i.marketplaceListingId);
@@ -326,7 +334,7 @@ export const POST = withApiHandler(
       201,
     );
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["orders.create"] },
 );
 
 const updateOrderSchema = z.object({
@@ -354,6 +362,7 @@ const updateOrderSchema = z.object({
   deliveryPersonName: z.string().optional(),
   deliveryPersonContact: z.string().optional(),
   notes: z.string().optional(),
+  reason: z.string().trim().max(300).optional(),
 });
 
 export const PATCH = withApiHandler(
@@ -396,10 +405,18 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Order not found or unauthorized", 404);
     }
 
+    let handled = false;
+    try {
+      handled = await applyRestaurantStatus({ companyId, orderId, status, reason: parsed.data.reason, context });
+    } catch (e) {
+      if (e instanceof OrderRefusedError) return formatResponse(false, null, e.message, e.status);
+      throw e;
+    }
+
     // Execute state transition atomically
-    const updated = await prisma.$transaction(async (tx) => {
+    const updated = await retryOnConflict(() => prisma.$transaction(async (tx) => {
       // If status changed to CANCELLED from non-cancelled, restore inventory
-      if (status === "CANCELLED" && existingOrder.status !== "CANCELLED") {
+      if (!handled && status === "CANCELLED" && existingOrder.status !== "CANCELLED") {
         for (const item of existingOrder.items) {
           if (item.productId) {
             await tx.inventoryItem.updateMany({
@@ -429,7 +446,7 @@ export const PATCH = withApiHandler(
       return tx.customerOrder.update({
         where: { id: orderId },
         data: {
-          ...(status && { status }),
+          ...(status && !handled && { status }),
           ...(deliveryStatus !== undefined && { deliveryStatus }),
           ...(trackingNumber !== undefined && { trackingNumber }),
           ...(estimatedArrival && { estimatedArrival: new Date(estimatedArrival) }),
@@ -479,7 +496,7 @@ export const PATCH = withApiHandler(
           },
         },
       });
-    });
+    }));
 
     try {
       await cacheDel(`tenant:${companyId}:customer-orders:*`);
@@ -496,6 +513,6 @@ export const PATCH = withApiHandler(
       200,
     );
   },
-  { requireAuth: true, requireTenant: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["orders.process", "orders.cancel"] },
 );
 

@@ -39,6 +39,8 @@ export interface MenuProductItem {
   finalPrice: number;
   discount: number;
   isAvailable: boolean;
+  /** Null: made to order. A number: that many portions are left. */
+  portions: number | null;
   isOnOffer: boolean;
   isFeatured: boolean;
   ingredients: string;
@@ -113,6 +115,7 @@ export default function MenuClient({
   const [formDiscount, setFormDiscount] = useState("0");
   const [formImageUrl, setFormImageUrl] = useState("");
   const [formIsAvailable, setFormIsAvailable] = useState(true);
+  const [formPortions, setFormPortions] = useState("");
   const [formIsOnOffer, setFormIsOnOffer] = useState(false);
   const [formPublishToMarketplace, setFormPublishToMarketplace] = useState(false);
   const [formOptions, setFormOptions] = useState<MenuOption[]>([]);
@@ -174,8 +177,9 @@ export default function MenuClient({
     setFormDiscount("0");
     setFormImageUrl("");
     setFormIsAvailable(true);
+    setFormPortions("");
     setFormIsOnOffer(false);
-    setFormPublishToMarketplace(false);
+    setFormPublishToMarketplace(true);
     setFormOptions([]);
     setIsModalOpen(true);
   };
@@ -192,6 +196,7 @@ export default function MenuClient({
       item.images?.[0]?.url ?? (typeof item.images?.[0] === "string" ? item.images[0] : "");
     setFormImageUrl(firstImg || "");
     setFormIsAvailable(item.isAvailable);
+    setFormPortions(item.portions === null ? "" : String(item.portions));
     setFormIsOnOffer(item.isOnOffer);
     setFormPublishToMarketplace(item.isPublishedToMarketplace);
     setFormOptions(Array.isArray(item.option) ? item.option : []);
@@ -235,6 +240,8 @@ export default function MenuClient({
       discount: Number(formDiscount) || 0,
       images: formImageUrl.trim() ? [formImageUrl.trim()] : [],
       isAvailable: formIsAvailable,
+      trackStock: formPortions.trim() !== "",
+      ...(formPortions.trim() !== "" ? { quantity: Math.max(0, Math.floor(Number(formPortions) || 0)) } : {}),
       isOnOffer: formIsOnOffer,
       option: cleanOptions,
       publishToMarketplace: formPublishToMarketplace,
@@ -253,7 +260,8 @@ export default function MenuClient({
       if (!res.ok || !json.success) {
         throw new Error(json.message || "Failed to save dish");
       }
-      toast.success(editingItem ? "Dish updated" : "Dish created");
+      if (json.data?.publishError) toast.error(json.message);
+      else toast.success(editingItem ? "Dish updated" : "Dish created");
       setIsModalOpen(false);
       router.refresh();
       // Optimistically update local state
@@ -272,13 +280,14 @@ export default function MenuClient({
         finalPrice: Number(saved.finalPrice ?? saved.sellingPrice) || 0,
         discount: Number(saved.discount) || 0,
         isAvailable: Boolean(saved.isAvailable),
+        portions: saved.trackStock === false ? null : Number(saved.quantity ?? 0),
         isOnOffer: Boolean(saved.isOnOffer),
         isFeatured: Boolean(saved.isFeatured),
         ingredients: saved.ingredients || "",
         option: Array.isArray(saved.option) ? saved.option : cleanOptions,
         marketplaceListingId: editingItem?.marketplaceListingId || null,
         isPublishedToMarketplace:
-          formPublishToMarketplace || Boolean(editingItem?.isPublishedToMarketplace),
+          (formPublishToMarketplace && !saved.publishError) || Boolean(editingItem?.isPublishedToMarketplace),
         recipeCount: editingItem?.recipeCount || 0,
         hasOutOfStockIngredient: editingItem?.hasOutOfStockIngredient || false,
         createdAt: saved.createdAt || new Date().toISOString(),
@@ -348,7 +357,7 @@ export default function MenuClient({
           p.id === item.id ? { ...p, isPublishedToMarketplace: true } : p
         )
       );
-      toast.success(`"${item.name}" published to Marketplace`);
+      toast.success(`"${item.name}" is now on your website`);
       router.refresh();
     } catch (err: any) {
       toast.error(err.message || "Publish failed");
@@ -428,7 +437,7 @@ export default function MenuClient({
             </p>
           </div>
           <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm">
-            <p className="text-xs font-bold uppercase text-slate-400">Published on Marketplace</p>
+            <p className="text-xs font-bold uppercase text-slate-400">On the website</p>
             <p className="text-3xl font-black mt-1 text-indigo-600 dark:text-indigo-400">
               {publishedDishes}
             </p>
@@ -598,7 +607,7 @@ export default function MenuClient({
                         </span>
                         {product.isPublishedToMarketplace && (
                           <span className="px-2 py-0.5 rounded-md bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold">
-                            Marketplace Live
+                            On the website
                           </span>
                         )}
                       </div>
@@ -621,7 +630,7 @@ export default function MenuClient({
                           disabled={isActionLoading}
                           onClick={() => handlePublishToMarketplace(product)}
                           className="py-1.5 px-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center gap-1"
-                          title="Publish to Marketplace"
+                          title="Show on the website and Ghuba"
                         >
                           <GlobeAltIcon className="w-3.5 h-3.5" /> Publish
                         </button>
@@ -835,6 +844,11 @@ export default function MenuClient({
               </div>
 
               {/* Flags */}
+              <label className="block text-sm font-semibold">
+                Portions left (leave empty if you cook it to order)
+                <input type="number" min={0} value={formPortions} onChange={(e) => setFormPortions(e.target.value)} placeholder="Made to order" className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950" />
+                {formPortions.trim() !== "" && <span className="mt-1 block text-xs font-normal text-slate-500 dark:text-slate-400">It shows as sold out when these run out.</span>}
+              </label>
               <div className="flex flex-wrap gap-5 pt-1 text-xs font-bold">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -861,7 +875,7 @@ export default function MenuClient({
                     onChange={(e) => setFormPublishToMarketplace(e.target.checked)}
                     className="rounded text-indigo-600"
                   />
-                  Publish / Sync to Marketplace
+                  Show on my website and Ghuba
                 </label>
               </div>
 

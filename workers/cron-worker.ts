@@ -23,6 +23,7 @@ import {
 } from "../lib/services/bookingReminderNotifier";
 import { expireUnpaidHolds } from "../lib/services/serviceLifecycle";
 import { retryCustomerUpdates } from "../lib/services/bookingNotifier";
+import { retryOrderUpdates } from "../lib/restaurant/orderNotifier";
 import { scanAndSendTravelReminders } from "../lib/travel/travelReminderNotifier";
 import { scanAndSendDueServiceReminders } from "../lib/automotive/serviceRetentionNotifier";
 import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
@@ -150,6 +151,7 @@ async function runTick(): Promise<void> {
     await runWithLock("cron:booking_upkeep", 240, "BookingUpkeep", async () => {
       const { expired } = await expireUnpaidHolds();
       const updates = await retryCustomerUpdates();
+      await retryOrderUpdates();
       if (expired > 0 || updates.scanned > 0) {
         console.log(
           `[CronWorker] BookingUpkeep: expiredHolds=${expired}, updatesDue=${updates.scanned}, sent=${updates.sent}, failed=${updates.failed}`

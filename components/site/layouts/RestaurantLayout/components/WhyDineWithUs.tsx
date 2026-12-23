@@ -89,16 +89,14 @@ export default function WhyDineWithUs({ storeFormData }: { storeFormData: any })
       aboutImage:
         storeFormData?.aboutImageUrl ??
         storeFormData?.bannerUrl ??
-        "/images/about-chef-story.jpg",
+        "",
       founder: {
         name: founderName,
         role: isChef ? "Founder & Head Chef" : "Founder",
         image:
-          storeFormData?.founderImage ??
-          "/images/founder-placeholder.jpg",
+          storeFormData?.founderImage ?? "",
         quote:
-          storeFormData?.founderQuote ??
-          "Great food begins with respect — for ingredients, people, and culture.",
+          storeFormData?.founderQuote ?? "",
       },
       coreValues:
         Array.isArray(storeFormData?.CoreValues) &&
@@ -234,11 +232,11 @@ export default function WhyDineWithUs({ storeFormData }: { storeFormData: any })
                 elementKey="founderImage"
                 label="Founder Image"
                 type="image"
-                defaultValue={restaurant.founder.image || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2670&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"}
+                defaultValue={restaurant.founder.image}
               >
-                {(val) => (
+                {(val) => (val || restaurant.founder.image) && (
                   <Image decoding="async"
-                    src={val || restaurant.founder.image || "https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?q=80&w=2670&auto=format&fit=crop&ixlib=rb-4.0.3&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D"}
+                    src={val || restaurant.founder.image}
                     alt={restaurant.founder.name}
                     width={64}
                     height={64}
@@ -287,7 +285,7 @@ export default function WhyDineWithUs({ storeFormData }: { storeFormData: any })
               type="textarea"
               defaultValue={restaurant.founder.quote}
             >
-              {(val) => (
+              {(val) => (val ?? restaurant.founder.quote) && (
                 <p className="italic text-gray-600 dark:text-gray-400 mb-6">
                   “{val ?? restaurant.founder.quote}”
                 </p>
@@ -295,7 +293,7 @@ export default function WhyDineWithUs({ storeFormData }: { storeFormData: any })
             </EditableElement>
 
             <Link
-              href={`/restaurents/about`}
+              href={`/restaurent/about`}
               className="inline-flex items-center px-6 py-3 rounded-full text-white font-semibold"
               style={{ backgroundColor: restaurant.theme.primary }}
             >

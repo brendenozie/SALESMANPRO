@@ -1,5 +1,6 @@
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { restaurantApi } from "@/lib/restaurant/api";
 import {
   listRecipes,
   upsertRecipeItem,
@@ -70,6 +71,6 @@ async function handleDeleteRecipe(req: Request, context: HandlerContext) {
   return formatResponse(true, null, "Recipe item removed", 200);
 }
 
-export const GET = withApiHandler(handleGetRecipes, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(handlePostRecipe, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(handleDeleteRecipe, { requireAuth: true, requireTenant: true });
+export const GET = restaurantApi(["restaurant.view", "restaurant.manage", "inventory.view"], handleGetRecipes, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["restaurant.manage", "inventory.edit"], handlePostRecipe, { requireAuth: true, requireTenant: true });
+export const DELETE = restaurantApi(["restaurant.manage", "inventory.edit"], handleDeleteRecipe, { requireAuth: true, requireTenant: true });

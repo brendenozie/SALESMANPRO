@@ -1,9 +1,12 @@
 // app/api/admin/orders/[id]/route.ts
 import { cacheDel } from "@/lib/cache";
+import { retryOnConflict } from "@/lib/retryOnConflict";
 import prisma from "@/server/db/prismadb";
 import { OrderStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { applyRestaurantStatus } from "@/lib/restaurant/statusRequest";
+import { OrderRefusedError } from "@/lib/restaurant/orderPolicies";
 import { restoreOrderInventoryOnCancellation } from "@/lib/inventory/inventory-service";
 import {
   deductRecipeInventoryForOrder,
@@ -48,7 +51,12 @@ async function handleUpdateWholeOrder(req: Request, context: any) {
       return formatResponse(false, null, "Order not found for this tenant", 404);
     }
 
-    const result = await prisma.$transaction(async (tx) => {
+    if (await applyRestaurantStatus({ companyId, orderId, status, reason: searchParams.get("reason"), context })) {
+      return formatResponse(true, await prisma.customerOrder.findUnique({ where: { id: orderId } }), "Order updated successfully", 200);
+    }
+    if (!(status in OrderStatus)) return formatResponse(false, null, "Unknown order status", 400);
+
+    const result = await retryOnConflict(() => prisma.$transaction(async (tx) => {
       const updatedOrder = await tx.customerOrder.update({
         where: { id: orderId },
         data: { status: status },
@@ -66,7 +74,7 @@ async function handleUpdateWholeOrder(req: Request, context: any) {
       });
 
       return updatedOrder;
-    });
+    }));
 
     const nextStatusUpper = String(status).toUpperCase();
     if (["CONFIRMED", "PROCESSING", "PREPARING", "READY", "DELIVERED", "COMPLETED"].includes(nextStatusUpper)) {
@@ -109,9 +117,10 @@ async function handleUpdateWholeOrder(req: Request, context: any) {
       200,
     );
   } catch (error) {
+    if (error instanceof OrderRefusedError) return formatResponse(false, null, error.message, error.status);
     console.error("Update Error:", error);
     return formatResponse(false, null, "Failed to update order", 500);
   }
 }
 
-export const PUT = withApiHandler(handleUpdateWholeOrder, { requireAuth: true });
+export const PUT = withApiHandler(handleUpdateWholeOrder, { requireAuth: true, requiredPermissions: ["orders.process", "orders.cancel"] });

@@ -125,6 +125,8 @@ export interface RestaurantTableRecord {
   currentOrderId?: string | null;
   currentSessionId?: string | null;
   currentOrder?: any | null;
+  /** Unpaid orders on this table, oldest first. */
+  openOrders?: any[];
   currentSession?: any | null;
   isActive: boolean;
   guestCount?: number;

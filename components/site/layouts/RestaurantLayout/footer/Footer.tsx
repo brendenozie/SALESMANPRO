@@ -12,6 +12,8 @@ import {
   BuildingOfficeIcon,
 } from "@heroicons/react/24/outline";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import NewsletterForm from "@/components/blog/NewsletterForm";
+import { useRestaurantInfo } from "@/components/site/restaurant/useRestaurant";
 
 interface StoreAddress {
   id?: string | number;
@@ -44,11 +46,13 @@ export default function Footer() {
   const regionalAddresses: StoreAddress[] =
     addresses?.length > 0
       ? addresses.slice(0, 3)
+      : !legacyAddress
+      ? []
       : [
           {
             id: "primary-fallback",
-            label: "Global Headquarters",
-            address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+            label: "Our restaurant",
+            address: legacyAddress,
             contactPhone: contactPhone,
             contactEmail: contactEmail,
           },
@@ -56,25 +60,24 @@ export default function Footer() {
 
   const primaryColor = themeSettings?.primaryColor || "#FF5722"; // Deep Orange
   const secondaryColor = themeSettings?.secondaryColor || "#3F51B5"; // Indigo
-  const baseSlug = slug || "restaurant";
 
   // Dynamic navigation links based on current tenant slug
   const navLinks = [
-    { label: "Home", href: `/${baseSlug}` },
-    { label: "Menu", href: `/${baseSlug}/products` },
-    { label: "Reserve", href: `/${baseSlug}/reserve` },
-    { label: "About Us", href: `/${baseSlug}/about` },
-    { label: "Contact", href: `/${baseSlug}#contact` },
-    { label: "Gallery", href: `/${baseSlug}/gallery` },
+    { label: "Home", href: "/" },
+    { label: "Menu", href: "/restaurent/products" },
+    { label: "Book a table", href: "/restaurent/reservations" },
+    { label: "Track an order", href: "/restaurent/trackorder" },
+    { label: "About us", href: "/restaurent/about" },
+    { label: "Contact", href: "/restaurent/contact" },
+    { label: "Gallery", href: "/restaurent/gallery" },
   ];
 
-  // Dynamic menu categories
-  const menuCategories = [
-    { label: "Appetizers", href: `/${baseSlug}/products?category=appetizers` },
-    { label: "Main Courses", href: `/${baseSlug}/products?category=main-courses` },
-    { label: "Desserts", href: `/${baseSlug}/products?category=desserts` },
-    { label: "Drinks", href: `/${baseSlug}/products?category=drinks` },
-  ];
+  // The restaurant's own menu categories
+  const menuCategories = ((storeFormData as any)?.StoreCategory || [])
+    .slice(0, 5)
+    .map((c: any) => ({ label: c.displayName || c.category?.name, href: `/restaurent/products?category=${c.categoryId || c.category?.id || c.id}` }))
+    .filter((c: any) => c.label);
+  const hours = useRestaurantInfo()?.openingHours;
 
   return (
     <footer className="bg-gray-950 text-gray-300 py-16 relative overflow-hidden font-sans">
@@ -94,13 +97,13 @@ export default function Footer() {
             transition={{ duration: 0.5 }}
             className="space-y-6"
           >
-            <Link href={`/${baseSlug}`} className="inline-flex items-center space-x-2">
+            <Link href="/" className="inline-flex items-center space-x-2">
               <EditableElement
                 targetId="footer.brandName"
                 componentKey="Footer"
                 elementKey="brandName"
                 label="Brand Name"
-                defaultValue={name || "Unbite"}
+                defaultValue={name || "Our restaurant"}
                 inline
               >
                 {(val) => (
@@ -108,7 +111,7 @@ export default function Footer() {
                     className="text-3xl font-extrabold text-white tracking-wide"
                     style={{ textShadow: "2px 2px rgba(0,0,0,0.3)" }}
                   >
-                    {val || "Unbite"}
+                    {val || "Our restaurant"}
                   </span>
                 )}
               </EditableElement>
@@ -231,25 +234,24 @@ export default function Footer() {
             <p className="text-sm text-gray-400 mb-4">
               Sign up for exclusive offers, new menu alerts, and event invitations directly to your inbox.
             </p>
-            <form className="flex flex-col space-y-3 mb-8" onSubmit={(e) => e.preventDefault()}>
-              <input
-                type="email"
-                placeholder="Your email address"
-                className="px-4 py-2.5 rounded-md bg-gray-800 text-gray-100 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-orange-500 border border-gray-700 text-sm"
-              />
-              <button
-                type="submit"
-                className="inline-flex items-center justify-center px-6 py-2.5 bg-orange-500 text-white font-semibold rounded-md hover:bg-orange-600 transition-colors shadow-lg text-sm"
-              >
-                Subscribe Now
-              </button>
-            </form>
+            <div className="dark mb-8"><NewsletterForm source="restaurant-footer" note="Offers and menu news by email." buttonColor={primaryColor} /></div>
+
+            {hours && (
+              <>
+                <h3 className="text-xl font-bold mb-4 text-white border-b-2 border-orange-500 pb-2 inline-block">Opening hours</h3>
+                <ul className="mb-8 space-y-1 text-sm text-gray-400">
+                  {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                    <li key={d} className="flex justify-between gap-4"><span>{["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][d]}</span><span>{hours[d] ? `${hours[d]!.open} - ${hours[d]!.close}` : "Closed"}</span></li>
+                  ))}
+                </ul>
+              </>
+            )}
 
             <h3 className="text-xl font-bold mb-4 text-white border-b-2 border-orange-500 pb-2 inline-block">
               Menu Highlights
             </h3>
             <ul className="space-y-2">
-              {menuCategories.map((cat) => (
+              {menuCategories.map((cat: { label: string; href: string }) => (
                 <li key={cat.label}>
                   <Link
                     href={cat.href}
@@ -327,7 +329,7 @@ export default function Footer() {
             componentKey="Footer"
             elementKey="copyrightText"
             label="Copyright Notice"
-            defaultValue={`© ${new Date().getFullYear()} ${name || "Unbite"}. All rights reserved.`}
+            defaultValue={`© ${new Date().getFullYear()} ${name || "Our restaurant"}. All rights reserved.`}
             inline
           >
             {(val) => (
@@ -336,22 +338,22 @@ export default function Footer() {
           </EditableElement>
           <div className="flex flex-wrap justify-center space-x-6">
             <Link
-              href={`/${baseSlug}/privacy`}
+              href="/restaurent/privacypolicy"
               className="hover:text-white transition-colors"
             >
               Privacy Policy
             </Link>
             <Link
-              href={`/${baseSlug}/terms`}
+              href="/restaurent/termsofservice"
               className="hover:text-white transition-colors"
             >
               Terms of Service
             </Link>
             <Link
-              href={`/${baseSlug}/sitemap`}
+              href="/restaurent/helpcenter"
               className="hover:text-white transition-colors"
             >
-              Sitemap
+              Help
             </Link>
           </div>
         </div>

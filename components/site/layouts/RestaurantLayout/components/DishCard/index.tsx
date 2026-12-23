@@ -8,6 +8,7 @@ import { useStoreContext } from '@/contexts/StoreContext';
 import Image from 'next/image';
 import Link from 'next/link';
 import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
+import { NO_IMAGE, choicesPrice, isExtraGroup, splitExtras, toggleChoice } from '@/components/site/restaurant/useRestaurant';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import {
   ShoppingBagIcon,
@@ -41,8 +42,9 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
     resolvedMedia.thumbnailUrl ||
     resolvedMedia.primaryImageUrl ||
     dish.images?.[0] ||
-    '/placeholder-food.jpg';
+    NO_IMAGE;
 
+  const isAvailable = dish.isAvailable !== false;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
 
@@ -80,7 +82,7 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
     if (hasOptions) {
       const initial: Record<string, string> = {};
       Object.entries(groupedOptions).forEach(([category, names]) => {
-        if (names.length > 0) initial[category] = names[0];
+        if (names.length > 0 && !isExtraGroup(category)) initial[category] = names[0];
       });
       setSelectedOptions(initial);
     }
@@ -100,12 +102,7 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
 
   // 3. Accumulate Dynamic Surcharge Configurations
   const totalSurcharge = useMemo(() => {
-    let surcharge = 0;
-    Object.entries(selectedOptions).forEach(([cat, val]) => {
-      const match = activeVariants.find((v) => v.category === cat && v.name === val);
-      if (match) surcharge += match.extraPrice || 0;
-    });
-    return surcharge;
+    return choicesPrice(activeVariants as any[], selectedOptions);
   }, [selectedOptions, activeVariants]);
 
   const currentFinalPrice = (dish.finalPrice ?? 0) + totalSurcharge;
@@ -152,7 +149,7 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
   }, [cart, dish.id]);
 
   // WhatsApp Kitchen Concierge Link
-  const cleanPhone = (storeFormData?.contactPhone || '254732771353').replace(/\D/g, '');
+  const cleanPhone = (storeFormData?.contactPhone || '').replace(/\D/g, '').replace(/^0/, '254');
   const customMessage = encodeURIComponent(
     `Hi! I'd like to order / inquire about "${dish.name}"${hasOptions
       ? ` (${Object.entries(selectedOptions)
@@ -180,21 +177,12 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
   };
 
   const handleCommitSelection = () => {
-    const selectedOptionsArray = Object.entries(selectedOptions).map(([category, name]) => {
-      const match = activeVariants.find((v) => v.category === category && v.name === name);
-      return {
-        category,
-        name,
-        extraPrice: match?.extraPrice || 0,
-      };
-    });
-
     addToCart({
       ...dish,
       finalPrice: currentFinalPrice,
       sellingPrice: currentSellingPrice,
       cartItemId: currentKeySignature,
-      selectedOptions: selectedOptionsArray,
+      selectedOptions,
     });
   };
 
@@ -227,27 +215,15 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
             <div className="absolute inset-0 bg-gradient-to-t from-black/65 via-black/10 to-transparent opacity-80 group-hover:opacity-90 transition-opacity" />
           </Link>
 
-          {/* Top Floating Bar: Bestseller + Rating */}
-          <div className="absolute top-3.5 inset-x-3.5 flex items-center justify-between pointer-events-none">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-zinc-950/75 backdrop-blur-md text-white text-[10px] font-bold uppercase tracking-wider border border-white/15 shadow-sm">
-              <FireIcon className="w-3.5 h-3.5 text-orange-400" />
-              Bestseller
+          {(!isAvailable || dish.isFeatured) && (
+            <span className="pointer-events-none absolute left-3.5 top-3.5 rounded-full bg-zinc-950/75 px-3 py-1 text-[11px] font-bold text-white">
+              {isAvailable ? 'Featured' : 'Sold out'}
             </span>
-
-            <div className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/95 dark:bg-zinc-900/95 backdrop-blur-md text-zinc-900 dark:text-white text-xs font-extrabold shadow-sm border border-black/5 dark:border-white/10">
-              <StarIcon className="w-3.5 h-3.5 text-amber-500" />
-              <span>4.9</span>
-            </div>
-          </div>
+          )}
 
           {/* Bottom Image Meta Strip: Prep Time + Media Indicator + In-Cart Badge */}
           <div className="absolute bottom-3 inset-x-3.5 flex items-center justify-between pointer-events-none">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-white/95 text-[11px] font-semibold">
-                <ClockIcon className="w-3.5 h-3.5 text-orange-400" />
-                15–20 min
-              </span>
-
               {resolvedMedia.hasVideo && (
                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-black/65 backdrop-blur-md text-amber-300 text-[10px] font-bold uppercase tracking-wider">
                   <VideoCameraIcon className="w-3.5 h-3.5" />
@@ -285,16 +261,11 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
 
           {/* Appetizing Description */}
           <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 line-clamp-2 leading-relaxed mb-4">
-            {dish.description ||
-              'Freshly prepared to order using locally sourced ingredients and house-blended spices.'}
+            {dish.description}
           </p>
 
           {/* Culinary Tags / Customization Hint */}
           <div className="flex flex-wrap items-center gap-1.5 mb-5">
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 text-[11px] font-semibold">
-              <SparklesIcon className="w-3 h-3" />
-              Made Fresh
-            </span>
             {hasOptions && (
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-orange-50 dark:bg-orange-950/40 text-orange-700 dark:text-orange-300 text-[11px] font-semibold">
                 <AdjustmentsHorizontalIcon className="w-3 h-3" />
@@ -325,7 +296,7 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
 
             {/* Action Cluster: WhatsApp Concierge + Primary Cart Action */}
             <div className="flex items-center gap-2">
-              <a
+              {cleanPhone && <a
                 href={whatsappUrl}
                 target="_blank"
                 rel="noopener noreferrer"
@@ -334,10 +305,12 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
                 className="w-11 h-11 rounded-2xl bg-[#25D366]/10 hover:bg-[#25D366] text-[#1da851] hover:text-white flex items-center justify-center transition-colors flex-shrink-0"
               >
                 <WhatsAppIcon className="w-5 h-5" />
-              </a>
+              </a>}
 
               <AnimatePresence mode="wait" initial={false}>
-                {hasOptions ? (
+                {!isAvailable ? (
+                  <span key="sold-out" className="flex h-11 items-center px-3 text-sm font-semibold text-zinc-500">Sold out</span>
+                ) : hasOptions ? (
                   <motion.button
                     key="customize"
                     whileTap={{ scale: 0.96 }}
@@ -455,13 +428,13 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
                         {optionKey}
                       </label>
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-zinc-100 dark:bg-zinc-900 text-zinc-500">
-                        Required
+                        {isExtraGroup(optionKey) ? 'Optional' : 'Required'}
                       </span>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       {values.map((val) => {
-                        const isSelected = selectedOptions[optionKey] === val;
+                        const isSelected = splitExtras(optionKey, selectedOptions[optionKey]).includes(val);
                         const matchingVariant = activeVariants.find(
                           (v) => v.category === optionKey && v.name === val
                         );
@@ -472,7 +445,7 @@ const DishCard: React.FC<DishCardProps> = React.memo(({ dish }) => {
                             key={val}
                             type="button"
                             onClick={() =>
-                              setSelectedOptions((prev) => ({ ...prev, [optionKey]: val }))
+                              setSelectedOptions((prev) => toggleChoice(prev, optionKey, val))
                             }
                             className={`p-3.5 rounded-2xl border text-left transition-all flex items-center justify-between gap-3 ${isSelected
                                 ? 'bg-orange-600/10 dark:bg-orange-500/15 border-orange-600 text-zinc-900 dark:text-white ring-1 ring-orange-600'

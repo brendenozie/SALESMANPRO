@@ -8,10 +8,12 @@ export default function NewsletterForm({
   source,
   storeSlug,
   buttonColor,
+  note = "New articles by email.",
 }: {
   source: string;
   storeSlug?: string;
   buttonColor?: string;
+  note?: string;
 }) {
   const { storeFormData } = useStoreContext();
   const slug = storeSlug || storeFormData?.slug || "";
@@ -62,7 +64,7 @@ export default function NewsletterForm({
           {state === "sending" ? "Subscribing..." : "Subscribe"}
         </button>
       </form>
-      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">New articles by email. Unsubscribe at any time.</p>
+      <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{note} Unsubscribe at any time.</p>
       <p role="status" className={`mt-1 text-xs ${state === "error" ? "text-rose-700 dark:text-rose-400" : "text-emerald-700 dark:text-emerald-400"}`}>
         {state === "done" || state === "error" ? message : ""}
       </p>

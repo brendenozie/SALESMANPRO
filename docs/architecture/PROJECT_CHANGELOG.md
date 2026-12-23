@@ -6,6 +6,11 @@ Format: **Change** → architectural impact. Affected docs.
 
 ## 2026-12-23
 
+- **Restaurant orders have one lifecycle** → `lib/restaurant/orderLifecycle.ts`. The storefront, kitchen display, POS, riders, payment confirmation, delivery screens, general order APIs and desktop sync all go through it. Staff work from `/api/pos/restaurant/orders`. New optional fields: `Company.restaurantOrderPolicies`, `CustomerOrder.customerUpdates` and `customerUpdateDueAt`. BUSINESS_LOGIC, DATABASE, AUTH, ADR-021. `npm run test:restaurant`.
+- **The restaurant register uses server pricing** → `dishPrice` in `lib/restaurant/dishOptions.ts` replaces a fixed 16% tax. Registers no longer list other stores' items. Order and delivery writes retry through `lib/retryOnConflict.ts`. Report: `docs/restaurant-certification.md`.
+- **Items can be made to order** → `trackStock: false` on Product and marketplaceListings means quantity is not counted. Unset keeps today's behaviour. DATABASE, ADR-022.
+- **Public checkout separates staff from customers** → `/api/shop/orders` drops till, table and kitchen fields unless the caller is staff of that store, refuses counter payments for another store, and never stores card details. AUTH.
+- **Dispatch keeps the order's tracking number** → `/api/admin/deliveries` no longer replaces it. Tracking also finds an order by the rider's reference.
 - **Staff can call the admin APIs their role opens** → `STAFF_API_POLICIES` in `lib/rbac/routePolicies.ts`; article, writer, newsletter and enquiry APIs are listed. AUTH, ADR-019.
 - **JSON bodies are peeked, not cloned** → `withApiHandler` reads `companyId` through `peekJsonBody`. On Node 22 the old clone could make a valid save fail as "Malformed JSON", in any module. DEVELOPMENT_STANDARDS.
 - **Articles have one save path and one visibility rule** → `lib/blog/lifecycle.ts` (`saveArticle`) and `publicBlogWhere`. Rights now come from `lib/rbac/` through `lib/blog/access.ts` instead of the account role, so staff roles decide who publishes. New field `CompanySettings.blogCommentPolicy`: comments from people who are not signed in wait for approval unless the store changes it. BUSINESS_LOGIC, DATABASE, ADR-018.

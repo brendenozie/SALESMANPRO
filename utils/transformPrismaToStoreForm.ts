@@ -254,6 +254,7 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       videos: Array.isArray(m.videos) ? m.videos : [],
       isAvailable: m.isAvailable,
       isFeatured: m.isFeatured,
+      productCategoryId: m.productCategoryId ?? undefined,
       option: m.option,
       product: m.product
         ? {

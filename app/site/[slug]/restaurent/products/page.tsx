@@ -40,7 +40,7 @@ export default async function ProductListPage({ params, searchParams }: PageProp
   const maxPrice = parseFloat(searchParamsResolved.maxPrice || "100000");
 
   // Build DB filters
-  const where: any = { companyId: company.id };
+  const where: any = { companyId: company.id, status: "ACTIVE" };
   if (search) where.name = { contains: search, mode: "insensitive" };
   if (categoryId) {
     if (/^[0-9a-fA-F]{24}$/.test(categoryId)) {
@@ -80,7 +80,7 @@ export default async function ProductListPage({ params, searchParams }: PageProp
     prisma.marketplaceListings.findMany({
       where,
       orderBy,
-      take: 20,
+      take: 200,
       select: {
         id: true,
         name: true,

@@ -2541,10 +2541,11 @@ export async function getRestaurantDashboardData(companyId: string) {
     }).catch(() => []),
     prisma.customerOrder.count({ where: { companyId } }).catch(() => 0),
     prisma.customerOrder.count({ where: { companyId, status: "PENDING" } }).catch(() => 0),
-    prisma.customerOrder.count({ where: { companyId, status: { in: ["COMPLETED", "DELIVERED"] as any } } }).catch(() => 0),
+    prisma.customerOrder.count({ where: { companyId, status: "COMPLETED" } }).catch(() => 0),
     prisma.customerOrder.count({ where: { companyId, status: "CANCELLED" } }).catch(() => 0),
     prisma.customerOrder.count({
-      where: { companyId, status: "PENDING", storeConfirmationStatus: "PENDING" },
+      // Paid online orders wait for the restaurant too. Register orders and unpaid ones do not.
+      where: { companyId, status: { in: ["PENDING", "PAID"] }, kitchenStatus: "SENT", storeConfirmationStatus: "PENDING", channel: { not: "POS" } },
     }).catch(() => 0),
     prisma.customerOrder.count({ where: { companyId, kitchenStatus: "SENT" } }).catch(() => 0),
     prisma.customerOrder.count({ where: { companyId, kitchenStatus: "PREPARING" } }).catch(() => 0),
@@ -2559,7 +2560,7 @@ export async function getRestaurantDashboardData(companyId: string) {
     prisma.delivery.count({
       where: {
         companyId,
-        status: { notIn: ["DELIVERED", "CANCELLED", "FAILED", "RETURNED"] as any },
+        status: { notIn: ["DELIVERED", "COMPLETED", "CANCELLED", "FAILED", "FAILED_PICKUP", "FAILED_DELIVERY", "RETURNED"] },
       },
     }).catch(() => 0),
     prisma.product.count({ where: { companyId, active: true, isAvailable: true } }).catch(() => 0),

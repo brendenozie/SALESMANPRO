@@ -176,3 +176,21 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Opening every admin API at once, without checking each handler against staff permissions.
 - **Affects**: `lib/route-access/evaluator.ts`. Listed now: article, writer, newsletter and enquiry APIs.
 - **Migration**: Before listing a route, make its handler check permission and company itself.
+
+## ADR-021: A restaurant order's stage is derived, not stored
+
+- **Date**: 2026-12-23
+- **Decision**: One lifecycle (`lib/restaurant/orderLifecycle.ts`) moves restaurant orders and reads their stage from the existing `status`, `storeConfirmationStatus` and `kitchenStatus`. General order APIs and desktop sync send their status changes through it. Other verticals are unchanged.
+- **Reason**: The kitchen, admin, delivery and payment code each wrote different fields, so an order could be paid and never cooked, or delivered and still pending. A new status enum would have broken the desktop app and every shared order screen.
+- **Alternatives**: Adding PREPARING and similar to `OrderStatus`; a separate restaurant order model.
+- **Affects**: `/api/pos/kds`, `/api/pos/restaurant/orders`, `/api/admin/customer-orders`, `/api/admin/orders/[id]`, `lib/payments/syncPayment.ts`, `lib/delivery-lifecycle.ts`, `lib/sync/syncCommandProcessor.ts`.
+- **Migration**: None. Existing orders get a stage from the fields they have. Never write a restaurant order's status directly.
+
+## ADR-022: Made-to-order items are marked on the item
+
+- **Date**: 2026-12-23
+- **Decision**: `trackStock: false` turns off quantity checks, deductions and restores for that product and its listings.
+- **Reason**: A dish was saved with quantity 1, so it went off the menu after one sale. A restaurant also sells counted items, such as bottled drinks, so the choice belongs to the item, not the business type.
+- **Alternatives**: Skipping stock for every restaurant; storing a very large quantity.
+- **Affects**: `lib/pricing/index.ts`, `lib/orders/centralizedCreateOrder.ts`, `lib/marketplace/publicationService.ts`, `lib/inventory/inventory-service.ts`, the menu screen.
+- **Migration**: Older dishes keep counting until changed. `scripts/set-dishes-made-to-order.ts` lists them, and changes them with `--apply`.

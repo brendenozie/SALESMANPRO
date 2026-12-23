@@ -1,5 +1,6 @@
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { restaurantApi } from "@/lib/restaurant/api";
 import {
   listRestaurantAreas,
   createRestaurantArea,
@@ -80,7 +81,7 @@ async function handleDeleteArea(req: Request, context: HandlerContext) {
   return formatResponse(true, null, "Area deleted successfully", 200);
 }
 
-export const GET = withApiHandler(handleGetAreas, { requireAuth: true, requireTenant: true });
-export const POST = withApiHandler(handlePostArea, { requireAuth: true, requireTenant: true });
-export const PUT = withApiHandler(handlePutArea, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(handleDeleteArea, { requireAuth: true, requireTenant: true });
+export const GET = restaurantApi(["restaurant.view", "restaurant.manage", "pos.access"], handleGetAreas, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["restaurant.manage", "settings.store"], handlePostArea, { requireAuth: true, requireTenant: true });
+export const PUT = restaurantApi(["restaurant.manage", "settings.store"], handlePutArea, { requireAuth: true, requireTenant: true });
+export const DELETE = restaurantApi(["restaurant.manage", "settings.store"], handleDeleteArea, { requireAuth: true, requireTenant: true });

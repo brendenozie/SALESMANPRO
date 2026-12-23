@@ -1,5 +1,6 @@
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import type { HandlerContext } from "@/lib/hooks/withApiHandler";
+import { restaurantApi } from "@/lib/restaurant/api";
 import { transferTable, transferOrderItems } from "@/lib/pos/restaurantService";
 
 import { z } from "zod";
@@ -27,7 +28,7 @@ async function handlePostTransfer(req: Request, context: HandlerContext) {
     staffName = context.user?.name || "Staff",
     reason,
   } = body;
-  const effectiveStaffId = staffId || context.user?.id;
+  const effectiveStaffId = context.user?.id || staffId;
 
   if (!effectiveStaffId) {
     return formatResponse(false, null, "staffId is required", 400);
@@ -71,4 +72,4 @@ async function handlePostTransfer(req: Request, context: HandlerContext) {
   return formatResponse(true, result, result.message, 200);
 }
 
-export const POST = withApiHandler(handlePostTransfer, { requireAuth: true, requireTenant: true });
+export const POST = restaurantApi(["pos.create_sale", "restaurant.manage"], handlePostTransfer, { requireAuth: true, requireTenant: true });
