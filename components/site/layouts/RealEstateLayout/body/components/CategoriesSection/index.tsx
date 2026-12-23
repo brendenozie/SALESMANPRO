@@ -17,6 +17,7 @@ import {
   SparklesIcon,
 } from "@heroicons/react/24/outline";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import type { SectionText } from "../../../sectionText";
 
 /* -------------------------------------------------------------------------- */
 /* Constants & Helpers */
@@ -160,7 +161,7 @@ function CategoryCard({
   return (
     <motion.div variants={itemVariants} className="group h-full">
       <Link
-        href={`/realestate/listings?category=${catSlug}`}
+        href={cat.categoryId ? `/realestate/listings?categoryId=${cat.categoryId}` : `/realestate/listings?category=${encodeURIComponent(cat.displayName || "")}`}
         className="block relative h-[380px] w-full overflow-hidden rounded-3xl bg-gray-100 shadow-lg transition-all duration-500 hover:shadow-2xl dark:bg-gray-800"
       >
         {/* Image Layer */}
@@ -251,7 +252,7 @@ function SubcategoryTile({
   return (
     <motion.div variants={itemVariants}>
       <Link
-        href={`/realestate/listings?subcategory=${sub.name}`}
+        href={`/realestate/listings?subcategory=${encodeURIComponent(sub.name)}`}
         className={`group relative flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md dark:border-gray-700 dark:bg-gray-800 ${theme.border}`}
       >
         {/* Icon Box */}
@@ -313,8 +314,10 @@ const DotPattern = () => (
 
 export default function CategoriesSectionV5({
   store,
+  sectionContent,
 }: {
   store: StoreForm | null;
+  sectionContent?: SectionText;
 }) {
   const storeSlug = store?.slug ?? "site";
 
@@ -368,10 +371,10 @@ export default function CategoriesSectionV5({
                   componentKey="CategoriesSection"
                   elementKey="badge"
                   label="Badge Text"
-                  defaultValue={isFew ? "Curated Selections" : "Discover More"}
+                  defaultValue={sectionContent?.badgeText || (isFew ? "Curated Selections" : "Discover More")}
                   type="text"
                 >
-                  {(val) => <span>{val || (isFew ? "Curated Selections" : "Discover More")}</span>}
+                  {(inline) => { const val = inline || sectionContent?.badgeText; return <span>{val || (isFew ? "Curated Selections" : "Discover More")}</span>; }}
                 </EditableElement>
             </motion.div>
 
@@ -380,10 +383,10 @@ export default function CategoriesSectionV5({
             componentKey="CategoriesSection"
             elementKey="title"
             label="Section Title"
-            defaultValue={isFew ? "Popular Collections" : "Explore by Category"}
+            defaultValue={sectionContent?.title || (isFew ? "Popular Collections" : "Explore by Category")}
             type="text"
           >
-            {(val) => (
+            {(inline) => { const val = inline || sectionContent?.title; return (
               <motion.h2
                 className="text-4xl font-extrabold tracking-tight sm:text-5xl mb-4 text-gray-900 dark:text-white"
                 initial={{ opacity: 0, y: -20 }}
@@ -399,7 +402,7 @@ export default function CategoriesSectionV5({
                   <>Explore by <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-teal-600">Category</span></>
                 )}
               </motion.h2>
-            )}
+            ); }}
           </EditableElement>
 
           <EditableElement
@@ -407,10 +410,10 @@ export default function CategoriesSectionV5({
             componentKey="CategoriesSection"
             elementKey="description"
             label="Narrative Description"
-            defaultValue={isFew ? "Refine your search with our most popular specific property types." : "Browse our wide range of property classes to find exactly what you need."}
+            defaultValue={sectionContent?.subtitle || (isFew ? "Refine your search with our most popular specific property types." : "Browse our wide range of property classes to find exactly what you need.")}
             type="textarea"
           >
-            {(val) => (
+            {(inline) => { const val = inline || sectionContent?.subtitle; return (
               <motion.p
                 className="mx-auto max-w-2xl text-lg text-gray-600 dark:text-gray-400"
                 initial={{ opacity: 0 }}
@@ -422,7 +425,7 @@ export default function CategoriesSectionV5({
                   ? "Refine your search with our most popular specific property types."
                   : "Browse our wide range of property classes to find exactly what you need.")}
               </motion.p>
-            )}
+            ); }}
           </EditableElement>
         </div>
 
@@ -489,7 +492,7 @@ export default function CategoriesSectionV5({
             type="text"
           >
             {(val) => (
-              <Link href={`/realestate/listings/categories`} passHref legacyBehavior>
+              <Link href={`/realestate/categories`} passHref legacyBehavior>
                 <a className="group inline-flex items-center gap-2 rounded-full bg-gray-900 px-8 py-4 text-base font-semibold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:bg-emerald-600 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:bg-white dark:text-gray-900 dark:hover:bg-emerald-400">
                   {val || "View Full Catalog"}
                   <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-1" />

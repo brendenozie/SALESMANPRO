@@ -41,10 +41,11 @@ const itemVariants = {
 //──────────────────────────────────────────────────────────────────────────────
 // BlogSection
 //──────────────────────────────────────────────────────────────────────────────
-export default function BlogSection({ posts, slug }: any) {
-  const { buildUrl } = useEditableContent();
+export default function BlogSection({ posts, slug, sectionContent }: any) {
+  const { buildUrl, isEditorMode } = useEditableContent();
   // Handle empty posts array gracefully
   if (!posts || posts.length === 0) {
+    if (!isEditorMode) return null;
     return (
       <section className="bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 py-16 sm:py-24 text-center text-gray-700 dark:text-gray-300">
         <p className="text-xl">No blog posts available at the moment. Check back soon for new insights!</p>
@@ -61,10 +62,10 @@ export default function BlogSection({ posts, slug }: any) {
           componentKey="BlogSection"
           elementKey="title"
           label="Section Title"
-          defaultValue="Our Latest Insights"
+          defaultValue={sectionContent?.title || "Our Latest Insights"}
           type="text"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.title; return (
             <motion.h2
               className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 dark:text-gray-50 text-center mb-16 relative z-10"
               initial={{ opacity: 0, y: -30 }}
@@ -81,7 +82,7 @@ export default function BlogSection({ posts, slug }: any) {
               )}
               <span className="block w-32 h-1 bg-amber-500 mx-auto mt-4 rounded-full" /> {/* Accent line */}
             </motion.h2>
-          )}
+          ); }}
         </EditableElement>
 
         {/* Blog Posts Grid */}
@@ -95,7 +96,7 @@ export default function BlogSection({ posts, slug }: any) {
           {posts.map((post:any) => {
             const postId = post.id || post.slug || "post";
             return (
-            <Link key={post.id} href={buildUrl(`/realestate/blog/${post.slug}`)} passHref>
+            <React.Fragment key={post.id}>
               <motion.article
                 className="block bg-white dark:bg-gray-850 rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-300 group
                            focus:outline-none focus-visible:ring-4 focus-visible:ring-amber-500 focus-visible:ring-offset-4 focus-visible:ring-offset-white dark:focus-visible:ring-offset-gray-900"
@@ -208,7 +209,7 @@ export default function BlogSection({ posts, slug }: any) {
                         </span>
                       </div>
                     </div>
-                    <Link href={buildUrl(`/realestate/blog/${post.slug}`)} passHref>
+                    <Link href={buildUrl(`/blog/listings/${post.slug}`)} passHref legacyBehavior>
                       <motion.a
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
@@ -232,7 +233,7 @@ export default function BlogSection({ posts, slug }: any) {
                   </div>
                 </div>
               </motion.article>
-            </Link>
+            </React.Fragment>
           );
           })}
         </motion.div>
@@ -246,7 +247,7 @@ export default function BlogSection({ posts, slug }: any) {
             viewport={{ once: true, amount: 0.5 }}
             transition={{ delay: 0.3, duration: 0.7 }}
           >
-            <Link href={`/realestate/blog`} passHref>
+            <Link href={buildUrl("/blog")} passHref legacyBehavior>
               <motion.a
                 className="inline-flex items-center justify-center px-8 py-4 border border-transparent text-base font-medium rounded-full shadow-lg
                            text-white bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700

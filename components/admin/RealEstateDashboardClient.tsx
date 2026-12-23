@@ -118,6 +118,8 @@ export interface RealEstateDashboardData {
   upcomingShowings?: UpcomingShowingItem[];
   recentActivities?: RecentActivityItem[];
   alerts?: AlertItem[];
+  /** Set for staff without a finance permission. The figures are not sent either. */
+  financeHidden?: boolean;
 }
 
 type Props = RealEstateDashboardData & {
@@ -156,6 +158,7 @@ export default function RealEstateDashboardClient({
   upcomingShowings = [],
   recentActivities = [],
   alerts = [],
+  financeHidden = false,
   slug,
 }: Props) {
   const { resolvedTheme } = useTheme();
@@ -422,7 +425,7 @@ export default function RealEstateDashboardClient({
         </header>
 
         {/* Financial Overview (Separated Sales vs Recurring Rental vs Invoiced vs Pipeline) */}
-        <section aria-label="Financial Overview" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        {!financeHidden && <section aria-label="Financial Overview" className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
           <Link
             href={`${baseAdmin}/properties-offers`}
             className="group p-5 rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-700 text-white shadow-sm hover:shadow-md transition-all"
@@ -498,7 +501,7 @@ export default function RealEstateDashboardClient({
               <ArrowRightIcon className="w-3.5 h-3.5 group-hover:translate-x-0.5 transition-transform" />
             </p>
           </Link>
-        </section>
+        </section>}
 
         {/* Operational KPI Grid */}
         <section aria-label="Operational KPIs" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

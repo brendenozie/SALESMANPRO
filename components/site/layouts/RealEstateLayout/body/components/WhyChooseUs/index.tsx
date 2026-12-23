@@ -15,7 +15,8 @@ import {
   CurrencyDollarIcon, // New icon for metrics
 } from '@heroicons/react/24/solid';
 import { Award, ICoreValue, Metric } from '@/types/typings';
-import { EditableElement } from "@/contexts/EditableContentContext";
+import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
+import type { SectionText } from "../../../sectionText";
 
 // Mocking the image loader
 const customLoader = ({ src, width, quality }: any) => {
@@ -128,10 +129,12 @@ function FeatureCardV2({ item, index }: { item: ICoreValue; index: number }) {
 }
 
 // --- Main Component ---
-export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValues: ICoreValue[]; metrics: Metric[] | null; awards: Award[] | null }) {
+export default function WhyChooseUs({ CoreValues, metrics, awards, sectionContent }: { CoreValues: ICoreValue[]; metrics: Metric[] | null; awards: Award[] | null ; sectionContent?: SectionText }) {
   const featuresToRender: ICoreValue[] = Array.isArray(CoreValues) ? CoreValues : [];
   const metricsToRender: Metric[] = Array.isArray(metrics) ? metrics : [];
   const awardsToRender: Award[] = Array.isArray(awards) ? awards : [];
+  const { isEditorMode } = useEditableContent();
+  if (!isEditorMode && !featuresToRender.length && !metricsToRender.length && !awardsToRender.length) return null;
   
   return (
     <section className="bg-gray-50 dark:bg-gray-900 py-20 sm:py-28 relative overflow-hidden">
@@ -146,10 +149,10 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
           componentKey="WhyChooseUs"
           elementKey="title"
           label="Section Title"
-          defaultValue="Your Trusted Partner in Real Estate"
+          defaultValue={sectionContent?.title || "Your Trusted Partner in Real Estate"}
           type="text"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.title; return (
             <motion.h2
               className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 dark:text-gray-50 mb-4"
               initial={{ opacity: 0, y: -30 }}
@@ -165,7 +168,7 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
                 </>
               )}
             </motion.h2>
-          )}
+          ); }}
         </EditableElement>
 
         <EditableElement
@@ -173,10 +176,10 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
           componentKey="WhyChooseUs"
           elementKey="description"
           label="Narrative Description"
-          defaultValue="Discover the core values and exceptional results that make us the preferred choice for property owners and investors."
+          defaultValue={sectionContent?.subtitle || "Discover the core values and exceptional results that make us the preferred choice for property owners and investors."}
           type="textarea"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.subtitle; return (
             <motion.p
               className="text-lg sm:text-xl text-gray-600 dark:text-gray-400 max-w-3xl mx-auto mb-16"
               initial={{ opacity: 0, y: -10 }}
@@ -186,7 +189,7 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
             >
               {val || "Discover the core values and exceptional results that make us the preferred choice for property owners and investors."}
             </motion.p>
-          )}
+          ); }}
         </EditableElement>
         
         {/* Core Value Proposition Cards */}
@@ -202,6 +205,7 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
           ))}
         </motion.div>
         
+        {metricsToRender.length > 0 && (<>
         <hr className="my-16 border-gray-200 dark:border-gray-800" />
 
         {/* Metrics/Stats Section (Count-Up Effect) */}
@@ -238,6 +242,7 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
             ))}
           </motion.div>
         </div>
+        </>)}
 
         {/* Awards Section (Reduced size, higher impact) */}
         {awardsToRender.length > 0 && (

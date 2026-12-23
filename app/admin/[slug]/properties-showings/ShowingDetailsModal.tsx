@@ -13,7 +13,8 @@ import {
   SparklesIcon,
 } from '@heroicons/react/24/outline';
 
-import { Showing } from './ShowingsClientPage';
+import { Showing, SHOWING_LABELS } from './ShowingsClientPage';
+import LeadHistory from '@/components/admin/property/LeadHistory';
 
 
 type ShowingDetailsModalProps = {
@@ -37,7 +38,7 @@ export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 animate-fade-in">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-lg transform transition-all duration-300 scale-100 opacity-100 border border-gray-200 dark:border-slate-800">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-lg max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-100 opacity-100 border border-gray-200 dark:border-slate-800">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
             <CalendarDaysIcon className="h-7 w-7 text-green-600 mr-3" />
@@ -56,26 +57,26 @@ export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen
           {/* Status Badge */}
           <div className="mb-4">
             <span className={`px-3.5 py-1.5 inline-flex text-sm leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${getStatusBadgeClass(showing.status)}`}>
-              {showing.status}
+              {SHOWING_LABELS[showing.status]}
             </span>
           </div>
 
           {/* Property */}
           <div className="flex items-center">
             <HomeIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
-            <p><strong className="font-semibold">Property:</strong> {showing.propertyName} (ID: {showing.propertyId})</p>
+            <p><strong className="font-semibold">Property:</strong> {showing.propertyName}</p>
           </div>
 
           {/* Client */}
           <div className="flex items-center">
             <UserIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
-            <p><strong className="font-semibold">Client:</strong> {showing.clientName} (ID: {showing.clientId})</p>
+            <p><strong className="font-semibold">Client:</strong> {showing.clientName}{showing.clientEmail ? `, ${showing.clientEmail}` : ""}{showing.clientPhone ? `, ${showing.clientPhone}` : ""}</p>
           </div>
 
           {/* Agent */}
           <div className="flex items-center">
             <BriefcaseIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
-            <p><strong className="font-semibold">Agent:</strong> {showing.agentName} (ID: {showing.agentId})</p>
+            <p><strong className="font-semibold">Agent:</strong> {showing.agentName || "Unassigned"}</p>
           </div>
 
           {/* Date & Time */}
@@ -90,6 +91,11 @@ export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen
               <ClipboardDocumentListIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3 flex-shrink-0 mt-1" />
               <p><strong className="font-semibold">Notes:</strong> {showing.notes || 'No notes provided.'}</p>
             </div>
+          </div>
+
+          <div>
+            <h4 className="mb-2 font-semibold">History</h4>
+            <LeadHistory activity={showing.activity} />
           </div>
 
           {/* Timestamps */}

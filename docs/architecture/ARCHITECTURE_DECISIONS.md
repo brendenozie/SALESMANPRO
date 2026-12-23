@@ -275,3 +275,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: No commission, or a separate rate per store.
 - **Affects**: `lib/events/ticketSettlement.ts`, `lib/events/paymentReconciliation.ts`, the store and platform withdrawal screens.
 - **Migration**: None. Ticket orders from before `collectedBy` existed are not credited. Money in another currency than the balance is recorded as a `PaymentException` for the platform to settle.
+
+## ADR-031: A property viewing is requested, then confirmed
+
+- **Date**: 2026-12-24
+- **Decision**: Inquiries, viewings and offers stay on `Inquiry`, `Showing` and `OfferContract`, with their history in `activity`. On Real Estate and Property Management websites a visitor's viewing starts as `Requested`; staff confirm it to `Scheduled`. An offer on a rental is the rental application. Accepting an offer holds the property, closing it marks it sold or rented. Agents added on the Agents page get the `real_estate_agent` permissions and the OWN_RECORDS scope.
+- **Reason**: Visitors were told a viewing was confirmed before anyone had seen it, nobody was notified, and a sold property stayed open to inquiries.
+- **Alternatives**: A separate rental application model. It would need private storage for identity documents, which does not exist yet.
+- **Affects**: `lib/properties/`, the inquiry, viewing and offer APIs. Other verticals that use those APIs still book directly, and their listings do not follow offers.
+- **Migration**: `npx prisma generate`. New fields are optional. Agents created earlier keep their sales permissions until their job title is set to "Real Estate Agent" or they are given a role.

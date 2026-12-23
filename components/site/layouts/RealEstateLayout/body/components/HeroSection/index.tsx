@@ -51,7 +51,7 @@ const defaultHeroSlides: HeroSlide[] = [
     ctaText: "Explore All Listings",
     ctaLink: "/realestate/listings",
     videoLink: null,
-    badgeText: "Verified Title Deeds & Direct Viewings",
+    badgeText: "Homes, land and commercial property",
     endsAt: null,
     iconKey: null,
     backgroundColor: null,
@@ -709,7 +709,7 @@ export default function HeroSection({
                     className="absolute top-[calc(100%+10px)] left-0 w-full bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-white/15 rounded-2xl shadow-2xl p-3 z-50 text-left"
                   >
                     <p className="px-1 pb-2 text-[10px] font-bold uppercase tracking-widest text-zinc-400 dark:text-zinc-500">
-                      Quick Ranges (KES)
+                      Quick Ranges ({store?.currency || "KES"})
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {budgetPresets.map((preset) => {
@@ -746,7 +746,9 @@ export default function HeroSection({
                 className="w-full h-12 lg:h-14 hover:brightness-105 active:scale-[0.99] text-zinc-950 font-extrabold text-sm rounded-xl lg:rounded-full flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all cursor-pointer"
               >
                 <MagnifyingGlassIcon className="w-4 h-4" />
-                <span>Explore</span>
+                <EditableElement targetId="realestate.home.hero.searchButton" componentKey="HeroSection" elementKey="searchButton" label="Search Button Text" defaultValue="Explore" type="text">
+              {(val) => <span>{val || "Explore"}</span>}
+            </EditableElement>
               </button>
             </div>
           </form>
@@ -782,11 +784,15 @@ export default function HeroSection({
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-6 gap-y-2 text-xs font-semibold text-zinc-700 dark:text-zinc-300">
           <span className="inline-flex items-center gap-1.5">
             <CheckBadgeIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span>100% Verified Titles</span>
+            <EditableElement targetId="realestate.home.hero.highlight1" componentKey="HeroSection" elementKey="highlight1" label="Highlight 1" defaultValue="Viewings by appointment" type="text">
+              {(val) => <span>{val || "Viewings by appointment"}</span>}
+            </EditableElement>
           </span>
           <span className="inline-flex items-center gap-1.5">
             <SparklesIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-            <span>Zero Hidden Fees</span>
+            <EditableElement targetId="realestate.home.hero.highlight2" componentKey="HeroSection" elementKey="highlight2" label="Highlight 2" defaultValue="Inquire online any time" type="text">
+              {(val) => <span>{val || "Inquire online any time"}</span>}
+            </EditableElement>
           </span>
         </div>
 

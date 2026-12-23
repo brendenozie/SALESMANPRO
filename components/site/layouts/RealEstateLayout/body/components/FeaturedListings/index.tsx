@@ -5,78 +5,18 @@ import { motion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
 import { MarketListingForm } from '@/types/typings'; // Assuming this is correct
-import useSWR from "swr";
-import { createCachedFetcher } from "@/lib/swrCachedFetcher";
-import { useSearchParams } from "next/navigation";
+import { usePropertyInsights } from "../../../usePropertyInsights";
 import PropertyCard from '../PropertyCard'; // Assuming this is the correct path
 import { EditableElement } from "@/contexts/EditableContentContext";
+import type { SectionText } from "../../../sectionText";
 
-// API BASE
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+const DEFAULT_LIMIT = 6;
 
-// Build dynamic search URL for real estate
-const buildQuery = (companyId: string, params: URLSearchParams) => {
-  const q = new URLSearchParams();
-
-  q.set("companyId", companyId);
-
-  // Supported search filters
-  const filters = [
-    "location",
-    "minPrice",
-    "maxPrice",
-    "bedrooms",
-    "bathrooms",
-    "propertyType",
-    "keywords",
-    "limit",
-    "page",
-  ];
-
-  filters.forEach((key) => {
-    const value = params.get(key);
-    if (value) q.set(key, value);
-  });
-
-  // return `${apiBaseUrl}/realestate/search?${q.toString()}`; &flag=isOnOffe
-  return `${apiBaseUrl}/site/productsByFlag?${q.toString()}&flag=isFeaturedListing`;
-};
-
-export default function FeaturedListingsWrapper({ companyId }: { companyId: string }) {
-  const params = useSearchParams();
-
-  // build dynamic URL with filters
-  const url = buildQuery(companyId, params);
-
-  // SWR cache keys
-  const cacheKey = `listings-${companyId}`;
-  const fallbackKey = `swr-cache:${cacheKey}:${url}`;
-  const fetcher = createCachedFetcher(cacheKey);
-
-  // Local fallback
-  const fallbackData =
-    typeof window !== "undefined"
-      ? (() => {
-          try {
-            return JSON.parse(localStorage.getItem(fallbackKey) || "null");
-          } catch {
-            return null;
-          }
-        })()
-      : null;
-
-  const { data, error, isLoading } = useSWR(url, fetcher, {
-    fallbackData: fallbackData || undefined,
-    revalidateOnFocus: true,
-    dedupingInterval: 30000,
-    refreshInterval: 120000,
-  });
-
-  // If backend responses wrap data
-  const listings: MarketListingForm[] = data?.data || [];
-
-  // Inject into your design
-  return <FeaturedListings listings={listings} slug={companyId} isLoading={isLoading} error={error} />;
+/** Properties marked as featured in the admin. Nothing is shown when there are none. */
+export default function FeaturedListingsWrapper({ companyId, sectionContent }: { companyId: string; sectionContent?: SectionText }) {
+  const insights = usePropertyInsights();
+  const limit = Number(sectionContent?.limit) || DEFAULT_LIMIT;
+  return <FeaturedListings listings={(insights?.featured || []).slice(0, limit)} companyId={companyId} sectionContent={sectionContent} />;
 }
 
 // Animation variants for staggered reveal (Simplified and made slightly more modern)
@@ -93,12 +33,10 @@ const containerVariants = {
 
 
 // --- Main Component ---
-function FeaturedListings({ listings, companyId }: any) {
+function FeaturedListings({ listings, companyId, sectionContent }: any) {
   if (!listings || listings.length === 0) {
     return (
-      <section className="bg-gray-50 dark:bg-gray-950 py-16 text-center text-gray-700 dark:text-gray-300">
-        <p className="text-xl font-medium"></p>
-      </section>
+      <></>
     );
   }
 
@@ -111,10 +49,10 @@ function FeaturedListings({ listings, companyId }: any) {
           componentKey="FeaturedListings"
           elementKey="title"
           label="Section Title"
-          defaultValue="Exclusive Featured Listings"
+          defaultValue={sectionContent?.title || "Exclusive Featured Listings"}
           type="text"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.title; return (
             <motion.h2
               className="text-4xl sm:text-5xl font-bold text-gray-900 dark:text-gray-50 text-center mb-4 relative z-10"
               initial={{ opacity: 0, y: -20 }}
@@ -130,7 +68,7 @@ function FeaturedListings({ listings, companyId }: any) {
                 </>
               )}
             </motion.h2>
-          )}
+          ); }}
         </EditableElement>
 
         <EditableElement
@@ -138,10 +76,10 @@ function FeaturedListings({ listings, companyId }: any) {
           componentKey="FeaturedListings"
           elementKey="description"
           label="Narrative Description"
-          defaultValue="Discover hand-picked properties chosen for their exceptional value and appeal."
+          defaultValue={sectionContent?.subtitle || "Discover hand-picked properties chosen for their exceptional value and appeal."}
           type="textarea"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.subtitle; return (
             <motion.p
               className="text-xl text-gray-600 dark:text-gray-400 text-center mb-16 max-w-2xl mx-auto"
               initial={{ opacity: 0, y: -10 }}
@@ -151,7 +89,7 @@ function FeaturedListings({ listings, companyId }: any) {
             >
               {val || "Discover hand-picked properties chosen for their exceptional value and appeal."}
             </motion.p>
-          )}
+          ); }}
         </EditableElement>
         
         {/* Listings Grid: Refined gap and column sizing */}
@@ -176,7 +114,7 @@ function FeaturedListings({ listings, companyId }: any) {
             viewport={{ once: true, amount: 0.5 }}
             transition={{ delay: 0.3, duration: 0.7 }}
           >
-            <Link href={`/realestate/listings`} passHref>
+            <Link href={`/realestate/listings`} passHref legacyBehavior>
               <motion.a
                 className="inline-flex items-center justify-center px-8 py-4 border-2 border-amber-500 text-lg font-semibold rounded-full shadow-lg
                            text-amber-500 bg-white hover:bg-amber-50 dark:bg-gray-800 dark:hover:bg-gray-700 dark:text-amber-400 dark:border-amber-400

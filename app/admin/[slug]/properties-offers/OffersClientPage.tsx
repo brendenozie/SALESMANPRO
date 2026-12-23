@@ -19,6 +19,7 @@ import {
   TrashIcon,
   CalendarDaysIcon, 
 } from '@heroicons/react/24/outline';
+import type { LeadActivity } from '@/components/admin/property/LeadHistory';
 import toast, { Toaster } from 'react-hot-toast'; 
 
 // Adjust path for modal imports
@@ -43,6 +44,9 @@ export type OfferContract = {
     contractUrl?: string; // Link to the contract document, optional
     createdAt: string; 
     updatedAt: string; 
+  clientEmail?: string | null;
+  clientPhone?: string | null;
+  activity?: LeadActivity[];
 };
 
 // New type for properties, clients, and agents lists
@@ -206,7 +210,7 @@ export default function OffersClientPage({
 
     try {
       const payload: Partial<OfferContract> = { status: newStatus };
-      if (newStatus === 'Closed' || newStatus === 'Accepted') {
+      if (newStatus === 'Closed') {
         payload.closureDate = new Date().toISOString(); 
       }
       

@@ -362,7 +362,23 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       "reports.sales",
     ],
   },
+  {
+    key: "real_estate_agent",
+    name: "Real Estate Agent",
+    description: "Follows up assigned inquiries, viewings and offers. Sees listings, not finances.",
+    vertical: "property",
+    defaultScope: "OWN_RECORDS",
+    landingSection: "properties-inquiries",
+    permissions: [
+      "dashboard.view",
+      "property.view",
+      "customers.view", "customers.create", "customers.edit",
+    ],
+  },
 ];
+
+/** Job title given to agents added on the Real Estate Agents page. */
+export const REAL_ESTATE_AGENT_TITLE = "Real Estate Agent";
 
 export const ROLE_TEMPLATE_MAP = new Map<string, RoleTemplate>(
   ROLE_TEMPLATES.map((t) => [t.key, t]),
@@ -391,6 +407,9 @@ export function getFallbackPermissionsForLegacyStaff(opts: {
   } else if (role === "CONTRIBUTOR" || role === "MODERATOR" || role === "ANALYST") {
     // Enough to open the Blogs page. lib/blog/permissions.ts decides what each may do there.
     out.add("cms.view");
+  } else if (title === REAL_ESTATE_AGENT_TITLE.toUpperCase()) {
+    // Before the POS role: every staff profile is a cashier by default.
+    ROLE_TEMPLATE_MAP.get("real_estate_agent")?.permissions.forEach((p) => out.add(p));
   } else if (posRole === "MANAGER" || role === "MANAGER" || title.includes("MANAGER")) {
     ROLE_TEMPLATE_MAP.get("store_manager")?.permissions.forEach((p) => out.add(p));
   } else if (posRole === "CASHIER" || role === "CASHIER" || title.includes("CASHIER")) {

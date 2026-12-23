@@ -4,7 +4,7 @@ import React, { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion'; // Added useScroll and useTransform for parallax
 import Image from 'next/image';
 import { StarIcon } from '@heroicons/react/24/solid'; // For star ratings
-import { EditableElement } from "@/contexts/EditableContentContext";
+import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 // Mocking the image loader for demonstration purposes
 const customLoader = ({ src, width, quality }:any) => {
@@ -42,7 +42,8 @@ const cardVariants = {
 //──────────────────────────────────────────────────────────────────────────────
 // TestimonialsSection
 //──────────────────────────────────────────────────────────────────────────────
-export default function TestimonialsSection({ testimonials }: any) {
+export default function TestimonialsSection({ testimonials, sectionContent }: any) {
+  const { isEditorMode } = useEditableContent();
   const carouselRef = useRef(null); // Ref for the scrollable container
 
   // Optional: Parallax effect for background elements
@@ -56,6 +57,7 @@ export default function TestimonialsSection({ testimonials }: any) {
 
   // Handle empty testimonials array gracefully
   if (!testimonials || testimonials.length === 0) {
+    if (!isEditorMode) return null;
     return (
       <section className="bg-gradient-to-b from-white to-gray-50 dark:from-gray-900 dark:to-gray-950 py-16 sm:py-24 text-center text-gray-700 dark:text-gray-300">
         <p className="text-xl">No testimonials available at the moment. Be the first to share your experience!</p>
@@ -82,10 +84,10 @@ export default function TestimonialsSection({ testimonials }: any) {
           componentKey="TestimonialsSection"
           elementKey="title"
           label="Section Title"
-          defaultValue="Hear From Our Happy Clients"
+          defaultValue={sectionContent?.title || "Hear From Our Happy Clients"}
           type="text"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.title; return (
             <motion.h2
               className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 dark:text-gray-50 text-center mb-16 relative"
               variants={headingVariants}
@@ -102,7 +104,7 @@ export default function TestimonialsSection({ testimonials }: any) {
               )}
               <span className="block w-40 h-1 bg-emerald-600 mx-auto mt-4 rounded-full" /> {/* Accent line */}
             </motion.h2>
-          )}
+          ); }}
         </EditableElement>
 
         {/* Testimonials Carousel */}

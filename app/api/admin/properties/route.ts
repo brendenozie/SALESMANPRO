@@ -1,24 +1,14 @@
 import { ownsRecords } from "@/lib/auth/tenantRecords";
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { ListingStatus } from "@prisma/client";
+import { getPropertyStage, isRental, propertyStatusFields, toPropertyStage } from "@/lib/properties/propertyStatus";
+import { refreshPropertyPages } from "@/lib/properties/leads";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-
-function mapToListingStatus(rawStatus?: string | null): ListingStatus {
-  const upper = String(rawStatus || "").toUpperCase();
-  if (upper === "AVAILABLE" || upper === "ACTIVE" || upper === "PUBLISHED") return "ACTIVE";
-  if (upper === "UNDER_OFFER") return "Under_Offer";
-  if (upper === "SOLD") return "SOLD";
-  if (upper === "RENTED") return "RENTED";
-  if (upper === "DRAFT") return "DRAFT";
-  if (upper === "PENDING") return "PENDING";
-  return "ACTIVE";
-}
 
 function serializePropertyListing(item: any) {
   return {
@@ -32,6 +22,8 @@ function serializePropertyListing(item: any) {
     sellingPrice: item.sellingPrice ?? item.finalPrice ?? 0,
     type: item.type,
     status: item.status,
+    stage: getPropertyStage(item),
+    transaction: isRental(item) ? "RENT" : "SALE",
     isAvailable: item.isAvailable,
     isFeatured: item.isFeatured,
     categoryId: item.productCategoryId,
@@ -77,7 +69,11 @@ export const GET = withApiHandler(
 
     if (categoryId) where.productCategoryId = categoryId;
     if (locationId) where.locationId = locationId;
-    if (status) where.status = mapToListingStatus(status);
+    const stage = toPropertyStage(status);
+    if (stage) {
+      const { isAvailable: _any, ...fields } = propertyStatusFields(stage);
+      Object.assign(where, stage === "SOLD" || stage === "RENTED" ? { status: fields.status } : fields);
+    }
     if (type) where.type = type;
     if (minPrice) where.finalPrice = { ...where.finalPrice, gte: parseFloat(minPrice) };
     if (maxPrice) where.finalPrice = { ...where.finalPrice, lte: parseFloat(maxPrice) };
@@ -146,7 +142,8 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Location not found for this company", 404);
     }
 
-    const mappedStatus = mapToListingStatus(body.status);
+    const stage = toPropertyStage(body.status) || "AVAILABLE";
+    const transaction = body.listingTransactionType === "RENT" || (!body.listingTransactionType && isRental({ type: body.type })) ? "RENT" : "SALE";
     const images = Array.isArray(body.images)
       ? body.images
       : Array.isArray(body.photos)
@@ -160,9 +157,10 @@ export const POST = withApiHandler(
         description: body.description || "",
         category: body.category || "property",
         subCategory: body.subCategory || { name: "Property", type: "Real Estate" },
-        type: body.type || "For Sale",
-        status: mappedStatus,
-        isAvailable: mappedStatus === "ACTIVE" || mappedStatus === "RENT" || mappedStatus === "BUY",
+        type: body.type || (transaction === "RENT" ? "For Rent" : "For Sale"),
+        listingTransactionType: transaction,
+        listingSystemStatus: stage === "DRAFT" ? "DRAFT" : "ACTIVE",
+        ...propertyStatusFields(stage),
         sellingPrice: Number(body.sellingPrice ?? price),
         finalPrice: price,
         productCategoryId: body.productCategoryId || body.categoryId || undefined,
@@ -187,8 +185,8 @@ export const POST = withApiHandler(
     });
 
     try {
-      await cacheDel(`tenant:${companyId}:properties:*`);
-      await cacheDel(`admin:my-market-place:${companyId}:*`);
+      const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true, slug: true } });
+      if (company) await refreshPropertyPages(company);
     } catch (e) {}
 
     return formatResponse(true, serializePropertyListing(newListing), "Property created successfully", 201);

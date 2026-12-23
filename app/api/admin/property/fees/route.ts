@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
+import { CONSUMER_CONTACT, withTenantNames } from "@/lib/properties/tenants";
 import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
@@ -27,7 +28,7 @@ const FEE_SELECT = {
       id: true,
       memberId: true,
       student: { select: { id: true, firstName: true, lastName: true } },
-      consumer: { select: { id: true, name: true, email: true } },
+      consumer: CONSUMER_CONTACT,
     },
   },
 };
@@ -67,7 +68,7 @@ const FEE_SELECT = {
   ]);
 
   const responseData = {
-    data: fees,
+    data: fees.map(withTenantNames),
     meta: {
       page,
       limit,
@@ -141,7 +142,7 @@ const FEE_SELECT = {
         await cacheDel(`admin:fees:*`);
       } catch (e) { }
 
-      return NextResponse.json({ data: newFee, message: "Fee created successfully" }, { status: 201 });
+      return NextResponse.json({ data: withTenantNames(newFee), message: "Fee created successfully" }, { status: 201 });
     };
 
     const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };

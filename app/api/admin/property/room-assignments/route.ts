@@ -1,3 +1,4 @@
+import { CONSUMER_CONTACT, flattenConsumer } from "@/lib/properties/tenants";
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
@@ -25,12 +26,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
               { hostelMember: { hostelAllocations: { none: { status: "ACTIVE" } } } },
             ],
           },
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            phone: true,
-          },
+          ...CONSUMER_CONTACT,
           take: 100,
         }),
         prisma.student.findMany({
@@ -71,7 +67,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
               include: {
                 hostelMember: {
                   include: {
-                    consumer: { select: { name: true, email: true } },
+                    consumer: CONSUMER_CONTACT,
                     student: { select: { firstName: true, lastName: true } },
                     educator: { include: { user: { select: { name: true } } } },
                   },
@@ -83,7 +79,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
       ]);
 
       const normalizedUnassigned = [
-          ...unassignedConsumers.map((c) => ({
+          ...unassignedConsumers.map(flattenConsumer).filter((c): c is NonNullable<typeof c> => Boolean(c)).map((c) => ({
             id: c.id,
             consumerId: c.id,
             name: c.name || c.email || "Tenant",
@@ -116,7 +112,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
         name: alloc.hostelMember?.student
                 ? `${alloc.hostelMember.student.firstName} ${alloc.hostelMember.student.lastName}`
           : alloc.hostelMember?.educator?.user?.name ||
-        alloc.hostelMember?.consumer?.name ||
+        alloc.hostelMember?.consumer?.user?.name ||
         "Tenant",
       })),
   }));

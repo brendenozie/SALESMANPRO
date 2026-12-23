@@ -17,14 +17,18 @@ import {
 import toast, { Toaster } from 'react-hot-toast';
 
 import AddToProductMarketModal from "@/components/AddToProductMarketModal";
-import { PropertyCard } from './PropertyCard';
+import { PropertyCard, type PropertyAgent } from './PropertyCard';
 import { ILocation, IStoreCategory, MarketListingForm } from '@/types/typings';
+import { getPropertyStage, isPropertyOpen, isRental, STAGE_LABELS } from '@/lib/properties/propertyStatus';
 
 interface PropertyClientPageProps {
   companyId: string;
   initialProperties: MarketListingForm[];
   initialCategories: IStoreCategory[];
   initialLocations: ILocation[];
+  agents?: PropertyAgent[];
+  canManage?: boolean;
+  slug: string;
   serverLoadError: string | null;
 }
 
@@ -35,6 +39,9 @@ export default function PropertyClientPage({
   initialProperties,
   initialCategories,
   initialLocations,
+  agents = [],
+  canManage = true,
+  slug,
   serverLoadError,
 }: PropertyClientPageProps) {
   const [properties, setProperties] = useState<MarketListingForm[]>(initialProperties);
@@ -51,23 +58,44 @@ export default function PropertyClientPage({
   // --- Logic ---
   const stats = useMemo(() => ({
     total: properties?.length,
-    active: properties?.filter(p => ['active', 'published'].includes(p.status?.toLowerCase() || '')).length,
-    pending: properties?.filter(p => !['active', 'published', 'sold', 'archived'].includes(p.status?.toLowerCase() || '')).length,
+    active: properties?.filter(p => isPropertyOpen(p)).length,
+    pending: properties?.filter(p => getPropertyStage(p) === 'DRAFT').length,
   }), [properties]);
 
   const confirmDelete = useCallback(async (propertyId: string) => {
     setIsSubmitting(true);
     const tid = toast.loading('Removing listing...');
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/my-market-place/${encodeURIComponent(propertyId)}`, { method: 'DELETE' });
-      if (!res.ok) throw new Error('Delete failed');
-      setProperties(prev => prev.filter(p => p.id !== propertyId));
-      toast.success('Listing permanently removed', { id: tid });
+      const res = await fetch(`${apiBaseUrl}/admin/properties/${encodeURIComponent(propertyId)}`, { method: 'DELETE' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) throw new Error(json?.message || 'Delete failed');
+      // One with inquiries, viewings or offers is archived, and stays in the list.
+      setProperties(prev => json?.data?.archived
+        ? prev.map(p => (p.id === propertyId ? { ...p, status: 'INACTIVE', isAvailable: false } as MarketListingForm : p))
+        : prev.filter(p => p.id !== propertyId));
+      toast.success(json?.message || 'Property deleted', { id: tid });
       setIsDeleteModalOpen(false);
-    } catch (err) {
-      toast.error('Could not delete listing', { id: tid });
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not delete listing', { id: tid });
     } finally {
       setIsSubmitting(false);
+    }
+  }, [apiBaseUrl]);
+
+  const updateProperty = useCallback(async (propertyId: string, change: Record<string, unknown>) => {
+    const tid = toast.loading('Saving...');
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/properties/${encodeURIComponent(propertyId)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(change),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) throw new Error(json?.message || 'Could not save the change');
+      setProperties(prev => prev.map(p => (p.id === propertyId ? { ...p, ...json.data } : p)));
+      toast.success('Saved. The website is up to date.', { id: tid });
+    } catch (err: any) {
+      toast.error(err?.message || 'Could not save the change', { id: tid });
     }
   }, [apiBaseUrl]);
 
@@ -75,14 +103,14 @@ export default function PropertyClientPage({
     return properties?.filter(prop => {
       const matchesSearch = prop.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                             prop.locationName?.toLowerCase().includes(searchTerm.toLowerCase());
-      const matchesStatus = filterStatus === 'All' || prop.status === filterStatus;
-      const matchesType = filterType === 'All' || prop.type === filterType;
+      const matchesStatus = filterStatus === 'All' || STAGE_LABELS[getPropertyStage(prop)] === filterStatus;
+      const matchesType = filterType === 'All' || (isRental(prop) ? 'For rent' : 'For sale') === filterType;
       return matchesSearch && matchesStatus && matchesType;
     });
   }, [properties, searchTerm, filterStatus, filterType]);
 
-  const uniqueStatuses = useMemo(() => Array.from(new Set(properties?.map(p => p.status).filter(Boolean))), [properties]);
-  const uniqueTypes = useMemo(() => Array.from(new Set(properties?.map(p => p.type).filter(Boolean))), [properties]);
+  const uniqueStatuses = useMemo(() => Array.from(new Set(properties?.map(p => STAGE_LABELS[getPropertyStage(p)]))), [properties]);
+  const uniqueTypes = useMemo(() => Array.from(new Set(properties?.map(p => (isRental(p) ? 'For rent' : 'For sale')))), [properties]);
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] dark:bg-[#0B0F1A] text-slate-900 dark:text-slate-100 pb-20">
@@ -106,7 +134,7 @@ export default function PropertyClientPage({
 
           <div className="flex flex-wrap gap-4">
             <StatCard label="Live Units" value={stats.active} icon={<CheckBadgeIcon className="w-5 h-5 text-emerald-500" />} />
-            <StatCard label="Pending" value={stats.pending} icon={<ExclamationCircleIcon className="w-5 h-5 text-amber-500" />} />
+            <StatCard label="Drafts" value={stats.pending} icon={<ExclamationCircleIcon className="w-5 h-5 text-amber-500" />} />
             <StatCard label="Total" value={stats.total} icon={<HashtagIcon className="w-5 h-5 text-indigo-500" />} />
           </div>
         </div>
@@ -148,14 +176,15 @@ export default function PropertyClientPage({
               label="Type" 
             />
             
-            <motion.button
+            {canManage && <motion.button
               whileHover={{ scale: 1.05 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => { setSelectedProperty(null); setShowAddToMarketProductModal(true); }}
+              aria-label="Add a property"
               className="bg-indigo-600 hover:bg-indigo-700 text-white p-4 rounded-2xl shadow-lg shadow-indigo-500/30 transition-all flex items-center justify-center"
             >
               <PlusIcon className="w-6 h-6" />
-            </motion.button>
+            </motion.button>}
           </div>
         </div>
       </div>
@@ -175,7 +204,10 @@ export default function PropertyClientPage({
                 >
                   <PropertyCard
                     property={property}
-                    companyId={companyId}
+                    companyId={slug}
+                    agents={agents}
+                    canManage={canManage}
+                    onUpdate={updateProperty}
                     onEdit={(p) => { setSelectedProperty(p); setShowAddToMarketProductModal(true); }}
                     onDelete={(p) => { setSelectedProperty(p); setIsDeleteModalOpen(true); }}
                   />
@@ -218,7 +250,7 @@ export default function PropertyClientPage({
               <h4 className="text-3xl font-black mb-4">Are you sure?</h4>
               <p className="text-slate-500 dark:text-slate-400 mb-8 leading-relaxed">
                 You are about to remove <span className="font-bold text-slate-900 dark:text-white">"{selectedProperty.name}"</span>. 
-                This action is destructive and cannot be undone.
+                A property with inquiries, viewings or offers is archived. Any other is deleted for good.
               </p>
               <div className="flex flex-col gap-3">
                 <button

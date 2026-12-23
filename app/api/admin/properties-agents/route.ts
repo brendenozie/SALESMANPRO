@@ -4,6 +4,7 @@ import bcrypt from "bcryptjs";
 import { AgentProfile } from "@/app/admin/[slug]/agents/AgentsClient";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { REAL_ESTATE_AGENT_TITLE } from "@/lib/rbac/roleTemplates";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -25,7 +26,7 @@ const portalPayloadSchema = z.object({}).passthrough();
         prisma.salesAgent.findMany({
           take: 200,
           where: { companyId },
-          include: { user: true },
+          include: { user: { select: { id: true, name: true, email: true, phone: true, bio: true, profilePicture: true } } },
           orderBy: { createdAt: "desc" },
         }),
         prisma.offerContract.groupBy({
@@ -127,8 +128,10 @@ const portalPayloadSchema = z.object({}).passthrough();
                 staffProfile: {
                   create: {
                     companyId,
-                    jobTitle: "Sales Agent",
+                    jobTitle: REAL_ESTATE_AGENT_TITLE,
                     department: "Sales",
+                    // Agents work the leads assigned to them. Widen this in Staff.
+                    accessScope: "OWN_RECORDS",
                   },
                 },
               },

@@ -24,9 +24,9 @@ const customLoader = ({ src, width, quality }: any) =>
 
 function resolveEstateStyle(index: number) {
   const themes = [
-    { accent: "text-amber-600", bg: "bg-amber-600", label: "Premium Selection", vibe: "Modern Minimalism" },
-    { accent: "text-stone-400", bg: "bg-stone-500", label: "New Development", vibe: "Urban Sophistication" },
-    { accent: "text-emerald-700", bg: "bg-emerald-700", label: "Green Living", vibe: "Eco-Conscious" },
+    { accent: "text-amber-600", bg: "bg-amber-600", label: "Browse", vibe: "See properties" },
+    { accent: "text-stone-400", bg: "bg-stone-500", label: "Browse", vibe: "See properties" },
+    { accent: "text-emerald-700", bg: "bg-emerald-700", label: "Browse", vibe: "See properties" },
   ];
   return themes[index % themes.length];
 }
@@ -53,7 +53,7 @@ function EstateCategoryCard({ cat, index, storeSlug }: { cat: IStoreCategory; in
 
   return (
     <motion.div variants={cardVariants} className="group cursor-pointer">
-      <Link href={`/realestate/products?category=${cat.id}`} className="block">
+      <Link href={`/realestate/listings?categoryId=${cat.categoryId || cat.id}`} className="block">
         <div className="relative h-[700px] w-full overflow-hidden rounded-[1rem] bg-stone-100 shadow-sm transition-all duration-700 group-hover:shadow-2xl group-hover:shadow-stone-900/10">
           
           {/* Main Visual */}
@@ -92,17 +92,6 @@ function EstateCategoryCard({ cat, index, storeSlug }: { cat: IStoreCategory; in
               {cat.displayName}
             </h3>
             
-            {/* Detail Reveal on Hover */}
-            <div className="grid grid-cols-2 gap-8 opacity-0 group-hover:opacity-100 translate-y-4 group-hover:translate-y-0 transition-all duration-700 delay-100 border-t border-white/10 pt-8">
-               <div className="flex items-center gap-3">
-                  <ScaleIcon className="w-5 h-5 text-stone-400" />
-                  <span className="text-[11px] font-medium uppercase tracking-widest text-stone-200">Flexible Plans</span>
-               </div>
-               <div className="flex items-center gap-3">
-                  <CurrencyDollarIcon className="w-5 h-5 text-stone-400" />
-                  <span className="text-[11px] font-medium uppercase tracking-widest text-stone-200">High ROI Potential</span>
-               </div>
-            </div>
           </div>
         </div>
       </Link>
@@ -120,7 +109,7 @@ export default function RealEstateCategoriesPage() {
   if (!storeSlug) return null;
 
   return (
-    <main className="bg-[#fcfaf7] min-h-screen py-32 overflow-hidden relative selection:bg-stone-900 selection:text-white">
+    <main className="bg-[#fcfaf7] dark:bg-gray-950 min-h-screen py-32 overflow-hidden relative selection:bg-stone-900 selection:text-white">
       <div className="container relative z-10 mx-auto max-w-7xl px-6">
         
         {/* Header: Editorial & Sophisticated */}
@@ -131,14 +120,14 @@ export default function RealEstateCategoriesPage() {
               animate={{ opacity: 1, y: 0 }}
               className="flex items-center gap-4 mb-10"
             >
-              <div className="w-10 h-[1px] bg-stone-900" />
-              <span className="text-[10px] font-black uppercase tracking-[0.5em] text-stone-900">Nairobi Property Portfolio</span>
+              <div className="w-10 h-[1px] bg-stone-900 dark:bg-stone-200" />
+              <span className="text-[10px] font-black uppercase tracking-[0.5em] text-stone-900 dark:text-stone-200">{store?.storeFormData?.name}</span>
             </motion.div>
             
             <motion.h1 
               initial={{ opacity: 0, y: 30 }}
               animate={{ opacity: 1, y: 0 }}
-              className="text-7xl md:text-9xl font-serif italic text-stone-950 leading-[0.8] tracking-tighter"
+              className="text-7xl md:text-9xl font-serif italic text-stone-950 dark:text-white leading-[0.8] tracking-tighter"
             >
               Refined <br />
               <span className="font-sans font-black not-italic uppercase tracking-tight">Spaces.</span>
@@ -151,8 +140,8 @@ export default function RealEstateCategoriesPage() {
             className="flex flex-col items-end text-right max-w-xs"
           >
              <MapPinIcon className="w-6 h-6 mb-4 text-stone-400" />
-             <p className="text-xs text-stone-600 font-medium leading-relaxed uppercase tracking-[0.2em]">
-               Curating the finest residential and commercial opportunities in East Africa’s most vibrant hubs.
+             <p className="text-xs text-stone-600 dark:text-stone-300 font-medium leading-relaxed uppercase tracking-[0.2em]">
+               Homes, land and commercial property by type.
              </p>
           </motion.div>
         </div>
@@ -168,19 +157,9 @@ export default function RealEstateCategoriesPage() {
             <EstateCategoryCard key={cat.id} cat={cat} index={idx} storeSlug={storeSlug} />
           ))}
 
-          {/* Investor Portal CTA */}
-          <motion.div variants={cardVariants} className="md:col-span-2 bg-stone-950 rounded-[1rem] p-16 text-white flex flex-col md:flex-row justify-between items-center group relative overflow-hidden shadow-2xl">
-              <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/black-paper.png')] opacity-20 pointer-events-none" />
-              
-              <div className="relative z-10 max-w-xl mb-10 md:mb-0">
-                <SparklesIcon className="w-12 h-12 text-amber-500 mb-8" />
-                <h4 className="text-5xl font-serif italic leading-tight mb-4 tracking-tight">Investment Grade Portfolio</h4>
-                <p className="text-xs text-stone-400 font-medium uppercase tracking-[0.3em] leading-loose">Access off-market listings and institutional-grade data for Nairobi's high-growth corridors.</p>
-              </div>
-
-              <button className="relative z-10 px-12 py-6 bg-white text-stone-950 rounded-full font-black text-[10px] uppercase tracking-[0.5em] hover:bg-amber-600 hover:text-white transition-all shadow-xl">
-                Join Investor Circle
-              </button>
+          <motion.div variants={cardVariants} className="md:col-span-2 rounded-[1rem] bg-stone-950 p-10 md:p-16 text-white flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
+            <h4 className="text-3xl md:text-5xl font-serif italic leading-tight tracking-tight">Looking for something else?</h4>
+            <Link href="/realestate/contact" className="rounded-full bg-white px-10 py-5 text-sm font-black text-stone-950 hover:bg-stone-200">Tell us what you need</Link>
           </motion.div>
         </motion.div>
       </div>

@@ -6,6 +6,7 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 
+import { isPropertyOpen } from "@/lib/properties/propertyStatus";
 import PropertyCard from '../PropertyCard'; // Assuming this is the correct path
 import { EditableElement } from "@/contexts/EditableContentContext";
 // Placeholder Icons (Using the provided imports/definitions)
@@ -54,13 +55,14 @@ const itemVariants = {
 //──────────────────────────────────────────────────────────────────────────────
 // ListingsSection (Redesigned)
 //──────────────────────────────────────────────────────────────────────────────
-export default function ListingsSection({ products, slug : companyId }: any) {
+export default function ListingsSection({ products: allProducts, slug : companyId, sectionContent }: any) {
   const router = useRouter();
+  const products = (allProducts || []).filter(isPropertyOpen).slice(0, Number(sectionContent?.limit) || 12);
 
   if (!products || products.length === 0) {
     return (
       <section className="bg-gray-50 dark:bg-gray-950 py-16 text-center text-gray-700 dark:text-gray-300">
-        <p className="text-xl font-medium">No property listings found at the moment. Try adjusting your filters!</p>
+        <p className="text-xl font-medium">New properties are on the way. Contact us and tell us what you are looking for.</p>
       </section>
     );
   }
@@ -74,10 +76,10 @@ export default function ListingsSection({ products, slug : companyId }: any) {
           componentKey="ListingsSection"
           elementKey="title"
           label="Section Title"
-          defaultValue="Browse All Listings"
+          defaultValue={sectionContent?.title || "Browse All Listings"}
           type="text"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.title; return (
             <motion.h2
               className="text-4xl sm:text-5xl font-bold text-gray-900 dark:text-gray-50 text-center mb-4 relative z-10"
               initial={{ opacity: 0, y: -20 }}
@@ -93,7 +95,7 @@ export default function ListingsSection({ products, slug : companyId }: any) {
                 </>
               )}
             </motion.h2>
-          )}
+          ); }}
         </EditableElement>
 
         <EditableElement
@@ -101,10 +103,10 @@ export default function ListingsSection({ products, slug : companyId }: any) {
           componentKey="ListingsSection"
           elementKey="description"
           label="Narrative Description"
-          defaultValue="A comprehensive view of every property currently available on the market."
+          defaultValue={sectionContent?.subtitle || "A comprehensive view of every property currently available on the market."}
           type="textarea"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.subtitle; return (
             <motion.p
               className="text-lg text-gray-600 dark:text-gray-400 text-center mb-16 max-w-xl mx-auto"
               initial={{ opacity: 0, y: -10 }}
@@ -114,7 +116,7 @@ export default function ListingsSection({ products, slug : companyId }: any) {
             >
               {val || "A comprehensive view of every property currently available on the market."}
             </motion.p>
-          )}
+          ); }}
         </EditableElement>
         
 

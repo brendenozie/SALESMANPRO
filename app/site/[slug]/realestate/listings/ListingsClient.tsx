@@ -8,6 +8,8 @@ import Link from "next/link";
 import Image from "next/image";
 import PropertyCard from "@/components/site/layouts/RealEstateLayout/body/components/PropertyCard";
 import PropertyMapView from "@/components/site/PropertyMapView";
+import { useStoreContext } from "@/contexts/StoreContext";
+import { countBedrooms, isRental } from "@/lib/properties/propertyStatus";
 
 const customLoader = ({ src }: { src: string }) => {
   return src;
@@ -41,6 +43,38 @@ const stringifyLocation = (location: any): string | null => {
   Property Card (wired to MarketListingForm)
 ------------------------- */
 
+const FILTERS: { key: string; label: string; options: [string, string][] }[] = [
+  { key: "transaction", label: "Buy or rent", options: [["SALE", "For sale"], ["RENT", "For rent"]] },
+  { key: "bedrooms", label: "Bedrooms", options: [["1", "1+"], ["2", "2+"], ["3", "3+"], ["4", "4+"], ["5", "5+"]] },
+  { key: "bathrooms", label: "Bathrooms", options: [["1", "1+"], ["2", "2+"], ["3", "3+"], ["4", "4+"]] },
+  { key: "amenity", label: "Amenity", options: [["private_parking", "Parking"], ["pool", "Pool"], ["gym", "Gym"], ["security", "Security"], ["backup_generator", "Backup generator"], ["elevator", "Elevator"], ["wifi", "Wi-Fi"]] },
+  { key: "sort", label: "Sort", options: [["newest", "Newest first"], ["price-asc", "Price: low to high"], ["price-desc", "Price: high to low"]] },
+];
+const FIELD = "h-11 rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-3 text-sm text-gray-900 dark:text-gray-100";
+
+function PropertyFilters({ current, onChange }: { current: { get(key: string): string | null } | null; onChange: (key: string, value: string) => void }) {
+  const [q, setQ] = useState(current?.get("q") || "");
+  const [minArea, setMinArea] = useState(current?.get("minArea") || "");
+  return (
+    <div className="mb-8 grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 text-left">
+      <form onSubmit={(e) => { e.preventDefault(); onChange("q", q.trim()); }} className="col-span-2 lg:col-span-1">
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} onBlur={() => q.trim() !== (current?.get("q") || "") && onChange("q", q.trim())}
+          placeholder="Keyword" aria-label="Search by keyword" className={`${FIELD} w-full`} />
+      </form>
+      {FILTERS.map(({ key, label, options }) => (
+        <select key={key} aria-label={label} value={current?.get(key) || ""} onChange={(e) => onChange(key, e.target.value)} className={FIELD}>
+          <option value="">{label}</option>
+          {options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+        </select>
+      ))}
+      <form onSubmit={(e) => { e.preventDefault(); onChange("minArea", minArea); }}>
+        <input type="number" min={0} value={minArea} onChange={(e) => setMinArea(e.target.value)} onBlur={() => minArea !== (current?.get("minArea") || "") && onChange("minArea", minArea)}
+          placeholder="Min sq ft" aria-label="Minimum size in square feet" className={`${FIELD} w-full`} />
+      </form>
+    </div>
+  );
+}
+
 interface ListingsClientProps {
   initialListings: any[];
   totalCount: number;
@@ -60,6 +94,7 @@ export default function ListingsClient({
   const routeParams = useParams();
   const slug = String(routeParams?.slug || "");
   const searchParams = useSearchParams();
+  const currency = useStoreContext()?.storeFormData?.currency || "KES";
   const [viewMode, setViewMode] = useState<"grid" | "map">("grid");
   const [compareItems, setCompareItems] = useState<any[]>([]);
   const [showCompareModal, setShowCompareModal] = useState(false);
@@ -82,9 +117,19 @@ export default function ListingsClient({
     router.push(`?${params.toString()}#listings-section`);
   };
 
+  const setFilter = (key: string, value: string) => {
+    const params = new URLSearchParams(searchParams?.toString());
+    if (value) params.set(key, value);
+    else params.delete(key);
+    params.delete("page");
+    router.push(`?${params.toString()}#listings-section`, { scroll: false });
+  };
+  const filters = <PropertyFilters current={searchParams} onChange={setFilter} />;
+
   if (initialListings.length === 0) {
     return (
-      <div className="py-12 md:py-20 text-center px-4">
+      <div className="max-w-7xl mx-auto py-12 md:py-16 text-center px-4 sm:px-6">
+        {filters}
         <h3 className="text-xl md:text-2xl font-bold text-gray-800 dark:text-gray-100">
           No properties found
         </h3>
@@ -107,10 +152,10 @@ export default function ListingsClient({
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end mb-6 md:mb-8 gap-3 sm:gap-0">
         <div>
           <h2 className="text-2xl md:text-3xl font-bold text-gray-900 dark:text-white">
-            Latest Properties
+            Properties
           </h2>
           <p className="text-sm md:text-base text-gray-500 dark:text-gray-400 mt-1">
-            Showing {initialListings.length} of {totalCount} properties
+            {totalCount} {totalCount === 1 ? "property" : "properties"}
           </p>
         </div>
 
@@ -139,6 +184,8 @@ export default function ListingsClient({
           </button>
         </div>
       </div>
+
+      {filters}
 
       {viewMode === "map" ? (
         <div className="mb-12">
@@ -220,14 +267,14 @@ export default function ListingsClient({
                     <td className="p-3 font-bold text-slate-500">Price</td>
                     {compareItems.map((item) => (
                       <td key={item.id} className="p-3 font-black text-indigo-600">
-                        {item.currency || "KES"} {Number(item.finalPrice ?? item.sellingPrice ?? 0).toLocaleString()}
+                        {currency} {Number(item.finalPrice ?? item.sellingPrice ?? 0).toLocaleString()}
                       </td>
                     ))}
                   </tr>
                   <tr>
                     <td className="p-3 font-bold text-slate-500">Transaction</td>
                     {compareItems.map((item) => (
-                      <td key={item.id} className="p-3">{item.listingTransactionType || "SALE"}</td>
+                      <td key={item.id} className="p-3">{isRental(item) ? "For rent" : "For sale"}</td>
                     ))}
                   </tr>
                   <tr>
@@ -240,6 +287,12 @@ export default function ListingsClient({
                     <td className="p-3 font-bold text-slate-500">Area / Size</td>
                     {compareItems.map((item) => (
                       <td key={item.id} className="p-3">{item.area || "N/A"}</td>
+                    ))}
+                  </tr>
+                  <tr>
+                    <td className="p-3 font-bold text-slate-500">Bedrooms</td>
+                    {compareItems.map((item) => (
+                      <td key={item.id} className="p-3">{countBedrooms(item.bedrooms) ?? "N/A"}</td>
                     ))}
                   </tr>
                   <tr>

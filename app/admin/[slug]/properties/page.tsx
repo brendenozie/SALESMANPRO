@@ -3,6 +3,7 @@ import PropertyClientPage from "./PropertyClientPage";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
+import { hasPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import { ILocation, IStoreCategory, MarketListingForm } from "@/types/typings";
 
 interface PropertyPageProps {
@@ -20,14 +21,16 @@ export default async function PropertyManagementPage({ params }: PropertyPagePro
   }
 
   const companyId = company.id;
+  const canManage = hasPermission(await resolveAuthorizationContext(session?.user as any, companyId), "property.manage");
 
   let initialProperties: MarketListingForm[] = [];
   let initialCategories: IStoreCategory[] = [];
   let initialLocations: ILocation[] = [];
+  let agents: { id: string; name: string; email: string }[] = [];
   let serverLoadError: string | null = null;
 
   try {
-    const [listings, categories, companyLocations] = await Promise.all([
+    const [listings, categories, companyLocations, agentsRaw] = await Promise.all([
       prisma.marketplaceListings.findMany({
         where: { companyId },
         orderBy: { createdAt: "desc" },
@@ -42,7 +45,13 @@ export default async function PropertyManagementPage({ params }: PropertyPagePro
         where: { companyId },
         include: { location: true },
       }),
+      prisma.salesAgent.findMany({
+        where: { companyId, isActive: true, userId: { not: null } },
+        select: { userId: true, user: { select: { name: true, email: true } } },
+        take: 200,
+      }),
     ]);
+    agents = agentsRaw.map((a) => ({ id: a.userId!, name: a.user?.name || a.user?.email || "Agent", email: a.user?.email || "" }));
 
     initialProperties = JSON.parse(JSON.stringify(listings));
     initialCategories = JSON.parse(JSON.stringify(categories));
@@ -77,6 +86,9 @@ export default async function PropertyManagementPage({ params }: PropertyPagePro
         initialProperties={initialProperties}
         initialCategories={initialCategories}
         initialLocations={initialLocations}
+        agents={agents}
+        canManage={canManage}
+        slug={slug}
         serverLoadError={serverLoadError}
       />
     </div>

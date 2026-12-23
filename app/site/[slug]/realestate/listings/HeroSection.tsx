@@ -44,14 +44,14 @@ export default function HeroSection({ store, categories, slug, initialLocations 
 
   // --- Search Form State ---
   const [location, setLocation] = useState(searchParams?.get("location") || "");
-  const [selectedCategory, setSelectedCategory] = useState(searchParams?.get("category") || "");
+  const [selectedCategory, setSelectedCategory] = useState(searchParams?.get("categoryId") || "");
   const [selectedSubcategory, setSelectedSubcategory] = useState(searchParams?.get("subcategory") || "");
   const [maxPrice, setMaxPrice] = useState(searchParams?.get("maxPrice") || "");
 
   // Derived: Find subcategories for the currently selected category
   const activeSubcategories = useMemo(() => {
     // We check both ID and slug to be safe with different DB structures
-    const category = categories.find(c => String(c.id) === String(selectedCategory));
+    const category = categories.find(c => String(c.categoryId || c.id) === String(selectedCategory));
     return category?.subcategories || [];
   }, [selectedCategory, categories]);
 
@@ -66,12 +66,14 @@ export default function HeroSection({ store, categories, slug, initialLocations 
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    const params = new URLSearchParams();
-    
-    if (location) params.set("location", location);
-    if (selectedCategory) params.set("category", selectedCategory);
-    if (selectedSubcategory) params.set("subcategory", selectedSubcategory);
-    if (maxPrice) params.set("maxPrice", maxPrice);
+    // Keep the filters chosen below the search bar.
+    const params = new URLSearchParams(searchParams?.toString());
+    params.delete("category");
+    const set = (key: string, value: string) => (value ? params.set(key, value) : params.delete(key));
+    set("location", location);
+    set("categoryId", selectedCategory);
+    set("subcategory", selectedSubcategory);
+    set("maxPrice", maxPrice);
 
     params.set("page", "1"); 
     // Navigate and ensure we hit the listings-section anchor
@@ -80,7 +82,7 @@ export default function HeroSection({ store, categories, slug, initialLocations 
 
   return (
     // REMOVED: overflow-hidden from the main container so dropdowns can "breathe"
-    <div className="relative min-h-[85vh] w-full flex items-center justify-center bg-gray-900 py-20">
+    <div className="relative min-h-[60vh] w-full flex items-center justify-center bg-gray-900 py-20">
       
       {/* 1. Background Layer (z-0) */}
       <div className="absolute inset-0 z-0 overflow-hidden">
@@ -132,7 +134,7 @@ export default function HeroSection({ store, categories, slug, initialLocations 
           initial={{ y: 30, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           transition={{ delay: 0.2 }}
-          className="w-full bg-white rounded-2xl md:rounded-full p-2 shadow-2xl flex flex-col md:flex-row items-center gap-2"
+          className="w-full bg-white dark:bg-gray-900 rounded-2xl md:rounded-full p-2 shadow-2xl flex flex-col md:flex-row items-center gap-2"
         >
           {/* Location */}
           {/* 1. Location Selection */}
@@ -143,11 +145,11 @@ export default function HeroSection({ store, categories, slug, initialLocations 
               <select 
                 value={location}
                 onChange={(e) => setLocation(e.target.value)}
-                className="w-full bg-transparent outline-none text-gray-900 text-sm font-semibold cursor-pointer appearance-none pr-6"
+                className="w-full bg-transparent outline-none text-gray-900 dark:text-white dark:[&>option]:bg-gray-900 text-sm font-semibold cursor-pointer appearance-none pr-6"
               >
                 <option value="">All Locations</option>
                 {initialLocations?.map((loc: any, index: number) => (
-                  <option key={`${loc.id || loc.slug}-${index}`} value={loc.slug || loc.name}>
+                  <option key={`${loc.id || loc.slug}-${index}`} value={loc.name}>
                     {loc.name}
                   </option>
                 ))}
@@ -167,11 +169,11 @@ export default function HeroSection({ store, categories, slug, initialLocations 
                   setSelectedCategory(e.target.value);
                   setSelectedSubcategory(""); // Reset sub when category changes
                 }}
-                className="w-full bg-transparent outline-none text-gray-900 text-sm font-semibold appearance-none cursor-pointer pr-4"
+                className="w-full bg-transparent outline-none text-gray-900 dark:text-white dark:[&>option]:bg-gray-900 text-sm font-semibold appearance-none cursor-pointer pr-4"
               >
                 <option value="">All Categories</option>
                 {categories.map((cat: any, index: number) => (
-                  <option key={`${cat.id}-${index}`} value={cat.id}>{cat.displayName}</option>
+                  <option key={`${cat.id}-${index}`} value={cat.categoryId || cat.id}>{cat.displayName}</option>
                 ))}
               </select>
               <ChevronDownIcon className="w-3 h-3 absolute right-0 bottom-1.5 text-gray-400 pointer-events-none" />
@@ -186,11 +188,11 @@ export default function HeroSection({ store, categories, slug, initialLocations 
                 <select 
                   value={selectedSubcategory}
                   onChange={(e) => setSelectedSubcategory(e.target.value)}
-                  className="w-full bg-transparent outline-none text-gray-900 text-sm font-semibold appearance-none cursor-pointer pr-4"
+                  className="w-full bg-transparent outline-none text-gray-900 dark:text-white dark:[&>option]:bg-gray-900 text-sm font-semibold appearance-none cursor-pointer pr-4"
                 >
                   <option value="">All Types</option>
                   {activeSubcategories.map((sub: any, index: number) => (
-                    <option key={`${sub.id}-${index}`} value={sub.id}>{sub.displayName || sub.name}</option>
+                    <option key={`${sub.id}-${index}`} value={sub.name || sub.displayName}>{sub.displayName || sub.name}</option>
                   ))}
                 </select>
                 <ChevronDownIcon className="w-3 h-3 absolute right-0 bottom-1.5 text-gray-400 pointer-events-none" />
@@ -208,7 +210,7 @@ export default function HeroSection({ store, categories, slug, initialLocations 
                 placeholder="Any" 
                 value={maxPrice}
                 onChange={(e) => setMaxPrice(e.target.value)}
-                className="w-full bg-transparent outline-none text-gray-900 text-sm font-semibold"
+                className="w-full bg-transparent outline-none text-gray-900 dark:text-white dark:[&>option]:bg-gray-900 text-sm font-semibold"
               />
             </div>
           </div>

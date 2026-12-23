@@ -12,10 +12,16 @@ import {
   InformationCircleIcon,
   ClockIcon,
 } from '@heroicons/react/24/outline';
-import { Showing, SelectOption } from './ShowingsClientPage'; // Import types
+import { Showing, SelectOption, SHOWING_LABELS } from './ShowingsClientPage'; // Import types
 
 // --- Helper Type (Used for properties, clients, and agents lists) ---
 // The actual lists are passed in as props, eliminating the internal mock data.
+
+/** A datetime-local input shows and reads local time, not UTC. */
+const toLocalInput = (iso: string) => {
+  const date = new Date(iso);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+};
 
 type ShowingFormModalProps = {
   isOpen: boolean;
@@ -55,7 +61,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
   
   const [dateTime, setDateTime] = useState(
     showing?.dateTime
-      ? new Date(showing.dateTime).toISOString().slice(0, 16) // Format for datetime-local input
+      ? toLocalInput(showing.dateTime) // Format for datetime-local input
       : ''
   );
   const [status, setStatus] = useState<Showing['status']>(showing?.status || 'Scheduled');
@@ -70,7 +76,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
       setSelectedAgentId(showing?.agentId || '');
       setDateTime(
         showing?.dateTime
-          ? new Date(showing.dateTime).toISOString().slice(0, 16)
+          ? toLocalInput(showing.dateTime)
           : ''
       );
       setStatus(showing?.status || 'Scheduled');
@@ -87,7 +93,8 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
     const agent = allAgents.find(a => a.id === selectedAgentId);
 
     // Client-side validation for required fields
-    if (!property || !client || !agent || !dateTime) {
+    // A visitor who asked on the website has no account to pick. Their name and contact stay as they are.
+    if (!property || (!client && !isEditMode) || !agent || !dateTime) {
       alert('Please select a Property, Client, Agent, and set a Date/Time.');
       return;
     }
@@ -96,8 +103,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
     const showingData: Partial<Showing> = {
       propertyId: property.id,
       propertyName: property.name,
-      clientId: client.id,
-      clientName: client.name,
+      ...(client ? { clientId: client.id, clientName: client.name } : {}),
       agentId: agent.id,
       agentName: agent.name,
       dateTime: new Date(dateTime).toISOString(), // Ensure ISO string for backend
@@ -129,13 +135,13 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-900"
-        required
+        required={!(isEditMode && label === 'Client')}
         disabled={isLoading || options.length === 0} // Disable if loading or no options
       >
-        <option value="" disabled>{options.length === 0 ? `Loading ${label} list failed.` : placeholder}</option>
+        <option value="" disabled>{isEditMode && label === 'Client' && showing?.clientName ? showing.clientName : options.length === 0 ? `No ${label.toLowerCase()} yet` : placeholder}</option>
         {options.length > 0 && options.map((option) => (
           <option key={option.id} value={option.id}>
-            {option.name} (ID: {option.id})
+            {option.name}
           </option>
         ))}
       </select>
@@ -225,9 +231,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
                 className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-900"
                 disabled={isLoading}
               >
-                <option value="Scheduled">Scheduled</option>
-                <option value="Completed">Completed</option>
-                <option value="Canceled">Canceled</option>
+                {(Object.keys(SHOWING_LABELS) as Showing['status'][]).map((s) => <option key={s} value={s}>{SHOWING_LABELS[s]}</option>)}
               </select>
             </div>
           </div>

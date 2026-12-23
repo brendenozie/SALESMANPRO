@@ -22,7 +22,7 @@ async function sendPaymentLink(_req: Request, context: HandlerContext) {
           include: {
             consumer: { include: { user: { select: { name: true, email: true, phone: true } } } },
             student: { select: { firstName: true, lastName: true, phone: true, user: { select: { email: true } } } },
-            educator: { include: { user: { select: { name: true, email: true } } }, select: { phone: true, user: true } },
+            educator: { select: { phone: true, user: { select: { name: true, email: true } } } },
           },
         },
       },
@@ -46,9 +46,9 @@ async function sendPaymentLink(_req: Request, context: HandlerContext) {
   const member = fee.hostelMember;
   const tenantName = member?.student
     ? `${member.student.firstName} ${member.student.lastName}`.trim()
-    : member?.consumer?.user?.name || member?.consumer?.name || member?.educator?.user?.name || "Tenant";
+    : member?.consumer?.user?.name || member?.educator?.user?.name || "Tenant";
   const recipientEmail =
-    member?.student?.user?.email || member?.consumer?.user?.email || member?.consumer?.email || member?.educator?.user?.email || null;
+    member?.student?.user?.email || member?.consumer?.user?.email || member?.educator?.user?.email || null;
   const recipientPhone = member?.student?.phone || member?.consumer?.user?.phone || member?.educator?.phone || null;
 
   let dispatchResult = { emailSent: false, smsSent: false, errors: [] as string[] };

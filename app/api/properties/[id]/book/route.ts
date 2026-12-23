@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isPropertyOpen } from "@/lib/properties/propertyStatus";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import {
@@ -94,7 +95,7 @@ export async function POST(
       return NextResponse.json({ error: "Property not found" }, { status: 404 });
     }
 
-    if (!listing.isAvailable || listing.status !== "ACTIVE") {
+    if (!isPropertyOpen(listing)) {
       return NextResponse.json(
         { error: "This property is currently not available for bookings" },
         { status: 400 }
@@ -131,6 +132,9 @@ export async function POST(
 
     // 2. Transactional Overlap Protection & Booking Creation
     const result = await prisma.$transaction(async (tx) => {
+      // Two people booking at once both write here, so the database lets only one of them through.
+      await tx.marketplaceListings.update({ where: { id: listing.id }, data: { updatedAt: new Date() } });
+
       // Hold expiration threshold: 30 minutes
       const holdExpirationThreshold = new Date(Date.now() - 30 * 60 * 1000);
 
@@ -185,19 +189,12 @@ export async function POST(
       }
 
       // Resolve or create Consumer
-      let consumer = await tx.consumer.findFirst({
-        where: {
-          email: userEmail,
-          companyId: listing.companyId!,
-        },
-      });
+      // One customer record per person. Name, email and phone are on the user.
+      let consumer = await tx.consumer.findUnique({ where: { userId: user.id } });
 
       if (!consumer) {
         consumer = await tx.consumer.create({
           data: {
-            name: userName,
-            email: userEmail,
-            phone: guestPhone || "",
             companyId: listing.companyId!,
             userId: user.id,
           },
@@ -290,14 +287,14 @@ export async function POST(
     );
   } catch (error: any) {
     console.error("[PROPERTY_BOOKING_ERROR]", error);
-    if (error.message?.includes("OVERLAP_CONFLICT")) {
+    if (error.message?.includes("OVERLAP_CONFLICT") || error?.code === "P2034") {
       return NextResponse.json(
         { error: "The selected dates are no longer available for this property. Please choose different dates." },
         { status: 409 }
       );
     }
     return NextResponse.json(
-      { error: "Failed to create booking", details: error?.message },
+      { error: "Failed to create booking" },
       { status: 500 }
     );
   }

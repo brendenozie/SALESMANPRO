@@ -4,8 +4,9 @@ import React from 'react';
 import { motion, Variants } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
-import { PhoneIcon, EnvelopeIcon, StarIcon, ArrowRightIcon, HomeModernIcon, BuildingOfficeIcon } from '@heroicons/react/24/solid'; // Added Stat Icons
-import { EditableElement } from "@/contexts/EditableContentContext";
+import { PhoneIcon, EnvelopeIcon, StarIcon, ArrowRightIcon, HomeModernIcon } from '@heroicons/react/24/solid'; // Added Stat Icons
+import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
+import { usePropertyInsights } from "../../../usePropertyInsights";
 
 // Mocking the image loader for demonstration purposes
 const customLoader = ({ src, width, quality }:any) => {
@@ -41,9 +42,12 @@ const itemVariants: Variants = {
 //──────────────────────────────────────────────────────────────────────────────
 // AgentsSection
 //──────────────────────────────────────────────────────────────────────────────
-export default function AgentsSection({ agents, slug }: any) {
+export default function AgentsSection({ agents, slug, sectionContent }: any) {
+  const { isEditorMode } = useEditableContent();
+  const insights = usePropertyInsights();
   // Handle empty agents array gracefully
   if (!agents || agents.length === 0) {
+    if (!isEditorMode) return null;
     return (
       <section className="bg-gradient-to-t from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 py-16 sm:py-24 text-center text-gray-700 dark:text-gray-300">
         <p className="text-xl">No expert agents available at the moment. Please check back later!</p>
@@ -64,10 +68,10 @@ export default function AgentsSection({ agents, slug }: any) {
           componentKey="AgentsSection"
           elementKey="title"
           label="Section Title"
-          defaultValue="Meet Our Expert Agents 🤝"
+          defaultValue={sectionContent?.title || "Meet Our Expert Agents 🤝"}
           type="text"
         >
-          {(val) => (
+          {(inline) => { const val = inline || sectionContent?.title; return (
             <motion.h2
               className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 dark:text-gray-50 text-center mb-16 relative z-10"
               initial={{ opacity: 0, y: -30 }}
@@ -84,8 +88,12 @@ export default function AgentsSection({ agents, slug }: any) {
               )}
               <span className="block w-48 h-1 bg-emerald-600 mx-auto mt-4 rounded-full" /> 
             </motion.h2>
-          )}
+          ); }}
         </EditableElement>
+
+        {sectionContent?.subtitle && (
+          <p className="-mt-10 mb-12 text-center text-lg text-gray-600 dark:text-gray-400 max-w-2xl mx-auto">{sectionContent.subtitle}</p>
+        )}
 
         {/* Agents Grid */}
         <motion.div
@@ -99,15 +107,14 @@ export default function AgentsSection({ agents, slug }: any) {
             const agentId = agent.id || (agent.user && agent.user.id) || "agent";
             const agentName = (agent.user && agent.user.name) || agent.name || "Agent";
             return (
-            <Link key={agent.id} href={`realestate/listings?agent=${agent.id}`} passHref>
+            <React.Fragment key={agent.id}>
               {/* Gradient Border Card Wrapper */}
-              <motion.a
+              <motion.div
                 className="block p-0.5 rounded-3xl shadow-xl transition-all duration-500 group
                            bg-white dark:bg-gray-850 hover:bg-gradient-to-br hover:from-emerald-400 hover:to-teal-500" 
                 variants={itemVariants}
                 whileHover={{ y: -8, scale: 1.03, boxShadow: "0 20px 40px rgba(0,0,0,0.15)" }} 
                 whileTap={{ scale: 0.98 }}
-                aria-label={`View profile for agent ${agentName}`}
               >
                 {/* Inner Content Card */}
                 <div className="bg-white dark:bg-gray-900 rounded-[22px] h-full flex flex-col items-center p-6 sm:p-8 text-center transition-colors duration-500">
@@ -119,12 +126,12 @@ export default function AgentsSection({ agents, slug }: any) {
                       componentKey="AgentsSection"
                       elementKey="photo"
                       label={`${agentName} Photo`}
-                      defaultValue={agent.photoUrl || `https://placehold.co/100x100/E0F2F7/0288D1?text=${agentName.slice(0,1)}`}
+                      defaultValue={agent.photoUrl || agent.user?.image || `https://placehold.co/100x100/E0F2F7/0288D1?text=${agentName.slice(0,1)}`}
                       type="image"
                     >
                       {(val) => (
                         <Image decoding="async"
-                          src={val || agent.photoUrl || `https://placehold.co/100x100/E0F2F7/0288D1?text=${agentName.slice(0,1)}`}
+                          src={val || agent.photoUrl || agent.user?.image || `https://placehold.co/100x100/E0F2F7/0288D1?text=${agentName.slice(0,1)}`}
                           alt={`Portrait of ${agentName}`}
                           layout="fill"
                           objectFit="cover"
@@ -189,23 +196,15 @@ export default function AgentsSection({ agents, slug }: any) {
                       </div>
                     )}
                     
-                    {/* Stats Row (Placeholder data) */}
-                    <div className="flex justify-around border-t border-gray-200 dark:border-gray-700 pt-2 mt-2">
-                      <div className="flex flex-col items-center">
-                        <HomeModernIcon className="w-5 h-5 text-emerald-500 dark:text-teal-400" />
-                        <span className="text-lg font-bold text-gray-900 dark:text-white mt-1">
-                          {agent.listingsCount || 12}
-                        </span>
-                        <span className="text-xs text-gray-500 dark:text-gray-400">Listings</span>
-                      </div>
-                      <div className="flex flex-col items-center">
-                        <BuildingOfficeIcon className="w-5 h-5 text-amber-500 dark:text-orange-400" />
-                        <span className="text-lg font-bold text-gray-900 dark:text-white mt-1">
-                          {agent.salesCount || 8}
-                        </span>
-                        <span className="text-xs text-gray-500 dark:text-gray-400">Sales</span>
-                      </div>
+                    <div className="flex items-center justify-center gap-2">
+                      <HomeModernIcon className="w-5 h-5 text-emerald-500 dark:text-teal-400" />
+                      <span className="text-sm font-bold text-gray-900 dark:text-white">
+                        {insights ? `${insights.agents[agent.id]?.listings ?? 0} open ${insights.agents[agent.id]?.listings === 1 ? "property" : "properties"}` : "Properties"}
+                      </span>
                     </div>
+                    {agent.specialties?.length > 0 && (
+                      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{agent.specialties.slice(0, 3).join(" · ")}</p>
+                    )}
                   </div>
 
 
@@ -219,7 +218,7 @@ export default function AgentsSection({ agents, slug }: any) {
                                     transition duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
-                        aria-label={`Call ${agent.user.name}`}
+                        aria-label={`Call ${agentName}`}
                       >
                         <PhoneIcon className="w-4 h-4" />
                       </motion.a>
@@ -232,7 +231,7 @@ export default function AgentsSection({ agents, slug }: any) {
                                     transition duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
-                        aria-label={`Email ${agent.user.name}`}
+                        aria-label={`Email ${agentName}`}
                       >
                         <EnvelopeIcon className="w-4 h-4" />
                       </motion.a>
@@ -254,23 +253,23 @@ export default function AgentsSection({ agents, slug }: any) {
                       e.stopPropagation(); 
                       window.location.href = `/realestate/listings?agent=${agent.id}`;
                     }}
-                    aria-label={`View detailed profile for ${agent.user.name}`}
+                    aria-label={`View detailed profile for ${agentName}`}
                   >
                     <EditableElement
                       targetId={`realestate.home.agents.${agentId}.cta_button`}
                       componentKey="AgentsSection"
                       elementKey="cta_button"
                       label="CTA Button Text"
-                      defaultValue="View Full Profile"
+                      defaultValue="View Properties"
                       type="text"
                     >
-                      {(val) => <span>{val || "View Full Profile"}</span>}
+                      {(val) => <span>{val || "View Properties"}</span>}
                     </EditableElement>
                     <ArrowRightIcon className="ml-2 w-5 h-5" />
                   </motion.button>
                 </div>
-              </motion.a>
-            </Link>
+              </motion.div>
+            </React.Fragment>
             );
           })}
         </motion.div>
@@ -284,7 +283,7 @@ export default function AgentsSection({ agents, slug }: any) {
             viewport={{ once: true, amount: 0.5 }}
             transition={{ delay: 0.3, duration: 0.7 }}
           >
-            <Link href={`/realestate/agents`} passHref>
+            <Link href={`/realestate/contact`} passHref legacyBehavior>
               <motion.a
                 className="inline-flex items-center justify-center px-10 py-4 border border-transparent text-lg font-extrabold rounded-full shadow-xl
                            text-white bg-gradient-to-br from-emerald-600 to-teal-500 hover:from-emerald-700 hover:to-teal-600
@@ -292,17 +291,17 @@ export default function AgentsSection({ agents, slug }: any) {
                            focus:outline-none focus:ring-4 focus:ring-amber-400/70 transition duration-300 ease-in-out transform"
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
-                aria-label="View all agents"
+                aria-label="Contact our team"
               >
                 <EditableElement
                   targetId="realestate.home.agents.cta_team"
                   componentKey="AgentsSection"
                   elementKey="cta_team"
                   label="CTA Team Text"
-                  defaultValue="Explore Our Full Team"
+                  defaultValue="Talk to Our Team"
                   type="text"
                 >
-                  {(val) => <span>{val || "Explore Our Full Team"}</span>}
+                  {(val) => <span>{val || "Talk to Our Team"}</span>}
                 </EditableElement>
                 <svg className="ml-2 w-5 h-5" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fillRule="evenodd" d="M10.293 15.707a1 1 0 010-1.414L14.586 10l-4.293-4.293a1 1 0 111.414-1.414l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0z" clipRule="evenodd"></path><path fillRule="evenodd" d="M4.293 15.707a1 1 0 010-1.414L8.586 10 4.293 5.707a1 1 0 011.414-1.414l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0z" clipRule="evenodd"></path></svg>
               </motion.a>

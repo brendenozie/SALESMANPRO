@@ -27,19 +27,17 @@ import { useStoreContext } from "@/contexts/StoreContext";
 import { EditableElement } from "@/contexts/EditableContentContext";
 import { useRouter, usePathname } from "next/navigation";
 import { useSession, signOut } from "next-auth/react";
+import { useTheme } from "next-themes";
 import StoreHeaderSearch from "@/components/search/StoreHeaderSearch";
 
+/** Until the store has loaded. Never another business's name or number. */
 const defaultStoreData = {
-  name: "DreamNest Realty",
-  slug: "dreamnest",
-  logoUrl: "/logos/dreamnest-logo.png",
-  contactPhone: "+254 712 345 678",
-  contactEmail: "info@dreamnest.com",
-  socialLinks: [
-    { channel: "facebook", url: "https://facebook.com/dreamnestrealty" },
-    { channel: "twitter", url: "https://twitter.com/dreamnestrealty" },
-    { channel: "instagram", url: "https://instagram.com/dreamnestrealty" },
-  ],
+  name: "",
+  slug: "",
+  logoUrl: "",
+  contactPhone: "",
+  contactEmail: "",
+  socialLinks: [] as { channel: string; url: string }[],
   themeSettings: {
     primaryColor: "#10B981",
     secondaryColor: "#F59E0B",
@@ -51,7 +49,7 @@ const navItems = [
   { label: "Listings", path: "/realestate/listings", icon: BuildingOffice2Icon },
   { label: "Agents", path: "/#agents", icon: UserGroupIcon },
   { label: "About", path: "/realestate/about", icon: InformationCircleIcon },
-  { label: "Blog", path: "/realestate/blog", icon: NewspaperIcon },
+  { label: "Blog", path: "/blog", icon: NewspaperIcon },
   { label: "Contact", path: "/realestate/contact", icon: ChatBubbleLeftRightIcon },
 ];
 
@@ -75,28 +73,16 @@ export default function Header() {
 
   const [mobileMenu, setMobileMenu] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [isDark, setIsDark] = useState(false);
+  const { resolvedTheme, setTheme } = useTheme();
   const [mounted, setMounted] = useState(false);
 
   const isHomePage = pathname === "/";
   const isHeroOverlay = isHomePage && !scrolled;
 
-  // Initialize & synchronize Light/Dark mode
-  useEffect(() => {
-    setMounted(true);
-    const savedTheme = localStorage.getItem("theme");
-    const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const shouldBeDark = savedTheme ? savedTheme === "dark" : prefersDark;
-    setIsDark(shouldBeDark);
-    document.documentElement.classList.toggle("dark", shouldBeDark);
-  }, []);
-
-  const toggleTheme = () => {
-    const nextDark = !isDark;
-    setIsDark(nextDark);
-    document.documentElement.classList.toggle("dark", nextDark);
-    localStorage.setItem("theme", nextDark ? "dark" : "light");
-  };
+  // The site-wide theme. No separate state here, so every page and tab agrees.
+  useEffect(() => setMounted(true), []);
+  const isDark = mounted && resolvedTheme === "dark";
+  const toggleTheme = () => setTheme(isDark ? "light" : "dark");
 
   // Scroll listener
   useEffect(() => {

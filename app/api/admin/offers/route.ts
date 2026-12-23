@@ -5,6 +5,10 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
+import {
+  afterwards, findLeadCompany, findListingAgent, findTeamMember, isPropertyBusiness, notifyTeam, resolveLeadListing, tellCustomer, visibleLeads,
+} from "@/lib/properties/leads";
+import { isRental } from "@/lib/properties/propertyStatus";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -12,30 +16,21 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const portalPayloadSchema = z.object({}).passthrough();
 const VALID_STATUSES = ["Pending", "Accepted", "Rejected", "Closed"];
 
-async function resolvePublicCompany(idOrSlug: string): Promise<{ id: string; userId: string | null } | null> {
-  if (isValidObjectId(idOrSlug)) {
-    return prisma.company.findUnique({ where: { id: idOrSlug }, select: { id: true, userId: true } });
-  }
-  return prisma.company.findFirst({
-    where: { slug: idOrSlug },
-    select: { id: true, userId: true },
-  });
-}
-
 async function handleGetOffers(_request: Request, context: HandlerContext) {
   const companyId = context.companyId;
   if (!companyId) {
     return formatResponse(false, null, "Tenant context is required to fetch offers.", 403);
   }
 
-  const cacheKey = buildTenantCacheKey(companyId, "offers", {});
+  const own = visibleLeads(context, "offerContract");
+  const cacheKey = buildTenantCacheKey(companyId, "offers", own);
   try {
     const cached = await cacheGet(cacheKey);
     if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
   } catch (e) { }
 
   const offers = await prisma.offerContract.findMany({
-    where: { companyId },
+    where: { companyId, ...own },
     orderBy: { offerDate: "desc" },
     take: 200,
     include: {
@@ -58,6 +53,9 @@ async function handleGetOffers(_request: Request, context: HandlerContext) {
     offerDate: offer.offerDate.toISOString(),
     closureDate: offer.closureDate?.toISOString() || undefined,
     notes: offer.notes,
+    clientEmail: offer.clientEmail || offer.client?.email || null,
+    clientPhone: offer.clientPhone,
+    activity: offer.activity,
     contractUrl: offer.contractUrl,
     depositAmount: Number(offer.depositAmount || 0),
     balanceDue: Number(offer.balanceDue ?? Math.max(0, offer.offerAmount - Number(offer.depositAmount || 0) - Number(offer.tradeInValue || 0))),
@@ -91,6 +89,8 @@ async function handlePostOffer(request: Request) {
     clientId: rawClientId,
     clientName: rawClientName,
     clientEmail: rawClientEmail,
+    clientPhone,
+    website,
     agentId,
     agentName,
     offerAmount,
@@ -108,9 +108,8 @@ async function handlePostOffer(request: Request) {
     handoverChecklist,
   } = body;
 
-  let clientId = rawClientId || (session?.user as any)?.id || undefined;
-  let clientName = rawClientName || session?.user?.name || undefined;
-  const clientEmail = rawClientEmail || session?.user?.email || undefined;
+  // Only a bot fills in the hidden field. Answer as if it worked.
+  if (website) return formatResponse(true, null, "Offer created successfully", 201);
 
   if (!rawCompanyId || !propertyId || offerAmount === undefined) {
     return formatResponse(
@@ -121,11 +120,22 @@ async function handlePostOffer(request: Request) {
     );
   }
 
-  const company = await resolvePublicCompany(rawCompanyId);
+  const company = await findLeadCompany(rawCompanyId);
   if (!company) {
     return formatResponse(false, null, "Company not found.", 404);
   }
   const companyId = company.id;
+
+  const userRole = String((session?.user as any)?.role || "").toUpperCase();
+  const isPrivilegedStaff = Boolean(
+    session?.user &&
+      (await resolveAuthorizedCompany(session.user, companyId)).authorized &&
+    ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(userRole),
+  );
+  // Visitors make offers in their own name. Staff may record one for a customer.
+  let clientId = (isPrivilegedStaff && isValidObjectId(rawClientId) ? rawClientId : undefined) || (isPrivilegedStaff && rawClientEmail ? undefined : (session?.user as any)?.id) || undefined;
+  let clientName = rawClientName || session?.user?.name || undefined;
+  const clientEmail = String(rawClientEmail || (isPrivilegedStaff ? "" : session?.user?.email) || "").trim().toLowerCase() || undefined;
 
   const parsedAmount = parseFloat(offerAmount);
   if (isNaN(parsedAmount) || parsedAmount <= 0) {
@@ -136,16 +146,15 @@ async function handlePostOffer(request: Request) {
     return formatResponse(false, null, "Invalid propertyId.", 400);
   }
 
-  const property = await prisma.marketplaceListings.findFirst({
-    where: { id: propertyId, companyId },
-    select: { id: true, name: true, sellerId: true, companyId: true },
-  });
+  const { listing: property, problem } = await resolveLeadListing(company, propertyId);
+  if (problem && !(isPrivilegedStaff && problem.status === 409)) return formatResponse(false, null, problem.message, problem.status);
 
   if (!property) {
     return formatResponse(false, null, "Property not found for this company", 404);
   }
 
-  propertyName = propertyName || property.name;
+  propertyName = property.name;
+  const propertyBusiness = isPropertyBusiness(company);
 
   if (!clientId) {
     if (clientEmail) {
@@ -171,6 +180,11 @@ async function handlePostOffer(request: Request) {
     }
   }
 
+  const chosenAgent = isPrivilegedStaff || !propertyBusiness ? await findTeamMember(companyId, agentId) : null;
+  if (isPrivilegedStaff && agentId && !chosenAgent) return formatResponse(false, null, "Agent not found", 404);
+  const agent = chosenAgent || (await findListingAgent(companyId, property));
+  agentId = agent?.id;
+  agentName = agent?.name;
   if (!agentId) {
     if (property.sellerId) {
       agentId = property.sellerId;
@@ -187,13 +201,6 @@ async function handlePostOffer(request: Request) {
   if (!clientId || !agentId) {
     return formatResponse(false, null, "Could not resolve valid client and agent references for offer.", 400);
   }
-
-  const userRole = String((session?.user as any)?.role || "").toUpperCase();
-  const isPrivilegedStaff = Boolean(
-    session?.user &&
-      (await resolveAuthorizedCompany(session.user, companyId)).authorized &&
-    ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"].includes(userRole),
-  );
 
   const validStatus =
     isPrivilegedStaff && status && VALID_STATUSES.includes(status) ? status : "Pending";
@@ -215,8 +222,11 @@ async function handlePostOffer(request: Request) {
       offerAmount: parsedAmount,
       status: validStatus,
       offerDate: finalOfferDate,
-      closureDate: isPrivilegedStaff && closureDate ? new Date(closureDate) : null,
-      notes: notes || null,
+      // From a customer this is the date they would like to close or move in.
+      closureDate: closureDate && !isNaN(new Date(closureDate).getTime()) ? new Date(closureDate) : null,
+      clientEmail: clientEmail || null,
+      clientPhone: clientPhone ? String(clientPhone).trim().slice(0, 40) : null,
+      notes: notes ? String(notes).slice(0, 4000) : null,
       contractUrl: isPrivilegedStaff && contractUrl ? contractUrl : null,
       depositAmount: parsedDeposit,
       balanceDue: computedBalance,
@@ -239,7 +249,25 @@ async function handlePostOffer(request: Request) {
     await cacheDel(`admin:offers:*`);
   } catch (e) { }
 
-  return formatResponse(true, newOffer, "Offer created successfully", 201);
+  if (!isPrivilegedStaff) {
+    const kind = propertyBusiness && isRental(property) ? "rental application" : "offer";
+    const amount = `${company.currency || "KES"} ${parsedAmount.toLocaleString("en-US")}`;
+    notifyTeam({
+      company, model: "offerContract", id: newOffer.id, key: "new", agentId: agent?.id,
+      title: `New ${kind} from ${clientName || "a customer"}`,
+      message: `${propertyName}: ${amount}`,
+    });
+    if (propertyBusiness) {
+      afterwards(tellCustomer({
+        company, model: "offerContract", id: newOffer.id, key: "received", name: clientName || "there", email: clientEmail, phone: clientPhone,
+        subject: `We received your ${kind}: ${propertyName}`,
+        text: `We have received your ${kind} of ${amount} for ${propertyName}. We will review it and let you know the decision.`,
+      }));
+    }
+  }
+
+  // The full record names the agent's and customer's accounts. A visitor gets a receipt.
+  return formatResponse(true, isPrivilegedStaff || !propertyBusiness ? newOffer : { id: newOffer.id, status: newOffer.status, propertyName, offerAmount: parsedAmount }, "Offer created successfully", 201);
 }
 
 export const GET = withApiHandler(handleGetOffers, {

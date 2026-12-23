@@ -9,6 +9,7 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { getPropertyStage, isPropertyOpen, isRental, STAGE_LABELS } from "@/lib/properties/propertyStatus";
 import { isUnset } from "@/lib/isUnset";
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import { resolveMediaProfile } from "@/lib/media/mediaProfile";
@@ -3470,7 +3471,17 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
 // -------------------------------------------------------------
 // 16. REAL ESTATE DATA
 // -------------------------------------------------------------
-export async function getRealEstateDashboardData(companyId: string, userId?: string) {
+export async function getRealEstateDashboardData(
+  companyId: string,
+  userId?: string,
+  access?: { permissionSet?: { has(p: string): boolean }; isCompanyOwner?: boolean; isSuperAdmin?: boolean; accessScope?: string } | null,
+) {
+  // Agents see their own leads, and money only with a finance or sales report permission.
+  const everything = !access || access.isCompanyOwner || access.isSuperAdmin;
+  const financeHidden = !everything && !["finance.view", "reports.sales"].some((p) => access?.permissionSet?.has(p));
+  const ownOnly = !everything && access?.accessScope === "OWN_RECORDS" && Boolean(userId);
+  const ownInquiries = ownOnly ? { assignedToAgentId: userId } : {};
+  const ownLeads = ownOnly ? { agentId: userId } : {};
   const now = new Date();
   const { start: todayStart, end: todayEnd } = getDayBounds(now);
   const monthStart = getMonthStart(now);
@@ -3517,6 +3528,8 @@ export async function getRealEstateDashboardData(companyId: string, userId?: str
         status: true,
         isAvailable: true,
         isFeatured: true,
+        listingMarketStatus: true,
+        listingTransactionType: true,
         type: true,
         category: true,
         subCategoryName: true,
@@ -3536,31 +3549,31 @@ export async function getRealEstateDashboardData(companyId: string, userId?: str
     prisma.salesAgent.count({ where: { companyId, isActive: true } }).catch(() => 0),
     prisma.client.count({ where: { companyId } }).catch(() => 0),
     prisma.consumer.count({ where: { companyId } }).catch(() => 0),
-    prisma.inquiry.count({ where: { companyId } }).catch(() => 0),
-    prisma.inquiry.count({ where: { companyId, status: "New" } }).catch(() => 0),
+    prisma.inquiry.count({ where: { companyId, ...ownInquiries } }).catch(() => 0),
+    prisma.inquiry.count({ where: { companyId, ...ownInquiries, status: "New" } }).catch(() => 0),
     prisma.inquiry.count({
-      where: { companyId, receivedAt: { gte: todayStart, lte: todayEnd } },
+      where: { companyId, ...ownInquiries, receivedAt: { gte: todayStart, lte: todayEnd } },
     }).catch(() => 0),
     prisma.inquiry.findMany({
-      where: { companyId },
+      where: { companyId, ...ownInquiries },
       take: 5,
       orderBy: { receivedAt: "desc" },
       select: { id: true, clientName: true, propertyName: true, status: true, receivedAt: true },
     }).catch(() => []),
-    prisma.showing.count({ where: { companyId } }).catch(() => 0),
-    prisma.showing.count({ where: { companyId, status: "Scheduled" } }).catch(() => 0),
-    prisma.showing.count({ where: { companyId, status: "Completed" } }).catch(() => 0),
+    prisma.showing.count({ where: { companyId, ...ownLeads } }).catch(() => 0),
+    prisma.showing.count({ where: { companyId, ...ownLeads, status: "Scheduled" } }).catch(() => 0),
+    prisma.showing.count({ where: { companyId, ...ownLeads, status: "Completed" } }).catch(() => 0),
     prisma.showing.count({
-      where: { companyId, status: "Scheduled", dateTime: { gte: todayStart, lte: todayEnd } },
+      where: { companyId, ...ownLeads, status: "Scheduled", dateTime: { gte: todayStart, lte: todayEnd } },
     }).catch(() => 0),
     prisma.showing.findMany({
-      where: { companyId, status: "Scheduled", dateTime: { gte: todayStart, lte: next7Days } },
+      where: { companyId, ...ownLeads, status: "Scheduled", dateTime: { gte: todayStart, lte: next7Days } },
       take: 5,
       orderBy: { dateTime: "asc" },
       select: { id: true, propertyName: true, clientName: true, agentName: true, dateTime: true },
     }).catch(() => []),
     prisma.offerContract.findMany({
-      where: { companyId },
+      where: { companyId, ...ownLeads },
       select: {
         id: true,
         propertyId: true,
@@ -3604,17 +3617,15 @@ export async function getRealEstateDashboardData(companyId: string, userId?: str
   const currency = company?.currency || "KES";
   const totalProperties = listingsRaw.length;
   const activeListings = listingsRaw.filter(
-    (l) => l.status === "ACTIVE" && l.isAvailable !== false
+    (l) => isPropertyOpen(l)
   ).length;
   const draftListings = listingsRaw.filter(
-    (l) => l.status === "DRAFT" || l.status === "PENDING" || !l.isAvailable
+    (l) => getPropertyStage(l) === "DRAFT" || (getPropertyStage(l) === "AVAILABLE" && !l.isAvailable)
   ).length;
   const featuredListings = listingsRaw.filter((l) => l.isFeatured).length;
 
   // Sale vs Rental breakdown
-  const isRentalType = (t?: string | null) =>
-    Boolean(t && /rent|lease|short|stay|let/i.test(t));
-  const rentalListingsCount = listingsRaw.filter((l) => isRentalType(l.type)).length;
+  const rentalListingsCount = listingsRaw.filter((l) => isRental(l)).length;
   const saleListingsCount = totalProperties - rentalListingsCount;
 
   // Offers & Sales Pipeline
@@ -3697,7 +3708,7 @@ export async function getRealEstateDashboardData(companyId: string, userId?: str
       name: p.name,
       views: sumViews(p.ProductMetrics),
       price: p.finalPrice || p.sellingPrice || 0,
-      status: p.status,
+      status: STAGE_LABELS[getPropertyStage(p)],
       location: p.locationName || "Unspecified",
       type: p.type || "Listing",
     }))
@@ -3782,6 +3793,7 @@ export async function getRealEstateDashboardData(companyId: string, userId?: str
   return {
     currency,
     userName: userRecord?.name || "",
+    financeHidden,
     metrics: {
       totalProperties,
       activeListings,
@@ -3802,21 +3814,21 @@ export async function getRealEstateDashboardData(companyId: string, userId?: str
       pendingOffersCount: pendingOffers.length,
       acceptedOffersCount: acceptedOffers.length,
       closedDealsCount: closedOffers.length,
-      pendingOfferValue,
-      closedSalesThisMonth,
-      totalClosedSalesVolume,
+      pendingOfferValue: financeHidden ? 0 : pendingOfferValue,
+      closedSalesThisMonth: financeHidden ? 0 : closedSalesThisMonth,
+      totalClosedSalesVolume: financeHidden ? 0 : totalClosedSalesVolume,
       activeLeasesCount,
-      monthlyExpectedRent,
+      monthlyExpectedRent: financeHidden ? 0 : monthlyExpectedRent,
       expiringLeasesCount,
       maintenanceOpenCount,
-      revenueThisMonth: paidInvoicesThisMonth,
+      revenueThisMonth: financeHidden ? 0 : paidInvoicesThisMonth,
     },
     tasks: tasksRaw.map((task: any) => ({
       id: task.id,
       name: task.taskName,
       dueTime: task.dueTime || "Any time",
     })),
-    salesData,
+    salesData: financeHidden ? [] : salesData,
     acquisitionData,
     categoryDistribution,
     locationDistribution,

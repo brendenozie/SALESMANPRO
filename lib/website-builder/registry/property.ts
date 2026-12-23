@@ -28,7 +28,7 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
     editableProps: ["headline", "subline", "buttonText"],
     defaultContent: {
       headline: "Find Your Perfect Dream Property",
-      subline: "Explore luxury apartments, estates and prime commercial listings.",
+      subline: "Browse homes, land and commercial property, and book a viewing online.",
       buttonText: "Browse Properties",
     },
   },
@@ -38,8 +38,8 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
     component: "CategoriesSection",
     type: "categoryGrid",
     category: "commerce",
-    editableProps: ["title"],
-    defaultContent: { title: "Browse by Property Type" },
+    editableProps: ["badgeText", "title", "subtitle"],
+    defaultContent: { title: "Browse by Property Type", subtitle: "Find homes, land and commercial property by type." },
     dataSource: { type: "categories" },
   },
   {
@@ -48,8 +48,8 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
     component: "FeaturedListingsWrapper",
     type: "productGrid",
     category: "commerce",
-    editableProps: ["title", "limit"],
-    defaultContent: { title: "Exclusive Featured Listings", limit: 6 },
+    editableProps: ["title", "subtitle", "limit"],
+    defaultContent: { title: "Featured Properties", limit: 6 },
     dataSource: { type: "products", filter: "featured", limit: 6 },
   },
   {
@@ -58,8 +58,8 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
     component: "TrendingLocations",
     type: "categoryGrid",
     category: "content",
-    editableProps: ["title"],
-    defaultContent: { title: "Trending Prime Locations" },
+    editableProps: ["badgeText", "title", "subtitle"],
+    defaultContent: { title: "Explore by Location", subtitle: "See what is available in each neighborhood." },
   },
   {
     id: "all-listings",
@@ -67,8 +67,8 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
     component: "ListingsSection",
     type: "productGrid",
     category: "commerce",
-    editableProps: ["title", "limit"],
-    defaultContent: { title: "All Available Properties", limit: 12 },
+    editableProps: ["title", "subtitle", "limit"],
+    defaultContent: { title: "Available Properties", limit: 12 },
     dataSource: { type: "products", limit: 12 },
   },
   {
@@ -78,7 +78,7 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "imageWithText",
     category: "content",
     editableProps: ["title", "subtitle"],
-    defaultContent: { title: "Why Choose DreamNest Realty", subtitle: "Trusted real estate experts with proven closing track records." },
+    defaultContent: { title: "Why Work With Us", subtitle: "What you can expect when you buy, rent or list with us." },
   },
   {
     id: "realestate-agents",
@@ -87,7 +87,7 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "testimonials",
     category: "social",
     editableProps: ["title", "subtitle"],
-    defaultContent: { title: "Meet Our Licensed Agents", subtitle: "Dedicated professionals ready to assist your journey." },
+    defaultContent: { title: "Meet Our Agents", subtitle: "Talk to the person who knows the property." },
   },
   {
     id: "realestate-testimonials",
@@ -96,7 +96,7 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "testimonials",
     category: "social",
     editableProps: ["title"],
-    defaultContent: { title: "Client Testimonials" },
+    defaultContent: { title: "What Our Clients Say" },
     dataSource: { type: "testimonials" },
   },
   {
@@ -106,7 +106,7 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "faq",
     category: "content",
     editableProps: ["title"],
-    defaultContent: { title: "Real Estate FAQs" },
+    defaultContent: { title: "Questions and Answers" },
   },
   {
     id: "realestate-blog",
@@ -119,12 +119,12 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
   },
   {
     id: "realestate-newsletter",
-    name: "Exclusive Off-Market Alert",
+    name: "Contact Form",
     component: "NewsletterSection",
     type: "newsletter",
     category: "conversion",
-    editableProps: ["title", "buttonText"],
-    defaultContent: { title: "Get Off-Market Deal Alerts", buttonText: "Subscribe Now" },
+    editableProps: ["title", "subtitle", "buttonText"],
+    defaultContent: { title: "Get in Touch", subtitle: "Ask about a property, or tell us what you are looking for.", buttonText: "Send Message" },
   },
 ];
 
@@ -154,17 +154,16 @@ export const PROPERTY_TEMPLATES: Record<string, TemplateDefinition> = {
     },
     defaultPages: [
       { id: "p-home", slug: "home", title: "Home", pageType: "HOME", isHomepage: true },
-      { id: "p-properties", slug: "properties", title: "Properties", pageType: "PROPERTY_LIST", nativeSubpath: "realestate/products" },
+      { id: "p-properties", slug: "properties", title: "Properties", pageType: "PROPERTY_LIST", nativeSubpath: "realestate/listings" },
       { id: "p-about", slug: "about", title: "About", pageType: "ABOUT", nativeSubpath: "realestate/about" },
       { id: "p-contact", slug: "contact", title: "Contact", pageType: "CONTACT", nativeSubpath: "realestate/contact" },
     ],
     authenticSections: REAL_ESTATE_SECTIONS,
     shell: makeShell("Header", "Footer", [
-      { id: "nav-properties", label: "Properties", url: "/listings" },
-      { id: "nav-agents", label: "Agents", url: "/agents" },
-      { id: "nav-locations", label: "Locations", url: "/locations" },
-      { id: "nav-about", label: "About", url: "/about" },
-      { id: "nav-contact", label: "Contact", url: "/contact" },
+      { id: "nav-properties", label: "Properties", url: "/realestate/listings" },
+      { id: "nav-agents", label: "Agents", url: "/#agents" },
+      { id: "nav-about", label: "About", url: "/realestate/about" },
+      { id: "nav-contact", label: "Contact", url: "/realestate/contact" },
     ]),
   },
   // 37. PROPERTY MANAGEMENT

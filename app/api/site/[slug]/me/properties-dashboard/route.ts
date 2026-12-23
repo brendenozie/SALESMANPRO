@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { countBedrooms, getPropertyStage, STAGE_LABELS } from "@/lib/properties/propertyStatus";
 
 export async function GET(
   request: NextRequest,
@@ -35,7 +36,7 @@ export async function GET(
         where: {
           OR: [{ slug }, { id: /^[0-9a-fA-F]{24}$/.test(slug) ? slug : undefined }],
         },
-        select: { id: true, name: true, slug: true },
+        select: { id: true, name: true, slug: true, currency: true },
       });
     }
 
@@ -54,11 +55,15 @@ export async function GET(
         image: true,
         role: true,
         phone: true,
+        emailVerified: true,
       },
     });
 
     const activeUserId = user?.id || (typeof userId === "string" ? userId : undefined);
     const activeEmail = user?.email || (typeof userEmail === "string" ? userEmail : undefined);
+
+    // Records left without an account are matched by email, which counts only once the person has proved it is theirs.
+    const provenEmail = user?.emailVerified ? activeEmail : undefined;
 
     if (!activeUserId) {
       return NextResponse.json(
@@ -93,12 +98,13 @@ export async function GET(
           id: l.id,
           wishlistItemId: item.id,
           title: l.name,
-          address: l.locationName || l.myLocation?.name || "Nairobi, Kenya",
+          address: l.locationName || l.myLocation?.name || "",
           price: l.finalPrice || l.sellingPrice || 0,
-          status: l.status === "ACTIVE" ? "Active" : l.status,
-          area: l.area ? Number(l.area) : 1200,
-          bedrooms: l.bedrooms?.length || 2,
-          bathrooms: Number(l.bathrooms) || 2,
+          status: STAGE_LABELS[getPropertyStage(l)],
+          currency: company?.currency || "KES",
+          area: Number(l.area) || null,
+          bedrooms: countBedrooms(l.bedrooms),
+          bathrooms: Number(l.bathrooms) || null,
           images: (l.images as string[])?.length > 0 ? l.images : ["/placeholder-property.jpg"],
           addedAt: item.addedAt,
         };
@@ -110,7 +116,7 @@ export async function GET(
         OR: [
           { consumerId: activeUserId },
           { clientId: activeUserId },
-          ...(activeEmail ? [{ clientEmail: activeEmail }] : []),
+          ...(provenEmail ? [{ clientEmail: provenEmail }] : []),
         ],
         ...(company?.id ? { companyId: company.id } : {}),
       },
@@ -120,7 +126,7 @@ export async function GET(
     // 4. Fetch Showings
     const showings = await prisma.showing.findMany({
       where: {
-        clientId: activeUserId,
+        OR: [{ clientId: activeUserId }, ...(provenEmail ? [{ clientEmail: provenEmail }] : [])],
         ...(company?.id ? { companyId: company.id } : {}),
       },
       include: {
@@ -149,6 +155,7 @@ export async function GET(
           { clientId: activeUserId },
           { consumer: { userId: activeUserId } },
         ],
+        ...(company?.id ? { companyId: company.id } : {}),
         bookingType: "ACCOMMODATION_BOOKING",
       },
       orderBy: { startDate: "desc" },
@@ -203,7 +210,7 @@ export async function GET(
     const stats = {
       savedHomes: savedProperties.length,
       openInquiries: inquiries.filter((i) => i.status !== "Archived").length,
-      upcomingTours: showings.filter((s) => s.status === "Scheduled").length,
+      upcomingTours: showings.filter((s) => ["Requested", "Scheduled"].includes(s.status) && s.dateTime > new Date()).length,
       activeOffers: offers.filter((o) => o.status === "Pending").length,
       activeBookings: bookings.filter((b) => b.status === "CONFIRMED" || b.status === "PENDING").length,
       activeTenancies: tenancies.filter((t) => t.status === "ACTIVE").length,
@@ -213,6 +220,7 @@ export async function GET(
 
     return NextResponse.json({
       success: true,
+      currency: company?.currency || "KES",
       user: {
         id: activeUserId,
         name: user?.name || "Client Member",
@@ -223,9 +231,10 @@ export async function GET(
       },
       stats,
       savedProperties,
-      inquiries,
-      showings,
-      offers,
+      // The history holds staff notes. They stay with the staff.
+      inquiries: inquiries.map(({ activity: _notes, ...rest }) => rest),
+      showings: showings.map(({ activity: _notes, ...rest }) => rest),
+      offers: offers.map(({ activity: _notes, ...rest }) => rest),
       bookings,
       tenancies,
       maintenanceRequests,
@@ -234,7 +243,7 @@ export async function GET(
   } catch (error: any) {
     console.error("[PROPERTIES_DASHBOARD_API_ERROR]", error);
     return NextResponse.json(
-      { error: "Failed to load property dashboard data", details: error?.message },
+      { error: "Failed to load property dashboard data" },
       { status: 500 }
     );
   }

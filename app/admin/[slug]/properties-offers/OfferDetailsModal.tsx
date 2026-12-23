@@ -14,6 +14,7 @@ import {
   CalendarDaysIcon,
   LinkIcon, // For contract URL
 } from '@heroicons/react/24/outline';
+import LeadHistory from '@/components/admin/property/LeadHistory';
 import { OfferContract } from './OffersClientPage'; // UPDATED: Adjust path to new client component
 
 type OfferDetailsModalProps = {
@@ -47,7 +48,7 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4 animate-fade-in">
-      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-lg transform transition-all duration-300 scale-100 opacity-100 border border-gray-200 dark:border-slate-800">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-lg max-h-[90vh] overflow-y-auto transform transition-all duration-300 scale-100 opacity-100 border border-gray-200 dark:border-slate-800">
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
             <DocumentTextIcon className="h-7 w-7 text-green-600 mr-3" />
@@ -127,6 +128,14 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
               <ClipboardDocumentListIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3 flex-shrink-0 mt-1" />
               <p><strong className="font-semibold">Notes:</strong> {offer.notes || 'No notes provided.'}</p>
             </div>
+          </div>
+
+          {(offer.clientEmail || offer.clientPhone) && (
+            <p className="text-sm"><strong className="font-semibold">Contact:</strong> {[offer.clientEmail, offer.clientPhone].filter(Boolean).join(", ")}</p>
+          )}
+          <div>
+            <h4 className="mb-2 font-semibold">History</h4>
+            <LeadHistory activity={offer.activity} />
           </div>
 
           {/* Timestamps */}
