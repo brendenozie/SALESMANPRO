@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: "22"
           cache: "npm"
-      - run: npm ci
+      - run: npm ci --legacy-peer-deps
       - name: Run Cloud Sync v2 & Ed25519 Grant Tests
         run: npx ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/offline-sync-v2.test.ts
       - name: Run Offline-First Acceptance Suite (14 Tests)

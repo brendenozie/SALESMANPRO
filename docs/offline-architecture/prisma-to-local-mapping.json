@@ -613,6 +613,20 @@
     "syncDirection": "none",
     "conflictStrategy": "n/a"
   },
+  "BankStatementLine": {
+    "prismaModel": "BankStatementLine",
+    "tier": "E",
+    "domain": "finance_accounting",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "amount"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "Banner": {
     "prismaModel": "Banner",
     "tier": "D",
@@ -873,6 +887,18 @@
     "syncDirection": "local_to_cloud",
     "conflictStrategy": "append_only_no_overwrite"
   },
+  "BlogCategory": {
+    "prismaModel": "BlogCategory",
+    "tier": "E",
+    "domain": "cms_marketing",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "BlogDailyMetric": {
     "prismaModel": "BlogDailyMetric",
     "tier": "C",
@@ -1119,6 +1145,22 @@
     ],
     "syncDirection": "local_to_cloud",
     "conflictStrategy": "append_only_no_overwrite"
+  },
+  "ClientRetainer": {
+    "prismaModel": "ClientRetainer",
+    "tier": "E",
+    "domain": "finance_accounting",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "balance",
+      "totalDeposited",
+      "totalDrawn"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "ClinicalEncounter": {
     "prismaModel": "ClinicalEncounter",
@@ -1442,6 +1484,20 @@
     "syncDirection": "cloud_to_local",
     "conflictStrategy": "cloud_authoritative"
   },
+  "ContractRevision": {
+    "prismaModel": "ContractRevision",
+    "tier": "E",
+    "domain": "finance_accounting",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "value"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "Conversation": {
     "prismaModel": "Conversation",
     "tier": "A",
@@ -1624,6 +1680,21 @@
     ],
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
+  },
+  "CustomerPackage": {
+    "prismaModel": "CustomerPackage",
+    "tier": "E",
+    "domain": "retail_pos",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "totalPaid",
+      "refundedAmount"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "DatabaseBackup": {
     "prismaModel": "DatabaseBackup",
@@ -2116,6 +2187,46 @@
     "syncDirection": "cloud_to_local",
     "conflictStrategy": "cloud_authoritative"
   },
+  "EmailCreditLot": {
+    "prismaModel": "EmailCreditLot",
+    "tier": "E",
+    "domain": "crm_comms",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "EmailCreditPackage": {
+    "prismaModel": "EmailCreditPackage",
+    "tier": "E",
+    "domain": "crm_comms",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "price"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "EmailCreditTransaction": {
+    "prismaModel": "EmailCreditTransaction",
+    "tier": "E",
+    "domain": "crm_comms",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "amountPaid"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "EmailDeliveryLog": {
     "prismaModel": "EmailDeliveryLog",
     "tier": "C",
@@ -2130,6 +2241,18 @@
   },
   "EmailDomain": {
     "prismaModel": "EmailDomain",
+    "tier": "E",
+    "domain": "crm_comms",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "EmailHeldJob": {
+    "prismaModel": "EmailHeldJob",
     "tier": "E",
     "domain": "crm_comms",
     "storageMode": "cloud_only",
@@ -2238,6 +2361,42 @@
     "moneyFieldsRequiringMinorUnits": [],
     "syncDirection": "deferred_bidirectional",
     "conflictStrategy": "last_writer_wins"
+  },
+  "EmailUsageAccount": {
+    "prismaModel": "EmailUsageAccount",
+    "tier": "E",
+    "domain": "crm_comms",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "EmailUsagePolicy": {
+    "prismaModel": "EmailUsagePolicy",
+    "tier": "E",
+    "domain": "crm_comms",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "EmailUsageTransaction": {
+    "prismaModel": "EmailUsageTransaction",
+    "tier": "E",
+    "domain": "crm_comms",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "EmailWebhookEvent": {
     "prismaModel": "EmailWebhookEvent",
@@ -2543,6 +2702,36 @@
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
   },
+  "FinanceGovernanceConfig": {
+    "prismaModel": "FinanceGovernanceConfig",
+    "tier": "E",
+    "domain": "finance_accounting",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "expenseApprovalThreshold",
+      "contractApprovalThreshold"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "FinancingApplication": {
+    "prismaModel": "FinancingApplication",
+    "tier": "E",
+    "domain": "finance_accounting",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "requestedAmount",
+      "depositAmount"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "FitnessAssessment": {
     "prismaModel": "FitnessAssessment",
     "tier": "A",
@@ -2554,6 +2743,20 @@
     "moneyFieldsRequiringMinorUnits": [],
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
+  },
+  "FitnessClassSchedule": {
+    "prismaModel": "FitnessClassSchedule",
+    "tier": "E",
+    "domain": "fitness",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "price"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "FitnessEntitlement": {
     "prismaModel": "FitnessEntitlement",
@@ -2700,6 +2903,30 @@
     "moneyFieldsRequiringMinorUnits": [],
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
+  },
+  "GradeAmendment": {
+    "prismaModel": "GradeAmendment",
+    "tier": "E",
+    "domain": "education",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "GradingPolicy": {
+    "prismaModel": "GradingPolicy",
+    "tier": "E",
+    "domain": "education",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "Grant": {
     "prismaModel": "Grant",
@@ -3617,6 +3844,18 @@
     "syncDirection": "none",
     "conflictStrategy": "n/a"
   },
+  "MpesaPrompt": {
+    "prismaModel": "MpesaPrompt",
+    "tier": "E",
+    "domain": "finance_accounting",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "NewsletterCampaign": {
     "prismaModel": "NewsletterCampaign",
     "tier": "D",
@@ -3814,6 +4053,85 @@
     "moneyFieldsRequiringMinorUnits": [],
     "syncDirection": "deferred_bidirectional",
     "conflictStrategy": "last_writer_wins"
+  },
+  "PackageAddon": {
+    "prismaModel": "PackageAddon",
+    "tier": "E",
+    "domain": "retail_pos",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "price"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "PackageAuditLog": {
+    "prismaModel": "PackageAuditLog",
+    "tier": "E",
+    "domain": "retail_pos",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "PackageComponent": {
+    "prismaModel": "PackageComponent",
+    "tier": "E",
+    "domain": "retail_pos",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "PackageEntitlement": {
+    "prismaModel": "PackageEntitlement",
+    "tier": "E",
+    "domain": "retail_pos",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "unitValue"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "PackageRedemption": {
+    "prismaModel": "PackageRedemption",
+    "tier": "E",
+    "domain": "retail_pos",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "PackageTier": {
+    "prismaModel": "PackageTier",
+    "tier": "E",
+    "domain": "retail_pos",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "price",
+      "compareAtPrice"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "PageSection": {
     "prismaModel": "PageSection",
@@ -4072,18 +4390,6 @@
     "syncDirection": "cloud_to_local",
     "conflictStrategy": "cloud_authoritative"
   },
-  "MpesaPrompt": {
-    "prismaModel": "MpesaPrompt",
-    "tier": "E",
-    "domain": "finance_accounting",
-    "storageMode": "cloud_only",
-    "localTable": "none",
-    "collectionName": null,
-    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
-    "moneyFieldsRequiringMinorUnits": [],
-    "syncDirection": "none",
-    "conflictStrategy": "n/a"
-  },
   "PosMpesaTransaction": {
     "prismaModel": "PosMpesaTransaction",
     "tier": "A",
@@ -4308,6 +4614,18 @@
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
   },
+  "PromotionDecision": {
+    "prismaModel": "PromotionDecision",
+    "tier": "E",
+    "domain": "education",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "PromotionDiscount": {
     "prismaModel": "PromotionDiscount",
     "tier": "A",
@@ -4510,6 +4828,18 @@
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
   },
+  "RbacAuditLog": {
+    "prismaModel": "RbacAuditLog",
+    "tier": "E",
+    "domain": "monitoring_infra",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "RecentlyViewed": {
     "prismaModel": "RecentlyViewed",
     "tier": "A",
@@ -4557,6 +4887,18 @@
     "moneyFieldsRequiringMinorUnits": [],
     "syncDirection": "cloud_to_local",
     "conflictStrategy": "cloud_authoritative"
+  },
+  "ReportCardSnapshot": {
+    "prismaModel": "ReportCardSnapshot",
+    "tier": "E",
+    "domain": "education",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "Request": {
     "prismaModel": "Request",
@@ -4621,6 +4963,20 @@
     "moneyFieldsRequiringMinorUnits": [],
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
+  },
+  "RetainerTransaction": {
+    "prismaModel": "RetainerTransaction",
+    "tier": "E",
+    "domain": "finance_accounting",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "amount"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "Return": {
     "prismaModel": "Return",
@@ -4906,6 +5262,18 @@
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
   },
+  "ServiceDayGuard": {
+    "prismaModel": "ServiceDayGuard",
+    "tier": "E",
+    "domain": "services_bookings",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "ServiceJobCard": {
     "prismaModel": "ServiceJobCard",
     "tier": "A",
@@ -5158,6 +5526,18 @@
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
   },
+  "StaffInvitation": {
+    "prismaModel": "StaffInvitation",
+    "tier": "E",
+    "domain": "hr_staff",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "StaffLeave": {
     "prismaModel": "StaffLeave",
     "tier": "A",
@@ -5303,6 +5683,34 @@
     "syncDirection": "deferred_bidirectional",
     "conflictStrategy": "last_writer_wins"
   },
+  "StoreDraft": {
+    "prismaModel": "StoreDraft",
+    "tier": "E",
+    "domain": "platform_sync",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
+  "StorePackage": {
+    "prismaModel": "StorePackage",
+    "tier": "E",
+    "domain": "retail_pos",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "basePrice",
+      "compareAtPrice",
+      "discountValue"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "StorePrinter": {
     "prismaModel": "StorePrinter",
     "tier": "B",
@@ -5383,6 +5791,18 @@
     "syncDirection": "cloud_to_local",
     "conflictStrategy": "cloud_authoritative"
   },
+  "StoreTrialPolicyConfig": {
+    "prismaModel": "StoreTrialPolicyConfig",
+    "tier": "E",
+    "domain": "platform_sync",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
+  },
   "Student": {
     "prismaModel": "Student",
     "tier": "A",
@@ -5406,6 +5826,18 @@
     "moneyFieldsRequiringMinorUnits": [],
     "syncDirection": "cloud_to_local",
     "conflictStrategy": "cloud_authoritative"
+  },
+  "StudentCompetencyRecord": {
+    "prismaModel": "StudentCompetencyRecord",
+    "tier": "E",
+    "domain": "education",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "StudentFeeRecord": {
     "prismaModel": "StudentFeeRecord",
@@ -5752,6 +6184,20 @@
     "moneyFieldsRequiringMinorUnits": [],
     "syncDirection": "bidirectional",
     "conflictStrategy": "last_writer_wins_with_conflict_audit"
+  },
+  "TradeInAppraisal": {
+    "prismaModel": "TradeInAppraisal",
+    "tier": "E",
+    "domain": "retail_pos",
+    "storageMode": "cloud_only",
+    "localTable": "none",
+    "collectionName": null,
+    "primaryKeyStrategy": "ObjectId_mapped_to_TEXT_with_loc_prefix_for_offline_creates",
+    "moneyFieldsRequiringMinorUnits": [
+      "appraisedValue"
+    ],
+    "syncDirection": "none",
+    "conflictStrategy": "n/a"
   },
   "Transaction": {
     "prismaModel": "Transaction",

@@ -44,7 +44,12 @@ function main() {
   };
 
   console.log(JSON.stringify(report, null, 2));
-  if (!report.reconciled) process.exit(1);
+  if (!report.reconciled) {
+    for (const file of missingOnLedger.slice(0, 20)) console.error(`Not in the ledger: ${file}`);
+    for (const file of extraOnLedger.slice(0, 20)) console.error(`No longer exists: ${file}`);
+    console.error("Run `npm run audit:api:update` and commit the result. New routes are added as NOT VERIFIED.");
+    process.exit(1);
+  }
 }
 
 main();

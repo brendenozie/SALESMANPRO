@@ -45,6 +45,7 @@ interface MethodRecord {
   totalScore: number | null;
   status: "NOT VERIFIED" | "IN PROGRESS" | "PASS" | "PASS WITH WARNINGS" | "FAIL" | "BLOCKED";
   notes: string;
+  dimensions?: Record<string, number>;
 }
 
 function findRouteFiles(dir: string): string[] {
@@ -329,6 +330,16 @@ function analyzeFile(sourceText: string, endpoint: string, category: string) {
   };
 }
 
+/**
+ * Reads the ledger so that what was already assessed keeps its id, scores and status. Routes that are
+ * gone are dropped, and new ones are added as NOT VERIFIED. `--reset` starts again from nothing.
+ */
+function readLedger(): { summary: any; batches: any[]; handlers: MethodRecord[] } {
+  const file = path.join(ROOT, "API_AUDIT_PROGRESS.json");
+  if (process.argv.includes("--reset") || !fs.existsSync(file)) return { summary: {}, batches: [], handlers: [] };
+  return JSON.parse(fs.readFileSync(file, "utf8"));
+}
+
 function main() {
   const gitCommit = execSync("git rev-parse --short HEAD", { cwd: ROOT }).toString().trim();
   const discoveredAt = new Date().toISOString();
@@ -365,23 +376,40 @@ function main() {
   });
 
   // Assign batches: 10 files per batch for P0, 15 files per batch for P1-P3
-  let batchNum = 1;
+  const ledger = readLedger();
+  const onDisk = new Set(fileEntries.flatMap((f) => f.methods.map((m) => `${f.relPath} ${m}`)));
+  const kept = ledger.handlers.filter((h) => onDisk.has(`${h.routeFile} ${h.httpMethod}`));
+  const keptKeys = new Set(kept.map((h) => `${h.routeFile} ${h.httpMethod}`));
+  const knownFiles = new Map(kept.map((h) => [h.routeFile, h]));
+  const numbers = (ids: string[]) => ids.map((id) => Number(id.split("-")[1])).reduce((a, b) => Math.max(a, b), 0);
+
+  let batchNum = numbers(ledger.batches.map((b) => b.batchId)) + 1;
   let currentBatchFiles = 0;
-  let currentTier = fileEntries[0]?.priorityTier || "P0";
+  let currentTier = fileEntries.find((f) => !knownFiles.has(f.relPath))?.priorityTier || "P0";
   const batches: Record<string, { batchId: string; priorityTier: string; categories: string[]; routeFiles: string[]; handlerCount: number }> = {};
 
-  const handlers: MethodRecord[] = [];
-  let routeCounter = 1;
+  for (const batch of ledger.batches) {
+    const routeFiles = batch.routeFiles.filter((f: string) => knownFiles.has(f));
+    const handlerCount = kept.filter((h) => h.batchId === batch.batchId).length;
+    if (handlerCount > 0) batches[batch.batchId] = { ...batch, routeFiles, handlerCount };
+  }
+
+  const handlers: MethodRecord[] = [...kept];
+  let routeCounter = numbers(ledger.handlers.map((h) => h.apiId)) + 1;
 
   for (const file of fileEntries) {
+    const known = knownFiles.get(file.relPath);
+    const newMethods = file.methods.filter((m) => !keptKeys.has(`${file.relPath} ${m}`));
+    if (newMethods.length === 0) continue;
+
     const maxPerBatch = file.priorityTier === "P0" ? 10 : 15;
-    if (currentBatchFiles >= maxPerBatch || file.priorityTier !== currentTier) {
+    if (!known && (currentBatchFiles >= maxPerBatch || file.priorityTier !== currentTier)) {
       batchNum++;
       currentBatchFiles = 0;
       currentTier = file.priorityTier;
     }
-    const batchId = `BATCH-${String(batchNum).padStart(3, "0")}`;
-    currentBatchFiles++;
+    const batchId = known?.batchId ?? `BATCH-${String(batchNum).padStart(3, "0")}`;
+    if (!known) currentBatchFiles++;
 
     if (!batches[batchId]) {
       batches[batchId] = {
@@ -395,12 +423,11 @@ function main() {
     if (!batches[batchId].categories.includes(file.category)) {
       batches[batchId].categories.push(file.category);
     }
-    batches[batchId].routeFiles.push(file.relPath);
+    if (!known) batches[batchId].routeFiles.push(file.relPath);
 
-    const baseId = `API-${String(routeCounter).padStart(4, "0")}`;
-    routeCounter++;
+    const baseId = known?.apiId.split("-").slice(0, 2).join("-") ?? `API-${String(routeCounter++).padStart(4, "0")}`;
 
-    for (const method of file.methods) {
+    for (const method of newMethods) {
       batches[batchId].handlerCount++;
       handlers.push({
         apiId: `${baseId}-${method}`,
@@ -460,14 +487,14 @@ function main() {
     withExternalDeps: fileEntries.filter((f) => f.externalDependencies.length > 0).length,
     withCacheSignals: fileEntries.filter((f) => f.cacheSignals.length > 0).length,
     withRateLimit: fileEntries.filter((f) => f.rateLimitSignals.length > 0).length,
-    auditStatusCounts: {
-      "NOT VERIFIED": handlers.length,
-      "IN PROGRESS": 0,
-      PASS: 0,
-      "PASS WITH WARNINGS": 0,
-      FAIL: 0,
-      BLOCKED: 0,
-    },
+    auditStatusCounts: Object.fromEntries(
+      ["NOT VERIFIED", "IN PROGRESS", "PASS", "PASS WITH WARNINGS", "FAIL", "BLOCKED"].map((status) => [
+        status,
+        handlers.filter((h) => h.status === status).length,
+      ]),
+    ),
+    // When a verdict was last recorded (record-batch.ts), not when routes were last listed.
+    lastUpdatedAt: ledger.summary.lastUpdatedAt,
   };
 
   // 1. Write API_AUDIT_PROGRESS.json
@@ -512,17 +539,17 @@ function main() {
       `"${h.endpoint}"`,
       h.httpMethod,
       `"${h.routeFile}"`,
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
-      "",
+      h.dimensions?.functional ?? "",
+      h.dimensions?.security ?? "",
+      h.dimensions?.database ?? "",
+      h.dimensions?.performance ?? "",
+      h.dimensions?.cache ?? "",
+      h.dimensions?.validationResponse ?? "",
+      h.dimensions?.resilience ?? "",
+      h.dimensions?.observability ?? "",
+      h.codeQualityScore ?? "",
+      h.runtimeVerificationScore ?? "",
+      h.totalScore ?? "",
       h.status,
     ].join(","),
   );

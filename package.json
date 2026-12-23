@@ -36,6 +36,7 @@
     "start": "next start",
     "vercel-build": "npx prisma generate && next build",
     "test": "ts-node --project tsconfig.worker.json tests/whatsapp-integration.test.ts",
+    "audit:api:update": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json scripts/audit/discover-apis.ts",
     "audit:api": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json scripts/audit/run-api-quality-gate.ts",
     "audit:prisma-drift": "python3 scripts/prisma-drift-check.py || py scripts/prisma-drift-check.py",
     "test:api-hardening": "ts-node -r ./scripts/register-paths.js --project tsconfig.worker.json tests/run-all-api-hardening-tests.ts",

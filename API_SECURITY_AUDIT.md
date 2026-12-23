@@ -1,7 +1,7 @@
 # API Security Audit Report (Refreshed)
 
 - **Last Verified Date**: `2026-11-24` (Baseline audit originally recorded at `b5ef6d315` on `2026-11-17`)
-- **Scope**: 1,383 ledger route files statically re-scanned via `scripts/audit/deep-static-audit.ts` (note: 71 newer route files exist on disk, bringing total disk routes to 1,454 — pending ledger reconciliation via `scripts/audit/discover-apis.ts`).
+- **Scope**: 1,383 ledger route files statically re-scanned via `scripts/audit/deep-static-audit.ts`. Routes added since are listed in the ledger as `NOT VERIFIED`; `npm run audit:api:update` adds new ones and keeps recorded verdicts.
 - **Remediation Status**: **All 10 Critical Findings (`SEC-001` – `SEC-010`) and major High/Medium findings have been remediated and verified by line inspection.**
 
 ---
@@ -51,6 +51,6 @@
 
 ## 4. Remaining Follow-Ups
 
-1. **Reconcile 71 Newer Routes:** Run `scripts/audit/discover-apis.ts` to add the 71 newly created route files (1,454 total on disk vs. 1,383 in `API_AUDIT_PROGRESS.json`) and re-run `npm run audit:api`.
+1. **Assess Newer Routes:** 336 handlers were added to `API_AUDIT_PROGRESS.json` as `NOT VERIFIED` on 2026-12-23. Record verdicts with `scripts/audit/record-batch.ts`.
 2. **Clean Up Last 4 Static Flags:** Review `app/api/admin/leads/convert/route.ts` (1 remaining raw error message) and the 3 remaining `bodyCompanyIdTrustRisk` routes (`attendance/biometric`, `ghuba/capacity/adjust`, `admin/impersonate`).
 3. **Runtime DB Security Suite:** Execute `tenant-isolation-security.test.ts` and `webhook-cryptographic-security.test.ts` against a running MongoDB instance.
