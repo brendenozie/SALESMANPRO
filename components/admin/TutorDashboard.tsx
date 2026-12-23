@@ -137,7 +137,7 @@ export default function StaffDashboard({ companyId, adminSlug, currentUserId, da
   useEffect(() => {
     const fetchStatus = async () => {
       try {
-        const res = await fetch(`/api/attendance/status?userId=${currentUserId}`);
+        const res = await fetch("/api/attendance/status");
         const result = await res.json();
         if (result.success) {
           setAttendanceStatus(result.data.attendanceStatus);
@@ -187,7 +187,6 @@ export default function StaffDashboard({ companyId, adminSlug, currentUserId, da
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            userId: currentUserId,
             companyId,
             type,
             coords: { lat: pos.coords.latitude, lng: pos.coords.longitude }

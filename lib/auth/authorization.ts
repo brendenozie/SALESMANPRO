@@ -55,6 +55,12 @@ export const NON_OPERATOR_PORTAL_ROLES = new Set([
   "FRESHMAN",
 ]);
 
+/**
+ * Account roles a store's customers, students and patients have. They may be linked to a company
+ * without working there, so they get no staff rights unless a staff profile or role says otherwise.
+ */
+export const CUSTOMER_ROLES = new Set(["USER", "CONSUMER", "CLIENT", ...NON_OPERATOR_PORTAL_ROLES]);
+
 export type AccessUser = {
   id?: string | null;
   role?: string | null;

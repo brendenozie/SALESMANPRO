@@ -317,7 +317,7 @@ export default function GhubaOrderTrackingClient() {
             <HiMagnifyingGlass className="absolute left-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-zinc-500" />
             <input
               type="text"
-              placeholder="Search by Order ID (e.g. GHUBA-894102) or Phone Number"
+              placeholder="Search by order ID or tracking number"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-11 pr-4 py-3 rounded-2xl bg-zinc-900 border border-zinc-800 text-xs sm:text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500 transition-colors shadow-inner"

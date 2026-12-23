@@ -4,6 +4,10 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { DEVICE_EDITORS, deviceSubnet, isDeviceAddress } from "@/lib/devices/access";
+
+const NOT_A_DEVICE = "Enter the printer or terminal's address on your own network, for example 192.168.1.100";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export const runtime = "nodejs";
@@ -89,12 +93,7 @@ export async function GET(req: Request) {
  * POST /api/devices/discover
  * Active validation and network device probing
  */
-export async function POST(req: NextRequest) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export const POST = withApiHandler(async (req: NextRequest) => {
   try {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
@@ -107,8 +106,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: "Host address is required" }, { status: 400 });
       }
 
-      const cleanHost = host.trim();
+      const cleanHost = String(host).trim();
       const targetPort = Number(port) || 9100;
+      if (!isDeviceAddress(cleanHost, targetPort)) {
+        return NextResponse.json({ success: false, error: NOT_A_DEVICE }, { status: 400 });
+      }
       const result = await probeSocket(cleanHost, targetPort, Math.min(Number(timeoutMs) || 2000, 4000));
 
       return NextResponse.json({
@@ -126,7 +128,8 @@ export async function POST(req: NextRequest) {
       const candidates: Array<{ ip: string; port: number; name: string }> = [];
 
       // If user specified an IP prefix or subnet base, e.g. "192.168.1."
-      const base = subnet ? subnet.replace(/\.\d*$/, "") : "192.168.1";
+      const base = deviceSubnet(subnet);
+      if (!base) return NextResponse.json({ success: false, error: NOT_A_DEVICE }, { status: 400 });
       // Scan bounded set of common POS thermal printer static IP assignments
       const commonEndings = [100, 101, 102, 103, 104, 105, 110, 150, 200, 201, 254, 87, 88];
 
@@ -168,7 +171,8 @@ export async function POST(req: NextRequest) {
     // 2B. Active Probe for Biometric & Access Terminals (ZKTeco 4370, Hikvision 8000, Dahua 37777)
     if (action === "PROBE_BIOMETRIC_TERMINALS") {
       const candidates: Array<{ ip: string; port: number; name: string; manufacturer: string; protocol: string }> = [];
-      const base = subnet ? subnet.replace(/\.\d*$/, "") : "192.168.1";
+      const base = deviceSubnet(subnet);
+      if (!base) return NextResponse.json({ success: false, error: NOT_A_DEVICE }, { status: 400 });
       const commonEndings = [201, 202, 203, 204, 210, 220, 250, 251, 100, 101, 102];
 
       for (const end of commonEndings) {
@@ -223,8 +227,11 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ success: false, error: "Host address is required" }, { status: 400 });
       }
 
-      const cleanHost = host.trim();
+      const cleanHost = String(host).trim();
       const targetPort = Number(port) || 9100;
+      if (!isDeviceAddress(cleanHost, targetPort)) {
+        return NextResponse.json({ success: false, error: NOT_A_DEVICE }, { status: 400 });
+      }
 
       // Construct standard ESC/POS binary slip
       // ESC @ (Init)
@@ -283,4 +290,4 @@ export async function POST(req: NextRequest) {
     console.error("[API devices/discover Error]:", err);
     return NextResponse.json({ success: false, error: err?.message || "Internal discovery error" }, { status: 500 });
   }
-}
+}, { requireAuth: true, requireTenant: true, requiredPermissions: DEVICE_EDITORS });

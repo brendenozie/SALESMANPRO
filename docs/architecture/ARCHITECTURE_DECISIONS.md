@@ -230,3 +230,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: A shared secret in the callback address, which leaks into logs and cannot be set for stores that registered their own address.
 - **Affects**: Orders, event tickets, AI and email credits, listing capacity, donations, school fees, paid content, register prompts and subscriptions.
 - **Migration**: Run `npx prisma db push` once for the `MpesaPrompt` indexes. Prompts sent before the release have no record and need confirming by hand.
+
+## ADR-026: Customers are not staff of the store they are linked to
+
+- **Date**: 2026-12-23
+- **Decision**: An account with a customer, student or patient role gets no default permissions, and routes that act for a store refuse it, unless it has a staff profile or role there. `resolveAuthorizationContext` marks it as `isCustomer`. Order tracking by number shows progress only; contact details, the address and the handover code are shown to the buyer.
+- **Reason**: `User.companyId` links customers to a store as well as staff, so it cannot stand for working there. A tracking number is on the parcel and known to the rider.
+- **Alternatives**: Clearing `companyId` on customer accounts, which customer lists and portals rely on.
+- **Affects**: `lib/rbac/authorize.ts`, `lib/hooks/withApiHandler.ts` (`requireTenant`), `lib/rbac/requireStaffOf.ts`, `lib/orders/orderViewer.ts`, and the device, attendance, loyalty, sync, media and tracking APIs.
+- **Migration**: Clients that search orders by phone or email must send the person's sign-in. Device and attendance calls need a sign-in.

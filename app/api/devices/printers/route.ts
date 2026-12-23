@@ -1,40 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { DEVICE_EDITORS, DEVICE_READERS } from "@/lib/devices/access";
+import { requireStaffOf } from "@/lib/rbac/requireStaffOf";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 const requestPayloadSchema = z.object({}).passthrough();
 /**
  * GET /api/devices/printers
  * List registered printers for a company / store
  */
-export async function GET(req: NextRequest) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export const GET = withApiHandler(async (req: NextRequest, context) => {
   try {
-    const session = await getServerSession(authOptions);
     const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get("companyId");
     const storeId = searchParams.get("storeId");
     const deviceId = searchParams.get("deviceId");
-    const slug = searchParams.get("slug");
 
-    let targetCompanyId = companyId;
-    if (!targetCompanyId && slug) {
-      const comp = await prisma.company.findUnique({
-        where: { slug },
-        select: { id: true },
-      });
-      if (comp) targetCompanyId = comp.id;
-    }
+    const targetCompanyId = context.companyId;
 
     if (!targetCompanyId) {
       return formatResponse(false, null, "companyId or slug is required", 400);
@@ -59,27 +45,19 @@ export async function GET(req: NextRequest) {
     console.error("[Devices/Printers GET] Error:", error);
     return formatResponse(false, null, "Failed to fetch printers", 500);
   }
-}
+}, { requireAuth: true, requireTenant: true, companyFromSlug: true, requiredPermissions: DEVICE_READERS });
 
 /**
  * POST /api/devices/printers
  * Register or update a printer
  */
-export async function POST(req: NextRequest) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export const POST = withApiHandler(async (req: NextRequest, context) => {
   try {
-    const session = await getServerSession(authOptions);
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
     const {
       id,
-      companyId,
-      slug,
       storeId,
       deviceId,
       name,
@@ -92,14 +70,7 @@ export async function POST(req: NextRequest) {
       capabilities,
     } = body;
 
-    let targetCompanyId = companyId;
-    if (!targetCompanyId && slug) {
-      const comp = await prisma.company.findUnique({
-        where: { slug },
-        select: { id: true },
-      });
-      if (comp) targetCompanyId = comp.id;
-    }
+    const targetCompanyId = context.companyId;
 
     if (!targetCompanyId || !name || !connectionType || !address) {
       return formatResponse(false, null, "companyId, name, connectionType, and address are required", 400);
@@ -119,6 +90,8 @@ export async function POST(req: NextRequest) {
 
     let printer;
     if (id) {
+      const own = await (prisma as any).storePrinter.findFirst({ where: { id, companyId: targetCompanyId }, select: { id: true } });
+      if (!own) return formatResponse(false, null, "Printer not found", 404);
       printer = await (prisma as any).storePrinter.update({
         where: { id },
         data: {
@@ -182,18 +155,13 @@ export async function POST(req: NextRequest) {
     console.error("[Devices/Printers POST] Error:", error);
     return formatResponse(false, null, error?.message || "Failed to save printer", 500);
   }
-}
+}, { requireAuth: true, requireTenant: true, companyFromSlug: true, requiredPermissions: DEVICE_EDITORS });
 
 /**
  * DELETE /api/devices/printers
  * Remove a registered printer
  */
-export async function DELETE(req: NextRequest) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export const DELETE = withApiHandler(async (req: NextRequest, context) => {
   try {
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
@@ -201,6 +169,14 @@ export async function DELETE(req: NextRequest) {
     if (!id) {
       return formatResponse(false, null, "Printer id is required", 400);
     }
+
+    // The page sends only the printer id, so its own company is the one to check.
+    const printer = isValidObjectId(id)
+      ? await (prisma as any).storePrinter.findUnique({ where: { id }, select: { companyId: true } })
+      : null;
+    if (!printer) return formatResponse(false, null, "Printer not found", 404);
+    const staff = await requireStaffOf(context.user, printer.companyId, DEVICE_EDITORS);
+    if (!staff.ok) return formatResponse(false, null, staff.error, staff.status);
 
     await (prisma as any).storePrinter.delete({
       where: { id },
@@ -211,4 +187,4 @@ export async function DELETE(req: NextRequest) {
     console.error("[Devices/Printers DELETE] Error:", error);
     return formatResponse(false, null, error?.message || "Failed to delete printer", 500);
   }
-}
+}, { requireAuth: true });

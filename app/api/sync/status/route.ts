@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { getHeadSequence } from "@/lib/sync/changeLogService";
 import { getCorsHeaders } from "@/lib/cors";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -39,7 +39,7 @@ export const GET = withApiHandler(async (req, context) => {
       req.headers.get("x-pos-store-id") ||
       undefined;
 
-    const tenantScope = await resolveAuthorizedCompany(
+    const tenantScope = await resolveStaffCompany(
       context.user,
       requestedCompanyId
     );
@@ -146,7 +146,7 @@ export const PATCH = withApiHandler(async (req, context) => {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const tenantScope = await resolveAuthorizedCompany(
+    const tenantScope = await resolveStaffCompany(
       context.user,
       body.companyId || req.headers.get("x-pos-company-id") || undefined
     );

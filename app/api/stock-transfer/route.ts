@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
-import { resolveAuthorizedCompany } from "@/lib/auth/companyAccess";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import {
   ensureInventoryItemTx,
@@ -12,6 +11,7 @@ import {
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 const requestPayloadSchema = z.object({}).passthrough();
 export interface TransferMeta {
@@ -146,7 +146,7 @@ export async function GET(req: NextRequest) {
     const requestedCompanyId = searchParams.get("companyId");
     const statusFilter = searchParams.get("status");
 
-    const access = await resolveAuthorizedCompany(
+    const access = await resolveStaffCompany(
       session.user as any,
       requestedCompanyId,
     );
@@ -361,7 +361,7 @@ export async function POST(req: NextRequest) {
       autoApprove = true,
     } = body;
 
-    const access = await resolveAuthorizedCompany(
+    const access = await resolveStaffCompany(
       session.user as any,
       requestedCompanyId,
     );
@@ -597,7 +597,7 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const access = await resolveAuthorizedCompany(
+    const access = await resolveStaffCompany(
       session.user as any,
       requestedCompanyId,
     );

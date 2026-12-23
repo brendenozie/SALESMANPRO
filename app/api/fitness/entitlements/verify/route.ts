@@ -2,7 +2,8 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { resolveCompany, verifyEntitlement } from "@/server/services/fitnessService";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
-import { canAccessDashboard, isConsumerOnlyAccount } from "@/lib/auth/authorization";
+import { canAccessDashboard } from "@/lib/auth/authorization";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 import prisma from "@/server/db/prismadb";
 
 import { z } from "zod";
@@ -29,7 +30,7 @@ const requestPayloadSchema = z.object({}).passthrough();
             return formatResponse(false, null, "Company not found", 404);
           }
 
-    const isStaff = canAccessDashboard(user) && !isConsumerOnlyAccount(user);
+    const isStaff = canAccessDashboard(user) && (await resolveStaffCompany(user, company.id)).authorized;
           let consumerId: string | undefined;
 
           if(isStaff && body.consumerId) {

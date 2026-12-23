@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/server/db/prismadb';
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { DEVICE_EDITORS, DEVICE_READERS } from "@/lib/devices/access";
 
 const requestPayloadSchema = z.object({}).passthrough();
 /**
@@ -12,25 +13,11 @@ const requestPayloadSchema = z.object({}).passthrough();
  * - Cash Drawer Kicking (auto-kick on cash, pulse ms)
  * - Customer Facing Display (CFD banners, greetings, timing)
  */
-export async function GET(req: NextRequest) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export const GET = withApiHandler(async (req: NextRequest, context) => {
   try {
     const { searchParams } = new URL(req.url);
-    const companyId = searchParams.get('companyId');
-    const slug = searchParams.get('slug');
 
-    let targetCompanyId = companyId;
-    if (!targetCompanyId && slug) {
-      const comp = await prisma.company.findUnique({
-        where: { slug },
-        select: { id: true },
-      });
-      if (comp) targetCompanyId = comp.id;
-    }
+    const targetCompanyId = context.companyId;
 
     if (!targetCompanyId) {
       return NextResponse.json({ success: false, error: 'companyId or slug is required' }, { status: 400 });
@@ -112,28 +99,16 @@ export async function GET(req: NextRequest) {
     console.error('[API hardware-settings GET] Error:', error);
     return NextResponse.json({ success: false, error: "Internal error" }, { status: 500 });
   }
-}
+}, { requireAuth: true, requireTenant: true, companyFromSlug: true, requiredPermissions: DEVICE_READERS });
 
-export async function POST(req: NextRequest) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export const POST = withApiHandler(async (req: NextRequest, context) => {
   try {
     const parsed_body = await parseJsonBody(req, requestPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const { companyId, slug, settings } = body;
+    const { settings } = body;
 
-    let targetCompanyId = companyId;
-    if (!targetCompanyId && slug) {
-      const comp = await prisma.company.findUnique({
-        where: { slug },
-        select: { id: true },
-      });
-      if (comp) targetCompanyId = comp.id;
-    }
+    const targetCompanyId = context.companyId;
 
     if (!targetCompanyId || !settings) {
       return NextResponse.json({ success: false, error: 'companyId (or slug) and settings are required' }, { status: 400 });
@@ -170,4 +145,4 @@ export async function POST(req: NextRequest) {
     console.error('[API hardware-settings POST] Error:', error);
     return NextResponse.json({ success: false, error: "Internal error" }, { status: 500 });
   }
-}
+}, { requireAuth: true, requireTenant: true, companyFromSlug: true, requiredPermissions: DEVICE_EDITORS });

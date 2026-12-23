@@ -166,8 +166,8 @@ test("pos/session requires authentication and removes !session?.user?.id bypass"
 test("analytics/revenue and driver/shift/[shiftId] require getAuthSession and tenant/owner verification", () => {
   const revSrc = readSrc("app/api/analytics/revenue/route.ts");
   const drvSrc = readSrc("app/api/driver/shift/[shiftId]/route.ts");
-  assert(revSrc.includes("getAuthSession") && revSrc.includes("resolveAuthorizedCompany"));
-  assert(drvSrc.includes("getAuthSession") && drvSrc.includes("resolveAuthorizedCompany"));
+  assert(revSrc.includes("getAuthSession") && revSrc.includes("resolveStaffCompany"));
+  assert(drvSrc.includes("getAuthSession") && drvSrc.includes("resolveStaffCompany"));
 });
 
 test("handover removes raw decode() replay fallback and hardcoded fallback secret", () => {

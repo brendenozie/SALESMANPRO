@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { verifyAuth } from "@/lib/verifyAuth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { requireStaffOf } from "@/lib/rbac/requireStaffOf";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -19,8 +19,8 @@ export async function GET(req: NextRequest) {
   const auth = await verifyAuth(req);
   if (!auth.success || !auth.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const reqCompanyId = req.nextUrl.searchParams.get("companyId");
-  const scope = await resolveAuthorizedCompany(auth.user, reqCompanyId);
-  if (!scope.authorized || !scope.companyId) return NextResponse.json({ error: scope.error || "Forbidden" }, { status: scope.status || 403 });
+  const scope = await requireStaffOf(auth.user, reqCompanyId, ["customers.view", "marketing.view", "marketing.manage", "pos.access"]);
+  if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
   const companyId = scope.companyId;
 
   try {
@@ -62,8 +62,8 @@ export async function PUT(req: NextRequest) {
     const auth = await verifyAuth(req);
     if (!auth.success || !auth.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const { companyId: reqCompanyId, ...data } = body;
-    const scope = await resolveAuthorizedCompany(auth.user, reqCompanyId);
-    if (!scope.authorized || !scope.companyId) return NextResponse.json({ error: scope.error || "Forbidden" }, { status: scope.status || 403 });
+    const scope = await requireStaffOf(auth.user, reqCompanyId, ["marketing.manage", "settings.store", "settings.company"]);
+    if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
     const companyId = scope.companyId;
 
     const program = await prisma.loyaltyProgram.upsert({
@@ -92,8 +92,8 @@ export async function POST(req: NextRequest) {
     const auth = await verifyAuth(req);
     if (!auth.success || !auth.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     const { companyId: reqCompanyId, consumerId, orderId, action, points: rawPoints, orderTotal, amount } = body;
-    const scope = await resolveAuthorizedCompany(auth.user, reqCompanyId);
-    if (!scope.authorized || !scope.companyId) return NextResponse.json({ error: scope.error || "Forbidden" }, { status: scope.status || 403 });
+    const scope = await requireStaffOf(auth.user, reqCompanyId, ["pos.access", "pos.create_sale", "customers.edit", "marketing.manage"]);
+    if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
     const companyId = scope.companyId;
     if (!companyId || !consumerId) {
       return NextResponse.json({ error: "companyId and consumerId required" }, { status: 400 });

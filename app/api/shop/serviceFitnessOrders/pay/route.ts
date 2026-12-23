@@ -4,7 +4,8 @@ import prisma from "@/server/db/prismadb";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { createConsumerMembership } from "@/server/services/fitnessService";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
-import { canAccessDashboard, isConsumerOnlyAccount } from "@/lib/auth/authorization";
+import { canAccessDashboard } from "@/lib/auth/authorization";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -34,7 +35,7 @@ export const POST = withApiHandler(
         return formatResponse(false, null, "Order not found", 404);
       }
 
-      const isStaff = canAccessDashboard(user) && !isConsumerOnlyAccount(user);
+      const isStaff = canAccessDashboard(user) && (await resolveStaffCompany(user, order.companyId)).authorized;
       if (isStaff && order.companyId) {
         const tenant = await resolveAuthorizedCompany(user, order.companyId);
         if (!tenant.authorized) {

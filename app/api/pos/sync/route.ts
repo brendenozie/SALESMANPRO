@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { verifyRegisteredDeviceAccess } from "@/lib/sync/offlineGrantService";
 import { processSyncOperationsBatch } from "@/lib/sync/syncCommandProcessor";
 import { getHeadSequence } from "@/lib/sync/changeLogService";
@@ -8,6 +7,7 @@ import type { SyncBatchRequest, SyncBatchResponse } from "@/types/pos-offline";
 import { getCorsHeaders } from "@/lib/cors";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 
 const posSyncBatchSchema = z
   .object({
@@ -58,7 +58,7 @@ export const POST = withApiHandler(async (req, context) => {
     }
 
     // 1. Strict Server-Side Tenant Isolation Check
-    const tenantScope = await resolveAuthorizedCompany(
+    const tenantScope = await resolveStaffCompany(
       context.user,
       requestedCompanyId
     );

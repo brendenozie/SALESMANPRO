@@ -8,12 +8,12 @@
 
 import { NextResponse, NextRequest } from "next/server";
 import { verifyAuth } from "@/lib/verifyAuth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { getStoreMediaLibrary, deleteMediaAsset } from "@/lib/media/centralMediaService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { clampLimit } from "@/lib/api/pagination";
 import { isUnset } from "@/lib/isUnset";
+import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 export async function GET(req: NextRequest) {
   const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
   if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
@@ -38,7 +38,7 @@ export async function GET(req: NextRequest) {
     const cursor = searchParams.get("cursor") || undefined;
     const limit = clampLimit(searchParams.get("limit"), 30, 100);
 
-    const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
+    const authRes = await resolveStaffCompany(auth.user as any, explicitCompanyId);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json(
         { success: false, error: authRes.error || "Forbidden" },
@@ -96,7 +96,7 @@ export async function DELETE(req: NextRequest) {
       );
     }
 
-    const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
+    const authRes = await resolveStaffCompany(auth.user as any, explicitCompanyId);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json(
         { success: false, error: authRes.error || "Forbidden" },
@@ -141,7 +141,7 @@ export async function PATCH(req: NextRequest) {
       return NextResponse.json({ success: false, error: "Asset id is required" }, { status: 400 });
     }
 
-    const authRes = await resolveAuthorizedCompany(auth.user as any, explicitCompanyId);
+    const authRes = await resolveStaffCompany(auth.user as any, explicitCompanyId);
     if (!authRes.authorized || !authRes.companyId) {
       return NextResponse.json(
         { success: false, error: authRes.error || "Forbidden" },
