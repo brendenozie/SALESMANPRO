@@ -85,7 +85,7 @@ export async function deductTicketRefund(tx: Prisma.TransactionClient, refund: T
       amount: -amount,
       balanceAfter: balance.availableBalance,
       reference: refundReference,
-      description: `Customer refund for ${refund.kind === "MEDIA" ? "content" : "ticket"} order ${reference}`,
+      description: `Customer refund for ${refund.kind === "MEDIA" ? "content" : refund.kind === "TRAVEL" ? "travel" : "ticket"} order ${reference}`,
       metadata: { kind: refund.kind || "EVENT_TICKETS", refundedAmount: refund.amount },
     },
     tx,
@@ -101,6 +101,6 @@ export async function reportUncredited(sale: TicketMoney & { gross: number; kind
     amount: sale.gross,
     currency: sale.currency,
     exceptionType: "TICKET_SALE_NOT_CREDITED",
-    description: `${sale.kind === "MEDIA" ? "Content" : "Ticket"} order ${sale.reference} was collected for store ${sale.companyId} in ${sale.currency}, which is not its balance currency.`,
+    description: `${sale.kind === "MEDIA" ? "Content" : sale.kind === "TRAVEL" ? "Travel" : "Ticket"} order ${sale.reference} was collected for store ${sale.companyId} in ${sale.currency}, which is not its balance currency.`,
   });
 }

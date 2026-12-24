@@ -1,71 +1,36 @@
-/**
- * app/api/site/[slug]/me/travel/route.ts
- * 
- * GET /api/site/[slug]/me/travel
- * Returns user's travel bookings for a specific vertical/site.
- */
-
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
-import { getUserTravel } from "@/lib/db";
-import { mapToTravelBookingDTO, TravelListDTO } from "@/types/dto";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
-
+import prisma from "@/server/db/prismadb";
 import { clampLimit } from "@/lib/api/pagination";
-export async function GET(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
-) {
-  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
+import { isTravelStatus } from "@/lib/travel/bookingRules";
+import { failed, findStore, limited, ownBookings, refuse } from "@/lib/travel/customerAccess";
+import { BOOKING_FOR_CUSTOMER, presentBooking } from "@/lib/travel/publicTravel";
 
+// GET /api/site/[slug]/me/travel: the signed-in customer's own trips with this business.
+export async function GET(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const tooMany = limited(request);
+  if (tooMany) return tooMany;
   try {
     const session = await getServerSession(authOptions);
-    
-    if (!session || !session.user) {
-      return NextResponse.json(
-        { error: "Unauthenticated" },
-        { status: 401 }
-      );
-    }
-
-    const userId = (session.user as any).id;
-    if (!userId) {
-      return NextResponse.json(
-        { error: "User ID not found in session" },
-        { status: 401 }
-      );
-    }
-
-    const { slug } = await params;
+    const userId = (session?.user as any)?.id;
+    if (!userId) return refuse("Please sign in", 401);
+    const store = await findStore((await params).slug);
+    if (!store) return refuse("Store not found", 404);
     const { searchParams } = new URL(request.url);
-    
-    const filters = {
-      status: searchParams.get("status") || undefined,
-      limit: clampLimit(searchParams.get("limit"), 20, 100),
-      cursor: searchParams.get("cursor") || undefined,
-      sort: (searchParams.get("sort") || "desc") as "asc" | "desc",
-    };
-
-    const bookings = await getUserTravel(userId, slug, filters);
-    
-    const bookingDTOs = bookings.map(mapToTravelBookingDTO);
-    
-    const response: TravelListDTO = {
-      items: bookingDTOs,
-      nextCursor: bookings.length === filters.limit ? bookings[bookings.length - 1]?.id || null : null,
-      total: bookingDTOs.length,
-    };
-
-    return NextResponse.json(response);
+    const status = searchParams.get("status");
+    const cursor = searchParams.get("cursor");
+    const limit = clampLimit(searchParams.get("limit"), 20, 100);
+    const bookings = await prisma.booking.findMany({
+      where: { companyId: store.id, ...(await ownBookings(userId)), ...(isTravelStatus(status) ? { status } : {}) },
+      include: BOOKING_FOR_CUSTOMER,
+      orderBy: { createdAt: searchParams.get("sort") === "asc" ? "asc" : "desc" },
+      take: limit,
+      ...(cursor && /^[0-9a-f]{24}$/i.test(cursor) ? { skip: 1, cursor: { id: cursor } } : {}),
+    });
+    const items = bookings.map((b) => presentBooking(store.id, b));
+    return NextResponse.json({ items, nextCursor: bookings.length === limit ? bookings[bookings.length - 1].id : null, total: items.length });
   } catch (error) {
-    console.error("Error fetching user travel bookings:", error);
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
+    return failed(error, "[MY_TRAVEL]");
   }
 }

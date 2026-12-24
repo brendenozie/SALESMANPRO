@@ -24,6 +24,7 @@ const BARE_ADMIN_SUBROUTES = new Set([
   "fee-transactions",
   "appointments",
   "calendar",
+  "travel-bookings",
   "manage-events",
   "manage-tickets",
   "manage-attendees",

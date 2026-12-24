@@ -99,7 +99,7 @@ const businessIntentTests = [
   { input: "fitness & wellness", expectedBasePath: "fitness", expectedCart: true },
   { input: "delivery & logistics", expectedBasePath: "logistics", expectedCart: true },
   { input: "event & ticketing", expectedBasePath: "events", expectedCart: true },
-  { input: "travel & tourism", expectedBasePath: "travel", expectedCart: true },
+  { input: "travel & tourism", expectedBasePath: "travel", expectedCart: false },
   { input: "finance & legal", expectedBasePath: "finance", expectedCart: false },
   { input: "media & entertainment", expectedBasePath: "media", expectedCart: false },
   { input: "nonprofit & community", expectedBasePath: "nonprofit", expectedCart: false },

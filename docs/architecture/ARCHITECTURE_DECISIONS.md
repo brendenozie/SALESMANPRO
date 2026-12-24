@@ -311,3 +311,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: `CustomerOrder` through `createOrder`. It would add stock, delivery and order screens to something that has none, and existing access records would need moving.
 - **Affects**: `lib/media/`, `/api/content/*`, `/api/site/[slug]/media/*`, `lib/events/ticketSettlement.ts` (shared credit), `mpesaCallbackHandler.ts`. Goods sold by a media store still go through `createOrder`.
 - **Migration**: `npx prisma db push`. Earlier content payments have no `collectedBy` and are not credited. Refunds go through `lib/media/refunds.ts`: staff record money they returned, and a Paystack refund notice takes the credit back.
+
+## ADR-035: A travel booking keeps its own payments
+
+- **Date**: 2026-12-24
+- **Decision**: Travel stays on the shared `Booking` model. Each payment attempt and refund is an entry in `Booking.payments`, and `paymentRefs` finds the booking from a gateway's notice. Only `settleTravelPayment` in `lib/travel/payments.ts` marks an online payment received. Stages such as "waiting for payment" and "refund to settle" are worked out from the record, so no booking status was added. An unpaid online booking holds its seats for 30 minutes.
+- **Reason**: `BookingStatus` is shared with fitness and property. One reference field could not hold a deposit, a retry and a balance, and M-Pesa answers had nothing to match, so a customer could pay and stay unpaid. Abandoned payments kept their seats for good.
+- **Alternatives**: `CustomerOrder` through `createOrder`. It would add stock and delivery to trips and split a booking over two records. A payment table for bookings would be cleaner if other verticals need the same.
+- **Affects**: `lib/travel/`, the travel routes, the Paystack webhook, `mpesaCallbackHandler.ts`, the cron worker, `lib/events/ticketSettlement.ts` (shared credit).
+- **Migration**: `npx prisma db push`. Earlier bookings settle by `paymentReference` or `bookingRef`. Money collected by the platform for earlier trips was never credited and is not credited now.

@@ -386,7 +386,12 @@ export function pageDataInclude() {
       where: { user: { isNot: null }, status: "Active" },
       select: { id: true, userId: true, bio: true, profilePicture: true, user: userSelect },
     },
-    Expert: { take: 20, where: { user: { isNot: null } }, include: { user: userSelect } },
+    // Active ones, without the sign-in account behind them: this reaches the browser.
+    Expert: {
+      take: 20,
+      where: { user: { isNot: null }, status: "ACTIVE" as const },
+      select: { id: true, specialty: true, experienceYears: true, travelsCompleted: true, photoUrl: true, image: true, bio: true, expertise: true, user: { select: { name: true, image: true } } },
+    },
     // Doctors taking patients. No loginCode, phone or address: this reaches the browser.
     Doctor: {
       take: 20,
@@ -451,8 +456,13 @@ export function pageDataInclude() {
     services: { take: 30, where: { status: "ACTIVE" as const }, orderBy: { name: "asc" as const } },
     CoreValues: { take: 12 },
     CompanyLocation: { take: 20, include: { location: true } },
-    Destination: { take: 20 },
-    TourPackage: { take: 20 },
+    // Published only. Travel pages read the rest through lib/travel/publicTravel.ts; supplier costs never come this way.
+    Destination: { take: 20, where: { published: true } },
+    TourPackage: {
+      take: 20,
+      where: { status: { in: ["ACTIVE" as const, "FEATURED" as const] } },
+      select: { id: true, name: true, slug: true, description: true, duration: true, category: true, price: true, currency: true, imageUrl: true, images: true, status: true },
+    },
     PaymentSettings: true,
     ShippingSettings: true,
     addresses: true, // Include the new addresses array for multi-location support

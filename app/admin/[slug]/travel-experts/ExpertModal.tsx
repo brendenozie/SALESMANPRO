@@ -130,7 +130,7 @@ const ExpertModal: React.FC<ExpertModalProps> = ({ isOpen, onClose, onSave, expe
     const method = expert ? 'PUT' : 'POST';
     // Note: The URL for updating an expert would typically be `${apiBaseUrl}/admin/experts/${expert.id}`,
     // but based on your POST example, this PUT route needs to be implemented separately.
-    const url = expert ? `${apiBaseUrl}/admin/experts/${expert.id}` : `${apiBaseUrl}/admin/experts?companyId=${slug}`;
+    const url = expert ? `${apiBaseUrl}/admin/experts/${expert.id}?companyId=${slug}` : `${apiBaseUrl}/admin/experts?companyId=${slug}`;
     const toastId = toast.loading(expert ? 'Updating expert...' : 'Adding new expert...');
 
     try {
@@ -138,8 +138,8 @@ const ExpertModal: React.FC<ExpertModalProps> = ({ isOpen, onClose, onSave, expe
         method: method,
         headers: {
           'Content-Type': 'application/json',
-          'Credentials': 'include'
         },
+        credentials: 'include',
         body: JSON.stringify({
           name, email, phone: phone || null, specialty,
           experienceYears: Number(experienceYears), travelsCompleted: Number(travelsCompleted),
@@ -156,7 +156,8 @@ const ExpertModal: React.FC<ExpertModalProps> = ({ isOpen, onClose, onSave, expe
         throw new Error(errorData.message || `Failed to ${expert ? 'update' : 'create'} expert.`);
       }
 
-      const savedExpert: ExpertData = await response.json();
+      const answer = (await response.json()).data;
+      const savedExpert: ExpertData = answer?.data || answer;
       toast.success(`Expert ${name} successfully ${expert ? 'updated' : 'added'}! 🎉`, { id: toastId });
       onSave(savedExpert);
       onClose();

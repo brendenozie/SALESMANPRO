@@ -11,22 +11,12 @@ import {
   UserCircleIcon,
   ChatBubbleLeftEllipsisIcon,
 } from "@heroicons/react/24/outline";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useStoreHref } from "../shared";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { useSession, signOut } from "next-auth/react";
 import { EditableElement } from "@/contexts/EditableContentContext";
 import StoreHeaderSearch from "@/components/search/StoreHeaderSearch";
-
-// Fallback sample data
-const sampleData = {
-  name: "TravelCo",
-  slug: "travelco",
-  logoUrl: "https://placehold.co/120x40/000000/FFFFFF?text=Logo",
-  themeSettings: { primaryColor: "#4f46e5", secondaryColor: "#4338ca" }, // Updated fallbacks to Indigo matching your new hero theme
-};
-
-const loader = ({ src, width, quality }: any) =>
-  `${src}?w=${width}&q=${quality || 75}`;
 
 export default function Header() {
   const router = useRouter();
@@ -54,34 +44,39 @@ export default function Header() {
     if (user.role?.toLowerCase() === "admin") {
       router.push("/dashboards");
     } else {
-      router.push(`/travel/profile`);
+      router.push(href("/travel/profile"));
     }
   };
 
   // Extract final data (fallback-safe)
-  const { name, slug, logoUrl, themeSettings } = storeFormData || sampleData;
+  const { name, logoUrl, themeSettings } = storeFormData || ({} as any);
+  const href = useStoreHref();
+  // Over the home page picture the bar is see-through. Elsewhere it needs a background to be read.
+  const overPicture = /^\/(site\/[^/]+\/?)?$/.test(usePathname() || "/");
 
   const primary = themeSettings?.primaryColor || "#4f46e5"; 
   const secondary = themeSettings?.secondaryColor || "#4338ca";
 
   const navItems = [
-    { label: "Home", href: `/` },
-    { label: "Destinations", href: `/#destinations` },
-    { label: "Tours", href: `/#tours` },
-    { label: "About", href: `/#about` },
-    { label: "Contact", href: `/#contact` },
+    { label: "Home", href: href("/") },
+    { label: "Trips", href: href("/travel/listings") },
+    { label: "Destinations", href: href("/#destinations") },
+    { label: "About", href: href("/travel/about") },
+    { label: "Contact", href: href("/travel/contact") },
+    // Signed-in customers have "My trips" beside it.
+    ...(user ? [] : [{ label: "My booking", href: href("/travel/trackorder") }]),
   ];
 
   return (
     <header className="absolute top-0 left-0 right-0 z-50 w-full transition-all duration-300">
       {/* Floating Glassmorphism Main Bar */}
-      <div className="bg-gradient-to-b from-black/40 via-black/10 to-transparent dark:from-zinc-950/60 dark:via-zinc-950/20 text-white backdrop-blur-[2px]">
+      <div className={overPicture ? "bg-gradient-to-b from-black/60 via-black/25 to-transparent text-white" : "bg-slate-950 text-white"}>
         <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-12">
           <div className="flex items-center justify-between h-20">
             
             {/* Logo Section */}
             <div className="flex items-center">
-              <Link href={`/`}>
+              <Link href={href("/")}>
                 {logoUrl ? (
                   <Image decoding="async"
                     src={logoUrl}
@@ -110,12 +105,12 @@ export default function Header() {
             </div>
 
             {/* Premium Center Navigation */}
-            <nav className="hidden lg:flex items-center space-x-10">
+            <nav className="hidden lg:flex items-center gap-x-7">
               {navItems.map((item, index) => (
                 <Link
                   key={item.label}
                   href={item.href}
-                  className="relative group py-2 text-sm font-medium tracking-wider text-white/80 hover:text-white transition-colors duration-300"
+                  className="relative group whitespace-nowrap py-2 text-sm font-medium tracking-wider text-white/80 hover:text-white transition-colors duration-300"
                 >
                   <EditableElement
                     targetId={`global.global.header.Header.items.${index}.label`}
@@ -149,7 +144,8 @@ export default function Header() {
 
               {/* Chat Utility Button */}
               <button
-                onClick={() => router.push(`/chat`)}
+                onClick={() => router.push(href("/chat"))}
+                aria-label="Chat with us"
                 className="p-2.5 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 hover:border-white/20 transition-all duration-300 text-white/90"
               >
                 <ChatBubbleLeftEllipsisIcon className="h-5 w-5" />
@@ -161,14 +157,14 @@ export default function Header() {
               {user ? (
                 <div className="flex items-center space-x-3">
                   <Link
-                    href={slug ? `/site/${slug}/me/travel` : `/me/travel`}
-                    className="px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20 transition-all duration-200"
+                    href={href("/me/travel")}
+                    className="whitespace-nowrap px-4 py-2 text-xs font-semibold uppercase tracking-wider rounded-full border border-white/25 bg-white/10 text-white hover:bg-white/20 transition-all duration-200"
                   >
                     My Trips
                   </Link>
                   <button
                     onClick={handleUserAction}
-                    className="px-5 py-2 text-xs font-semibold uppercase tracking-wider rounded-full text-white shadow-xl backdrop-blur-md transition-all duration-300 hover:brightness-110 active:scale-95"
+                    className="max-w-[10rem] truncate px-5 py-2 text-xs font-semibold uppercase tracking-wider rounded-full text-white shadow-xl backdrop-blur-md transition-all duration-300 hover:brightness-110 active:scale-95"
                     style={{ backgroundColor: primary }}
                   >
                     {user.name || "Profile"}
@@ -287,24 +283,24 @@ export default function Header() {
                 <div className="mt-auto border-t border-white/10 pt-6 space-y-3">
                   <button
                     onClick={() => {
-                      router.push(`/search`);
+                      router.push(href("/travel/listings"));
                       setMobileOpen(false);
                     }}
                     className="flex w-full items-center space-x-4 px-4 py-3 rounded-xl bg-white/5 border border-white/5 text-zinc-300 hover:text-white hover:bg-white/10 transition-all text-sm"
                   >
                     <MagnifyingGlassIcon className="h-5 w-5 text-indigo-400" />
-                    <span className="tracking-wide">Search Destination</span>
+                    <span className="tracking-wide">Search trips</span>
                   </button>
 
                   <button
                     onClick={() => {
-                      router.push(`/chat`);
+                      router.push(href("/chat"));
                       setMobileOpen(false);
                     }}
                     className="flex w-full items-center space-x-4 px-4 py-3 rounded-xl bg-white/5 border border-white/5 text-zinc-300 hover:text-white hover:bg-white/10 transition-all text-sm"
                   >
                     <ChatBubbleLeftEllipsisIcon className="h-5 w-5 text-indigo-400" />
-                    <span className="tracking-wide">AI Concierge Chat</span>
+                    <span className="tracking-wide">Chat with us</span>
                   </button>
 
                   {/* Auth Configuration */}
@@ -312,7 +308,7 @@ export default function Header() {
                     {user ? (
                       <>
                         <Link
-                          href={slug ? `/site/${slug}/me/travel` : `/me/travel`}
+                          href={href("/me/travel")}
                           onClick={() => setMobileOpen(false)}
                           className="flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-white/5 text-zinc-200 transition text-sm font-medium"
                         >
@@ -327,7 +323,7 @@ export default function Header() {
                           className="flex items-center space-x-3 px-4 py-3 rounded-xl hover:bg-white/5 text-zinc-200 transition text-sm"
                         >
                           <UserCircleIcon className="h-5 w-5 text-zinc-400" />
-                          <span className="truncate">Profile ({user.name || "Explorer"})</span>
+                          <span className="truncate">Profile ({user.name || "You"})</span>
                         </button>
 
                         <button
@@ -341,7 +337,7 @@ export default function Header() {
 }}
                           className="text-left px-4 py-2.5 text-sm font-medium text-red-400 hover:bg-red-500/10 rounded-xl transition-all"
                         >
-                          Logout Action
+                          Logout
                         </button>
                       </>
                     ) : (

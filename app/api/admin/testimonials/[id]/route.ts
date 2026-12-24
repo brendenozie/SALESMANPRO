@@ -72,7 +72,7 @@ async function handlePUT(request: Request, { params }: { params: { id: string } 
 
     
     try {
-      await cacheDel(`tenant:${id}:testimonials:*`);
+      await cacheDel(`tenant:${updatedTestimonial.companyId}:testimonials:*`);
       await cacheDel(`admin:testimonials:*`);
     } catch (e) {}
     return formatResponse(true, updatedTestimonial);
@@ -93,10 +93,10 @@ async function handleDELETE(request: Request, { params }: { params: { id: string
     }
 
   try {
-    await prisma.testimonial.delete({ where: { id } });
+    const removed = await prisma.testimonial.delete({ where: { id } });
     
     try {
-      await cacheDel(`tenant:${id}:testimonials:*`);
+      await cacheDel(`tenant:${removed.companyId}:testimonials:*`);
       await cacheDel(`admin:testimonials:*`);
     } catch (e) {}
     return formatResponse(true, { message: 'Testimonial deleted successfully' });

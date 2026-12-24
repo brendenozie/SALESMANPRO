@@ -51,7 +51,8 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
     setLoading(true);
     try {
       const res = await fetch(`${apiBaseUrl}/admin/testimonials?companyId=${companyId}`, {
-        headers: { "Content-Type": "application/json", Credentials: "include" },
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to fetch testimonials");
       const data = (await res.json()).data;
@@ -100,13 +101,14 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
 
     try {
       const url = isEditing
-        ? `${apiBaseUrl}/admin/testimonials/${currentTestimonial?.id}`
-        : `${apiBaseUrl}/admin/testimonials`;
+        ? `${apiBaseUrl}/admin/testimonials/${currentTestimonial?.id}?companyId=${companyId}`
+        : `${apiBaseUrl}/admin/testimonials?companyId=${companyId}`;
       const method = isEditing ? "PUT" : "POST";
 
       const res = await fetch(url, {
         method,
-        headers: { "Content-Type": "application/json", Credentials: "include" },
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ ...formState, companyId }),
       });
 
@@ -115,7 +117,7 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
       await fetchTestimonials();
       setShowModal(false);
     } catch (error) {
-      console.error("Error saving testimonial:", error);
+      toast.error("That did not work. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -125,15 +127,16 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
   const updateTestimonialStatus = async (id: string, newStatus: Testimonial["status"]) => {
     setLoading(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/testimonials/${id}`, {
+      const res = await fetch(`${apiBaseUrl}/admin/testimonials/${id}?companyId=${companyId}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", Credentials: "include" },
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ status: newStatus }),
       });
       if (!res.ok) throw new Error("Failed to update testimonial status");
       await fetchTestimonials();
     } catch (error) {
-      console.error("Error updating testimonial status:", error);
+      toast.error("That did not work. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -143,14 +146,15 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
     if (window.confirm("Are you sure you want to delete this testimonial?")) {
       setLoading(true);
       try {
-        const res = await fetch(`${apiBaseUrl}/admin/testimonials/${id}`, {
+        const res = await fetch(`${apiBaseUrl}/admin/testimonials/${id}?companyId=${companyId}`, {
           method: "DELETE",
-          headers: { "Content-Type": "application/json", Credentials: "include" },
+          headers: { "Content-Type": "application/json" },
+        credentials: "include",
         });
         if (!res.ok) throw new Error("Failed to delete testimonial");
         await fetchTestimonials();
       } catch (error) {
-        console.error("Error deleting testimonial:", error);
+        toast.error("That did not work. Please try again.");
       } finally {
         setLoading(false);
       }
@@ -339,7 +343,7 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
                   </div>
 
                   <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-6">
-                    {isEditing ? "Modify Testimonial Parameters" : "Register Testimonial Node"}
+                    {isEditing ? "Edit testimonial" : "Add testimonial"}
                   </h3>
 
                   <form onSubmit={handleFormSubmit} className="space-y-5">
@@ -376,7 +380,7 @@ export default function TestimonialsClient({ companyId }: TestimonialsClientProp
 
                     <div>
                       <label htmlFor="quote" className="block text-xs font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1.5">
-                        Quote Payload
+                        Quote
                       </label>
                       <textarea
                         id="quote"

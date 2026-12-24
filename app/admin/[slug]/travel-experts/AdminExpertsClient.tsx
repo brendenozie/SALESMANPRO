@@ -106,18 +106,18 @@ export default function AdminExpertsClient({ slug, companyId }: AdminExpertsClie
     if (!expertToDelete) return;
     setIsConfirmModalOpen(false);
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/experts/${expertToDelete.id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/experts/${expertToDelete.id}?companyId=${companyId}`, {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'include'
       });
       if (!response.ok) {
-        const errorData = (await response.json()).data;
-        throw new Error(errorData.message || `Failed to completely remove profile.`);
+        const errorData = await response.json();
+        throw new Error(errorData?.message || `Failed to completely remove profile.`);
       }
       setExperts(prev => prev.filter(e => e.id !== expertToDelete.id));
     } catch (err: any) {
-      console.error("Deletion failure path:", err);
+      setError(err.message);
     } finally {
       setExpertToDelete(null);
     }

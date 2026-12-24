@@ -358,6 +358,8 @@ async function make(company: Company, model: string): Promise<string> {
     else if (f.isRequired && !f.hasDefaultValue && !f.isUpdatedAt && !f.isList) data[f.name] = sample(f, company);
   }
   if (model === "user") Object.assign(data, { password: HASH, role: "CONSUMER", email: `${id}@example.com`, name: company.mark });
+  // The travel screens refuse other kinds of booking, such as a gym session.
+  if (model === "booking") data.bookingType = "TOUR_PACKAGE_BOOKING";
   await (prisma as any)[model].create({ data: { id, ...data } });
   return id;
 }

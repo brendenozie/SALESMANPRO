@@ -10,8 +10,9 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import type { Prisma } from "@prisma/client";
 
-export type OfferTargetType = "ALL" | "DIGITAL" | "COURSE" | "FITNESS" | "PRODUCT" | "EVENT";
+export type OfferTargetType = "ALL" | "DIGITAL" | "COURSE" | "FITNESS" | "PRODUCT" | "EVENT" | "TRAVEL";
 
 export interface PromoRecordLike {
   id: string;
@@ -245,7 +246,7 @@ export async function recordPromoCodeRedemption(params: {
   orderId?: string | null;
   targetType?: string | null;
   targetId?: string | null;
-}) {
+}, db: Prisma.TransactionClient | typeof prisma = prisma) {
   const entry = {
     email: normalizeEmail(params.customerEmail),
     userId: params.customerUserId || null,
@@ -255,7 +256,7 @@ export async function recordPromoCodeRedemption(params: {
     redeemedAt: new Date().toISOString(),
   };
 
-  await (prisma as any).promotionDiscount.update({
+  await db.promotionDiscount.update({
     where: { id: params.promoId },
     data: {
       redemptionCount: { increment: 1 },

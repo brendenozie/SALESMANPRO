@@ -22,11 +22,9 @@ import {
   SparklesIcon,
   PlusIcon,
   MinusIcon,
-  ChevronRightIcon,
 } from "@heroicons/react/24/outline";
 import {
   HeroSlide,
-  IStoreCategory,
   StoreForm,
 } from "@/types/typings";
 import {
@@ -39,22 +37,14 @@ export interface SearchFilters {
   location?: string;
   destination?: string;
   category?: string;
-  subcategory?: string;
-  date?: string; // Check-in date (YYYY-MM-DD)
-  checkOutDate?: string; // Check-out date (YYYY-MM-DD)
+  date?: string; // Leaving on or after this day (YYYY-MM-DD)
   guests?: number;
-}
-
-interface TrendingLocation {
-  name: string;
-  slug: string;
-  image?: string;
 }
 
 interface SuggestionItem {
   name: string;
   slug: string;
-  type: "location" | "destination";
+  type: string;
   image?: string;
 }
 
@@ -69,29 +59,12 @@ interface Props {
   onSearch: (filters: SearchFilters) => void;
   filters: SearchFilters;
   setFilters: (filters: SearchFilters) => void;
-  trendingLocations: TrendingLocation[];
+  destinations: Array<{ name: string; slug: string; image?: string; country?: string }>;
+  /** The kinds of trip the store offers. */
+  categories: string[];
 }
 
 /* ----------------------------- Constants ----------------------------------- */
-const curatedCategoriesFallback: Partial<IStoreCategory>[] = [
-  {
-    id: "adventure",
-    displayName: "Adventure",
-    subcategories: [
-      { id: "hiking", name: "Hiking", slug: "hiking" },
-      { id: "safari", name: "Safari", slug: "safari" },
-    ],
-  },
-  {
-    id: "relax",
-    displayName: "Relaxation",
-    subcategories: [
-      { id: "beach", name: "Beach", slug: "beach" },
-      { id: "spa", name: "Spa", slug: "spa" },
-    ],
-  },
-];
-
 const defaultHeroSlides: HeroSlide[] = [
   {
     id: "1",
@@ -152,33 +125,20 @@ function formatShortDate(iso?: string): string {
   });
 }
 
-function formatDateRangeLabel(checkIn?: string, checkOut?: string): string {
-  if (checkIn && checkOut) {
-    return `${formatShortDate(checkIn)} – ${formatShortDate(checkOut)}`;
-  }
-  if (checkIn) {
-    return `From ${formatShortDate(checkIn)}`;
-  }
-  if (checkOut) {
-    return `Until ${formatShortDate(checkOut)}`;
-  }
-  return "Any dates";
-}
-
 /* ---------------------------- Component ------------------------------- */
 export default function HeroSection({
   storeFormData,
   onSearch,
   filters,
   setFilters,
-  trendingLocations = [],
+  destinations = [],
+  categories = [],
 }: Props) {
   const heroSlides =
     storeFormData?.heroSlides && storeFormData.heroSlides.length > 0
       ? storeFormData.heroSlides.map((h, idx) => ({ ...h, id: h.id ?? idx }))
       : defaultHeroSlides;
 
-  const { destinations = [] } = storeFormData || {};
   const { isEditorMode } = useEditableContent();
 
   // State
@@ -199,7 +159,6 @@ export default function HeroSection({
   const desktopDropdownRef = useRef<HTMLDivElement | null>(null);
 
   const todayISO = useMemo(() => new Date().toISOString().split("T")[0], []);
-  const minCheckOutISO = filters.date || todayISO;
 
   useEffect(() => {
     setMounted(true);
@@ -280,55 +239,20 @@ export default function HeroSection({
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [heroSlides.length, isSearchModalOpen, isDesktopDropdownOpen]);
 
-  // Categories & Subcategories
-  const rawCategories = useMemo(() => {
-    const storeCats = (storeFormData as any)?.StoreCategory;
-    if (Array.isArray(storeCats) && storeCats.length > 0) {
-      return storeCats.map((c: any) => ({
-        ...c,
-        subcategories: c.subcategories ?? c.Subcategory ?? [],
-      })) as IStoreCategory[];
-    }
-    return curatedCategoriesFallback as IStoreCategory[];
-  }, [storeFormData]);
-
-  const selectedCategory = useMemo(
-    () => rawCategories.find((c) => c.id === filters?.category),
-    [filters?.category, rawCategories]
-  );
-
-  const selectedSubcategory = useMemo(
-    () =>
-      selectedCategory?.subcategories?.find(
-        (sub: any) =>
-          sub.id === filters?.subcategory || sub.slug === filters?.subcategory
-      ),
-    [selectedCategory, filters?.subcategory]
-  );
+  // The kinds of trip the store really offers
+  const rawCategories = useMemo(() => categories.slice(0, 8).map((name) => ({ id: name, displayName: name })), [categories]);
+  const selectedCategory = rawCategories.find((c) => c.id === filters?.category);
 
   // Filter Suggestions
   const filteredSuggestions: SuggestionItem[] = useMemo(() => {
     const q = searchInput.trim().toLowerCase();
-    const locs: SuggestionItem[] = trendingLocations.map((l) => ({
-      name: l.name,
-      slug: l.slug,
-      image: l.image,
-      type: "location",
-    }));
-    const dests: SuggestionItem[] = destinations.map((d: any) => ({
-      name: d.name,
-      slug: d.slug,
-      image: d.image,
-      type: "destination",
-    }));
-
-    const combined = [...locs, ...dests];
+    const combined: SuggestionItem[] = destinations.map((d) => ({ name: d.name, slug: d.slug, image: d.image, type: d.country || "destination" }));
     if (!q) return combined.slice(0, 6);
 
     return combined
       .filter((item) => item.name.toLowerCase().includes(q))
       .slice(0, 6);
-  }, [trendingLocations, destinations, searchInput]);
+  }, [destinations, searchInput]);
 
   // Slider Timer
   const resetSlideTimer = useCallback(() => {
@@ -375,41 +299,10 @@ export default function HeroSection({
     });
   };
 
-  const handleCheckInChange = (nextCheckIn: string) => {
-    const normalized = nextCheckIn || undefined;
-    let nextCheckOut = filters.checkOutDate;
-    if (normalized && nextCheckOut && nextCheckOut < normalized) {
-      nextCheckOut = normalized;
-    }
-    setFilters({
-      ...filters,
-      date: normalized,
-      checkOutDate: nextCheckOut,
-    });
-  };
-
-  const handleCheckOutChange = (nextCheckOut: string) => {
-    const normalized = nextCheckOut || undefined;
-    if (normalized && filters.date && normalized < filters.date) {
-      setFilters({
-        ...filters,
-        date: normalized,
-        checkOutDate: normalized,
-      });
-      return;
-    }
-    setFilters({
-      ...filters,
-      checkOutDate: normalized,
-    });
-  };
+  const handleDateChange = (date: string) => setFilters({ ...filters, date: date || undefined });
 
   const handleSelectSuggestion = (item: SuggestionItem) => {
-    if (item.type === "location") {
-      setFilters({ ...filters, location: item.slug, destination: undefined });
-    } else {
-      setFilters({ ...filters, destination: item.slug, location: undefined });
-    }
+    setFilters({ ...filters, destination: item.slug, location: undefined });
     setSearchInput(item.name);
     setIsDesktopDropdownOpen(false);
   };
@@ -418,14 +311,6 @@ export default function HeroSection({
     setFilters({
       ...filters,
       category: catId === filters.category ? undefined : catId,
-      subcategory: undefined,
-    });
-  };
-
-  const handleSubcategorySelect = (subSlug: string) => {
-    setFilters({
-      ...filters,
-      subcategory: subSlug === filters.subcategory ? undefined : subSlug,
     });
   };
 
@@ -455,7 +340,7 @@ export default function HeroSection({
 
   const activeFilterCount = [
     filters.location || filters.destination || searchInput.trim(),
-    filters.date || filters.checkOutDate,
+    filters.date,
     filters.guests,
     filters.category,
   ].filter(Boolean).length;
@@ -464,10 +349,7 @@ export default function HeroSection({
     heroSlides[currentSlide]?.subline ||
     "Discover the world's most breathtaking hidden gems.";
   const isLongSubline = activeSublineText.length > 145;
-  const dateRangeLabel = formatDateRangeLabel(
-    filters.date,
-    filters.checkOutDate
-  );
+  const dateLabel = filters.date ? `From ${formatShortDate(filters.date)}` : "Any dates";
 
   return (
     <section
@@ -512,12 +394,9 @@ export default function HeroSection({
           exit={{ opacity: 0 }}
           transition={{ duration: 1.1, ease: "easeOut" }}
         >
-          {heroSlides[currentSlide]?.type === "video" ? (
+          {heroSlides[currentSlide]?.type === "video" && (heroSlides[currentSlide]?.videoLink || storeFormData?.videoUrl) ? (
             <video
-              src={
-                storeFormData?.videoUrl ||
-                "https://www.w3schools.com/html/mov_bbb.mp4"
-              }
+              src={(heroSlides[currentSlide]?.videoLink || storeFormData?.videoUrl) as string}
               autoPlay
               muted
               loop
@@ -536,8 +415,8 @@ export default function HeroSection({
               label={`Slide ${currentSlide + 1} Image URL`}
               type="image"
               defaultValue={
-                heroSlides[currentSlide].productImageUrl ||
                 heroSlides[currentSlide].imageUrl ||
+                heroSlides[currentSlide].productImageUrl ||
                 defaultHeroSlides[0].imageUrl!
               }
               className="w-full h-full"
@@ -546,8 +425,8 @@ export default function HeroSection({
                 <Image
                   src={
                     val ||
-                    heroSlides[currentSlide].productImageUrl ||
                     heroSlides[currentSlide].imageUrl ||
+                    heroSlides[currentSlide].productImageUrl ||
                     defaultHeroSlides[0].imageUrl!
                   }
                   alt={heroSlides[currentSlide]?.headline || "Travel Hero"}
@@ -614,7 +493,7 @@ export default function HeroSection({
           >
             {(val) => (
               <h1
-                className={`text-4xl sm:text-6xl md:text-7xl lg:text-[5.25rem] font-serif text-white mb-4 sm:mb-5 leading-[1.08] tracking-tight ${
+                className={`text-4xl sm:text-6xl md:text-7xl lg:text-[5.25rem] font-serif text-white mb-2 sm:mb-3 pb-2 leading-[1.12] tracking-tight ${
                   isEditorMode ? "" : "line-clamp-2"
                 }`}
               >
@@ -675,7 +554,7 @@ export default function HeroSection({
               </p>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {[
-                  dateRangeLabel,
+                  dateLabel,
                   filters?.guests
                     ? `${filters.guests} ${filters.guests === 1 ? "guest" : "guests"}`
                     : "Add guests",
@@ -760,7 +639,7 @@ export default function HeroSection({
               )}
             </div>
 
-            {/* Check-in Date */}
+            {/* Leaving on or after */}
             <div className="flex-[0.95] flex items-center gap-2.5 px-3.5 py-1.5 text-left min-w-0">
               <CalendarDaysIcon className="w-5 h-5 text-indigo-600 dark:text-indigo-400 shrink-0" />
               <div className="min-w-0 flex-1">
@@ -768,34 +647,14 @@ export default function HeroSection({
                   htmlFor="hero-checkin"
                   className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
                 >
-                  Check-in
+                  Leaving on or after
                 </label>
                 <input
                   id="hero-checkin"
                   type="date"
                   min={todayISO}
                   value={filters.date || ""}
-                  onChange={(e) => handleCheckInChange(e.target.value)}
-                  className="w-full bg-transparent text-xs font-medium text-slate-900 dark:text-white focus:outline-none"
-                />
-              </div>
-            </div>
-
-            {/* Check-out Date */}
-            <div className="flex-[0.95] flex items-center gap-2.5 px-3.5 py-1.5 text-left min-w-0">
-              <div className="min-w-0 flex-1">
-                <label
-                  htmlFor="hero-checkout"
-                  className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400"
-                >
-                  Check-out
-                </label>
-                <input
-                  id="hero-checkout"
-                  type="date"
-                  min={minCheckOutISO}
-                  value={filters.checkOutDate || ""}
-                  onChange={(e) => handleCheckOutChange(e.target.value)}
+                  onChange={(e) => handleDateChange(e.target.value)}
                   className="w-full bg-transparent text-xs font-medium text-slate-900 dark:text-white focus:outline-none"
                 />
               </div>
@@ -1028,34 +887,6 @@ export default function HeroSection({
                         </button>
                       ))}
                     </div>
-
-                    {selectedCategory?.subcategories &&
-                      selectedCategory.subcategories.length > 0 && (
-                        <div className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800">
-                          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">
-                            {selectedCategory.displayName} Experiences
-                          </p>
-                          <div className="flex flex-wrap gap-1.5">
-                            {selectedCategory.subcategories.map((sub: any) => {
-                              const subKey = sub.slug || sub.id;
-                              return (
-                                <button
-                                  key={subKey}
-                                  type="button"
-                                  onClick={() => handleSubcategorySelect(subKey)}
-                                  className={`px-3 py-1 text-xs rounded-full transition cursor-pointer ${
-                                    filters.subcategory === subKey
-                                      ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 font-semibold"
-                                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900"
-                                  }`}
-                                >
-                                  {sub.name}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
                   </div>
 
                   <div className="pt-4 mt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
@@ -1175,14 +1006,14 @@ export default function HeroSection({
                       )}
                     </div>
 
-                    {/* Check-in & Check-out Range */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {/* Leaving on or after */}
+                    <div>
                       <div>
                         <label
                           htmlFor="modal-hero-checkin"
                           className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5"
                         >
-                          Check-in
+                          Leaving on or after
                         </label>
                         <div className="relative">
                           <CalendarDaysIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
@@ -1191,29 +1022,7 @@ export default function HeroSection({
                             type="date"
                             min={todayISO}
                             value={filters.date || ""}
-                            onChange={(e) => handleCheckInChange(e.target.value)}
-                            className="w-full pl-11 pr-3 py-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-600 outline-none"
-                          />
-                        </div>
-                      </div>
-
-                      <div>
-                        <label
-                          htmlFor="modal-hero-checkout"
-                          className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5"
-                        >
-                          Check-out
-                        </label>
-                        <div className="relative">
-                          <CalendarDaysIcon className="absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400 pointer-events-none" />
-                          <input
-                            id="modal-hero-checkout"
-                            type="date"
-                            min={minCheckOutISO}
-                            value={filters.checkOutDate || ""}
-                            onChange={(e) =>
-                              handleCheckOutChange(e.target.value)
-                            }
+                            onChange={(e) => handleDateChange(e.target.value)}
                             className="w-full pl-11 pr-3 py-3 bg-slate-100 dark:bg-slate-800 rounded-xl text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-600 outline-none"
                           />
                         </div>
@@ -1274,30 +1083,6 @@ export default function HeroSection({
                           </button>
                         ))}
                       </div>
-
-                      {selectedCategory?.subcategories &&
-                        selectedCategory.subcategories.length > 0 && (
-                          <div className="mt-3 flex flex-wrap gap-2">
-                            {selectedCategory.subcategories.map((sub: any) => {
-                              const subKey = sub.slug || sub.id;
-                              return (
-                                <button
-                                  key={subKey}
-                                  type="button"
-                                  onClick={() => handleSubcategorySelect(subKey)}
-                                  className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs rounded-full transition cursor-pointer ${
-                                    filters.subcategory === subKey
-                                      ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 font-semibold"
-                                      : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400"
-                                  }`}
-                                >
-                                  <ChevronRightIcon className="w-3 h-3" />
-                                  {sub.name}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        )}
                     </div>
 
                     {/* Footer */}

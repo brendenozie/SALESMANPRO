@@ -21,6 +21,7 @@ import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation"
 import { settleMpesaPayment } from "@/lib/subscriptions/settleMpesaPayment";
 import { closeMpesaPrompt, settleMpesaPrompt } from "@/lib/payments/mpesaPrompt";
 import { settlePurchase } from "@/lib/media/purchases";
+import { settleTravelPayment } from "@/lib/travel/payments";
 import { handleDarajaWebhookCallback as handlePosMpesaCallback } from "@/lib/pos/mpesaService";
 
 export interface MpesaStkCallbackPayload {
@@ -389,6 +390,21 @@ async function applyMpesaResult(payload: MpesaStkCallbackPayload): Promise<Mpesa
         ? `Event ticket payment confirmed (${mpesaReceipt})`
         : `M-Pesa event ticket payment ${ResultCode === 1032 ? "cancelled" : "failed"}`,
     };
+  }
+
+  // =========================================================================
+  // 1C. MATCH TRAVEL BOOKING
+  // =========================================================================
+  const trip = await settleTravelPayment({
+    reference: CheckoutRequestID || "",
+    paid: isSuccess,
+    amount: isSuccess ? amountPaid : undefined,
+    currency: "KES",
+    receipt: isSuccess ? mpesaReceipt : undefined,
+    reason: isSuccess ? undefined : ResultCode === 1032 ? "Cancelled on the phone" : ResultDesc || "Not paid",
+  });
+  if (trip.matched) {
+    return { success: isSuccess, message: isSuccess ? `Travel booking payment confirmed (${mpesaReceipt})` : "Travel booking payment was not completed" };
   }
 
   // =========================================================================

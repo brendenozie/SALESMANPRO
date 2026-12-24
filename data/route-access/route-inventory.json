@@ -71933,7 +71933,7 @@
       "name": "Site [slug] Travel Checkout",
       "description": "App Router page at /site/[slug]/travel/checkout",
       "routeType": "PAGE",
-      "routeClass": "STORE_TENANT",
+      "routeClass": "PUBLIC",
       "module": "storefront.travel",
       "vertical": "commerce",
       "sourceFile": "app/site/[slug]/travel/checkout/page.tsx",
@@ -71951,7 +71951,7 @@
       "isManaged": true,
       "isProtectedCritical": false,
       "status": "ACTIVE",
-      "accessScope": "AUTHORIZED_ROLES",
+      "accessScope": "PUBLIC",
       "requiredRoles": [],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -71968,10 +71968,10 @@
       "rolloutPercentage": 100,
       "testStatus": "PASSED",
       "approvalStatus": "APPROVED",
-      "riskLevel": "MEDIUM",
-      "recommendedPolicy": "Require authenticated user + tenant membership or verified device token.",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
       "tags": [
-        "store_tenant",
+        "public",
         "commerce",
         "storefront.travel"
       ]
@@ -156051,6 +156051,65 @@
       ]
     },
     {
+      "routeId": "api:GET:/api/admin/travel-bookings/[bookingId]",
+      "pathPattern": "/api/admin/travel-bookings/[bookingId]",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/travel-bookings/[bookingId]",
+      "description": "API route handler (GET) for /api/admin/travel-bookings/[bookingId]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "services",
+      "vertical": "services",
+      "sourceFile": "app/api/admin/travel-bookings/[bookingId]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[bookingId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "services",
+        "services",
+        "put"
+      ]
+    },
+    {
       "routeId": "api:DELETE:/api/admin/travel-bookings/[bookingId]",
       "pathPattern": "/api/admin/travel-bookings/[bookingId]",
       "httpMethod": "DELETE",
@@ -156791,6 +156850,63 @@
       "httpMethod": "DELETE",
       "name": "DELETE /api/admin/travel-users/[userId]",
       "description": "API route handler (DELETE) for /api/admin/travel-users/[userId]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.travel-users",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/travel-users/[userId]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[userId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.travel-users",
+        "delete"
+      ]
+    },
+    {
+      "routeId": "api:PUT:/api/admin/travel-users/[userId]",
+      "pathPattern": "/api/admin/travel-users/[userId]",
+      "httpMethod": "PUT",
+      "name": "PUT /api/admin/travel-users/[userId]",
+      "description": "API route handler (PUT) for /api/admin/travel-users/[userId]",
       "routeType": "API",
       "routeClass": "ADMIN",
       "module": "admin.travel-users",
@@ -197290,6 +197406,112 @@
       "module": "services",
       "vertical": "services",
       "sourceFile": "app/api/site/[slug]/travel/bookings/verify/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "services",
+        "services",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/site/[slug]/travel/bookings/manage",
+      "pathPattern": "/api/site/[slug]/travel/bookings/manage",
+      "httpMethod": "GET",
+      "name": "GET /api/site/[slug]/travel/bookings/manage",
+      "description": "API route handler (GET) for /api/site/[slug]/travel/bookings/manage",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "services",
+      "vertical": "services",
+      "sourceFile": "app/api/site/[slug]/travel/bookings/manage/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "services",
+        "services",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/site/[slug]/travel/bookings/manage",
+      "pathPattern": "/api/site/[slug]/travel/bookings/manage",
+      "httpMethod": "POST",
+      "name": "POST /api/site/[slug]/travel/bookings/manage",
+      "description": "API route handler (POST) for /api/site/[slug]/travel/bookings/manage",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "services",
+      "vertical": "services",
+      "sourceFile": "app/api/site/[slug]/travel/bookings/manage/route.ts",
       "isDynamic": true,
       "dynamicSegments": [
         "[slug]"

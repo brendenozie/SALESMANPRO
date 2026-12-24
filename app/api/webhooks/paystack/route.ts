@@ -8,6 +8,7 @@ import { getPlatformPaystackCredentials, isMarketplaceOrder } from "@/lib/paymen
 import { decryptSecret } from "@/lib/payments/decrypt";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { reconcileContentRefund } from "@/lib/media/refunds";
+import { reconcileTravelRefund, settleTravelPayment } from "@/lib/travel/payments";
 import { reconcileEventTicketPayment, reconcileEventTicketRefund } from "@/lib/events/paymentReconciliation";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
@@ -425,65 +426,12 @@ export async function POST(req: Request) {
               // =========================================================================
               // 2C. TRAVEL PACKAGE BOOKING RECONCILIATION
               // =========================================================================
-              if (purpose === "TRAVEL_BOOKING" || reference.startsWith("TRV-") || data.metadata?.bookingId) {
-                const bookingId = data.metadata?.bookingId;
-                const booking = bookingId && isMongoId(bookingId)
-                  ? await prisma.booking.findFirst({ where: { ...ownedBySigner, id: bookingId } })
-                  : await prisma.booking.findFirst({
-                      where: {
-                        ...ownedBySigner,
-                        OR: [
-                          { paymentReference: reference },
-                          { bookingRef: reference },
-                        ],
-                      },
-                    });
-
-                if (booking) {
-                  const prevAudit = Array.isArray(booking.auditLog) ? (booking.auditLog as any[]) : [];
-                  const alreadyProcessed =
-                    prevAudit.some(
-                      (entry: any) =>
-                        entry?.action === "PAYMENT_VERIFIED" &&
-                        (entry?.reference === reference ||
-                          (typeof entry?.note === "string" && entry.note.includes(`Ref: ${reference}`))),
-                    ) ||
-                    (booking.paymentStatus === "PAID" && booking.status === "CONFIRMED");
-
-                  if (!alreadyProcessed) {
-                    const totalPrice = booking.totalPrice ?? 0;
-                    const newAmountPaid = Number(((booking.amountPaid ?? 0) + amountInUnits).toFixed(2));
-                    const newBalanceDue = Math.max(0, Number((totalPrice - newAmountPaid).toFixed(2)));
-                    const newPaymentStatus =
-                      newAmountPaid >= totalPrice && totalPrice > 0 ? "PAID" : "PARTIALLY_PAID";
-
-                    await prisma.booking.update({
-                      where: { id: booking.id },
-                      data: {
-                        amountPaid: newAmountPaid,
-                        balanceDue: newBalanceDue,
-                        paymentStatus: newPaymentStatus,
-                        paymentReference: reference,
-                        status: "CONFIRMED",
-                        auditLog: [
-                          ...prevAudit,
-                          {
-                            timestamp: new Date().toISOString(),
-                            actorId: "system",
-                            actorName: "Paystack Webhook",
-                            action: "PAYMENT_VERIFIED",
-                            reference,
-                            fromStatus: booking.status,
-                            toStatus: "CONFIRMED",
-                            note: `Webhook confirmed ${amountInUnits} ${booking.currency || "KES"} (Ref: ${reference})`,
-                          },
-                        ],
-                      },
-                    });
-                    console.log(`✅ [PAYSTACK_WEBHOOK] Travel booking ${booking.id} confirmed via webhook.`);
-                  }
-                  return NextResponse.json({ ok: true, type: "TRAVEL_BOOKING", alreadyProcessed });
-                }
+              if (purpose === "TRAVEL_BOOKING" || reference.startsWith("TRV-")) {
+                const trip = await settleTravelPayment({
+                  reference, paid: true, amount: amountInUnits, currency: data.currency, receipt: String(data.id || "") || undefined, signedByStore,
+                });
+                if (trip.refused && signedByStore) return refuseStore();
+                if (trip.matched) return NextResponse.json({ ok: true, type: "TRAVEL_BOOKING", alreadyProcessed: Boolean(trip.repeated) });
               }
 
               // =========================================================================
@@ -578,6 +526,10 @@ export async function POST(req: Request) {
             } else if (event.event === "charge.failed") {
               const data = event.data;
               const reference = String(data?.reference || "");
+              if (reference.startsWith("TRV-")) {
+                await settleTravelPayment({ reference, paid: false, reason: data?.gateway_response || "Declined", signedByStore });
+                return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
+              }
               const order = await prisma.customerOrder.findFirst({
                 where: {
                   ...ownedBySigner,
@@ -670,7 +622,10 @@ export async function POST(req: Request) {
                   const content = tickets.matched
                     ? null
                     : await reconcileContentRefund({ reference, amount: Number(data?.amount || 0) / 100, refundId, signedByStore });
-                  if (!tickets.matched && !content?.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
+                  const trip = tickets.matched || content?.matched
+                    ? null
+                    : await reconcileTravelRefund({ reference, amount: Number(data?.amount || 0) / 100, refundId, signedByStore });
+                  if (!tickets.matched && !content?.matched && !trip?.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
                 }
               }
               return NextResponse.json({ ok: true, type: "REFUND_PROCESSED" });

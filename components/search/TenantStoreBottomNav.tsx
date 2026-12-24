@@ -396,7 +396,7 @@ export const getStoreNavConfig = (identifier = ""): StoreNavConfig => {
     lowerId.includes("trips") ||
     lowerId.includes("destination")
   ) {
-    return { basePath: "travel", shopLabel: "Trips", ShopIcon: GlobeAltIcon, hasCart: true, shopPath: "products" };
+    return { basePath: "travel", shopLabel: "Trips", ShopIcon: GlobeAltIcon, hasCart: false, shopPath: "listings" };
   }
 
   // 18. Finance, Banking & Fintech (Directory is "finance")

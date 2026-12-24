@@ -177,7 +177,7 @@ const VirtualTourModal: React.FC<VirtualTourModalProps> = ({ isOpen, onClose, on
     }
 
     const method = tour ? 'PUT' : 'POST';
-    const url = tour ? `${apiBaseUrl}/admin/virtual-tours/${tour.id}` : `${apiBaseUrl}/admin/virtual-tours?companyId=${slug}`;
+    const url = tour ? `${apiBaseUrl}/admin/virtual-tours/${tour.id}?companyId=${slug}` : `${apiBaseUrl}/admin/virtual-tours?companyId=${slug}`;
     const toastId = toast.loading(`${tour ? 'Updating' : 'Writing'} spatial records...`);
 
     try {
@@ -197,7 +197,6 @@ const VirtualTourModal: React.FC<VirtualTourModalProps> = ({ isOpen, onClose, on
           thumbnailUrl,
           description: description || null,
           published,
-          companyId: slug,
         }),
       });
 
@@ -206,7 +205,8 @@ const VirtualTourModal: React.FC<VirtualTourModalProps> = ({ isOpen, onClose, on
         throw new Error(errorData.message || `Failed to modify virtual catalog.`);
       }
 
-      const savedTour: VirtualTourData = await response.json();
+      const saved = (await response.json()).data;
+      const savedTour: VirtualTourData = { ...saved, videoUrl: saved.videoUrl || videoUrl, thumbnailUrl: saved.thumbnailUrl || thumbnailUrl };
       onSave(savedTour);
       onClose();
       toast.success(`Virtual tour "${savedTour.title}" saved accurately!`, { id: toastId });
@@ -251,7 +251,7 @@ const VirtualTourModal: React.FC<VirtualTourModalProps> = ({ isOpen, onClose, on
               {tour ? 'Modify Virtual Space' : 'Provision Immersive Space'}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Configure parameters, mapping telemetry, and deployment assets below.
+              Add a title, a picture and the video link.
             </p>
           </header>
 
@@ -482,7 +482,7 @@ const VirtualTourModal: React.FC<VirtualTourModalProps> = ({ isOpen, onClose, on
                     <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
                   </svg>
                 ) : (
-                  tour ? 'Commit Node Updates' : 'Deploy Spatial Layer'
+                  tour ? 'Save changes' : 'Add virtual tour'
                 )}
               </button>
             </footer>

@@ -149,7 +149,7 @@ export default function AdminPromotionsClient({ companyId, slug }: AdminPromotio
     try {
       const response = await fetch(
         `${apiBaseUrl}/admin/promotion-discount?companyId=${companyId}`,
-        { method: 'GET', headers: { 'Content-Type': 'application/json', 'Credentials': 'include' } }
+        { method: 'GET', credentials: 'include' }
       );
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -201,9 +201,9 @@ export default function AdminPromotionsClient({ companyId, slug }: AdminPromotio
     const toastId = toast.loading(`Deleting promotion "${promotionToDelete.name}"...`);
 
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/promotion-discount/${promotionToDelete.id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/promotion-discount/${promotionToDelete.id}?companyId=${companyId}`, {
         method: 'DELETE',
-        headers: { 'Content-Type': 'application/json', 'Credentials': 'include' },
+        credentials: 'include',
       });
 
       if (!response.ok) {

@@ -2,6 +2,7 @@ import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { isOwnRecordsOnly } from "@/lib/services/serviceAccess";
 import {
   getTravelDashboardData,
   type TravelDashboardRange,
@@ -10,7 +11,9 @@ import {
 const VALID_RANGES: TravelDashboardRange[] = ["7d", "30d", "90d", "all"];
 
 export const GET = withApiHandler(
-  async (request, { params }) => {
+  async (request, { params, authContext }) => {
+    // Figures for the whole business are not for people who only see their own work.
+    if (isOwnRecordsOnly(authContext)) return formatResponse(false, null, "Open Bookings to see the work given to you", 403);
     const rawCompanyIdentifier = params?.slug as string;
 
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(rawCompanyIdentifier);
