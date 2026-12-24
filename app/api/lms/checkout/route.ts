@@ -20,6 +20,9 @@ import { activateBenefitEntitlement } from "@/lib/benefits/entitlementService";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { isObjectId } from "@/lib/benefits/types";
 
+/** Gyms call a programme on sale "active". */
+const ON_SALE = new Set<string>(["PUBLISHED", "ACTIVE"]);
+
 const checkoutSchema = z.object({
   courseId: z.string().min(1),
   bumpCourseIds: z.array(z.string()).max(5).optional(),
@@ -48,7 +51,7 @@ export const GET = withApiHandler(
       where: { id: courseId },
       select: { id: true, title: true, price: true, status: true, companyId: true },
     });
-    if (!course || course.status !== "PUBLISHED") {
+    if (!course || !ON_SALE.has(course.status)) {
       return formatResponse(false, null, "Published course not found", 404);
     }
 
@@ -131,7 +134,7 @@ export const POST = withApiHandler(
     if (!course) {
       return formatResponse(false, null, "Course not found", 404);
     }
-    if (course.status !== "PUBLISHED") {
+    if (!ON_SALE.has(course.status)) {
       return formatResponse(false, null, "Course is not currently open for enrollment", 403);
     }
 

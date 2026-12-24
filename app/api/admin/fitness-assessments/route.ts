@@ -1,4 +1,6 @@
 import { ownsRecords } from "@/lib/auth/tenantRecords";
+import { FITNESS_COACH, memberScope, planScope, seesOwnOnly } from "@/lib/fitness/access";
+import { memberWhere } from "@/lib/fitness/members";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
@@ -8,7 +10,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
-  async (request, { companyId }) => {
+  async (request, { companyId, authContext }) => {
     if (!companyId) {
       return formatResponse(false, null, "Authorized tenant companyId is required", 403);
     }
@@ -19,6 +21,7 @@ export const GET = withApiHandler(
     const assessments = await prisma.fitnessAssessment.findMany({
       where: {
         companyId,
+        ...planScope(authContext),
         ...(consumerId ? { consumerId } : {}),
       },
       include: {
@@ -31,7 +34,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, assessments, "Assessments fetched", 200);
   },
-  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", ...FITNESS_COACH] }
 );
 
 export const POST = withApiHandler(
@@ -50,14 +53,14 @@ export const POST = withApiHandler(
     }
 
     const member = await prisma.consumer.findFirst({
-      where: { id: body.consumerId, companyId },
+      where: { AND: [{ id: body.consumerId }, memberWhere(companyId), memberScope(context.authContext, companyId)] },
       select: { id: true },
     });
     if (!member) {
       return formatResponse(false, null, "Member not found for this company", 404);
     }
 
-    let trainerId = body.trainerId || null;
+    let trainerId = seesOwnOnly(context.authContext) ? null : body.trainerId || null;
     if (!(await ownsRecords(companyId, "educator", trainerId))) {
       return formatResponse(false, null, "Trainer not found for this company", 404);
     }
@@ -90,5 +93,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, assessment, "Fitness assessment recorded", 201);
   },
-  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
+  { requireAuth: true, requireTenant: true, requiredPermissions: FITNESS_COACH }
 );

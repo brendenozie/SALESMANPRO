@@ -36,7 +36,9 @@ import UncategorizedDashboard from '@/components/admin/AdminDashClient';
 import PlaygroupDashboard from '@/components/admin/PlaygroupDashboard';
 import DriverShiftClientDashboard from '@/components/admin/DriverShiftClientDashboard';
 import StaffRoleDashboard from '@/components/admin/StaffRoleDashboard';
-import { getAuthorizedStores, resolveAuthorizationContext } from '@/lib/rbac';
+import { requireAdminPage } from '@/lib/rbac/adminPageGuard';
+import { seesOwnOnly } from '@/lib/fitness/access';
+import { getAuthorizedStores, hasAnyPermission, resolveAuthorizationContext } from '@/lib/rbac';
 import { resolveAuthorizedCompany } from '@/lib/auth/tenantScope';
 import LogisticsDashboard from '@/components/admin/LogisticsDashboard';
 import { getLogisticsControlCentreData } from '@/lib/logistics/dashboardService';
@@ -407,6 +409,8 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
 
   // 4. Cached company fetch using the page strategy
   const company = await findCompanyCached(slug, "page");
+  // Before any figures are loaded.
+  if (company) await requireAdminPage(company);
 
   // Normalize ObjectId URLs (e.g. /admin/69d15c062f1867c810687ab7) to canonical company slug
   if (company?.slug && /^[0-9a-fA-F]{24}$/.test(slug) && slug !== company.slug) {
@@ -430,6 +434,12 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
     userRole !== 'STUDENT' && !company && !educationRolesList.includes(userRole)
   ) {
     redirect('/dashboards');
+  }
+
+  // A gym trainer's day is their own classes and sessions; the gym's figures are not theirs to see.
+  if (company && userRole === 'EDUCATOR') {
+    const trainer = await resolveAuthorizationContext(session.user as any, company.id);
+    if (trainer.authorized && hasAnyPermission(trainer, ['fitness.coach']) && seesOwnOnly(trainer)) redirect(`/admin/${company.slug}/fitness-trainer-portal`);
   }
 
   // Dynamic permission-driven Staff Dashboard for non-owner, non-education staff
@@ -961,7 +971,15 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         [RealEstateDashboardClient, async () => getRealEstateDashboardData(companyId, currentUserId, await resolveAuthorizationContext(session.user as any, companyId))],
         [AutomotiveDashboardClient, () => getAutomotiveDashboardData(companyId, currentUserId)],
         [FinanceDashboardClient, () => getFinanceLegalDashboardData(companyId, currentUserId)],
-        [FitnessDashboardClient, () => getFitnessDashboardData(companyId)],
+        [
+          FitnessDashboardClient,
+          async () => {
+            const auth = await resolveAuthorizationContext(session.user as any, companyId);
+            const data = await getFitnessDashboardData(companyId);
+            if (hasAnyPermission(auth, ['services.manage', 'reports.sales', 'finance.view'])) return data;
+            return { ...data, hideMoney: true, stats: { ...data.stats, monthlyRevenue: 0, todayRevenue: 0, outstandingBalance: 0 } };
+          },
+        ],
         [MediaDashboardClient, () => getMediaDashboardData(companyId, currentUserId)],
         [NonprofitDashboardClient, () => getNonprofitDashboardData(companyId, currentUserId)],
         [PortfolioDashboardClient, () => getPortfolioDashboardData(companyId)],

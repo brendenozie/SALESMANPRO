@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState } from "react";
+import { useRouter } from "next/navigation";
 import toast from "react-hot-toast";
+import ClassRegister from "@/components/admin/fitness/ClassRegister";
+import { when } from "@/components/admin/fitness/shared";
 import {
   CalendarDaysIcon,
   CheckCircleIcon,
@@ -13,7 +16,7 @@ import {
 interface Props {
   companyId: string;
   educator: any | null;
-  allTrainers: any[];
+  initialClasses: any[];
   initialBookings: any[];
   initialPlans: any[];
   members: Array<{ id: string; user?: { name?: string | null; email?: string | null } | null }>;
@@ -22,7 +25,7 @@ interface Props {
 export default function TrainerPortalClient({
   companyId,
   educator,
-  allTrainers,
+  initialClasses,
   initialBookings,
   initialPlans,
   members,
@@ -44,12 +47,17 @@ export default function TrainerPortalClient({
     title: "",
     description: "",
     consumerId: members[0]?.id || "",
-    trainerId: educator?.id || allTrainers[0]?.id || "",
+    trainerId: educator?.id || "",
     weeksCount: "4",
     difficulty: "INTERMEDIATE",
   });
 
-  const handleSessionStatus = async (bookingId: string, status: "COMPLETED" | "CONFIRMED" | "CANCELLED") => {
+  const router = useRouter();
+  const [register, setRegister] = useState("");
+  const now = Date.now();
+  const classes = initialClasses.filter((c) => new Date(c.endTime).getTime() > now - 14 * 86_400_000);
+
+  const handleSessionStatus = async (bookingId: string, status: "COMPLETED" | "CONFIRMED" | "CANCELLED" | "NO_SHOW") => {
     setBusyId(bookingId);
     try {
       const res = await fetch(`/api/admin/fitness-bookings/${bookingId}?companyId=${companyId}`, {
@@ -63,7 +71,7 @@ export default function TrainerPortalClient({
         return;
       }
       setBookings((prev) => prev.map((b) => (b.id === bookingId ? { ...b, status } : b)));
-      toast.success(`Session marked ${status}`);
+      toast.success(json.message || "Saved");
     } finally {
       setBusyId(null);
     }
@@ -87,7 +95,7 @@ export default function TrainerPortalClient({
       title: "",
       description: "",
       consumerId: members[0]?.id || "",
-      trainerId: educator?.id || allTrainers[0]?.id || "",
+      trainerId: educator?.id || "",
       weeksCount: "4",
       difficulty: "INTERMEDIATE",
     });
@@ -127,10 +135,10 @@ export default function TrainerPortalClient({
         <div>
           <h1 className="text-2xl md:text-3xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <CalendarDaysIcon className="w-7 h-7 text-emerald-600 dark:text-emerald-400" />
-            Trainer Portal {educator?.user?.name ? `— ${educator.user.name}` : ""}
+            {educator?.user?.name || "All trainers"}
           </h1>
           <p className="text-sm text-slate-500 dark:text-zinc-400 mt-1">
-            Manage your coaching schedule, mark completed sessions, and assign training programmes.
+            Your classes and sessions, who is coming, and training plans.
           </p>
         </div>
 
@@ -150,9 +158,23 @@ export default function TrainerPortalClient({
         </div>
       </div>
 
+      <section aria-labelledby="my-classes" className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4 shadow-sm">
+        <h2 id="my-classes" className="font-bold text-slate-900 dark:text-white text-base">Classes ({classes.length})</h2>
+        {classes.length === 0 && <p className="py-4 text-sm text-slate-500 dark:text-zinc-400">No classes in the last two weeks or coming up.</p>}
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          {classes.map((c) => (
+            <li key={c.id} className={`rounded-xl border border-slate-200 p-4 dark:border-zinc-800 ${new Date(c.endTime).getTime() < now ? "opacity-75" : ""}`}>
+              <p className="font-semibold">{c.title}</p>
+              <p className="text-sm text-slate-600 dark:text-zinc-300">{when(c.startTime)}{c.location?.name ? `, ${c.location.name}` : ""}{!educator && c.educator?.user?.name ? `, ${c.educator.user.name}` : ""}</p>
+              <div className="mt-3 flex items-center justify-between"><span className="text-sm font-semibold">{c.bookedCount} of {c.maxCapacity}{c.waitlistCount ? `, ${c.waitlistCount} waiting` : ""}</span><button type="button" onClick={() => setRegister(c.id)} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-600">Register</button></div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-5 space-y-4 shadow-sm">
-          <h2 className="font-bold text-slate-900 dark:text-white text-base">Upcoming & Recent Sessions ({bookings.length})</h2>
+          <h2 className="font-bold text-slate-900 dark:text-white text-base">Personal sessions ({bookings.length})</h2>
           <div className="divide-y divide-slate-100 dark:divide-zinc-800">
             {bookings.length === 0 ? (
               <p className="py-8 text-center text-sm text-slate-500 dark:text-zinc-500">No sessions scheduled yet.</p>
@@ -164,14 +186,17 @@ export default function TrainerPortalClient({
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-white text-sm">{b.title}</p>
                       <p className="text-xs text-slate-500 dark:text-zinc-400">
-                        Member: {memberName} • {b.bookingType} • {new Date(b.startTime).toLocaleString()}
+                        {memberName}, {when(b.startTime)}{b.location?.name ? `, ${b.location.name}` : ""}{!educator && b.educator?.user?.name ? `, ${b.educator.user.name}` : ""}
                       </p>
                       <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-300">
-                        {b.status}
+                        {({ PENDING: "Waiting for your answer", CONFIRMED: "Booked", ATTENDED: "Came", COMPLETED: "Came", NO_SHOW: "Missed" } as Record<string, string>)[b.status] || b.status}
                       </span>
+                      {b.notes && <p className="mt-1 text-xs text-slate-600 dark:text-zinc-300">{b.notes}</p>}
                     </div>
                     <div className="flex items-center gap-2">
-                      {b.status !== "COMPLETED" && (
+                      {b.status === "PENDING" && !b.holdExpiresAt && <button type="button" disabled={busyId === b.id} onClick={() => handleSessionStatus(b.id, "CONFIRMED")} className="px-3 py-1.5 rounded-lg bg-emerald-700 text-white hover:bg-emerald-600 text-xs font-semibold">Confirm</button>}
+                      {b.status === "CONFIRMED" && new Date(b.startTime).getTime() - 2 * 3_600_000 < now && <button type="button" disabled={busyId === b.id} onClick={() => handleSessionStatus(b.id, "NO_SHOW")} className="px-3 py-1.5 rounded-lg bg-amber-50 text-amber-900 hover:bg-amber-100 dark:bg-amber-950 dark:text-amber-200 text-xs font-semibold">Missed</button>}
+                      {["CONFIRMED", "NO_SHOW"].includes(b.status) && new Date(b.startTime).getTime() - 2 * 3_600_000 < now && (
                         <button
                           disabled={busyId === b.id}
                           onClick={() => handleSessionStatus(b.id, "COMPLETED")}
@@ -180,7 +205,7 @@ export default function TrainerPortalClient({
                           <CheckCircleIcon className="w-4 h-4" /> Complete
                         </button>
                       )}
-                      {b.status !== "CANCELLED" && (
+                      {["PENDING", "CONFIRMED"].includes(b.status) && (
                         <button
                           disabled={busyId === b.id}
                           onClick={() => handleSessionStatus(b.id, "CANCELLED")}
@@ -220,6 +245,8 @@ export default function TrainerPortalClient({
         </div>
       </div>
 
+      {register && <ClassRegister companyId={companyId} scheduleId={register} onClose={() => setRegister("")} onChanged={() => router.refresh()} />}
+
       {showPlanModal && (
         <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
           <form onSubmit={handleAssignPlan} className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3 shadow-xl">
@@ -229,7 +256,7 @@ export default function TrainerPortalClient({
             <select required value={planForm.consumerId} onChange={(e) => setPlanForm({ ...planForm, consumerId: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm">
               <option value="">Select Member...</option>
               {members.map((m) => (
-                <option key={m.id} value={m.id}>{m.user?.name || m.user?.email || m.id}</option>
+                <option key={m.id} value={m.id}>{m.user?.name || "Member"}</option>
               ))}
             </select>
             <div className="flex justify-end gap-2 pt-2">
@@ -247,7 +274,7 @@ export default function TrainerPortalClient({
             <select required value={assessForm.consumerId} onChange={(e) => setAssessForm({ ...assessForm, consumerId: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm">
               <option value="">Select Member...</option>
               {members.map((m) => (
-                <option key={m.id} value={m.id}>{m.user?.name || m.user?.email || m.id}</option>
+                <option key={m.id} value={m.id}>{m.user?.name || "Member"}</option>
               ))}
             </select>
             <div className="grid grid-cols-3 gap-2">

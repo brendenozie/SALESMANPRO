@@ -1,10 +1,15 @@
 
 
 import prisma from '@/server/db/prismadb';
+import { randomBytes } from 'crypto';
 import bcrypt from 'bcryptjs';
-import { withApiHandler } from '@/lib/hooks/withApiHandler';
+import { withApiHandler, type HandlerContext } from '@/lib/hooks/withApiHandler';
 import { formatResponse } from '@/lib/formatResponse';
 import { cacheGet, cacheSet, cacheDel } from '@/lib/cache';
+import { FITNESS_DESK, FITNESS_VIEW, fitnessAbilities, memberScope, seesOwnOnly } from '@/lib/fitness/access';
+import { personSearch } from '@/lib/fitness/http';
+import { memberWhere, newLoginCode } from '@/lib/fitness/members';
+import { membershipLabel } from '@/lib/fitness/rules';
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -27,7 +32,7 @@ interface FormattedClient {
     membershipStatus: string;
     joinDate: string;
     lastActive: string;
-    photoUrl: string;
+    photoUrl: string | null;
 }
 
 /**
@@ -72,77 +77,71 @@ type RouteContext = {
  * 3. Flat Response: Returns flattened data structure
  * 4. Edge Caching: Includes Cache-Control headers
  */
-async function generateUniqueConsumerLoginCode(): Promise<string> {
-    const candidates = Array.from({ length: 10 }, () =>
-        Math.floor(100000 + Math.random() * 900000).toString()
-    );
-    const existing = await prisma.consumer.findMany({
-        where: { loginCode: { in: candidates } },
-        select: { loginCode: true },
-        take: 10,
-    });
-    const used = new Set(existing.map((e) => e.loginCode));
-    const available = candidates.find((c) => !used.has(c));
-    return available || `${Date.now().toString().slice(-6)}`;
-}
-
-const getClientsLogic = async (_req: Request, context: { companyId?: string }) => {
+const getClientsLogic = async (req: Request, context: HandlerContext) => {
     const companyId = context.companyId;
 
     if (!companyId) {
         return formatResponse(false, null, 'Authorized tenant companyId is required.', 403);
     }
 
-    const CACHE_KEY = `admin:fitness-clients:${companyId}`;
+    const q = new URL(req.url).searchParams.get('q')?.trim().slice(0, 80) || '';
+    const own = seesOwnOnly(context.authContext);
+    const meta = { abilities: fitnessAbilities(context.authContext) } as any;
+    // Only the plain, full list is shared between people.
+    const CACHE_KEY = q || own ? null : `admin:fitness-clients:${companyId}`;
     const CACHE_TTL = 60;
 
     try {
-        const cachedClients = await cacheGet<FormattedClient[]>(CACHE_KEY);
+        const cachedClients = CACHE_KEY ? await cacheGet<FormattedClient[]>(CACHE_KEY) : null;
 
         if (cachedClients) {
-            const response = formatResponse(true, cachedClients, 'Clients retrieved successfully', 200);
-            response.headers.set('Cache-Control', 's-maxage=60, stale-while-revalidate=30');
-            return response;
+            return formatResponse(true, cachedClients, 'Clients retrieved successfully', 200, meta);
         }
 
         // Query canonical Consumer records + active FitnessMembership, plus any legacy Client records
         const [consumers, legacyClients] = await Promise.all([
             prisma.consumer.findMany({
-                where: { companyId },
+                where: { AND: [memberWhere(companyId), memberScope(context.authContext, companyId), ...(q ? [personSearch(q)] : [])] },
                 include: {
                     user: { select: { id: true, name: true, email: true, phone: true, image: true } },
                     fitnessMemberships: {
+                        where: { companyId },
                         include: { plan: { select: { name: true } } },
-                        orderBy: { createdAt: 'desc' },
-                        take: 1,
+                        orderBy: { endDate: 'desc' },
+                        take: 5,
                     },
                 },
                 orderBy: { createdAt: 'desc' },
+                take: 500,
             }),
-            prisma.client.findMany({
-                where: { companyId },
+            own ? [] : prisma.client.findMany({
+                where: { companyId, ...(q ? { user: { is: { name: { contains: q, mode: 'insensitive' as const } } } } : {}) },
                 select: CLIENT_SELECT,
                 orderBy: { joinDate: 'desc' },
+                take: 500,
             }),
         ]);
 
         const consumerUserIds = new Set(consumers.map((c) => c.userId));
 
         const formattedConsumers = consumers.map((c) => {
-            const latestMembership = c.fitnessMemberships[0];
+            const latestMembership = c.fitnessMemberships.find((m) => m.status === 'ACTIVE' || m.status === 'SUSPENDED') || c.fitnessMemberships[0];
             return {
                 id: c.id,
                 consumerId: c.id,
                 userId: c.userId,
                 loginCode: c.loginCode || undefined,
                 name: c.user?.name || 'N/A',
-                email: c.user?.email || 'N/A',
-                phone: c.user?.phone || 'N/A',
-                membershipType: latestMembership?.plan?.name || c.membershipType || 'Standard',
-                membershipStatus: latestMembership?.status || c.membershipStatus || 'PENDING',
+                // Trainers write to their members through the gym.
+                email: own ? 'N/A' : c.user?.email || 'N/A',
+                phone: own ? 'N/A' : c.user?.phone || 'N/A',
+                registeredHere: c.companyId === companyId,
+                membershipType: latestMembership?.plan?.name || 'No membership',
+                membershipStatus: latestMembership ? membershipLabel(latestMembership) : 'NONE',
+                membershipEnds: latestMembership?.endDate?.toISOString() || null,
                 joinDate: c.createdAt?.toISOString().split('T')[0],
                 lastActive: c.updatedAt?.toISOString().split('T')[0],
-                photoUrl: c.user?.image || 'https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo',
+                photoUrl: c.user?.image || null,
             };
         });
 
@@ -158,23 +157,21 @@ const getClientsLogic = async (_req: Request, context: { companyId?: string }) =
                 membershipStatus: client.membershipStatus,
                 joinDate: client.joinDate?.toISOString().split('T')[0],
                 lastActive: client.lastActive?.toISOString().split('T')[0],
-                photoUrl: client.photoUrl || 'https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo',
+                photoUrl: client.photoUrl || null,
             }));
 
         const formattedClients = [...formattedConsumers, ...legacyOnly];
 
-        await cacheSet(CACHE_KEY, formattedClients, CACHE_TTL);
-
-        const response = formatResponse(true, formattedClients, 'Clients retrieved successfully', 200);
-        response.headers.set('Cache-Control', 's-maxage=60, stale-while-revalidate=30');
-        return response;
+        if (CACHE_KEY) await cacheSet(CACHE_KEY, formattedClients, CACHE_TTL);
+        // Never by a shared proxy: the list depends on who asks.
+        return formatResponse(true, formattedClients, 'Clients retrieved successfully', 200, meta);
     } catch (error: any) {
         console.error('Error fetching fitness clients:', error);
         return formatResponse(false, null, 'Failed to fetch clients', 500);
     }
 };
 
-export const GET = withApiHandler(getClientsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "customers.view"] });
+export const GET = withApiHandler(getClientsLogic, { requireAuth: true, requireTenant: true, requiredPermissions: [...FITNESS_VIEW, "customers.view"] });
 
 // ============================================================================
 // POST HANDLER - Atomic Operations with Cache Invalidation
@@ -199,8 +196,6 @@ const postClientLogic = async (req: Request, context: { companyId?: string }) =>
         email,
         password,
         phone,
-        membershipType,
-        membershipStatus,
         photoUrl,
     } = body;
 
@@ -210,20 +205,21 @@ const postClientLogic = async (req: Request, context: { companyId?: string }) =>
     }
 
     try {
-        if (!name || !email || !password || !membershipType || !membershipStatus) {
-            return formatResponse(false, null, 'Name, email, password, membership type, and status are required.', 400);
+        if (!name || !email) {
+            return formatResponse(false, null, 'Name and email are required.', 400);
         }
-        if (password.length < 8) {
+        if (password && password.length < 8) {
             return formatResponse(false, null, 'Password must be at least 8 characters long.', 400);
         }
 
-        const existingUser = await prisma.user.findUnique({ where: { email } });
+        const existingUser = await prisma.user.findFirst({ where: { email: { equals: String(email).trim(), mode: 'insensitive' } }, select: { id: true } });
         if (existingUser) {
-            return formatResponse(false, null, 'A user with this email already exists.', 409);
+            return formatResponse(false, null, 'A user with this email already exists. Ask them to sign in on your website and book or join there; they then appear in this list.', 409);
         }
 
-        const hashedPassword = await bcrypt.hash(password, 10);
-        const loginCode = await generateUniqueConsumerLoginCode();
+        // Without a password the member sets one with "Forgot password".
+        const hashedPassword = await bcrypt.hash(password || randomBytes(24).toString('hex'), 10);
+        const loginCode = await newLoginCode();
 
         // Create User, canonical Consumer, and legacy Client atomically
         const { newConsumer } = await prisma.$transaction(async (tx) => {
@@ -245,8 +241,8 @@ const postClientLogic = async (req: Request, context: { companyId?: string }) =>
                     userId: newUser.id,
                     companyId,
                     loginCode,
-                    membershipType,
-                    membershipStatus,
+                    // A membership is sold or given on the Memberships page. Typing a status here opens nothing.
+                    membershipStatus: 'PENDING',
                 },
                 include: {
                     user: { select: { id: true, name: true, email: true, phone: true, image: true } },
@@ -257,8 +253,7 @@ const postClientLogic = async (req: Request, context: { companyId?: string }) =>
                 data: {
                     userId: newUser.id,
                     companyId,
-                    membershipType,
-                    membershipStatus,
+                    membershipStatus: 'PENDING',
                     photoUrl: photoUrl || null,
                     joinDate: new Date(),
                     lastActive: new Date(),
@@ -278,11 +273,11 @@ const postClientLogic = async (req: Request, context: { companyId?: string }) =>
             name: newConsumer.user?.name || 'N/A',
             email: newConsumer.user?.email || 'N/A',
             phone: newConsumer.user?.phone || 'N/A',
-            membershipType: newConsumer.membershipType || 'Standard',
-            membershipStatus: newConsumer.membershipStatus,
+            membershipType: 'No membership',
+            membershipStatus: 'NONE',
             joinDate: newConsumer.createdAt?.toISOString().split('T')[0],
             lastActive: newConsumer.updatedAt?.toISOString().split('T')[0],
-            photoUrl: newConsumer.user?.image || 'https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo',
+            photoUrl: newConsumer.user?.image || null,
         };
 
         return formatResponse(true, formattedNewClient, 'Client created successfully', 201);
@@ -296,4 +291,4 @@ const postClientLogic = async (req: Request, context: { companyId?: string }) =>
     }
 };
 
-export const POST = withApiHandler(postClientLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "customers.create"] });
+export const POST = withApiHandler(postClientLogic, { requireAuth: true, requireTenant: true, requiredPermissions: [...FITNESS_DESK, "customers.create"] });

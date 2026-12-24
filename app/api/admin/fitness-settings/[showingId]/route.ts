@@ -10,11 +10,11 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const portalPayloadSchema = z.object({}).passthrough();
+const portalPayloadSchema = z.object({ question: z.string().trim().min(1).max(500), answer: z.string().trim().min(1).max(5000) });
 // Define the type for the dynamic route context
 type RouteContext = {
     params: {
-        id: string; // The ID of the FAQ item
+        showingId: string; // The ID of the FAQ item
     };
 };
 
@@ -22,9 +22,7 @@ type RouteContext = {
 // --- GET Handler Logic (Fetch a single FAQ by ID) ---
 // =======================================================================
 const getFaqLogic = async (request: Request, { params }: RouteContext) => {
-    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
-    if (!parsedBody.success) return parsedBody.response;
-    const { id } = params;
+    const id = params.showingId;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -59,11 +57,13 @@ const getFaqLogic = async (request: Request, { params }: RouteContext) => {
 // --- PUT Handler Logic (Updates an existing FAQ) ---
 // =======================================================================
 const putFaqLogic = async (request: Request, { params }: RouteContext) => {
-    const { id } = params;
+    const id = params.showingId;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-    const { question, answer } = parsedBody.data as any;
+    const parsedBody = await parseJsonBody(request, portalPayloadSchema);
+    if (!parsedBody.success) return parsedBody.response;
+    const { question, answer } = parsedBody.data;
 
     try {
         const updatedFaq = await prisma.fAQ.update({
@@ -93,7 +93,7 @@ const putFaqLogic = async (request: Request, { params }: RouteContext) => {
 // --- DELETE Handler Logic (Deletes an FAQ) ---
 // =======================================================================
 const deleteFaqLogic = async (request: Request, { params }: RouteContext) => {
-    const { id } = params;
+    const id = params.showingId;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -123,6 +123,6 @@ const deleteFaqLogic = async (request: Request, { params }: RouteContext) => {
 
 // Export the handlers wrapped with withApiHandler
 // Authentication and generic error handling are now centralized.
-export const GET = withApiHandler(getFaqLogic, { requireAuth: true, requireTenant: true });
-export const PUT = withApiHandler(putFaqLogic, { requireAuth: true, requireTenant: true });
-export const DELETE = withApiHandler(deleteFaqLogic, { requireAuth: true, requireTenant: true });
+export const GET = withApiHandler(getFaqLogic as any, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "settings.store", "settings.company"], companyRecords: { showingId: "fAQ" } });
+export const PUT = withApiHandler(putFaqLogic as any, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"], companyRecords: { showingId: "fAQ" } });
+export const DELETE = withApiHandler(deleteFaqLogic as any, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"], companyRecords: { showingId: "fAQ" } });

@@ -24,12 +24,12 @@ export default async function ProductListPage({ params, searchParams }: PageProp
   const { page, search, category, sort } = await searchParams;
   
   const pageSize = 12;
-  const pageNum = parseInt(page || '1', 10);
+  const pageNum = Math.max(1, parseInt(page || '1', 10) || 1);
   const categoryId = category || undefined;
   const sortOption = sort || 'newest';
 
   // Fetch the company and dynamic config options natively
-  const baseCompany = await prisma.company.findUnique({ where: { slug } });
+  const baseCompany = await prisma.company.findUnique({ where: { slug }, select: { id: true, currency: true } });
   if (!baseCompany) notFound();
 
   // Handle dynamic conditional system queries
@@ -55,6 +55,8 @@ export default async function ProductListPage({ params, searchParams }: PageProp
       skip: (pageNum - 1) * pageSize,
       take: pageSize,
       orderBy,
+      // What visitors may see. Never the cost, the margin or the supplier.
+      select: { id: true, name: true, description: true, images: true, finalPrice: true, sellingPrice: true, tags: true, type: true, itemType: true, locationName: true, bookingSlots: true, productCategoryId: true, companyId: true, status: true, isAvailable: true, startDealDate: true, endDealDate: true },
     }),
     prisma.marketplaceListings.count({ where }),
     prisma.productCategory.findMany({ 
@@ -75,9 +77,7 @@ export default async function ProductListPage({ params, searchParams }: PageProp
     name: p.name,
     finalPrice: p.finalPrice ?? p.sellingPrice ?? 0,
     currency: baseCompany.currency || 'KES',
-    images: Array.isArray(p.images) && p.images.length > 0 
-      ? p.images 
-      : [{ url: 'https://dozi4r4ug9739.cloudfront.net/images/1779884960821-pexels-ketut-subiyanto-4720807.jpg' }],
+    images: Array.isArray(p.images) ? p.images : [],
   }));
 
   const cats: Category[] = categories.map(c => ({ id: c.id, name: c.name }));

@@ -1855,78 +1855,40 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
       partnerLogos: [],
     }),
 
+    // Offers, reviews, awards, prices and figures are left for the gym to fill in.
     "Fitness & Wellness": withOverrides({
-      tagline: "Your Health, Our Priority. **Start Your Journey.**",
+      tagline: "",
       description:
         "A comprehensive gym and fitness center offering classes, personal training, and wellness consultations.",
-      socialLinks: [
-        { channel: SocialChannel.INSTAGRAM, url: "https://insta.com/gym" },
-      ],
-      faqs: [
-        {
-          question: "Do you have a free trial?",
-          answer: "Yes, enjoy a free 7-day pass!",
-          order: 1,
-        },
-      ],
-      testimonials: [
-        {
-          authorName: "Mark C.",
-          quote: "Great equipment and highly motivating trainers.",
-          rating: 5,
-        },
-      ],
+      socialLinks: [],
+      faqs: [],
+      testimonials: [],
       heroSlides: [
         {
           imageUrl: getSampleImageUrl("fitness"),
-          headline: "New Year, New Goals",
-          subline: "Get 3 months free when you sign up annually.",
+          headline: "Train with us",
+          subline: "Classes, coaching and a gym floor for every level.",
           ctaText: "Join Now",
-          ctaLink: "/membership",
+          ctaLink: "/fitness/memberships",
           id: "",
           companyId: "",
           price: null,
           productImageUrl: null,
-          badgeText: "New Offer",
-          endsAt: in3Days,
+          badgeText: null,
+          endsAt: null,
           order: 0,
           iconKey: null,
           backgroundColor: null,
           textColor: null,
           videoLink: null,
           type: "image",
-          stats: [{
-            label: "Over 500 active members and counting!",
-            value: null,
-          }],
+          stats: null,
         },
       ],
-      pricingTiers: [
-        {
-          name: "Monthly Pass",
-          price: 49,
-          duration: "monthly",
-          features: ["Access to all equipment"],
-        },
-        {
-          name: "Premium Pass",
-          price: 99,
-          duration: "monthly",
-          features: ["All-access", "5 personal training sessions"],
-        },
-      ],
-      events: [
-        { title: "Yoga Workshop", date: in1Day, location: "Studio A" } as any,
-      ],
-      awards: [
-        { name: "Best Gym 2024", iconUrl: "/icons/award.svg" },
-        { name: "Top Fitness Center 2024", iconUrl: "/icons/award.svg" },
-      ],
-      metrics: [
-        { label: "Active Members", value: 500 },
-        { label: "Average Class Attendance", value: 30 },
-        { label: "Member Retention", value: 90 },
-      ],
+      pricingTiers: [],
+      events: [],
+      awards: [],
+      metrics: [],
       seo: {
         id: "",
         title: "Fitness & Wellness Center | Achieve Your Health Goals",
@@ -1940,57 +1902,15 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           "health and fitness",
         ],
       },
-      stats: [
-        { label: "Active Members", value: 500 },
-        { label: "Average Class Attendance", value: 30 },
-        { label: "Member Retention", value: "90%" },
-      ],
-      policies: [
-        {
-          type: PolicyType.CANCELLATION,
-          content:
-            "Memberships can be canceled with 30 days' notice. No refunds for partial months.",
-        },
-      ],
-      promotions: [
-        {
-          title: "New Year Special",
-          description:
-            "Sign up for an annual membership in January and get 3 months free!",
-          ctaText: "Join Now",
-          ctaLink: "/membership",
-          companyId: "",
-          perks: [{ id: "", label: "3 Months Free", icon: "StarIcon" }],
-          trustLogos: [],
-        },
-      ],
+      stats: [],
+      policies: [],
+      promotions: [],
 
       sectionSubtitle: "Achieve Your Fitness Goals",
       sectionTitle: "Fitness & Wellness",
       sectionDescription:
         "A comprehensive gym and fitness center offering classes, personal training, and wellness consultations.",
-      partnerLogos: [
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand A",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand B",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand C",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand D",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand E",
-        },
-      ],
+      partnerLogos: [],
     }),
 
     "Directory & Listings": withOverrides({

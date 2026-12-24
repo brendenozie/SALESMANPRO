@@ -128,6 +128,7 @@ export default function ReportsClient({ reports }: ReportsClientProps) {
     const rows = [
       ["Metric", "Value"],
       ["Period", r.period],
+      ["Currency", r.currency || "KES"],
       ["Total Revenue", r.totalRevenue],
       ["Total Members", totalMembers],
       ["Active Memberships", activeMembers],
@@ -139,7 +140,7 @@ export default function ReportsClient({ reports }: ReportsClientProps) {
       ["Top Trainer", r.mostBookedTrainer],
       ["Equipment Needing Maintenance", equipmentMaint],
     ];
-    const csv = rows.map((row) => row.join(",")).join("\n");
+    const csv = rows.map((row) => row.map((v) => `"${String(v ?? "").replace(/"/g, '""')}"`).join(",")).join("\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -158,9 +159,14 @@ export default function ReportsClient({ reports }: ReportsClientProps) {
               Analytics Overview
             </h1>
             <p className="text-slate-500 dark:text-gray-400">
-              Performance summary for <span className="font-semibold text-slate-900 dark:text-white">{reports.period}</span>
+              What came in and who came
             </p>
           </div>
+          <label className="flex items-center gap-2 text-sm font-semibold"><span>Period</span>
+            <select value={reports.period} onChange={(e) => { window.location.search = `?period=${e.target.value}`; }} className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 dark:border-white/10 dark:bg-zinc-900">
+              <option value="last7days">Last 7 days</option><option value="last30days">Last 30 days</option><option value="lastyear">Last 12 months</option><option value="alltime">All time</option>
+            </select>
+          </label>
           <button
             onClick={exportCsv}
             className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold self-start"
@@ -178,8 +184,8 @@ export default function ReportsClient({ reports }: ReportsClientProps) {
         >
           <StatCard
             title="Revenue"
-            value={`$${reports.totalRevenue.toFixed(2)}`}
-            description="Confirmed orders & bookings"
+            value={`${r.currency || "KES"} ${Number(reports.totalRevenue).toLocaleString("en-US", { maximumFractionDigits: 2 })}`}
+            description={`Received, less refunds. ${(r.revenueBySource || []).filter((x: any) => x.value).map((x: any) => `${x.name} ${Number(x.value).toLocaleString("en-US")}`).join(", ")}`}
             icon={<CurrencyDollarIcon className="h-6 w-6" />}
             accent="from-emerald-500/20 to-transparent"
           />
@@ -194,8 +200,8 @@ export default function ReportsClient({ reports }: ReportsClientProps) {
 
           <StatCard
             title="Attendance"
-            value={`${reports.classAttendanceRate}%`}
-            description={`${checkInsCount} verified check-ins`}
+            value={totalBookings ? `${reports.classAttendanceRate}%` : "None yet"}
+            description={`Came to what they booked. ${checkInsCount} visits`}
             icon={<ChartBarIcon className="h-6 w-6" />}
             accent="from-purple-500/20 to-transparent"
           />
@@ -203,7 +209,7 @@ export default function ReportsClient({ reports }: ReportsClientProps) {
           <StatCard
             title="Top Class"
             value={reports.topPerformingClass}
-            description={`${totalBookings} confirmed bookings`}
+            description={`${totalBookings} places booked`}
             icon={<BellAlertIcon className="h-6 w-6" />}
             accent="from-indigo-500/20 to-transparent"
           />
@@ -240,7 +246,7 @@ export default function ReportsClient({ reports }: ReportsClientProps) {
                 color: "bg-blue-500",
               },
               {
-                label: "Estimated Attendance Rate",
+                label: "Came to What They Booked",
                 value: `${reports.classAttendanceRate}%`,
                 pct: reports.classAttendanceRate,
                 color: "bg-purple-500",

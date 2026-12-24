@@ -625,15 +625,15 @@ export function mapToFitnessProgramDTO(enrollment: any): FitnessProgramDTO {
           id: enrollment.course.id,
           title: enrollment.course.title,
           description: enrollment.course.description,
-          image: enrollment.course.image,
+          image: enrollment.course.image || enrollment.course.imageUrl,
           duration: enrollment.course.duration,
           status: enrollment.course.status,
         }
       : null,
     createdAt: formatDate(enrollment.createdAt) || new Date().toISOString(),
     updatedAt: formatDate(enrollment.updatedAt) || new Date().toISOString(),
-    progress: Math.floor(Math.random() * 100), // Placeholder - should be calculated
-    nextSession: "Upcoming", // Placeholder
+    progress: Math.max(0, Math.min(100, Number(enrollment.progress) || 0)),
+    nextSession: "",
   };
 }
 

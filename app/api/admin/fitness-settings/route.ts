@@ -3,26 +3,31 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { resolveCompany } from "@/server/services/fitnessService";
+import { refreshGymSite } from "@/lib/fitness/publicFitness";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-const initializeSettings = async (companyId: string, companySlug: string, companyName: string) => {
+const SITE_FIELDS = { name: true, contactEmail: true, contactPhone: true, address: true, logoUrl: true, currency: true } as const;
+
+/** Starts from what the business already told us. Nothing is made up. */
+const initializeSettings = async (companyId: string) => {
+  const c = await prisma.company.findUniqueOrThrow({ where: { id: companyId }, select: SITE_FIELDS });
   return prisma.companySettings.create({
     data: {
       companyId: companyId,
-      companyName: companyName,
-      contactEmail: `info@${companySlug || "gym"}.com`,
-      contactPhone: "",
-      address: "",
+      companyName: c.name,
+      contactEmail: c.contactEmail,
+      contactPhone: c.contactPhone || "",
+      address: c.address || "",
       city: "",
       state: "",
       zipCode: "",
       country: "",
-      logoUrl: "",
-      currency: "USD",
-      timezone: "America/New_York",
+      logoUrl: c.logoUrl || "",
+      currency: c.currency || "KES",
+      timezone: "Africa/Nairobi",
       emailNotifications: true,
       smsNotifications: false,
     },
@@ -53,7 +58,7 @@ const getSettingsLogic = async (_request: Request, context: any) => {
   });
 
   if (!settings) {
-    settings = await initializeSettings(company.id, company.slug, company.name);
+    settings = await initializeSettings(company.id);
   }
 
   try {
@@ -121,7 +126,7 @@ const putSettingsLogic = async (request: Request, context: any) => {
     create: {
       companyId: company.id,
       companyName: targetName,
-      contactEmail: contactEmail || `info@${company.slug}.com`,
+      contactEmail: contactEmail || null,
       contactPhone: contactPhone || "",
       address: address || "",
       city: city || "",
@@ -129,24 +134,26 @@ const putSettingsLogic = async (request: Request, context: any) => {
       zipCode: zipCode || "",
       country: country || "",
       logoUrl: logoUrl || "",
-      currency: currency || "USD",
-      timezone: timezone || "UTC",
+      currency: currency || "KES",
+      timezone: timezone || "Africa/Nairobi",
       emailNotifications: emailNotifications ?? true,
       smsNotifications: smsNotifications ?? false,
     },
   });
 
-  // Also sync company name/phone/address if provided
-  try {
-    await prisma.company.update({
-      where: { id: company.id },
-      data: {
-        ...(targetName ? { name: targetName } : {}),
-        ...(contactPhone ? { phone: contactPhone } : {}),
-        ...(address ? { address } : {}),
-      },
-    });
-  } catch (e) {}
+  // The website, receipts and messages read the business itself.
+  await prisma.company.update({
+    where: { id: company.id },
+    data: {
+      ...(targetName ? { name: targetName } : {}),
+      ...(contactPhone !== undefined ? { contactPhone: contactPhone || null } : {}),
+      ...(contactEmail ? { contactEmail } : {}),
+      ...(address !== undefined ? { address: address || null } : {}),
+      ...(logoUrl ? { logoUrl } : {}),
+      ...(currency ? { currency } : {}),
+    },
+  });
+  await refreshGymSite(company.id);
 
   const cacheKey = buildTenantCacheKey(company.id, "fitness-settings", {});
   try {

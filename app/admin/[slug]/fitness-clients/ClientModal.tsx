@@ -7,11 +7,8 @@ import {
   UserCircleIcon,
   EnvelopeIcon,
   PhoneIcon,
-  CreditCardIcon,
-  SparklesIcon,
   PhotoIcon,
   LockClosedIcon,
-  CheckCircleIcon,
   ExclamationCircleIcon
 } from '@heroicons/react/24/solid';
 import Image from 'next/image';
@@ -29,7 +26,7 @@ export interface ClientData {
   email: string;
   phone: string | null;
   membershipType: string;
-  membershipStatus: 'ACTIVE' | 'EXPIRED' | 'FROZEN' | 'PENDING';
+  membershipStatus: string;
   joinDate?: string; // Optional for new clients (set by backend)
   lastActive?: string; // Optional for new clients (set by backend)
   photoUrl: string | null;
@@ -40,22 +37,18 @@ interface ClientModalProps {
   onClose: () => void;
   onSave: (client: ClientData) => void;
   client?: ClientData | null; // Client data for editing, null for adding
-  slug: string;
+  companyId: string;
 }
 
 const customLoader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => {
   return `${src}?w=${width}&q=75`; // Default quality to 75
 };
 
-const MEMBERSHIP_TYPES = ['Premium', 'Standard', 'Trial', 'VIP']; // Example types
-const CLIENT_STATUSES = ['ACTIVE', 'EXPIRED', 'FROZEN', 'PENDING'];
 
-const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, client, slug }) => {
+const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, client, companyId }) => {
   const [name, setName] = useState(client?.name || '');
   const [email, setEmail] = useState(client?.email || '');
   const [phone, setPhone] = useState(client?.phone || '');
-  const [membershipType, setMembershipType] = useState(client?.membershipType || 'Standard');
-  const [membershipStatus, setMembershipStatus] = useState<'ACTIVE' | 'EXPIRED' | 'FROZEN' | 'PENDING'>(client?.membershipStatus || 'PENDING');
   const [photoUrl, setPhotoUrl] = useState(client?.photoUrl || '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -69,8 +62,6 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
         setName(client.name || '');
         setEmail(client.email || '');
         setPhone(client.phone || '');
-        setMembershipType(client.membershipType || 'Standard');
-        setMembershipStatus(client.membershipStatus || 'PENDING');
         setPhotoUrl(client.photoUrl || '');
         setPassword(''); // Clear password field on edit
         setConfirmPassword('');
@@ -79,8 +70,6 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
         setName('');
         setEmail('');
         setPhone('');
-        setMembershipType('Standard');
-        setMembershipStatus('PENDING');
         setPhotoUrl('');
         setPassword('');
         setConfirmPassword('');
@@ -95,17 +84,17 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
     setFormError(null);
 
     // Basic client-side validation
-    if (!name || !email || !membershipType || !membershipStatus) {
-      setFormError('Name, email, membership type, and status are required.');
+    if (!name || !email) {
+      setFormError('Name and email are required.');
       setLoading(false);
       toast.error('Please fill in all required fields.');
       return;
     }
 
-    if (!client && (!password || password.length < 8)) {
-      setFormError('Password is required and must be at least 8 characters for new clients.');
+    if (!client && password && password.length < 8) {
+      setFormError('Use at least 8 characters, or leave the password empty.');
       setLoading(false);
-      toast.error('Password is required and must be at least 8 characters for new clients.');
+      toast.error('The password is too short.');
       return;
     }
     if (!client && password !== confirmPassword) {
@@ -116,7 +105,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
     }
 
     const method = client ? 'PUT' : 'POST';
-    const url = client ? `${apiBaseUrl}/admin/fitness-clients/${client.id}` : `${apiBaseUrl}/admin/fitness-clients?companyId=${slug}`;
+    const url = client ? `${apiBaseUrl}/admin/fitness-clients/${client.id}?companyId=${companyId}` : `${apiBaseUrl}/admin/fitness-clients?companyId=${companyId}`;
 
     const toastId = toast.loading(`${client ? 'Updating' : 'Adding'} member...`);
 
@@ -130,10 +119,8 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
           name,
           email,
           phone: phone || null,
-          membershipType,
-          membershipStatus,
           photoUrl: photoUrl || null,
-          password: !client ? password : undefined, // Only send password for new clients
+          password: !client && password ? password : undefined,
         }),
       });
 
@@ -142,7 +129,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
         throw new Error(errorData.message || `Failed to ${client ? 'update' : 'create'} client.`);
       }
 
-      const savedClient: ClientData = await response.json();
+      const savedClient: ClientData = (await response.json()).data;
       onSave(savedClient); // Pass the saved client data back to the parent
       onClose(); // Close the modal
       toast.success(`Member "${savedClient.name}" saved successfully!`, { id: toastId });
@@ -166,7 +153,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
         onClick={onClose} // Close modal when clicking outside
       >
         <motion.div
-          className="bg-gray-800 text-gray-200 rounded-3xl shadow-2xl p-8 w-full max-w-2xl relative border border-gray-700 max-h-[90vh] overflow-y-auto"
+          className="bg-white text-gray-900 dark:bg-gray-800 dark:text-gray-200 rounded-3xl shadow-2xl p-8 w-full max-w-2xl relative border border-gray-200 dark:border-gray-700 max-h-[90vh] overflow-y-auto"
           initial={{ scale: 0.9, y: -50 }}
           animate={{ scale: 1, y: 0 }}
           exit={{ scale: 0.9, y: 50 }}
@@ -175,7 +162,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
         >
           <motion.button
             onClick={onClose}
-            className="absolute top-5 right-5 text-gray-400 hover:text-white transition-colors rounded-full p-1 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            className="absolute top-5 right-5 text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white transition-colors rounded-full p-1 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             aria-label="Close modal"
             whileHover={{ scale: 1.1, rotate: 90 }}
             whileTap={{ scale: 0.9 }}
@@ -186,14 +173,14 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
           <h2 className="text-4xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-blue-600 mb-4 text-center drop-shadow-md">
             {client ? 'Edit Member Profile' : 'Add New Member'}
           </h2>
-          <p className="text-center text-gray-400 mb-8">
+          <p className="text-center text-gray-600 dark:text-gray-400 mb-8">
             {client ? 'Update the details for this valued gym member.' : 'Fill in the details to onboard a new gym member.'}
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label htmlFor="name" className="flex items-center text-sm font-medium text-gray-300 mb-2">
+                <label htmlFor="name" className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   <UserCircleIcon className="w-5 h-5 mr-2 text-cyan-400" /> Full Name
                 </label>
                 <input
@@ -201,13 +188,13 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
                   id="name"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-gray-700 text-white border border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
+                  className="w-full px-4 py-3 rounded-xl bg-white text-gray-900 border border-gray-300 dark:bg-gray-700 dark:text-white dark:border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
                   placeholder="e.g., John Doe"
                   required
                 />
               </div>
               <div>
-                <label htmlFor="email" className="flex items-center text-sm font-medium text-gray-300 mb-2">
+                <label htmlFor="email" className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   <EnvelopeIcon className="w-5 h-5 mr-2 text-cyan-400" /> Email
                 </label>
                 <input
@@ -215,7 +202,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
                   id="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-gray-700 text-white border border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors disabled:bg-gray-600 disabled:text-gray-400"
+                  className="w-full px-4 py-3 rounded-xl bg-white text-gray-900 border border-gray-300 dark:bg-gray-700 dark:text-white dark:border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors disabled:bg-gray-100 disabled:text-gray-500 dark:disabled:bg-gray-600 dark:disabled:text-gray-400"
                   placeholder="e.g., john.doe@example.com"
                   required
                   disabled={!!client} // Disable email edit for existing clients
@@ -226,7 +213,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div>
-                <label htmlFor="phone" className="flex items-center text-sm font-medium text-gray-300 mb-2">
+                <label htmlFor="phone" className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                   <PhoneIcon className="w-5 h-5 mr-2 text-cyan-400" /> Phone (Optional)
                 </label>
                 <input
@@ -234,37 +221,17 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
                   id="phone"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  className="w-full px-4 py-3 rounded-xl bg-gray-700 text-white border border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
-                  placeholder="e.g., +1 (555) 987-6543"
+                  className="w-full px-4 py-3 rounded-xl bg-white text-gray-900 border border-gray-300 dark:bg-gray-700 dark:text-white dark:border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
+                  placeholder="e.g., 0712 345 678"
                 />
               </div>
-              <div>
-                <label htmlFor="membershipType" className="flex items-center text-sm font-medium text-gray-300 mb-2">
-                  <CreditCardIcon className="w-5 h-5 mr-2 text-cyan-400" /> Membership Type
-                </label>
-                <div className="flex bg-gray-700 rounded-xl p-1 border border-gray-600">
-                  {MEMBERSHIP_TYPES.map((type) => (
-                    <motion.button
-                      key={type}
-                      type="button"
-                      onClick={() => setMembershipType(type)}
-                      className={`flex-1 text-center py-2 rounded-lg text-sm font-medium transition-colors ${
-                        membershipType === type ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-300 hover:bg-gray-600'
-                      }`}
-                      whileHover={{ scale: 1.02 }}
-                      whileTap={{ scale: 0.98 }}
-                    >
-                      {type}
-                    </motion.button>
-                  ))}
-                </div>
-              </div>
+              <p className="self-end text-sm text-slate-600 dark:text-gray-300">Sell or change a membership under Memberships &amp; Plans.</p>
             </div>
 
             {!client && ( // Password fields only for new clients
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div>
-                  <label htmlFor="password" className="flex items-center text-sm font-medium text-gray-300 mb-2">
+                  <label htmlFor="password" className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     <LockClosedIcon className="w-5 h-5 mr-2 text-cyan-400" /> Password
                   </label>
                   <input
@@ -272,14 +239,13 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
                     id="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-gray-700 text-white border border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
-                    required={!client}
+                    className="w-full px-4 py-3 rounded-xl bg-white text-gray-900 border border-gray-300 dark:bg-gray-700 dark:text-white dark:border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
                     minLength={8}
-                    placeholder="Minimum 8 characters"
+                    placeholder="Empty: they set their own"
                   />
                 </div>
                 <div>
-                  <label htmlFor="confirmPassword" className="flex items-center text-sm font-medium text-gray-300 mb-2">
+                  <label htmlFor="confirmPassword" className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                     <LockClosedIcon className="w-5 h-5 mr-2 text-cyan-400" /> Confirm Password
                   </label>
                   <input
@@ -287,8 +253,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
                     id="confirmPassword"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    className="w-full px-4 py-3 rounded-xl bg-gray-700 text-white border border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
-                    required={!client}
+                    className="w-full px-4 py-3 rounded-xl bg-white text-gray-900 border border-gray-300 dark:bg-gray-700 dark:text-white dark:border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
                     minLength={8}
                     placeholder="Re-enter password"
                   />
@@ -297,29 +262,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
             )}
 
             <div>
-              <label className="flex items-center text-sm font-medium text-gray-300 mb-2">
-                <SparklesIcon className="w-5 h-5 mr-2 text-cyan-400" /> Membership Status
-              </label>
-              <div className="flex bg-gray-700 rounded-xl p-1 border border-gray-600">
-                {CLIENT_STATUSES.map((s) => (
-                  <motion.button
-                    key={s}
-                    type="button"
-                    onClick={() => setMembershipStatus(s as 'ACTIVE' | 'EXPIRED' | 'FROZEN' | 'PENDING')}
-                    className={`flex-1 text-center py-2 rounded-lg text-sm font-medium transition-colors ${
-                      membershipStatus === s ? 'bg-indigo-600 text-white shadow-md' : 'text-gray-300 hover:bg-gray-600'
-                    }`}
-                    whileHover={{ scale: 1.02 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    {s.replace('_', ' ')}
-                  </motion.button>
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="photoUrl" className="flex items-center text-sm font-medium text-gray-300 mb-2">
+              <label htmlFor="photoUrl" className="flex items-center text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
                 <PhotoIcon className="w-5 h-5 mr-2 text-cyan-400" /> Photo URL (Optional)
               </label>
               <input
@@ -327,7 +270,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
                 id="photoUrl"
                 value={photoUrl}
                 onChange={(e) => setPhotoUrl(e.target.value)}
-                className="w-full px-4 py-3 rounded-xl bg-gray-700 text-white border border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
+                className="w-full px-4 py-3 rounded-xl bg-white text-gray-900 border border-gray-300 dark:bg-gray-700 dark:text-white dark:border-gray-600 focus:ring-blue-500 focus:border-blue-500 placeholder-gray-500 transition-colors"
                 placeholder="https://example.com/member_photo.jpg"
               />
               {photoUrl && (
@@ -342,7 +285,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
                       className="transition-transform duration-300 hover:scale-110"
                       loader={customLoader}
                       onError={(e) => {
-                        e.currentTarget.src = 'https://placehold.co/128x128/E0E7FF/4338CA?text=Photo+Error';
+                        e.currentTarget.style.display = 'none';
                       }}
                     />
                   </div>
@@ -354,7 +297,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
               <motion.div
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="flex items-center bg-red-900/30 text-red-300 px-4 py-3 rounded-xl text-sm text-center border border-red-700"
+                className="flex items-center bg-red-50 text-red-800 dark:bg-red-900/30 dark:text-red-300 px-4 py-3 rounded-xl text-sm text-center border border-red-300 dark:border-red-700"
               >
                 <ExclamationCircleIcon className="w-5 h-5 mr-2" />
                 {formError}
@@ -365,7 +308,7 @@ const ClientModal: React.FC<ClientModalProps> = ({ isOpen, onClose, onSave, clie
               <motion.button
                 type="button"
                 onClick={onClose}
-                className="w-full md:w-auto px-6 py-3 rounded-full text-sm font-medium text-gray-300 bg-gray-700 hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-300"
+                className="w-full md:w-auto px-6 py-3 rounded-full text-sm font-medium text-gray-700 bg-gray-100 hover:bg-gray-200 dark:text-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-colors duration-300"
                 whileHover={{ scale: 1.05 }}
                 whileTap={{ scale: 0.95 }}
               >

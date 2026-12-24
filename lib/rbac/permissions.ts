@@ -33,6 +33,7 @@ export type PermissionModuleId =
   | "restaurant"
   | "school"
   | "healthcare"
+  | "fitness"
   | "property"
   | "logistics";
 
@@ -129,6 +130,8 @@ export const PERMISSION_DEFINITIONS = [
   { id: "healthcare.manage", module: "healthcare", action: "manage", label: "Manage Clinical Ops", description: "Manage consultations, prescriptions, labs, and clinic billing" },
   { id: "healthcare.triage", module: "healthcare", action: "triage", label: "Record Triage & Vitals", description: "Record patient vitals and triage level, without access to clinical notes" },
   { id: "healthcare.lab", module: "healthcare", action: "lab", label: "Process Lab Orders", description: "View lab orders, update samples, and enter and verify results" },
+  { id: "fitness.desk", module: "fitness", action: "desk", label: "Run the Gym Front Desk", description: "Register members, sell memberships, check people in, and book classes and sessions" },
+  { id: "fitness.coach", module: "fitness", action: "coach", label: "Coach Classes & Members", description: "Record attendance, assessments, and training plans" },
   { id: "healthcare.pharmacy", module: "healthcare", action: "pharmacy", label: "Dispense Prescriptions", description: "View prescriptions and dispense medication from stock" },
   { id: "property.view", module: "property", action: "view", label: "View Properties", description: "View properties, leases, showings, and maintenance" },
   { id: "property.manage", module: "property", action: "manage", label: "Manage Properties", description: "Manage listings, tenants, leases, and property operations" },
@@ -159,6 +162,7 @@ export const PERMISSION_MODULES: { id: PermissionModuleId; label: string; descri
   { id: "services", label: "Services & Bookings", description: "Appointments, job cards, and events" },
   { id: "restaurant", label: "Restaurant & Hospitality", description: "Menu, tables, reservations, and KDS" },
   { id: "school", label: "School & LMS", description: "Classes, students, teachers, and exams" },
+  { id: "fitness", label: "Gym & Fitness", description: "Front desk, classes, and coaching" },
   { id: "healthcare", label: "Healthcare & Clinic", description: "Appointments, patients, lab, and prescriptions" },
   { id: "property", label: "Real Estate & Property", description: "Properties, leases, showings, and maintenance" },
   { id: "logistics", label: "Logistics & Delivery", description: "Deliveries, dispatch, riders, and fleet" },

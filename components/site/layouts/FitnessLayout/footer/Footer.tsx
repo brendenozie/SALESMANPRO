@@ -3,16 +3,13 @@
 import React from "react";
 import Link from "next/link";
 import { 
-  CpuChipIcon, 
-  GlobeAltIcon, 
-  ShieldCheckIcon,
-  HashtagIcon,
   MapPinIcon,
   PhoneIcon,
   EnvelopeIcon,
   ArrowUpRightIcon
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
+import { useStoreHref } from "@/components/site/fitness/ui";
 import {EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
 
 interface AddressItem {
@@ -26,7 +23,9 @@ interface AddressItem {
 }
 
 export default function Footer() {
-  const { buildUrl } = useEditableContent();
+  const { buildUrl, isEditorMode } = useEditableContent();
+  const href = useStoreHref();
+  const link = (path: string) => (isEditorMode ? buildUrl(path) : href(path));
   const { storeFormData } = useStoreContext();
 
   if (!storeFormData) return null;
@@ -43,15 +42,12 @@ export default function Footer() {
 
   // Extract up to 3 addresses for the regional showcase. 
   // Fallback to legacy data if the addresses array is empty.
-  const regionalAddresses: AddressItem[] = addresses?.length > 0 
-    ? addresses.slice(0, 3) 
-    : [{
-        label: "Global Headquarters",
-        address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
-        contactPhone: contactPhone,
-        contactEmail: contactEmail,
-        isPrimary: true
-      }];
+  const regionalAddresses: AddressItem[] = addresses?.length > 0
+    ? (addresses.slice(0, 3) as AddressItem[])
+    : legacyAddress || contactPhone || contactEmail
+      ? [{ label: "Contact", address: legacyAddress || "", contactPhone: contactPhone || undefined, contactEmail: contactEmail || undefined, isPrimary: true }]
+      : [];
+  const socials = ((storeFormData as any).socialLinks || []).filter((l: any) => /^https?:\/\//.test(l?.url || "")).slice(0, 6);
 
   return (
     <footer className="relative bg-neutral-50 dark:bg-neutral-950 pt-20 pb-10 sm:pt-24 sm:pb-12 overflow-hidden border-t border-neutral-200/60 dark:border-neutral-900/40 transition-colors duration-500">
@@ -91,7 +87,7 @@ export default function Footer() {
                 elementKey="bio"
                 label="Brand Bio / Description"
                 type="textarea"
-                defaultValue={storeFormData.description || "Architecting elite human performance through neural and physical recalibration."}
+                defaultValue={storeFormData.description || ""}
               >
                 {(val) => (
                   <p className="text-neutral-500 dark:text-neutral-400 text-xs font-medium uppercase tracking-widest leading-relaxed max-w-xs mx-auto sm:mx-0">
@@ -100,26 +96,6 @@ export default function Footer() {
                 )}
               </EditableElement>
             </div>
-
-            {/* Embedded Live Network Diagnostics Grid Module */}
-            <div className="p-4 bg-white dark:bg-neutral-900/40 border border-neutral-200/80 dark:border-neutral-900/60 rounded-xl inline-block shadow-sm text-left">
-              <div className="flex items-center gap-3 mb-2.5">
-                <div className="h-2 w-2 rounded-full animate-pulse" style={{ backgroundColor: primaryColor }} />
-                <span className="text-[10px] font-black text-neutral-800 dark:text-white uppercase tracking-[0.25em]">System Status: Operational</span>
-              </div>
-              <div className="flex gap-[3px]">
-                {[...Array(14)].map((_, i) => (
-                  <div 
-                    key={i} 
-                    className="h-3 w-[2px] rounded-full transition-colors duration-500" 
-                    style={{ 
-                      backgroundColor: i < 11 ? primaryColor : undefined,
-                      opacity: i < 11 ? 0.35 : 0.08
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
           </div>
 
           {/* NAVIGATION LINKS GRID MATRIX */}
@@ -127,13 +103,13 @@ export default function Footer() {
             
             {/* Core Protocol Modules */}
             <div className="space-y-4 sm:space-y-5">
-              <h5 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: primaryColor }}>Protocols</h5>
+              <h5 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: primaryColor }}>Train</h5>
               <ul className="space-y-3">
-                {['Programs', 'Trainers', 'Intelligence', 'Community'].map((item) => (
+                {([['Classes', '/fitness/classes'], ['Memberships', '/fitness/memberships'], ['Trainers', '/fitness/trainers'], ['Programmes', '/fitness/listings']] as const).map(([item, path]) => (
                   <li key={item}>
                     <Link 
-                      href={buildUrl(`/fitness/${item.toLowerCase()}`)} 
-                      className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-900 dark:hover:text-white text-xs font-black uppercase tracking-widest transition-colors flex items-center gap-2 group"
+                      href={link(path)} 
+                      className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white text-xs font-black uppercase tracking-widest transition-colors flex items-center gap-2 group"
                     >
                       <div 
                         className="h-[1px] w-0 group-hover:w-3 transition-all duration-300 shrink-0" 
@@ -146,45 +122,34 @@ export default function Footer() {
               </ul>
             </div>
 
-            {/* Social Network Uplinks */}
-            <div className="space-y-4 sm:space-y-5">
-              <h5 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: primaryColor }}>Network</h5>
-              <div className="flex flex-col gap-3">
-                <a href="#" className="flex items-center gap-2.5 text-neutral-400 dark:text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors group">
-                  <HashtagIcon className="h-4 w-4 shrink-0 transition-transform group-hover:scale-105" />
-                  <span className="text-xs font-black uppercase tracking-widest">Instagram</span>
-                </a>
-                <a href="#" className="flex items-center gap-2.5 text-neutral-400 dark:text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors group">
-                  <GlobeAltIcon className="h-4 w-4 shrink-0 transition-transform group-hover:scale-105" />
-                  <span className="text-xs font-black uppercase tracking-widest">Global Link</span>
-                </a>
-                <a href="#" className="flex items-center gap-2.5 text-neutral-400 dark:text-neutral-500 hover:text-neutral-900 dark:hover:text-white transition-colors group">
-                  <CpuChipIcon className="h-4 w-4 shrink-0 transition-transform group-hover:scale-105" />
-                  <span className="text-xs font-black uppercase tracking-widest">App OS</span>
-                </a>
+            {/* The gym's own profiles */}
+            {socials.length > 0 && (
+              <div className="space-y-4 sm:space-y-5">
+                <h5 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: primaryColor }}>Follow us</h5>
+                <ul className="space-y-3">
+                  {socials.map((l: any) => <li key={l.url}><a href={l.url} target="_blank" rel="noopener noreferrer" className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white text-xs font-black uppercase tracking-widest transition-colors">{String(l.channel || "Website").replace(/_/g, " ").toLowerCase()}</a></li>)}
+                </ul>
               </div>
-            </div>
+            )}
 
             {/* Legal Risk Compliance */}
             <div className="space-y-4 sm:space-y-5 col-span-2 sm:col-span-1">
-              <h5 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: primaryColor }}>Compliance</h5>
+              <h5 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: primaryColor }}>The gym</h5>
               <ul className="space-y-3 grid grid-cols-2 sm:grid-cols-1 gap-y-1">
-                <li><Link href="/fitness/privacy" className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-900 dark:hover:text-white text-xs font-black uppercase tracking-widest transition-colors">Privacy</Link></li>
-                <li><Link href="/fitness/terms" className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-900 dark:hover:text-white text-xs font-black uppercase tracking-widest transition-colors">Terms</Link></li>
-                <li><Link href="/fitness/security" className="text-neutral-400 dark:text-neutral-500 hover:text-neutral-900 dark:hover:text-white text-xs font-black uppercase tracking-widest transition-colors flex items-center gap-1.5">
-                  <ShieldCheckIcon className="h-3.5 w-3.5 text-neutral-400 dark:text-neutral-600" /> Security
-                </Link></li>
+                {([['About', '/fitness/about'], ['Contact', '/fitness/contact'], ['My account', '/fitness/profile'], ['Privacy', '/fitness/privacypolicy'], ['Terms', '/fitness/termsofservice']] as const).map(([item, path]) => (
+                  <li key={item}><Link href={link(path)} className="text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white text-xs font-black uppercase tracking-widest transition-colors">{item}</Link></li>
+                ))}
               </ul>
             </div>
           </div>
         </div>
 
         {/* REGIONAL LOCATIONS & MULTI-ADDRESS SHOWCASE */}
-        <div className="py-10 border-t border-neutral-200/60 dark:border-neutral-900/60">
+        {regionalAddresses.length > 0 && <div className="py-10 border-t border-neutral-200/60 dark:border-neutral-900/60">
           <div className="flex items-center gap-2 mb-6">
             <MapPinIcon className="h-4 w-4 text-neutral-400 dark:text-neutral-500" />
             <h5 className="text-[10px] font-black uppercase tracking-[0.3em]" style={{ color: primaryColor }}>
-              Locations & Facilities ({regionalAddresses.length})
+              Where to find us
             </h5>
           </div>
 
@@ -203,7 +168,7 @@ export default function Footer() {
                       <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-md bg-neutral-100 dark:bg-neutral-800/80 text-neutral-700 dark:text-neutral-300">
                         {loc.label || `Facility 0${idx + 1}`}
                       </span>
-                      {loc.isPrimary && (
+                      {loc.isPrimary && loc.label !== "Contact" && (
                         <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: primaryColor }}>
                           Primary
                         </span>
@@ -211,7 +176,7 @@ export default function Footer() {
                     </div>
 
                     <p className="text-xs font-semibold text-neutral-800 dark:text-neutral-200 leading-relaxed pt-1">
-                      {loc.address || "Location available upon request."}
+                      {loc.address}
                     </p>
 
                     {(loc.city || loc.country) && (
@@ -235,7 +200,7 @@ export default function Footer() {
                       </a>
                     )}
 
-                    <a 
+                    {fullQuery && <a 
                       href={googleMapsUrl}
                       target="_blank"
                       rel="noopener noreferrer"
@@ -244,22 +209,22 @@ export default function Footer() {
                     >
                       <span>Get Directions</span>
                       <ArrowUpRightIcon className="h-3 w-3 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
-                    </a>
+                    </a>}
                   </div>
                 </div>
               );
             })}
           </div>
-        </div>
+        </div>}
 
-        {/* COMPLIANCE META FOOTER ROW PLATE */}
+        {/* COPYRIGHT ROW */}
         <div className="pt-10 border-t border-neutral-200/60 dark:border-neutral-900/60 flex flex-col md:flex-row justify-between items-center gap-6 text-center md:text-left">
           <EditableElement
             targetId="footer.copyrightText"
             componentKey="Footer"
             elementKey="copyrightText"
             label="Copyright Notice"
-            defaultValue={`© ${currentYear} ${storeFormData.name} // Neural Dynamics Inc.`}
+            defaultValue={`© ${currentYear} ${storeFormData.name}`}
             inline
           >
             {(val) => (
@@ -270,11 +235,6 @@ export default function Footer() {
           </EditableElement>
 
           <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-8">
-            <div className="flex items-center gap-2">
-              <span className="text-[9px] font-black uppercase tracking-widest text-neutral-400 dark:text-neutral-600">Encryption:</span>
-              <span className="text-[9px] font-black uppercase tracking-widest opacity-80" style={{ color: primaryColor }}>AES-256</span>
-            </div>
-            
             <div className="flex items-center gap-1.5 group">
               <span className="text-[10px] font-black uppercase tracking-widest text-neutral-400 dark:text-neutral-600">Powered by</span>
               <a 
@@ -291,10 +251,6 @@ export default function Footer() {
         </div>
       </div>
 
-      {/* Decorative Canvas Dynamic Edge Watermark */}
-      <div className="absolute bottom-[-10px] sm:bottom-[-2%] left-1/2 -translate-x-1/2 text-[13vw] font-black text-neutral-900/[0.03] dark:text-white/[0.015] whitespace-nowrap pointer-events-none select-none italic tracking-tighter transition-colors">
-        PERFORMANCE ARCHITECTURE
-      </div>
     </footer>
   );
 }

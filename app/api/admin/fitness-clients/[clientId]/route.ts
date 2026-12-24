@@ -22,7 +22,8 @@ const putClientLogic = async (request: Request, context: any) => {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const { name, email, phone, membershipType, membershipStatus, photoUrl } = body;
+  // The membership itself is changed on the Memberships page, which keeps dates, credits and payments right.
+  const { name, email, phone, photoUrl } = body;
 
   const existingConsumer = await prisma.consumer.findFirst({
     where: { id: clientId, companyId },
@@ -61,10 +62,7 @@ const putClientLogic = async (request: Request, context: any) => {
           if (existingConsumer) {
             updatedConsumer = await tx.consumer.update({
               where: { id: existingConsumer.id },
-              data: {
-                ...(membershipType !== undefined && { membershipType }),
-                ...(membershipStatus !== undefined && { membershipStatus }),
-              },
+              data: { lastActive: new Date() },
               include: { user: true },
             });
           }
@@ -73,8 +71,6 @@ const putClientLogic = async (request: Request, context: any) => {
               await tx.client.update({
                 where: { id: existingClient.id },
                 data: {
-                  ...(membershipType !== undefined && { membershipType }),
-                  ...(membershipStatus !== undefined && { membershipStatus }),
                   ...(photoUrl !== undefined && { photoUrl: photoUrl || null }),
                   lastActive: new Date(),
                 },
@@ -92,11 +88,11 @@ const putClientLogic = async (request: Request, context: any) => {
         name: updated.updatedUser.name || "N/A",
         email: updated.updatedUser.email || "N/A",
         phone: updated.updatedUser.phone || "N/A",
-        membershipType: updated.updatedConsumer?.membershipType || membershipType || "Standard",
-        membershipStatus: updated.updatedConsumer?.membershipStatus || membershipStatus || "ACTIVE",
+        membershipType: updated.updatedConsumer?.membershipType || "No membership",
+        membershipStatus: updated.updatedConsumer?.membershipStatus || "PENDING",
         joinDate: (updated.updatedConsumer?.createdAt || existingClient?.joinDate)?.toISOString().split("T")[0],
         lastActive: new Date().toISOString().split("T")[0],
-        photoUrl: updated.updatedUser.image || photoUrl || "https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo",
+        photoUrl: updated.updatedUser.image || photoUrl || null,
       };
 
       try {
@@ -106,7 +102,7 @@ const putClientLogic = async (request: Request, context: any) => {
       return formatResponse(true, formattedUpdatedClient, "Client updated successfully", 200);
     };
 
-    export const PUT = withApiHandler(putClientLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "customers.edit"] });
+    export const PUT = withApiHandler(putClientLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage", "fitness.desk", "customers.edit"] });
 
     const deleteClientLogic = async (_request: Request, context: any) => {
       const companyId = context.companyId as string | undefined;
@@ -134,6 +130,17 @@ const putClientLogic = async (request: Request, context: any) => {
           return formatResponse(false, null, "Client not found or does not belong to this company.", 404);
         }
 
+          if (existingConsumer) {
+            // Memberships, payments and attendance are the gym's books. Deleting the person would delete them too.
+            const [memberships, bookings, checkIns] = await Promise.all([
+              prisma.fitnessMembership.count({ where: { consumerId: existingConsumer.id } }),
+              prisma.booking.count({ where: { consumerId: existingConsumer.id } }),
+              prisma.gymCheckIn.count({ where: { consumerId: existingConsumer.id } }),
+            ]);
+            if (memberships + bookings + checkIns > 0) {
+              return formatResponse(false, null, "This member has a history of memberships, bookings or visits, which is kept. Cancel their membership instead.", 409);
+            }
+          }
           await prisma.$transaction(async (tx) => {
             if (existingConsumer) {
               await tx.consumer.delete({ where: { id: existingConsumer.id } });

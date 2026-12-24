@@ -15,6 +15,7 @@ import {
   ChevronDownIcon,
 } from '@heroicons/react/24/outline';
 import toast from 'react-hot-toast';
+import { fromField, toField } from '@/components/admin/fitness/shared';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -58,7 +59,7 @@ interface BookingModalProps {
   onClose: () => void;
   onSave: (booking: BookingData) => void;
   booking?: BookingData | null;
-  slug: string;
+  companyId: string;
 }
 
 const BOOKING_TYPES = ['CLASS', 'PERSONAL_TRAINING', 'VIRTUAL_TOUR', 'OTHER'];
@@ -121,7 +122,7 @@ const FormTextarea = ({ label, icon, ...props }: any) => (
   </div>
 );
 
-const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, onSave, booking, slug }) => {
+const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, onSave, booking, companyId }) => {
   const [title, setTitle] = useState(booking?.title || '');
   const [description, setDescription] = useState(booking?.description || '');
   const [bookingType, setBookingType] = useState<BookingData['bookingType']>(booking?.bookingType || 'PERSONAL_TRAINING');
@@ -158,14 +159,15 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, onSave, bo
       setLoadingForm(true);
       try {
         const [clientsRes, educatorsRes, locationsRes] = await Promise.all([
-          fetch(`${apiBaseUrl}/admin/fitness-clients?companyId=${slug}`),
-          fetch(`${apiBaseUrl}/admin/trainers?companyId=${slug}`),
-          fetch(`${apiBaseUrl}/admin/locationsv2?companyId=${slug}`),
+          fetch(`${apiBaseUrl}/admin/fitness-clients?companyId=${companyId}`),
+          fetch(`${apiBaseUrl}/admin/trainers?companyId=${companyId}`),
+          fetch(`${apiBaseUrl}/admin/locationsv2?companyId=${companyId}`),
         ]);
 
         const clientsData = (await clientsRes.json()).data || [];
         const educatorsData = (await educatorsRes.json()).data || [];
-        const locationsData = (await locationsRes.json()).data.data || [];
+        const locationsJson = (await locationsRes.json()).data;
+        const locationsData = Array.isArray(locationsJson) ? locationsJson : locationsJson?.data || [];
 
         if (!clientsRes.ok) throw new Error(clientsData.message || 'Failed to fetch clients');
         if (!educatorsRes.ok) throw new Error(educatorsData.message || 'Failed to fetch educators');
@@ -186,8 +188,8 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, onSave, bo
         setTitle(booking.title);
         setDescription(booking.description || '');
         setBookingType(booking.bookingType);
-        setStartTime(new Date(booking.startTime).toISOString().slice(0, 16));
-        setEndTime(new Date(booking.endTime).toISOString().slice(0, 16));
+        setStartTime(toField(booking.startTime));
+        setEndTime(toField(booking.endTime));
         setStatus(booking.status);
         setClientId(booking.clientId);
         setEducatorId(booking.educatorId || '');
@@ -198,7 +200,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, onSave, bo
       }
       fetchDropdownData();
     }
-  }, [isOpen, slug, booking, resetForm]);
+  }, [isOpen, companyId, booking, resetForm]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -216,7 +218,7 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, onSave, bo
     }
 
     const method = booking ? 'PUT' : 'POST';
-    const url = booking ? `${apiBaseUrl}/admin/fitness-bookings/${booking.id}?companyId=${slug}` : `${apiBaseUrl}/admin/fitness-bookings`;
+    const url = booking ? `${apiBaseUrl}/admin/fitness-bookings/${booking.id}?companyId=${companyId}` : `${apiBaseUrl}/admin/fitness-bookings`;
     const toastId = toast.loading(booking ? 'Updating booking...' : 'Creating booking...');
 
     try {
@@ -224,8 +226,8 @@ const BookingModal: React.FC<BookingModalProps> = ({ isOpen, onClose, onSave, bo
         method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          companyId: slug,
-          title, description: description || null, bookingType, startTime, endTime, status, clientId,
+          companyId,
+          title, description: description || null, bookingType, startTime: fromField(startTime), endTime: fromField(endTime), status, clientId,
           educatorId: educatorId || null, locationId: locationId || null, notes: notes || null,
         }),
       });

@@ -10,6 +10,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import ConfirmationModal from '@/components/ConfirmationModal';
 import BookingModal, { BookingData } from './BookingModal';
 import toast from 'react-hot-toast';
+import ClassForm from '@/components/admin/fitness/ClassForm';
+import ClassRegister from '@/components/admin/fitness/ClassRegister';
+import { api, day, INPUT, LABEL, Modal, money, MoneyDialog, PRIMARY, when } from '@/components/admin/fitness/shared';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -44,7 +47,7 @@ const statusColors: Record<string, string> = {
 const statusIcons: Record<string, React.ReactNode> = {
   CONFIRMED: <CheckCircleIcon className='w-4 h-4' />,
   CANCELLED: <XMarkIcon className='w-4 h-4' />,
-  PENDING: <ArrowsRightLeftIcon className="w-4 h-4 animate-spin" />,
+  PENDING: <ClockIcon className="w-4 h-4" />,
   COMPLETED: <CheckCircleIcon className='w-4 h-4' />,
   ATTENDED: <CheckCircleIcon className='w-4 h-4' />,
   NO_SHOW: <XMarkIcon className='w-4 h-4' />,
@@ -56,8 +59,16 @@ const BookingCard = ({
   onEdit, 
   onDelete,
   onMarkAttendance,
+  can,
+  onConfirm,
+  onCancel,
+  onMoney,
 }: { 
-  booking: BookingData; 
+  booking: any; 
+  can: any;
+  onConfirm: () => void;
+  onCancel: () => void;
+  onMoney: () => void;
   onEdit: (booking: BookingData) => void; 
   onDelete: (booking: BookingData) => void;
   onMarkAttendance: (booking: BookingData, status: 'ATTENDED' | 'NO_SHOW') => void;
@@ -124,7 +135,9 @@ const BookingCard = ({
       </div>
 
       <div className="flex flex-col gap-2 mt-6 pt-4 border-t border-gray-50 dark:border-zinc-800/60 opacity-90 group-hover:opacity-100 transition-opacity">
-        {!['ATTENDED', 'NO_SHOW', 'CANCELLED'].includes(booking.status) && (
+        {(booking.balanceDue > 0 || booking.amountPaid > 0) && <p className={`text-sm font-semibold ${booking.balanceDue > 0 ? 'text-rose-700 dark:text-rose-300' : ''}`}>{booking.balanceDue > 0 ? `${money(booking.currency, booking.balanceDue)} due` : `${money(booking.currency, booking.amountPaid - booking.refundAmount)} paid`}</p>}
+        {can.desk || can.coach ? booking.requested && <button type="button" onClick={onConfirm} className="rounded-lg bg-emerald-700 py-2 text-xs font-semibold text-white hover:bg-emerald-600">Confirm this request</button> : null}
+        {(can.desk || can.coach) && booking.status === 'CONFIRMED' && new Date(booking.startTime).getTime() - 2 * 3_600_000 < Date.now() && (
           <div className="flex gap-2">
             <button
               onClick={() => onMarkAttendance(booking, 'ATTENDED')}
@@ -141,20 +154,22 @@ const BookingCard = ({
           </div>
         )}
         <div className="flex gap-2.5">
-        <button
+        {((can.takePayment && booking.balanceDue > 0) || (can.refund && booking.amountPaid > booking.refundAmount)) && <button type="button" onClick={onMoney} className="flex-1 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold dark:border-zinc-700">Money</button>}
+        {(can.desk || can.coach) && ['CONFIRMED', 'PENDING', 'WAITLISTED'].includes(booking.status) && <button type="button" onClick={onCancel} className="flex-1 py-2.5 rounded-xl bg-rose-50 text-sm font-semibold text-rose-700 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300">Cancel</button>}
+        {can.desk && !booking.classScheduleId && booking.status !== 'CANCELLED' && <button
           onClick={() => onEdit(booking)}
           className="flex-1 py-2.5 bg-gray-50 hover:bg-gray-100 dark:bg-zinc-800/60 dark:hover:bg-zinc-800 text-gray-700 dark:text-zinc-200 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center gap-2 border border-gray-200/50 dark:border-zinc-700/50"
         >
           <PencilIcon className='w-4 h-4' />
           Edit
-        </button>
-        <button
+        </button>}
+        {can.manage && <button
           onClick={() => onDelete(booking)}
           className="px-3 py-2.5 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/20 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 rounded-xl text-sm font-semibold transition-all duration-200 flex items-center justify-center border border-rose-100 dark:border-rose-900/30"
           aria-label="Delete booking"
         >
           <TrashIcon className='w-4 h-4' />
-        </button>
+        </button>}
         </div>
       </div>
     </motion.div>
@@ -164,21 +179,24 @@ const BookingCard = ({
 interface BookingsClientProps {
   companyId: string;
   slug: string;
+  currency?: string;
 }
 
-export default function BookingsClient({ companyId, slug }: BookingsClientProps) {
+export default function BookingsClient({ companyId, slug, currency = 'KES' }: BookingsClientProps) {
   const [bookings, setBookings] = useState<BookingData[]>([]);
   const [schedules, setSchedules] = useState<any[]>([]);
   const [activeTab, setActiveTab] = useState<'bookings' | 'schedules' | 'timetable'>('bookings');
   const [weekOffset, setWeekOffset] = useState(0);
   const [showScheduleModal, setShowScheduleModal] = useState(false);
-  const [scheduleForm, setScheduleForm] = useState({
-    title: '',
-    maxCapacity: '20',
-    startTime: '',
-    endTime: '',
-    price: '0',
-  });
+  const [editingClass, setEditingClass] = useState<any>(null);
+  const [register, setRegister] = useState('');
+  const [can, setCan] = useState<any>({});
+  const [options, setOptions] = useState<{ trainers: any[]; locations: any[] }>({ trainers: [], locations: [] });
+  const [paying, setPaying] = useState<any>(null);
+  const [confirming, setConfirming] = useState<any>(null);
+  const [price, setPrice] = useState('');
+  const [filter, setFilter] = useState('UPCOMING');
+  const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
@@ -196,8 +214,9 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
       }
-      const data: BookingData[] = (await response.json()).data || [];
-      setBookings(data);
+      const json = await response.json();
+      setBookings(json.data || []);
+      setCan(json.meta?.abilities || {});
     } catch (err: any) {
       setError(err.message);
       toast.error(`Failed to load bookings: ${err.message}`);
@@ -221,7 +240,17 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
   useEffect(() => {
     fetchBookings();
     fetchSchedules();
-  }, [fetchBookings, fetchSchedules]);
+    void Promise.all([api<any[]>('trainers', companyId), api<any>('locationsv2', companyId)]).then(([t, l]) => setOptions({ trainers: t.data.filter((x) => x.status === 'ACTIVE'), locations: Array.isArray(l.data) ? l.data : l.data?.data || [] }), () => {});
+  }, [fetchBookings, fetchSchedules, companyId]);
+  const refresh = () => { void fetchBookings(); void fetchSchedules(); };
+  const act = async (id: string, body: any) => {
+    try { const r = await api(`fitness-bookings/${id}`, companyId, body, 'PUT'); toast.success(r.message || 'Saved'); refresh(); } catch (err: any) { toast.error(err.message); }
+  };
+  const shownBookings = bookings.filter((b: any) => {
+    const upcoming = new Date(b.endTime).getTime() > Date.now() && b.status !== 'CANCELLED';
+    const q = search.trim().toLowerCase();
+    return (filter === 'ALL' || (filter === 'UPCOMING' ? upcoming : filter === 'REQUESTS' ? b.requested && upcoming : filter === 'DUE' ? b.balanceDue > 0 : b.status === filter)) && (!q || `${b.title} ${b.clientName} ${b.educatorName}`.toLowerCase().includes(q));
+  });
 
   const handleMarkAttendance = async (booking: BookingData, status: 'ATTENDED' | 'NO_SHOW') => {
     try {
@@ -241,25 +270,6 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
     } catch {
       toast.error('Failed to update attendance');
     }
-  };
-
-  const handleCreateSchedule = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const res = await fetch(`${apiBaseUrl}/admin/fitness-class-schedules?companyId=${companyId}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify(scheduleForm),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      toast.error(json.message || 'Failed to create class slot');
-      return;
-    }
-    toast.success('Class slot created');
-    setShowScheduleModal(false);
-    setScheduleForm({ title: '', maxCapacity: '20', startTime: '', endTime: '', price: '0' });
-    fetchSchedules();
   };
 
   const openAddModal = () => {
@@ -295,18 +305,18 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
     const toastId = toast.loading(`Deleting booking...`);
 
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/fitness-bookings/${bookingToDelete.id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/fitness-bookings/${bookingToDelete.id}?companyId=${companyId}`, {
         method: 'DELETE',
         credentials: 'include',
       });
 
       if (!response.ok) {
-        const errorData = (await response.json()).data || {};
+        const errorData = (await response.json().catch(() => null)) || {};
         throw new Error(errorData.message || `Failed to complete deletion process.`);
       }
 
-      setBookings(prevBookings => prevBookings.filter(b => b.id !== bookingToDelete.id));
-      toast.success(`Booking removed successfully.`, { id: toastId });
+      toast.success((await response.json().catch(() => null))?.message || 'Booking removed.', { id: toastId });
+      refresh();
     } catch (err: any) {
       toast.error(`Error deleting booking: ${err.message}`, { id: toastId });
     } finally {
@@ -327,25 +337,25 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
               Schedule & Bookings
             </h1>
             <p className="text-sm text-gray-500 dark:text-zinc-400 mt-1">
-              Manage slots, assign educators, and monitor workflow operations in real-time.
+              Classes, personal sessions, and who came.
             </p>
           </div>
           
           <div className="flex flex-wrap gap-2">
-            <button
+            {can.manage && <button
               onClick={() => setShowScheduleModal(true)}
               className="flex items-center justify-center gap-2 px-4 py-3 rounded-xl font-semibold bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 hover:bg-slate-50 dark:hover:bg-zinc-800 text-slate-800 dark:text-zinc-100 text-sm transition"
             >
               <PlusCircleIcon className="h-5 w-5 text-emerald-500" />
-              <span>Create Class Slot</span>
-            </button>
-            <button
+              <span>Add a class</span>
+            </button>}
+            {can.desk && <button
               onClick={openAddModal}
               className="flex items-center justify-center gap-2 px-5 py-3 rounded-xl font-semibold bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 dark:from-blue-500 dark:to-purple-600 dark:hover:from-blue-600 dark:hover:to-purple-700 text-white shadow-md shadow-blue-500/10 dark:shadow-none transition-all duration-200 active:scale-[0.98] shrink-0"
             >
               <PlusCircleIcon className="h-5 w-5" />
-              <span>New Booking Slot</span>
-            </button>
+              <span>Book a personal session</span>
+            </button>}
           </div>
         </div>
 
@@ -356,7 +366,7 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
               activeTab === 'bookings' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400'
             }`}
           >
-            Bookings & Roster ({bookings.length})
+            Bookings ({bookings.length})
           </button>
           <button
             onClick={() => setActiveTab('schedules')}
@@ -364,7 +374,7 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
               activeTab === 'schedules' ? 'bg-blue-600 text-white' : 'text-gray-600 dark:text-zinc-400'
             }`}
           >
-            Class Capacity Slots ({schedules.length})
+            Classes ({schedules.length})
           </button>
           <button
             onClick={() => setActiveTab('timetable')}
@@ -380,22 +390,23 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
           (() => {
             const now = new Date();
             const startOfWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-            const day = startOfWeek.getDay();
-            const diffToMon = day === 0 ? -6 : 1 - day;
+            const weekday = startOfWeek.getDay();
+            const diffToMon = weekday === 0 ? -6 : 1 - weekday;
             startOfWeek.setDate(startOfWeek.getDate() + diffToMon + weekOffset * 7);
             const weekDays = Array.from({ length: 7 }, (_, i) => {
               const d = new Date(startOfWeek);
               d.setDate(d.getDate() + i);
-              const iso = d.toISOString().split('T')[0];
-              const daySchedules = schedules.filter((s) => s.startTime && new Date(s.startTime).toISOString().split('T')[0] === iso);
-              const dayBookings = bookings.filter((b) => b.date === iso);
+              // Days as the gym counts them. In UTC, early classes fell on the day before.
+              const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+              const daySchedules = schedules.filter((s) => s.startTime && new Date(s.startTime).toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' }) === iso);
+              const dayBookings = bookings.filter((b: any) => b.date === iso && !b.classScheduleId && b.status !== 'CANCELLED');
               return { date: d, iso, daySchedules, dayBookings };
             });
             return (
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h2 className="text-sm font-bold text-gray-700 dark:text-zinc-200">
-                    Week of {weekDays[0].date.toLocaleDateString()} – {weekDays[6].date.toLocaleDateString()}
+                    Week of {day(weekDays[0].date)} – {day(weekDays[6].date)}
                   </h2>
                   <div className="flex items-center gap-2">
                     <button onClick={() => setWeekOffset((w) => w - 1)} className="px-3 py-1.5 rounded-lg bg-white dark:bg-zinc-900 border border-gray-200 dark:border-zinc-800 text-xs font-semibold">Prev</button>
@@ -415,10 +426,10 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
                       ) : (
                         <div className="space-y-2">
                           {wd.daySchedules.map((sch) => (
-                            <div key={sch.id} className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 text-[11px]">
+                            <button type="button" onClick={() => setRegister(sch.id)} key={sch.id} className="w-full text-left p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200/60 dark:border-emerald-800/40 text-[11px]">
                               <p className="font-bold text-emerald-900 dark:text-emerald-200 truncate">{sch.title}</p>
-                              <p className="text-emerald-700 dark:text-emerald-400">{new Date(sch.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · {sch.bookedCount}/{sch.maxCapacity}</p>
-                            </div>
+                              <p className="text-emerald-700 dark:text-emerald-400">{new Date(sch.startTime).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Nairobi' })}, {sch.bookedCount} of {sch.maxCapacity}</p>
+                            </button>
                           ))}
                           {wd.dayBookings.map((bk) => (
                             <div key={bk.id} className="p-2 rounded-xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200/70 dark:border-zinc-700/60 text-[11px]">
@@ -442,7 +453,7 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
               </div>
             ) : (
               schedules.map((sch) => (
-                <div key={sch.id} className="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-sm space-y-3">
+                <div key={sch.id} className={`bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-gray-200 dark:border-zinc-800 shadow-sm space-y-3 ${new Date(sch.endTime) < new Date() ? 'opacity-70' : ''}`}>
                   <div className="flex justify-between items-start gap-2">
                     <h3 className="font-bold text-gray-900 dark:text-white">{sch.title}</h3>
                     <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${sch.isFull ? 'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300'}`}>
@@ -450,11 +461,15 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
                     </span>
                   </div>
                   <p className="text-xs text-gray-500 dark:text-zinc-400">
-                    {new Date(sch.startTime).toLocaleString()} → {new Date(sch.endTime).toLocaleTimeString()}
+                    {when(sch.startTime)}{sch.educator?.user?.name ? `, ${sch.educator.user.name}` : ', no trainer yet'}{sch.location?.name ? `, ${sch.location.name}` : ''}
                   </p>
                   <div className="flex justify-between text-xs text-gray-600 dark:text-zinc-300 pt-2 border-t border-gray-100 dark:border-zinc-800">
                     <span>Waitlist: {sch.waitlistCount}</span>
-                    <span>Price: ${(sch.price || 0).toFixed(2)}</span>
+                    <span>{sch.price > 0 ? money(currency, sch.price) : 'Members only'}</span>
+                  </div>
+                  <div className="flex gap-2">
+                    <button type="button" onClick={() => setRegister(sch.id)} className="flex-1 rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-950 dark:text-emerald-200">Register</button>
+                    {can.manage && new Date(sch.endTime) > new Date() && <button type="button" onClick={() => setEditingClass(sch)} className="flex-1 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-200 dark:bg-zinc-800 dark:text-zinc-100">Change</button>}
                   </div>
                 </div>
               ))
@@ -462,6 +477,10 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
           </div>
         ) : (
         <>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="w-full sm:w-64"><span className={LABEL}>Search</span><input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Member, class or trainer" className={INPUT} /></label>
+          <label><span className={LABEL}>Show</span><select value={filter} onChange={(e) => setFilter(e.target.value)} className={INPUT}><option value="UPCOMING">Coming up</option><option value="REQUESTS">Requests to confirm</option><option value="DUE">Not fully paid</option><option value="WAITLISTED">Waiting list</option><option value="ATTENDED">Came</option><option value="NO_SHOW">Missed</option><option value="CANCELLED">Cancelled</option><option value="ALL">Everything</option></select></label>
+        </div>
 
         {/* Dynamic View Engine */}
         <AnimatePresence mode="wait">
@@ -477,7 +496,7 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
                 <div className="absolute inset-0 border-4 border-blue-500/20 dark:border-purple-500/20 rounded-full"></div>
                 <div className="absolute inset-0 border-4 border-blue-600 dark:border-purple-500 rounded-full border-t-transparent animate-spin"></div>
               </div>
-              <p className="text-sm font-medium text-gray-500 dark:text-zinc-400 tracking-wide">Syncing layout context data...</p>
+              <p className="text-sm font-medium text-gray-500 dark:text-zinc-400 tracking-wide">Loading bookings…</p>
             </motion.div>
           ) : error ? (
             <motion.div
@@ -489,11 +508,11 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
             >
               <ExclamationTriangleIcon className="w-8 h-8 text-rose-500" />
               <div>
-                <p className="font-bold">Operational Pipeline Error</p>
+                <p className="font-bold">Bookings could not be loaded</p>
                 <p className="text-xs opacity-90 mt-1">{error}</p>
               </div>
             </motion.div>
-          ) : bookings.length === 0 ? (
+          ) : shownBookings.length === 0 ? (
             <motion.div
               key="no-bookings"
               initial={{ opacity: 0 }}
@@ -502,13 +521,13 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
               className="text-center py-20 border border-dashed border-gray-200 dark:border-zinc-800 rounded-3xl bg-white/40 dark:bg-zinc-900/10"
             >
               <CalendarDaysIcon className="w-12 h-12 mx-auto text-gray-300 dark:text-zinc-600 mb-3" />
-              <p className="text-base font-semibold text-gray-700 dark:text-zinc-300">No active bookings found</p>
-              <p className="text-sm text-gray-400 dark:text-zinc-500 mt-0.5 mb-4">Get started by building your first structured agenda node.</p>
+              <p className="text-base font-semibold text-gray-700 dark:text-zinc-300">Nothing here</p>
+              <p className="text-sm text-gray-400 dark:text-zinc-500 mt-0.5 mb-4">Change what is shown, or add a booking.</p>
               <button 
                 onClick={openAddModal}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/30 rounded-xl transition-colors"
               >
-                Add initial node
+                Book a personal session
               </button>
             </motion.div>
           ) : (
@@ -519,13 +538,17 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
               initial="hidden"
               animate="visible"
             >
-              {bookings.map((booking) => (
+              {shownBookings.map((booking) => (
                 <BookingCard
                   key={booking.id}
                   booking={booking}
                   onEdit={openEditModal}
                   onDelete={handleDeleteBookingClick}
                   onMarkAttendance={handleMarkAttendance}
+                  can={can}
+                  onConfirm={() => { setPrice(''); setConfirming(booking); }}
+                  onCancel={() => { if (window.confirm(`Cancel ${booking.clientName}'s booking for ${booking.title}? They will be told.`)) void act(booking.id!, { status: 'CANCELLED' }); }}
+                  onMoney={() => setPaying(booking)}
                 />
               ))}
             </motion.div>
@@ -535,25 +558,20 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
         )}
       </div>
 
-      {showScheduleModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <form onSubmit={handleCreateSchedule} className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-3 shadow-xl">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Create Class Capacity Slot</h2>
-            <input required placeholder="Class Title (e.g. HIIT Morning)" value={scheduleForm.title} onChange={(e) => setScheduleForm({ ...scheduleForm, title: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
-            <div className="grid grid-cols-2 gap-3">
-              <input required type="number" min={1} placeholder="Max Capacity" value={scheduleForm.maxCapacity} onChange={(e) => setScheduleForm({ ...scheduleForm, maxCapacity: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
-              <input type="number" step="0.01" min={0} placeholder="Price" value={scheduleForm.price} onChange={(e) => setScheduleForm({ ...scheduleForm, price: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
-            </div>
-            <label className="block text-xs text-slate-500 dark:text-zinc-400">Start Time</label>
-            <input required type="datetime-local" value={scheduleForm.startTime} onChange={(e) => setScheduleForm({ ...scheduleForm, startTime: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
-            <label className="block text-xs text-slate-500 dark:text-zinc-400">End Time</label>
-            <input required type="datetime-local" value={scheduleForm.endTime} onChange={(e) => setScheduleForm({ ...scheduleForm, endTime: e.target.value })} className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-sm" />
-            <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => setShowScheduleModal(false)} className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 text-sm">Cancel</button>
-              <button type="submit" className="px-4 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold">Save Slot</button>
-            </div>
+      {(showScheduleModal || editingClass) && (
+        <ClassForm companyId={companyId} cls={editingClass || undefined} trainers={options.trainers} locations={options.locations} currency={currency} onClose={() => { setShowScheduleModal(false); setEditingClass(null); }}
+          onSaved={(message) => { toast.success(message); setShowScheduleModal(false); setEditingClass(null); refresh(); }} />
+      )}
+      {register && <ClassRegister companyId={companyId} scheduleId={register} onClose={() => setRegister('')} onChanged={refresh} />}
+      {paying && <MoneyDialog companyId={companyId} path={`fitness-bookings/${paying.id}/payments`} title={`${paying.clientName}: ${paying.title}`} currency={paying.currency} due={paying.balanceDue} paid={paying.amountPaid - paying.refundAmount} canPay={can.takePayment} canRefund={can.refund} onClose={() => setPaying(null)} onDone={(message) => { toast.success(message); setPaying(null); refresh(); }} />}
+      {confirming && (
+        <Modal title={`Confirm ${confirming.clientName}`} onClose={() => setConfirming(null)}>
+          <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); const b = confirming; setConfirming(null); void act(b.id, { status: 'CONFIRMED', ...(can.desk && price !== '' ? { price } : {}) }); }}>
+            <p className="text-sm">{confirming.title}, {confirming.when}.{confirming.notes ? ` "${confirming.notes}"` : ''}</p>
+            {can.desk && <label className="block"><span className={LABEL}>Price ({confirming.currency}), empty if nothing is due</span><input type="number" min="0" step="0.01" value={price} onChange={(e) => setPrice(e.target.value)} className={INPUT} /></label>}
+            <button type="submit" className={`${PRIMARY} w-full`}>Confirm and tell them</button>
           </form>
-        </div>
+        </Modal>
       )}
 
       {/* Modals Pipeline */}
@@ -562,7 +580,7 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
         onClose={() => setIsBookingModalOpen(false)}
         onSave={handleSaveBooking}
         booking={currentBooking}
-        slug={slug}
+        companyId={companyId}
       />
 
       <ConfirmationModal
@@ -570,8 +588,8 @@ export default function BookingsClient({ companyId, slug }: BookingsClientProps)
         onClose={() => setIsConfirmModalOpen(false)}
         onConfirm={confirmDeleteBooking}
         title="Confirm Deletion"
-        message={`Are you sure you want to delete the booking for "${bookingToDelete?.clientName || 'N/A'}"? This process permanently drops the database entity.`}
-        confirmText="Delete Entity"
+        message={`Are you sure you want to delete the booking for "${bookingToDelete?.clientName || 'N/A'}"? One with payments or attendance is kept in the records.`}
+        confirmText="Delete"
       />
     </div>
   );

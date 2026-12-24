@@ -96,7 +96,7 @@ const businessIntentTests = [
 
   // Healthcare, Fitness, Logistics, Events, Travel, Media, Nonprofit, SaaS, Blog
   { input: "healthcare & clinics", expectedBasePath: "healthcare", expectedCart: true },
-  { input: "fitness & wellness", expectedBasePath: "fitness", expectedCart: true },
+  { input: "fitness & wellness", expectedBasePath: "fitness", expectedCart: false },
   { input: "delivery & logistics", expectedBasePath: "logistics", expectedCart: true },
   { input: "event & ticketing", expectedBasePath: "events", expectedCart: true },
   { input: "travel & tourism", expectedBasePath: "travel", expectedCart: false },

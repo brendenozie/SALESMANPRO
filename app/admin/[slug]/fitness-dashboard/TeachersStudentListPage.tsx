@@ -144,7 +144,7 @@ export default function FitnessOperationsMonitor({ companyId }: { companyId: str
                     )}
                   </td>
                   <td className="py-3 px-4 text-zinc-400">
-                    {new Date(ci.checkInTime).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
+                    {new Date(ci.checkInTime).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Nairobi" })}
                   </td>
                 </tr>
               ))}

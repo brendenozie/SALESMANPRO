@@ -8,7 +8,13 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const storefrontPayloadSchema = z.object({}).passthrough();
+const storefrontPayloadSchema = z.object({
+  workoutTitle: z.string().trim().min(1).max(160),
+  durationMin: z.coerce.number().int().min(1).max(1440).optional().nullable(),
+  notes: z.string().max(2000).optional().nullable(),
+  trainingPlanId: z.string().regex(/^[0-9a-f]{24}$/i).optional().nullable(),
+  exercisesJson: z.any().optional(),
+});
 export async function GET(
   _request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
@@ -31,7 +37,7 @@ export async function GET(
     }
 
     const consumer = await prisma.consumer.findFirst({
-      where: { companyId: company.id, userId },
+      where: { userId },
       select: { id: true },
     });
     if (!consumer) {
@@ -80,7 +86,7 @@ export async function POST(
     }
 
     const consumer = await prisma.consumer.findFirst({
-      where: { companyId: company.id, userId },
+      where: { userId },
       select: { id: true },
     });
     if (!consumer) {
@@ -89,9 +95,9 @@ export async function POST(
 
     const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
     if (!parsedBody.success) return parsedBody.response;
-    const body = parsedBody.data as any;
-    if (!body.workoutTitle) {
-      return NextResponse.json({ success: false, message: "workoutTitle is required" }, { status: 400 });
+    const body = parsedBody.data;
+    if (body.trainingPlanId && !(await prisma.fitnessTrainingPlan.findFirst({ where: { id: body.trainingPlanId, companyId: company.id, consumerId: consumer.id }, select: { id: true } }))) {
+      return NextResponse.json({ success: false, message: "Training plan not found" }, { status: 404 });
     }
 
     const log = await prisma.fitnessWorkoutLog.create({
@@ -100,7 +106,7 @@ export async function POST(
         consumerId: consumer.id,
         trainingPlanId: body.trainingPlanId || null,
         workoutTitle: body.workoutTitle,
-        durationMin: body.durationMin ? parseInt(body.durationMin, 10) : 45,
+        durationMin: body.durationMin || 45,
         notes: body.notes || null,
         exercisesJson: body.exercisesJson || null,
       },

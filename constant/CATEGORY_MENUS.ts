@@ -7633,6 +7633,27 @@ export const getCategoryMenus = (
         // minTier removed: dashboard always accessible
       }, // Overview of gym activity
       {
+        label: "Gym Check-In",
+        href: `/admin/${adminSlug}/fitness-check-in`,
+        icon: CalendarDaysIcon,
+      },
+      {
+        label: "Memberships & Plans",
+        href: `/admin/${adminSlug}/fitness-memberships`,
+        icon: BanknotesIcon,
+      },
+      {
+        label: "Bookings & Schedule",
+        href: `/admin/${adminSlug}/fitness-bookings`,
+        icon: CalendarDaysIcon,
+        // minTier removed: payments dashboard always accessible
+      }, // Manage class and personal training bookings
+      {
+        label: "Clients & Members",
+        href: `/admin/${adminSlug}/fitness-clients`,
+        icon: UsersIcon,
+      },
+      {
         label: "POS",
         icon: ClipboardDocumentListIcon,
         minTier: "Ghuba Basic",
@@ -7835,24 +7856,19 @@ export const getCategoryMenus = (
         ],
       },
       {
-        label: "Clients & Members",
-        href: `/admin/${adminSlug}/fitness-clients`,
-        icon: UsersIcon,
+        label: "Enquiries",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: ChatBubbleLeftRightIcon,
       },
       {
-        label: "Memberships & Plans",
-        href: `/admin/${adminSlug}/fitness-memberships`,
-        icon: BanknotesIcon,
+        label: "Reviews & Feedback",
+        href: `/admin/${adminSlug}/fitness-testimonials`,
+        icon: ChatBubbleLeftRightIcon,
       },
       {
         label: "Packages & Bundles",
         href: `/admin/${adminSlug}/packages`,
         icon: CubeIcon,
-      },
-      {
-        label: "Gym Check-In",
-        href: `/admin/${adminSlug}/fitness-check-in`,
-        icon: CalendarDaysIcon,
       },
       {
         label: "Workouts & Exercises",
@@ -7894,12 +7910,6 @@ export const getCategoryMenus = (
         icon: ChartBarIcon,
         minTier: "Ghuba Growth",
       }, // View performance metrics, sales reports
-      {
-        label: "Bookings & Schedule",
-        href: `/admin/${adminSlug}/fitness-bookings`,
-        icon: CalendarDaysIcon,
-        // minTier removed: payments dashboard always accessible
-      }, // Manage class and personal training bookings
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,

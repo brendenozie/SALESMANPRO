@@ -208,6 +208,120 @@
       ]
     },
     {
+      "routeId": "api:GET:/api/admin/fitness-bookings/[bookingId]",
+      "pathPattern": "/api/admin/fitness-bookings/[bookingId]",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/fitness-bookings/[bookingId]",
+      "description": "API route handler (GET) for /api/admin/fitness-bookings/[bookingId]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/admin/fitness-bookings/[bookingId]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[bookingId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "fitness",
+        "fitness",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/fitness-class-schedules/[scheduleId]",
+      "pathPattern": "/api/admin/fitness-class-schedules/[scheduleId]",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/fitness-class-schedules/[scheduleId]",
+      "description": "API route handler (GET) for /api/admin/fitness-class-schedules/[scheduleId]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[scheduleId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "fitness",
+        "fitness",
+        "get"
+      ]
+    },
+    {
       "routeId": "api:GET:/api/events/orders",
       "pathPattern": "/api/events/orders",
       "httpMethod": "GET",
@@ -256,6 +370,120 @@
         "platform",
         "events",
         "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/fitness-bookings/[bookingId]/payments",
+      "pathPattern": "/api/admin/fitness-bookings/[bookingId]/payments",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/fitness-bookings/[bookingId]/payments",
+      "description": "API route handler (POST) for /api/admin/fitness-bookings/[bookingId]/payments",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/admin/fitness-bookings/[bookingId]/payments/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[bookingId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "fitness",
+        "fitness",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/fitness-memberships/[id]/payments",
+      "pathPattern": "/api/admin/fitness-memberships/[id]/payments",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/fitness-memberships/[id]/payments",
+      "description": "API route handler (POST) for /api/admin/fitness-memberships/[id]/payments",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/admin/fitness-memberships/[id]/payments/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "fitness",
+        "fitness",
+        "post"
       ]
     },
     {
@@ -108188,6 +108416,63 @@
       ]
     },
     {
+      "routeId": "api:PUT:/api/admin/fitness-class-schedules/[scheduleId]",
+      "pathPattern": "/api/admin/fitness-class-schedules/[scheduleId]",
+      "httpMethod": "PUT",
+      "name": "PUT /api/admin/fitness-class-schedules/[scheduleId]",
+      "description": "API route handler (PUT) for /api/admin/fitness-class-schedules/[scheduleId]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[scheduleId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "fitness",
+        "fitness",
+        "put"
+      ]
+    },
+    {
       "routeId": "api:PUT:/api/admin/fitness-classes/[programId]",
       "pathPattern": "/api/admin/fitness-classes/[programId]",
       "httpMethod": "PUT",
@@ -108242,6 +108527,63 @@
         "fitness",
         "fitness",
         "put"
+      ]
+    },
+    {
+      "routeId": "api:DELETE:/api/admin/fitness-class-schedules/[scheduleId]",
+      "pathPattern": "/api/admin/fitness-class-schedules/[scheduleId]",
+      "httpMethod": "DELETE",
+      "name": "DELETE /api/admin/fitness-class-schedules/[scheduleId]",
+      "description": "API route handler (DELETE) for /api/admin/fitness-class-schedules/[scheduleId]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[scheduleId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "fitness",
+        "fitness",
+        "delete"
       ]
     },
     {
@@ -194015,6 +194357,57 @@
       ]
     },
     {
+      "routeId": "api:GET:/api/site/[slug]/fitness/home",
+      "pathPattern": "/api/site/[slug]/fitness/home",
+      "httpMethod": "GET",
+      "name": "GET /api/site/[slug]/fitness/home",
+      "description": "API route handler (GET) for /api/site/[slug]/fitness/home",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/site/[slug]/fitness/home/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "fitness",
+        "fitness",
+        "get"
+      ]
+    },
+    {
       "routeId": "api:GET:/api/site/[slug]/fitness/memberships",
       "pathPattern": "/api/site/[slug]/fitness/memberships",
       "httpMethod": "GET",
@@ -194121,6 +194514,60 @@
       ]
     },
     {
+      "routeId": "api:GET:/api/site/[slug]/fitness/programs/[id]",
+      "pathPattern": "/api/site/[slug]/fitness/programs/[id]",
+      "httpMethod": "GET",
+      "name": "GET /api/site/[slug]/fitness/programs/[id]",
+      "description": "API route handler (GET) for /api/site/[slug]/fitness/programs/[id]",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/site/[slug]/fitness/programs/[id]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]",
+        "[id]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getServerSession"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "0025e4ba904453a4",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "fitness",
+        "fitness",
+        "get"
+      ]
+    },
+    {
       "routeId": "api:GET:/api/site/[slug]/fitness/progress",
       "pathPattern": "/api/site/[slug]/fitness/progress",
       "httpMethod": "GET",
@@ -194171,6 +194618,57 @@
         "fitness",
         "fitness",
         "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/site/[slug]/fitness/payments/verify",
+      "pathPattern": "/api/site/[slug]/fitness/payments/verify",
+      "httpMethod": "POST",
+      "name": "POST /api/site/[slug]/fitness/payments/verify",
+      "description": "API route handler (POST) for /api/site/[slug]/fitness/payments/verify",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/site/[slug]/fitness/payments/verify/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "fitness",
+        "fitness",
+        "post"
       ]
     },
     {
@@ -194277,6 +194775,57 @@
         "fitness",
         "fitness",
         "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/site/[slug]/fitness/reviews",
+      "pathPattern": "/api/site/[slug]/fitness/reviews",
+      "httpMethod": "POST",
+      "name": "POST /api/site/[slug]/fitness/reviews",
+      "description": "API route handler (POST) for /api/site/[slug]/fitness/reviews",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/site/[slug]/fitness/reviews/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "fitness",
+        "fitness",
+        "post"
       ]
     },
     {
@@ -194912,6 +195461,59 @@
       ]
     },
     {
+      "routeId": "api:PATCH:/api/site/[slug]/fitness/bookings",
+      "pathPattern": "/api/site/[slug]/fitness/bookings",
+      "httpMethod": "PATCH",
+      "name": "PATCH /api/site/[slug]/fitness/bookings",
+      "description": "API route handler (PATCH) for /api/site/[slug]/fitness/bookings",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/site/[slug]/fitness/bookings/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "fitness",
+        "fitness",
+        "patch"
+      ]
+    },
+    {
       "routeId": "api:PATCH:/api/site/[slug]/me/logistics/[deliveryId]",
       "pathPattern": "/api/site/[slug]/me/logistics/[deliveryId]",
       "httpMethod": "PATCH",
@@ -195281,6 +195883,57 @@
         "commerce",
         "storefront.[slug]",
         "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/site/[slug]/me/fitness/membership",
+      "pathPattern": "/api/site/[slug]/me/fitness/membership",
+      "httpMethod": "POST",
+      "name": "POST /api/site/[slug]/me/fitness/membership",
+      "description": "API route handler (POST) for /api/site/[slug]/me/fitness/membership",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/api/site/[slug]/me/fitness/membership/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "fitness",
+        "fitness",
+        "post"
       ]
     },
     {
@@ -214195,6 +214848,162 @@
         "healthcare",
         "healthcare",
         "post"
+      ]
+    },
+    {
+      "routeId": "page:/admin/[slug]/fitness-testimonials",
+      "pathPattern": "/admin/[slug]/fitness-testimonials",
+      "httpMethod": "GET",
+      "name": "Admin [slug] Fitness Testimonials",
+      "description": "App Router page at /admin/[slug]/fitness-testimonials",
+      "routeType": "PAGE",
+      "routeClass": "ADMIN",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/admin/[slug]/fitness-testimonials/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [
+        "commerce.dashboard"
+      ],
+      "authSignatureHash": "015ed95bb2541a0f",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": "commerce.dashboard",
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "fitness",
+        "fitness"
+      ]
+    },
+    {
+      "routeId": "page:/site/[slug]/fitness/classes",
+      "pathPattern": "/site/[slug]/fitness/classes",
+      "httpMethod": "GET",
+      "name": "Site [slug] Fitness Classes",
+      "description": "App Router page at /site/[slug]/fitness/classes",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/site/[slug]/fitness/classes/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "fitness",
+        "fitness"
+      ]
+    },
+    {
+      "routeId": "page:/site/[slug]/fitness/memberships",
+      "pathPattern": "/site/[slug]/fitness/memberships",
+      "httpMethod": "GET",
+      "name": "Site [slug] Fitness Memberships",
+      "description": "App Router page at /site/[slug]/fitness/memberships",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "fitness",
+      "vertical": "fitness",
+      "sourceFile": "app/site/[slug]/fitness/memberships/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "fitness",
+        "fitness"
       ]
     }
   ]

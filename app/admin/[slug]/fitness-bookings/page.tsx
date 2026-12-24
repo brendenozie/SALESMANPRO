@@ -28,5 +28,5 @@ export default async function BookingsPage({ params }: PageProps) {
   }
 
   // Pass resolved company details and slug to the Client Component
-  return <BookingsClient companyId={company.id} slug={slug} />;
+  return <BookingsClient companyId={company.id} slug={slug} currency={company.currency || "KES"} />;
 }

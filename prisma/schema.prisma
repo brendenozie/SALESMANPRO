@@ -10640,6 +10640,8 @@ model Booking {
   checkedInAt             DateTime?
   waitlistPosition        Int?
   trainerCommissionAmount Float?                @default(0)
+  membershipId            String?               @db.ObjectId // Fitness: the membership this class was taken on
+  creditUsed              Boolean?              // Fitness: one credit of that membership paid for it
 
   // Travel bookings (lib/travel)
   assignedToId        String?   @db.ObjectId // User id of the staff member handling it
@@ -14943,6 +14945,17 @@ model FitnessMembership {
   gracePeriodEndsAt DateTime?              // Grace period for failed-payment recovery
   autoRenew        Boolean                 @default(false)
 
+  // Money and history of this membership: lib/fitness
+  price        Float?   // Billed so far, all periods. Empty when the money is on an order (POS) or was never recorded
+  currency     String?
+  amountPaid   Float?   @default(0)
+  refundAmount Float?   @default(0)
+  payments     Json?    // Every payment attempt and refund: lib/fitness/payments.ts
+  paymentRefs  String[] @default([]) // Gateway references of those attempts
+  history      Json?    // What happened, when and by whom
+  customerUpdates     Json? // Messages to the member and what became of them: lib/fitness/notifications.ts
+  customerUpdateDueAt DateTime?
+
   checkIns   GymCheckIn[]
 
   createdAt  DateTime                @default(now())
@@ -14953,6 +14966,8 @@ model FitnessMembership {
   @@index([planId])
   @@index([status])
   @@index([endDate])
+  @@index([paymentRefs])
+  @@index([customerUpdateDueAt])
 }
 
 enum EntitlementTargetType {

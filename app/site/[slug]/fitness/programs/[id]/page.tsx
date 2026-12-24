@@ -8,6 +8,11 @@ import { ProductDetail } from './ProductDetail'; // client component
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
 import { MarketListingForm } from '@/types/typings';
 import { extractListingId } from '@/lib/ghuba-slug';
+import { findGym } from '@/lib/fitness/publicFitness';
+
+/** What the gym pays, earns and notes about a listing stays in the admin. */
+const withoutCosts = <T extends object>(listing: T): T =>
+  Object.fromEntries(Object.entries(listing).filter(([key]) => !/buying|cost|margin|supplier|profit|commission|internal|sellerId/i.test(key))) as T;
 
 export const revalidate = 60;
 
@@ -29,9 +34,11 @@ export default async function ProductPage({ params }: PageProps) {
   // validate params quickly
   if (!slug || !id) notFound();
 
+  const company = await findGym(slug);
   const realId = extractListingId(id);
+  if (!company || !/^[0-9a-f]{24}$/i.test(realId)) notFound();
   const product = await prisma.marketplaceListings.findFirst({
-    where: { id: realId },
+    where: { id: realId, companyId: company.id, status: 'ACTIVE' },
     // include relations selectively if needed: images, variants, category
     include: {
       // images: true, // adjust to your schema
@@ -43,7 +50,8 @@ export default async function ProductPage({ params }: PageProps) {
 
   const related = await prisma.marketplaceListings.findMany({
     where: {
-      companyId: product.companyId,
+      companyId: company.id,
+      status: 'ACTIVE',
       productCategoryId: product.productCategoryId,
       NOT: { id: product.id },
     },
@@ -60,8 +68,8 @@ const normalizeImages = (images: any): string[] => {
     return [];
   };
 
-  const productForClient: MarketListingForm = {
-    ...product,
+  const productForClient = {
+    ...withoutCosts(product),
     images: normalizeImages(product.images),
     finalPrice: typeof product.finalPrice === 'number' ? product.finalPrice : Number(product.sellingPrice) || 0,
     sellingPrice: typeof product.sellingPrice === 'number' ? product.sellingPrice : 0,
@@ -72,8 +80,8 @@ const normalizeImages = (images: any): string[] => {
     availabilityEnd: product.availabilityEnd instanceof Date ? product.availabilityEnd.toISOString() : product.availabilityEnd,
   };
 
-  const relatedForClient : MarketListingForm[] = related.map(r => ({
-    ...r,
+  const relatedForClient = related.map(r => ({
+    ...withoutCosts(r),
     images: normalizeImages(r.images),
     startDealDate: r.startDealDate instanceof Date ? r.startDealDate.toISOString() : r.startDealDate,
     endDealDate: r.endDealDate instanceof Date ? r.endDealDate.toISOString() : r.endDealDate,
@@ -87,8 +95,8 @@ const normalizeImages = (images: any): string[] => {
     <div className="relative w-full overflow-hidden bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100">
       {/* ProductDetail is a client component, defined below */}
       <ProductDetail
-        product={productForClient}
-        related={relatedForClient}
+        product={productForClient as unknown as MarketListingForm}
+        related={relatedForClient as unknown as MarketListingForm[]}
       />
 
       <NewsletterSection />

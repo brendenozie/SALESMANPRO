@@ -98,7 +98,7 @@ export const getStoreNavConfig = (identifier = ""): StoreNavConfig => {
     lowerId.includes("crossfit") ||
     lowerId.includes("bodybuilding")
   ) {
-    return { basePath: "fitness", shopLabel: "Programs", ShopIcon: ShoppingBagIcon, hasCart: true, shopPath: "products" };
+    return { basePath: "fitness", shopLabel: "Classes", ShopIcon: CalendarIcon, hasCart: false, shopPath: "classes" };
   }
 
   // 7. Specialized E-commerce Stores (explicitly mapped to actual app/site/[slug] directory names)

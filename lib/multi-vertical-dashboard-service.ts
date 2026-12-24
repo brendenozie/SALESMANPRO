@@ -8,6 +8,9 @@
  * and header/cookie serialization bottlenecks in Next.js Server Components.
  */
 
+import { memberWhere } from "@/lib/fitness/members";
+import { listIncome, outstandingBalance as gymBalanceDue, sumIncome } from "@/lib/fitness/reports";
+import { currentWhere, FITNESS_BOOKING, historyOf, pastWhere } from "@/lib/fitness/rules";
 import { clinicPatientWhere } from "@/lib/healthcare/patients";
 import { balanceOf } from "@/lib/healthcare/billing";
 import { ACCOUNT_ID, withAccounts } from "@/lib/travel/accounts";
@@ -4547,12 +4550,8 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
     sessions,
     weeklyCheckIns,
     classAttendanceRaw,
-    monthlyOrderRev,
-    monthlyBookingRev,
-    todayOrderRev,
-    todayBookingRev,
-    pendingOrderBal,
-    unpaidBookingBal,
+    income,
+    outstandingBalance,
     equipmentMaintenanceCount,
     expiringMembershipsRaw,
     recentCheckInsRaw,
@@ -4561,10 +4560,16 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
     companySettings,
     locations,
     upcomingSchedulesRaw,
+    newEnquiries,
+    renewalsThisMonth,
+    cancelledMembershipsThisMonth,
+    attendedThisMonth,
+    missedThisMonth,
+    currency,
   ] = await Promise.all([
-    prisma.consumer.count({ where: { companyId } }).catch(() => 0),
+    prisma.consumer.count({ where: memberWhere(companyId) }).catch(() => 0),
     prisma.fitnessMembership.count({
-      where: { companyId, status: "ACTIVE", endDate: { gte: now } },
+      where: { companyId, ...currentWhere(now) },
     }).catch(() => 0),
     prisma.fitnessMembership.count({
       where: { companyId, status: "ACTIVE", endDate: { gte: now, lte: sevenDaysAhead } },
@@ -4572,7 +4577,7 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
     prisma.fitnessMembership.count({
       where: {
         companyId,
-        OR: [{ status: "EXPIRED" }, { status: "ACTIVE", endDate: { lt: now } }],
+        OR: [{ status: "EXPIRED" }, pastWhere(now)],
       },
     }).catch(() => 0),
     prisma.fitnessMembership.count({
@@ -4589,9 +4594,9 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
     prisma.gymCheckIn.count({
       where: { companyId, status: { not: "SUCCESS" }, checkInTime: { gte: todayStart, lte: todayEnd }, ...locFilter },
     }).catch(() => 0),
-    prisma.booking.count({ where: { companyId, bookingType: "CLASS", startTime: { gte: weekStart }, ...locFilter } }).catch(() => 0),
-    prisma.booking.count({ where: { companyId, startTime: { gte: todayStart, lte: todayEnd }, ...locFilter } }).catch(() => 0),
-    prisma.booking.count({ where: { companyId, status: "PENDING", ...locFilter } }).catch(() => 0),
+    prisma.fitnessClassSchedule.count({ where: { companyId, isCancelled: false, startTime: { gte: todayStart, lte: sevenDaysAhead }, ...locFilter } }).catch(() => 0),
+    prisma.booking.count({ where: { companyId, ...FITNESS_BOOKING, status: { notIn: ["CANCELLED", "WAITLISTED"] }, startTime: { gte: todayStart, lte: todayEnd }, ...locFilter } }).catch(() => 0),
+    prisma.booking.count({ where: { companyId, ...FITNESS_BOOKING, status: "PENDING", startTime: { gte: now }, ...locFilter } }).catch(() => 0),
     prisma.booking.count({
       where: { companyId, AND: isUnset("educatorId"), status: { in: ["PENDING", "CONFIRMED"] }, startTime: { gte: now }, ...locFilter },
     }).catch(() => 0),
@@ -4599,10 +4604,10 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
       where: { companyId, status: "CANCELLED", updatedAt: { gte: monthStart }, ...locFilter },
     }).catch(() => 0),
     prisma.fitnessMembership.count({
-      where: { companyId, status: "ACTIVE", startDate: { gte: monthStart } },
+      where: { companyId, status: { not: "PENDING" }, startDate: { gte: monthStart } },
     }).catch(() => 0),
     prisma.booking.findMany({
-      where: { companyId, startTime: { gte: todayStart, lte: todayEnd }, ...locFilter },
+      where: { companyId, ...FITNESS_BOOKING, status: { notIn: ["CANCELLED", "WAITLISTED"] }, startTime: { gte: todayStart, lte: todayEnd }, ...locFilter },
       take: 6,
       orderBy: { startTime: "asc" },
       select: {
@@ -4620,35 +4625,13 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
     }).catch(() => []),
     prisma.booking.groupBy({
       by: ["title"],
-      where: { companyId, bookingType: "CLASS", startTime: { gte: monthStart } },
+      where: { companyId, bookingType: "CLASS", status: { notIn: ["CANCELLED", "WAITLISTED"] }, startTime: { gte: monthStart } },
       _count: { id: true },
       orderBy: { _count: { id: "desc" } },
       take: 5,
     }).catch(() => []),
-    prisma.customerOrder.aggregate({
-      where: { companyId, status: "COMPLETED", createdAt: { gte: monthStart } },
-      _sum: { totalFinalPrice: true },
-    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.booking.aggregate({
-      where: { companyId, status: "CONFIRMED", price: { not: null }, startTime: { gte: monthStart } },
-      _sum: { price: true },
-    }).catch(() => ({ _sum: { price: 0 } })),
-    prisma.customerOrder.aggregate({
-      where: { companyId, status: "COMPLETED", createdAt: { gte: todayStart, lte: todayEnd } },
-      _sum: { totalFinalPrice: true },
-    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.booking.aggregate({
-      where: { companyId, status: "CONFIRMED", price: { not: null }, startTime: { gte: todayStart, lte: todayEnd } },
-      _sum: { price: true },
-    }).catch(() => ({ _sum: { price: 0 } })),
-    prisma.customerOrder.aggregate({
-      where: { companyId, paymentStatus: "PENDING", status: { not: "CANCELLED" } },
-      _sum: { totalFinalPrice: true },
-    }).catch(() => ({ _sum: { totalFinalPrice: 0 } })),
-    prisma.booking.aggregate({
-      where: { companyId, paymentStatus: { in: ["UNPAID", "PARTIALLY_PAID"] }, status: { not: "CANCELLED" } },
-      _sum: { balanceDue: true },
-    }).catch(() => ({ _sum: { balanceDue: 0 } })),
+    listIncome(companyId, monthStart, now).catch(() => []),
+    gymBalanceDue(companyId).catch(() => 0),
     prisma.equipment.count({
       where: { companyId, status: { in: ["MAINTENANCE", "OUT_OF_SERVICE"] } },
     }).catch(() => 0),
@@ -4678,7 +4661,7 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
     }).catch(() => []),
     prisma.fitnessMembership.groupBy({
       by: ["planId"],
-      where: { companyId, status: "ACTIVE", endDate: { gte: now } },
+      where: { companyId, ...currentWhere(now) },
       _count: { id: true },
     }).catch(() => []),
     prisma.membershipPlan.findMany({
@@ -4708,6 +4691,14 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
         educator: { select: { user: { select: { name: true } } } },
       },
     }).catch(() => []),
+    prisma.inquiry.count({ where: { companyId, status: "New" } }).catch(() => 0),
+    // A renewed membership started before this month and was paid for in it.
+    prisma.fitnessMembership.findMany({ where: { companyId, updatedAt: { gte: monthStart } }, select: { history: true } })
+      .then((rows) => rows.reduce((t, r) => t + historyOf(r).filter((h) => h?.action === "RENEWED" && new Date(h.timestamp) >= monthStart).length, 0)).catch(() => 0),
+    prisma.fitnessMembership.count({ where: { companyId, status: "CANCELLED", price: { gt: 0 }, updatedAt: { gte: monthStart } } }).catch(() => 0),
+    prisma.booking.count({ where: { companyId, ...FITNESS_BOOKING, status: { in: ["ATTENDED", "COMPLETED"] }, startTime: { gte: monthStart }, ...locFilter } }).catch(() => 0),
+    prisma.booking.count({ where: { companyId, ...FITNESS_BOOKING, status: "NO_SHOW", startTime: { gte: monthStart }, ...locFilter } }).catch(() => 0),
+    prisma.company.findUnique({ where: { id: companyId }, select: { currency: true } }).then((c) => c?.currency || "KES").catch(() => "KES"),
   ]);
 
   const dayLabels = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -4748,12 +4739,9 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
     })
     .sort((a, b) => b.count - a.count);
 
-  const monthlyRevenue =
-    (monthlyOrderRev._sum.totalFinalPrice || 0) + (monthlyBookingRev._sum.price || 0);
-  const todayRevenue =
-    (todayOrderRev._sum.totalFinalPrice || 0) + (todayBookingRev._sum.price || 0);
-  const outstandingBalance =
-    (pendingOrderBal._sum.totalFinalPrice || 0) + (unpaidBookingBal._sum.balanceDue || 0);
+  // Payments received, each counted once: lib/fitness/reports.ts
+  const monthlyRevenue = sumIncome(income);
+  const todayRevenue = sumIncome(income, todayStart, todayEnd);
 
   return {
     stats: {
@@ -4776,7 +4764,14 @@ export async function getFitnessDashboardData(companyId: string, locationId?: st
       todayRevenue,
       outstandingBalance,
       equipmentMaintenanceCount,
+      newMembersThisMonth,
+      newEnquiries,
+      renewalsThisMonth,
+      cancelledMembershipsThisMonth,
+      attendedThisMonth,
+      missedThisMonth,
     },
+    currency,
     membershipGoal: {
       target: companySettings?.monthlyMembershipGoal || 50,
       achieved: newMembersThisMonth,

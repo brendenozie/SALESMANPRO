@@ -6,32 +6,12 @@ import { StoreContextProvider } from "@/contexts/StoreContext";
 import { transformCompanyToStoreForm } from "@/utils/transformPrismaToStoreForm";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
+import { belongsToCompany, EDUCATION_ROLES } from "@/lib/rbac/adminPageGuard";
 import { enforcePageRouteAccess } from "@/lib/route-access/enforcement";
 import { canAccessEducationRoute, canAccessRoute, resolveAuthorizationContext } from "@/lib/rbac";
-import prisma from "@/server/db/prismadb";
 import ImpersonationBanner from "@/components/admin/ImpersonationBanner";
 
 export const dynamic = "force-dynamic";
-
-const EDUCATION_ROLES = new Set([
-  "STUDENT",
-  "EDUCATOR",
-  "TEACHER",
-  "TUTOR",
-  "LECTURER",
-  "HEADTEACHER",
-  "HEAD_TEACHER",
-  "PRINCIPAL",
-  "HEAD_OF_SCHOOL",
-  "SCHOOL_HEAD",
-  "PARENT",
-  "JUNIOR",
-  "SENIOR",
-  "SOPHOMORE",
-  "FRESHMAN",
-  "SCHOOL_DRIVER",
-]);
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -66,65 +46,8 @@ export default async function AdminStoreLayout({ params, children }: Props) {
     redirect(`/admin/${rawCompany.slug}`);
   }
 
-  const staff = await prisma.staffProfile
-    .findFirst({
-      where: { userId: user.id, employmentStatus: "ACTIVE" },
-      select: { companyId: true },
-    })
-    .catch(() => null);
-
-  const userRoleUpper = String(user.role || "").toUpperCase();
-  const isEducationRole = EDUCATION_ROLES.has(userRoleUpper);
-
-  let isEducationAuthorized = false;
-  if (isEducationRole) {
-    if (user.companyId === rawCompany.id) {
-      isEducationAuthorized = true;
-    } else {
-      const [educator, headTeacher, student, parent] = await Promise.all([
-        prisma.educator
-          .findFirst({
-            where: { userId: user.id, companyId: rawCompany.id },
-            select: { id: true },
-          })
-          .catch(() => null),
-        prisma.headTeacher
-          .findFirst({
-            where: { userId: user.id, companyId: rawCompany.id },
-            select: { id: true },
-          })
-          .catch(() => null),
-        prisma.student
-          .findFirst({
-            where: { userId: user.id, companyId: rawCompany.id },
-            select: { id: true },
-          })
-          .catch(() => null),
-        prisma.parent
-          .findFirst({
-            where: { userId: user.id, companyId: rawCompany.id },
-            select: { id: true },
-          })
-          .catch(() => null),
-      ]);
-      if (educator || headTeacher || student || parent) {
-        isEducationAuthorized = true;
-      }
-    }
-  }
-
-  const related =
-    canAccessCompanyAdmin({
-      user: {
-        id: user.id,
-        role: user.role,
-        companyId: user.companyId,
-        emailVerified: user.emailVerified,
-        isActive: user.isActive,
-      },
-      company: { id: rawCompany.id, userId: rawCompany.userId },
-      staffCompanyId: staff?.companyId,
-    }) || isEducationAuthorized;
+  const isEducationRole = EDUCATION_ROLES.has(String(user.role || "").toUpperCase());
+  const related = await belongsToCompany(user, rawCompany);
 
   if (!related) {
     redirect("/unauthorized?reason=forbidden");
@@ -143,8 +66,10 @@ export default async function AdminStoreLayout({ params, children }: Props) {
   }
 
   // Server-side direct URL route protection for both Education and Non-Education roles
-  if (isEducationRole) {
-    const eduDecision = canAccessEducationRoute(userRoleUpper, currentPathname);
+  // A gym's trainers have a teacher's role, but a gym's pages follow the permissions of their job.
+  const isGymStaff = authCtx.permissionSet.has("fitness.coach") || /^\/admin\/[^/]+\/fitness-/i.test(currentPathname);
+  if (isEducationRole && !isGymStaff) {
+    const eduDecision = canAccessEducationRoute(String(user.role || ""), currentPathname);
     if (!eduDecision.allowed) {
       redirect(`/unauthorized?reason=insufficient_permissions&from=${encodeURIComponent(currentPathname)}`);
     }

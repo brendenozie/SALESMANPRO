@@ -11,6 +11,17 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const storefrontPayloadSchema = z.object({}).passthrough();
+
+async function planOnOrder(companyId: string, orderId: string, planId: string) {
+  if (!/^[0-9a-f]{24}$/i.test(planId)) return false;
+  const [plan, order] = await Promise.all([
+    prisma.membershipPlan.findFirst({ where: { id: planId, companyId }, select: { price: true } }),
+    prisma.customerOrder.findUnique({ where: { id: orderId }, select: { totalFinalPrice: true, channelMetadata: true, items: { select: { marketplaceListingId: true, productId: true } } } }),
+  ]);
+  if (!plan || !order || Number(order.totalFinalPrice || 0) < plan.price - 1) return false;
+  return JSON.stringify([order.items, order.channelMetadata]).includes(planId);
+}
+
 export const POST = withApiHandler(
   async (req, { user }) => {
     if (!user) {
@@ -28,20 +39,23 @@ export const POST = withApiHandler(
 
     const order = await prisma.customerOrder.findUnique({
       where: { id: orderId },
-      include: { consumer: { select: { id: true, userId: true } } },
     });
+    // An order keeps the customer record's id, or on older ones the account's own.
+    const buyer = order?.consumerId ? await prisma.consumer.findFirst({ where: { id: order.consumerId }, select: { userId: true } }) : null;
 
       if (!order) {
         return formatResponse(false, null, "Order not found", 404);
       }
 
       const isStaff = canAccessDashboard(user) && (await resolveStaffCompany(user, order.companyId)).authorized;
+      // Cash is only cash when someone at the gym took it.
+      if (!isStaff && ["cash", "split"].includes(String(paymentOption || "").toLowerCase())) return formatResponse(false, null, "Pay cash at the desk.", 403);
       if (isStaff && order.companyId) {
         const tenant = await resolveAuthorizedCompany(user, order.companyId);
         if (!tenant.authorized) {
           return formatResponse(false, null, tenant.error || "Forbidden", tenant.status || 403);
         }
-      } else if (order.consumer?.userId !== user.id) {
+      } else if (buyer?.userId !== user.id && order.consumerId !== user.id) {
         return formatResponse(false, null, "Forbidden: You do not own this order", 403);
       }
 
@@ -65,7 +79,9 @@ export const POST = withApiHandler(
       refreshedOrder?.paymentStatus === "COMPLETED" || refreshedOrder?.status === "PAID";
 
     let activatedMembership = null;
-    if (isVerifiedPaid && planId && refreshedOrder?.companyId && refreshedOrder?.consumerId) {
+    // The plan must be what this order bought. Naming a dearer one here used to be enough to get it.
+    const boughtPlan = isVerifiedPaid && planId && refreshedOrder?.companyId ? await planOnOrder(refreshedOrder.companyId, order.id, String(planId)) : false;
+    if (boughtPlan && refreshedOrder?.companyId && refreshedOrder?.consumerId) {
       const existingForOrder = await prisma.fitnessMembership.findFirst({
         where: { orderId: refreshedOrder.id },
       });

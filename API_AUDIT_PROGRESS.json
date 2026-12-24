@@ -1,40 +1,40 @@
 {
   "summary": {
-    "gitCommit": "18f5e4c11",
-    "discoveredAt": "2026-12-24T10:37:53.714Z",
-    "totalRouteFiles": 1586,
-    "totalHandlers": 2634,
-    "totalBatches": 147,
+    "gitCommit": "819ee6aab",
+    "discoveredAt": "2026-12-24T12:42:42.561Z",
+    "totalRouteFiles": 1594,
+    "totalHandlers": 2646,
+    "totalBatches": 149,
     "byPriorityTier": {
-      "P0": 1841,
+      "P0": 1847,
       "P1": 246,
-      "P2": 421,
+      "P2": 427,
       "P3": 126
     },
     "byMethod": {
-      "GET": 1080,
-      "POST": 807,
-      "PATCH": 214,
-      "DELETE": 268,
-      "PUT": 190,
+      "GET": 1084,
+      "POST": 812,
+      "PATCH": 215,
+      "DELETE": 269,
+      "PUT": 191,
       "UNKNOWN": 1,
       "OPTIONS": 74
     },
     "byAccessLevel": {
-      "unclassified_or_public": 396,
-      "authenticated": 526,
-      "admin": 1537,
+      "unclassified_or_public": 401,
+      "authenticated": 527,
+      "admin": 1543,
       "webhook": 14,
       "super-admin": 132,
       "cron": 21,
       "public": 8
     },
-    "withPrismaAccess": 1218,
-    "withExternalDeps": 307,
-    "withCacheSignals": 598,
-    "withRateLimit": 1529,
+    "withPrismaAccess": 1220,
+    "withExternalDeps": 309,
+    "withCacheSignals": 597,
+    "withRateLimit": 1528,
     "auditStatusCounts": {
-      "NOT VERIFIED": 352,
+      "NOT VERIFIED": 364,
       "IN PROGRESS": 0,
       "PASS": 2282,
       "PASS WITH WARNINGS": 0,
@@ -623,7 +623,7 @@
         "app/api/admin/fitness-clients/route.ts",
         "app/api/admin/fitness-clients/[clientId]/route.ts"
       ],
-      "handlerCount": 18
+      "handlerCount": 19
     },
     {
       "batchId": "BATCH-030",
@@ -2495,7 +2495,7 @@
         "app/api/site/[slug]/me/logistics/route.ts",
         "app/api/site/[slug]/me/logistics/[deliveryId]/route.ts"
       ],
-      "handlerCount": 21
+      "handlerCount": 22
     },
     {
       "batchId": "BATCH-116",
@@ -3187,6 +3187,34 @@
         "app/api/site/[slug]/automotive/requests/route.ts",
         "app/api/site/[slug]/automotive/vehicles/route.ts",
         "app/api/site/[slug]/me/automotive/saved/route.ts"
+      ],
+      "handlerCount": 5
+    },
+    {
+      "batchId": "BATCH-148",
+      "priorityTier": "P0",
+      "categories": [
+        "admin"
+      ],
+      "routeFiles": [
+        "app/api/admin/fitness-bookings/[bookingId]/payments/route.ts",
+        "app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",
+        "app/api/admin/fitness-memberships/[id]/payments/route.ts"
+      ],
+      "handlerCount": 5
+    },
+    {
+      "batchId": "BATCH-149",
+      "priorityTier": "P2",
+      "categories": [
+        "site"
+      ],
+      "routeFiles": [
+        "app/api/site/[slug]/fitness/home/route.ts",
+        "app/api/site/[slug]/fitness/payments/verify/route.ts",
+        "app/api/site/[slug]/fitness/programs/[id]/route.ts",
+        "app/api/site/[slug]/fitness/reviews/route.ts",
+        "app/api/site/[slug]/me/fitness/membership/route.ts"
       ],
       "handlerCount": 5
     }
@@ -149411,6 +149439,524 @@
         "NO_TRY_CATCH"
       ],
       "lineCount": 40,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-0286-GET",
+      "routeFile": "app/api/admin/fitness-bookings/[bookingId]/route.ts",
+      "endpoint": "/api/admin/fitness-bookings/[bookingId]",
+      "httpMethod": "GET",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-029",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "booking"
+      ],
+      "prismaOps": [
+        "booking.delete",
+        "booking.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 92,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1593-POST",
+      "routeFile": "app/api/admin/fitness-bookings/[bookingId]/payments/route.ts",
+      "endpoint": "/api/admin/fitness-bookings/[bookingId]/payments",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-148",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 36,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1594-GET",
+      "routeFile": "app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",
+      "endpoint": "/api/admin/fitness-class-schedules/[scheduleId]",
+      "httpMethod": "GET",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-148",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "booking",
+        "fitnessClassSchedule",
+        "fitnessMembership"
+      ],
+      "prismaOps": [
+        "booking.findMany",
+        "fitnessClassSchedule.findFirst",
+        "fitnessMembership.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 81,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1594-PUT",
+      "routeFile": "app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",
+      "endpoint": "/api/admin/fitness-class-schedules/[scheduleId]",
+      "httpMethod": "PUT",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-148",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "booking",
+        "fitnessClassSchedule",
+        "fitnessMembership"
+      ],
+      "prismaOps": [
+        "booking.findMany",
+        "fitnessClassSchedule.findFirst",
+        "fitnessMembership.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 81,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1594-DELETE",
+      "routeFile": "app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",
+      "endpoint": "/api/admin/fitness-class-schedules/[scheduleId]",
+      "httpMethod": "DELETE",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-148",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "booking",
+        "fitnessClassSchedule",
+        "fitnessMembership"
+      ],
+      "prismaOps": [
+        "booking.findMany",
+        "fitnessClassSchedule.findFirst",
+        "fitnessMembership.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 81,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1595-POST",
+      "routeFile": "app/api/admin/fitness-memberships/[id]/payments/route.ts",
+      "endpoint": "/api/admin/fitness-memberships/[id]/payments",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-148",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 36,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1236-PATCH",
+      "routeFile": "app/api/site/[slug]/fitness/bookings/route.ts",
+      "endpoint": "/api/site/[slug]/fitness/bookings",
+      "httpMethod": "PATCH",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-115",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "booking",
+        "educator"
+      ],
+      "prismaOps": [
+        "booking.findFirst",
+        "educator.findFirst"
+      ],
+      "externalDependencies": [
+        "M-Pesa",
+        "Paystack"
+      ],
+      "cacheSignals": [],
+      "rateLimitSignals": [],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "NO_RATE_LIMIT"
+      ],
+      "lineCount": 103,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1596-GET",
+      "routeFile": "app/api/site/[slug]/fitness/home/route.ts",
+      "endpoint": "/api/site/[slug]/fitness/home",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-149",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [],
+      "validationSignals": [],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "NO_RATE_LIMIT"
+      ],
+      "lineCount": 19,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1597-POST",
+      "routeFile": "app/api/site/[slug]/fitness/payments/verify/route.ts",
+      "endpoint": "/api/site/[slug]/fitness/payments/verify",
+      "httpMethod": "POST",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-149",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "NO_RATE_LIMIT"
+      ],
+      "lineCount": 32,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1598-GET",
+      "routeFile": "app/api/site/[slug]/fitness/programs/[id]/route.ts",
+      "endpoint": "/api/site/[slug]/fitness/programs/[id]",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-149",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "consumer",
+        "courseEnrollment"
+      ],
+      "prismaOps": [
+        "consumer.findUnique",
+        "courseEnrollment.count"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [],
+      "validationSignals": [],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_RATE_LIMIT"
+      ],
+      "lineCount": 29,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1599-POST",
+      "routeFile": "app/api/site/[slug]/fitness/reviews/route.ts",
+      "endpoint": "/api/site/[slug]/fitness/reviews",
+      "httpMethod": "POST",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-149",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "booking",
+        "gymCheckIn",
+        "testimonial"
+      ],
+      "prismaOps": [
+        "booking.count",
+        "gymCheckIn.count",
+        "testimonial.count",
+        "testimonial.create"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "NO_RATE_LIMIT"
+      ],
+      "lineCount": 36,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1600-POST",
+      "routeFile": "app/api/site/[slug]/me/fitness/membership/route.ts",
+      "endpoint": "/api/site/[slug]/me/fitness/membership",
+      "httpMethod": "POST",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-149",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "fitnessMembership"
+      ],
+      "prismaOps": [
+        "fitnessMembership.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "NO_RATE_LIMIT"
+      ],
+      "lineCount": 29,
       "codeInspected": false,
       "securityTested": false,
       "functionalTested": false,

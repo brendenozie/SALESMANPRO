@@ -22,6 +22,7 @@ import {
   CreditCardIcon,
 } from "@heroicons/react/24/outline";
 import { useParams } from "next/navigation";
+import toast from "react-hot-toast";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -45,6 +46,12 @@ interface FitnessStats {
   todayRevenue?: number;
   outstandingBalance?: number;
   equipmentMaintenanceCount?: number;
+  newMembersThisMonth?: number;
+  newEnquiries?: number;
+  renewalsThisMonth?: number;
+  cancelledMembershipsThisMonth?: number;
+  attendedThisMonth?: number;
+  missedThisMonth?: number;
 }
 
 interface ClassSession {
@@ -99,6 +106,9 @@ interface UpcomingScheduleItem {
 
 interface FitnessDashboardData {
   stats: FitnessStats;
+  currency?: string;
+  /** The caller may not see money. */
+  hideMoney?: boolean;
   membershipGoal: Goal;
   locations?: Array<{ id: string; name: string }>;
   selectedLocationId?: string | null;
@@ -113,8 +123,6 @@ interface FitnessDashboardData {
   };
 }
 
-const formatCurrency = (val: number) =>
-  `$${val.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const LiveCheckInTrends: React.FC<{ trends?: Array<{ label: string; count: number }> }> = ({
   trends = [],
@@ -303,9 +311,8 @@ export default function FitnessDashboard({
         body: JSON.stringify({ consumerIds: atRiskMembers.map((m) => m.consumerId) }),
       });
       const json = await res.json();
-      if (res.ok && json.success) {
-        setAtRiskMembers([]);
-      }
+      toast[res.ok && json.success ? "success" : "error"](json.message || "The messages could not be sent");
+      if (res.ok && json.success && json.data?.sentCount > 0) setAtRiskMembers([]);
     } finally {
       setSendingWinBack(false);
     }
@@ -396,6 +403,11 @@ export default function FitnessDashboard({
     equipmentMaintenanceCount: stats?.equipmentMaintenanceCount ?? 0,
   };
 
+  const currency = data.currency || "KES";
+  const formatCurrency = (val: number) => `${currency} ${val.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+  const extra = (key: keyof FitnessStats) => Number(stats?.[key] ?? 0);
+  const recorded = extra("attendedThisMonth") + extra("missedThisMonth");
+
   const alerts: Array<{
     label: string;
     detail: string;
@@ -413,11 +425,20 @@ export default function FitnessDashboard({
       icon: CheckBadgeIcon,
     });
   }
-  if (s.outstandingBalance > 0) {
+  if (extra("newEnquiries") > 0) {
+    alerts.push({
+      label: `${extra("newEnquiries")} New ${extra("newEnquiries") === 1 ? "Enquiry" : "Enquiries"}`,
+      detail: "People waiting for an answer",
+      href: `/admin/${adminSlug}/inquiries`,
+      tone: "blue",
+      icon: UserPlusIcon,
+    });
+  }
+  if (s.outstandingBalance > 0 && !data.hideMoney) {
     alerts.push({
       label: `${formatCurrency(s.outstandingBalance)} Outstanding Balance`,
-      detail: "Pending orders or unpaid bookings",
-      href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+      detail: "On memberships, sessions and orders",
+      href: `/admin/${adminSlug}/fitness-memberships`,
       tone: "rose",
       icon: CreditCardIcon,
     });
@@ -445,7 +466,7 @@ export default function FitnessDashboard({
     {
       title: "Active Memberships",
       value: s.activeMemberships.toLocaleString(),
-      subtext: `${s.totalMembers} total · ${s.expiredMemberships} expired`,
+      subtext: `This month: ${extra("newMembersThisMonth")} new, ${extra("renewalsThisMonth")} renewed, ${extra("cancelledMembershipsThisMonth")} cancelled`,
       icon: UsersIcon,
       href: `/admin/${adminSlug}/fitness-memberships`,
       accent: "text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-500/10",
@@ -461,9 +482,9 @@ export default function FitnessDashboard({
     {
       title: "Outstanding Balance",
       value: formatCurrency(s.outstandingBalance),
-      subtext: "Pending orders & unpaid bookings",
+      subtext: "Memberships, sessions and orders",
       icon: CreditCardIcon,
-      href: `/admin/${adminSlug}/companyPaymentsDashboard`,
+      href: `/admin/${adminSlug}/fitness-memberships`,
       accent: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-500/10",
     },
     {
@@ -477,7 +498,7 @@ export default function FitnessDashboard({
     {
       title: "Sessions Today",
       value: s.sessionsToday.toLocaleString(),
-      subtext: `${s.classesThisWeek} classes this week`,
+      subtext: `${s.classesThisWeek} classes in the next 7 days. ${recorded ? `${Math.round((extra("attendedThisMonth") / recorded) * 100)}% came this month` : "No attendance recorded this month"}`,
       icon: CalendarDaysIcon,
       href: `/admin/${adminSlug}/fitness-bookings`,
       accent: "text-purple-600 dark:text-purple-400 bg-purple-50 dark:bg-purple-500/10",
@@ -490,7 +511,7 @@ export default function FitnessDashboard({
       href: `/admin/${adminSlug}/fitness-trainers`,
       accent: "text-pink-600 dark:text-pink-400 bg-pink-50 dark:bg-pink-500/10",
     },
-  ];
+  ].filter((card) => !data.hideMoney || !["Monthly Revenue", "Outstanding Balance"].includes(card.title));
 
   const goalTarget = Math.max(1, membershipGoal.target || 50);
   const goalProgress = Math.min(100, Math.round((membershipGoal.achieved / goalTarget) * 100));
@@ -716,7 +737,7 @@ export default function FitnessDashboard({
                       <span className="text-slate-700 dark:text-zinc-200">
                         {plan.name}{" "}
                         <span className="text-slate-400 dark:text-zinc-500">
-                          (${plan.price.toLocaleString()})
+                          ({formatCurrency(plan.price)})
                         </span>
                       </span>
                       <span className="font-bold text-slate-900 dark:text-white">

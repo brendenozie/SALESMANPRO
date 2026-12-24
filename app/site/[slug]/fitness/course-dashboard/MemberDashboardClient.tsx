@@ -23,6 +23,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
+import { useStoreHref } from '@/components/site/fitness/ui';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || '/api';
 
@@ -138,6 +139,7 @@ export default function MemberDashboardClient() {
   const currentMemberId = session?.data?.user?.id || "unknown-member";
 
   const router = useRouter();
+  const href = useStoreHref();
 
   const [activeTab, setActiveTab] = useState('profile');
   const [contentSubTab, setContentSubTab] = useState<'courses' | 'programs'>('courses');
@@ -316,11 +318,11 @@ export default function MemberDashboardClient() {
     // setIsViewModalOpen(true);
     //move to dedicated page for this content with more comprehensive data and actionable insights, then link from here to there instead of using modals for deep dives
     if (item.marketplaceListingId) {
-      router.push(`/fitness/programs/${item.marketplaceListingId}`);
+      router.push(href(`/fitness/programs/${item.marketplaceListingId}`));
     } else if (item.id && item.service) {
-      router.push(`/fitness/sessions/${item.id}`);
+      router.push(href("/fitness/profile"));
     } else {
-      router.push(`/fitness/courses/${item.id}`);
+      router.push(href(`/fitness/listings/${item.id}`));
     }
   };
 

@@ -1,57 +1,57 @@
 # API Audit Inventory
 
-- **Git Commit**: `18f5e4c11`
-- **Discovered At**: `2026-12-24T10:37:53.714Z`
-- **Total Route Files**: **1586**
-- **Total HTTP Method Handlers (Audit Denominator)**: **2634**
-- **Total Audit Batches**: **147**
+- **Git Commit**: `819ee6aab`
+- **Discovered At**: `2026-12-24T12:42:42.561Z`
+- **Total Route Files**: **1594**
+- **Total HTTP Method Handlers (Audit Denominator)**: **2646**
+- **Total Audit Batches**: **149**
 
 ## Denominator Breakdown
 
 ### By HTTP Method
 | Method | Handler Count |
 |---|---:|
-| GET | 1080 |
-| POST | 807 |
-| DELETE | 268 |
-| PATCH | 214 |
-| PUT | 190 |
+| GET | 1084 |
+| POST | 812 |
+| DELETE | 269 |
+| PATCH | 215 |
+| PUT | 191 |
 | OPTIONS | 74 |
 | UNKNOWN | 1 |
 
 ### By Priority Tier
 | Tier | Handler Count |
 |---|---:|
-| P0 (Critical Security & Financial) | 1841 |
+| P0 (Critical Security & Financial) | 1847 |
 | P1 (Core Multi-Tenant Operations) | 246 |
-| P2 (Platform & Verticals) | 421 |
+| P2 (Platform & Verticals) | 427 |
 | P3 (System, Cron & Utilities) | 126 |
 
 ### By Access Level (Static Initial Classification)
 | Access Level | Handler Count |
 |---|---:|
-| admin | 1537 |
-| authenticated | 526 |
-| unclassified_or_public | 396 |
+| admin | 1543 |
+| authenticated | 527 |
+| unclassified_or_public | 401 |
 | super-admin | 132 |
 | cron | 21 |
 | webhook | 14 |
 | public | 8 |
 
 ### Infrastructure Signals (Route Files)
-- **Routes accessing Prisma/MongoDB**: 1218 / 1586
-- **Routes with external dependencies**: 307 / 1586
-- **Routes with cache signals**: 598 / 1586
-- **Routes with rate-limiting signals**: 1529 / 1586
+- **Routes accessing Prisma/MongoDB**: 1220 / 1594
+- **Routes with external dependencies**: 309 / 1594
+- **Routes with cache signals**: 597 / 1594
+- **Routes with rate-limiting signals**: 1528 / 1594
 
 ### Static Risk Flags (Initial Automated Triage — Requires Batch Verification)
 | Static Flag | Route Files Flagged |
 |---|---:|
-| `WILDCARD_CORS` | 1176 |
-| `NO_AUTH_DETECTED` | 278 |
+| `WILDCARD_CORS` | 1178 |
+| `NO_AUTH_DETECTED` | 283 |
 | `NO_SCHEMA_VALIDATION_DETECTED` | 101 |
-| `BODY_COMPANY_ID_TRUST_RISK` | 86 |
-| `NO_RATE_LIMIT` | 57 |
+| `BODY_COMPANY_ID_TRUST_RISK` | 85 |
+| `NO_RATE_LIMIT` | 66 |
 | `UNBOUNDED_FINDMANY_RISK` | 28 |
 | `NO_TRY_CATCH` | 27 |
 | `POTENTIAL_N_PLUS_1_LOOP` | 6 |
@@ -59,9 +59,9 @@
 ## Category Breakdown
 | Category | Priority | Route Files | HTTP Handlers |
 |---|---|---:|---:|
-| admin | P0 | 852 | 1537 |
+| admin | P0 | 855 | 1543 |
 | super-admin | P0 | 89 | 132 |
-| site | P2 | 85 | 124 |
+| site | P2 | 90 | 130 |
 | ai | P2 | 58 | 75 |
 | pos | P0 | 26 | 52 |
 | shop | P2 | 31 | 49 |
@@ -2785,3 +2785,15 @@
 | API-1592-GET | BATCH-147 | P2 | `/api/site/[slug]/me/automotive/saved` | GET | authenticated | getServerSession | wishlist, wishlistItem | NO_TRY_CATCH | NOT VERIFIED |
 | API-1592-POST | BATCH-147 | P2 | `/api/site/[slug]/me/automotive/saved` | POST | authenticated | getServerSession | wishlist, wishlistItem | NO_TRY_CATCH | NOT VERIFIED |
 | API-1592-DELETE | BATCH-147 | P2 | `/api/site/[slug]/me/automotive/saved` | DELETE | authenticated | getServerSession | wishlist, wishlistItem | NO_TRY_CATCH | NOT VERIFIED |
+| API-0286-GET | BATCH-029 | P0 | `/api/admin/fitness-bookings/[bookingId]` | GET | admin | withApiHandler(auth) | booking | WILDCARD_CORS | NOT VERIFIED |
+| API-1593-POST | BATCH-148 | P0 | `/api/admin/fitness-bookings/[bookingId]/payments` | POST | admin | withApiHandler(auth) |  | WILDCARD_CORS | NOT VERIFIED |
+| API-1594-GET | BATCH-148 | P0 | `/api/admin/fitness-class-schedules/[scheduleId]` | GET | admin | withApiHandler(auth) | booking, fitnessClassSchedule, fitnessMembership | WILDCARD_CORS | NOT VERIFIED |
+| API-1594-PUT | BATCH-148 | P0 | `/api/admin/fitness-class-schedules/[scheduleId]` | PUT | admin | withApiHandler(auth) | booking, fitnessClassSchedule, fitnessMembership | WILDCARD_CORS | NOT VERIFIED |
+| API-1594-DELETE | BATCH-148 | P0 | `/api/admin/fitness-class-schedules/[scheduleId]` | DELETE | admin | withApiHandler(auth) | booking, fitnessClassSchedule, fitnessMembership | WILDCARD_CORS | NOT VERIFIED |
+| API-1595-POST | BATCH-148 | P0 | `/api/admin/fitness-memberships/[id]/payments` | POST | admin | withApiHandler(auth) |  | WILDCARD_CORS | NOT VERIFIED |
+| API-1236-PATCH | BATCH-115 | P2 | `/api/site/[slug]/fitness/bookings` | PATCH | unclassified_or_public | None | booking, educator | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |
+| API-1596-GET | BATCH-149 | P2 | `/api/site/[slug]/fitness/home` | GET | unclassified_or_public | None |  | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |
+| API-1597-POST | BATCH-149 | P2 | `/api/site/[slug]/fitness/payments/verify` | POST | unclassified_or_public | None |  | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |
+| API-1598-GET | BATCH-149 | P2 | `/api/site/[slug]/fitness/programs/[id]` | GET | authenticated | getServerSession | consumer, courseEnrollment | NO_RATE_LIMIT | NOT VERIFIED |
+| API-1599-POST | BATCH-149 | P2 | `/api/site/[slug]/fitness/reviews` | POST | unclassified_or_public | None | booking, gymCheckIn, testimonial | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |
+| API-1600-POST | BATCH-149 | P2 | `/api/site/[slug]/me/fitness/membership` | POST | unclassified_or_public | None | fitnessMembership | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |

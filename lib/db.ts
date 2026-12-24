@@ -327,11 +327,14 @@ export async function getUserFitness(
     select: { id: true },
   });
   const studentIds = [userId, ...consumers.map((c) => c.id)];
+  const company = slug ? await prisma.company.findUnique({ where: { slug }, select: { id: true } }) : null;
 
   // Get user's course enrollments as fitness programs
   const enrollments = await prisma.courseEnrollment.findMany({
     where: {
-      studentId: { in: studentIds },
+      // Online learners are kept by account or customer record, not as school students.
+      OR: [{ studentId: { in: studentIds } }, { userId }, { consumerId: { in: studentIds } }],
+      ...(slug ? { companyId: company?.id || "000000000000000000000000" } : {}),
       ...(status && { status: status as EnrollmentStatus }),
     },
     take: limit,

@@ -1,101 +1,60 @@
+import { z } from "zod";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import prisma from "@/server/db/prismadb";
-import { updateMembershipStatus } from "@/server/services/fitnessService";
-import { FitnessMembershipStatus } from "@prisma/client";
-
-import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import prisma from "@/server/db/prismadb";
+import { renewMembership, updateMembershipStatus } from "@/server/services/fitnessService";
+import { FITNESS_DESK, fitnessAbilities } from "@/lib/fitness/access";
+import { actorOf, answer } from "@/lib/fitness/http";
+import { membershipMoney } from "@/lib/fitness/payments";
+import { FitnessError } from "@/lib/fitness/rules";
 
-const portalPayloadSchema = z.object({}).passthrough();
-  export const GET = withApiHandler(
-    async (_request, context) => {
-      const companyId = context.companyId;
-      if (!companyId) {
-        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
-      }
+const schema = z.object({
+  action: z.enum(["RENEW"]).optional(),
+  status: z.enum(["ACTIVE", "SUSPENDED", "CANCELLED", "EXPIRED"]).optional(),
+  endDate: z.string().optional().nullable(),
+  notes: z.string().max(1000).optional(),
+  reason: z.string().max(300).optional(),
+  autoRenew: z.boolean().optional(),
+  complimentary: z.boolean().optional(),
+});
+const include = { plan: true, consumer: { select: { id: true, loginCode: true, user: { select: { id: true, name: true, email: true, phone: true } } } } } as const;
 
-              const { id } = context.params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
-              const membership = await prisma.fitnessMembership.findFirst({
-                where: { id, companyId },
-                include: {
-                  plan: true,
-                  consumer: {
-                    include: {
-                      user: { select: { id: true, name: true, email: true, phone: true } },
-                    },
-                  },
-                  checkIns: {
-                    orderBy: { checkInTime: "desc" },
-                    take: 10,
-                  },
-                },
-    });
-
-  if (!membership) {
-    return formatResponse(false, null, "Membership not found", 404);
-  }
-
-return formatResponse(true, membership, "Membership retrieved", 200);
+export const GET = withApiHandler(
+  async (_request, context) => {
+    const { id } = context.params;
+    if (!isValidObjectId(id)) return formatResponse(false, null, "Invalid ID format", 400);
+    const membership = await prisma.fitnessMembership.findFirst({ where: { id, companyId: context.companyId! }, include: { ...include, checkIns: { orderBy: { checkInTime: "desc" }, take: 10 } } });
+    if (!membership) return formatResponse(false, null, "Membership not found", 404);
+    return formatResponse(true, { ...membership, money: membershipMoney(membership) }, "Membership retrieved", 200, { abilities: fitnessAbilities(context.authContext) } as any);
   },
-{ requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", ...FITNESS_DESK, "finance.transactions", "finance.view"] }
 );
 
-  export const PUT = withApiHandler(
-    async (request, context) => {
-      const companyId = context.companyId;
-      if (!companyId) {
-        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
-      }
-
+export const PUT = withApiHandler(
+  (request, context) =>
+    answer(async () => {
       const { id } = context.params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
-      const parsed_body = await parseJsonBody(request, portalPayloadSchema);
-      if (!parsed_body.success) return parsed_body.response;
-      const body = parsed_body.data as any;
-
-      try {
-        const updated = await updateMembershipStatus(companyId, id, {
-          status: body.status as FitnessMembershipStatus,
-          endDate: body.endDate,
-          notes: body.notes,
-        });
-
-  return formatResponse(true, updated, "Membership updated successfully", 200);
-} catch (err: any) {
-  return formatResponse(false, null, err?.message || "Membership not found", 404);
-}
-  },
-{ requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
+      if (!isValidObjectId(id)) throw new FitnessError("Invalid ID format");
+      const parsed = await parseJsonBody(request, schema);
+      if (!parsed.success) return parsed.response;
+      const { action, endDate, complimentary, ...change } = parsed.data;
+      const can = fitnessAbilities(context.authContext);
+      if ((endDate || complimentary) && !can.manage) throw new FitnessError("Only a manager can change the end date or waive a payment.", 403);
+      const actor = actorOf(context);
+      const updated = action === "RENEW" ? await renewMembership(context.companyId!, id, actor, { complimentary }) : await updateMembershipStatus(context.companyId!, id, { ...change, endDate: endDate || undefined, actor });
+      return formatResponse(true, { ...updated, money: membershipMoney(updated) }, action === "RENEW" ? "Membership renewed" : "Membership updated successfully", 200);
+    }, "[FITNESS_MEMBERSHIP_UPDATE]"),
+  { requireAuth: true, requireTenant: true, requiredPermissions: FITNESS_DESK }
 );
 
-  export const DELETE = withApiHandler(
-    async (_request, context) => {
-      const companyId = context.companyId;
-      if (!companyId) {
-        return formatResponse(false, null, "Authorized tenant companyId is required", 403);
-      }
-
-      const { id } = context.params;
-    if (!isValidObjectId(id)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
-
-  try {
-    const updated = await updateMembershipStatus(companyId, id, {
-      status: FitnessMembershipStatus.CANCELLED,
-    });
-
-    return formatResponse(true, updated, "Membership cancelled successfully", 200);
-  } catch (err: any) {
-    return formatResponse(false, null, err?.message || "Membership not found", 404);
-  }
-},
-  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
+export const DELETE = withApiHandler(
+  (_request, context) =>
+    answer(async () => {
+      if (!isValidObjectId(context.params.id)) throw new FitnessError("Invalid ID format");
+      const updated = await updateMembershipStatus(context.companyId!, context.params.id, { status: "CANCELLED", actor: actorOf(context) });
+      return formatResponse(true, updated, "Membership cancelled successfully", 200);
+    }, "[FITNESS_MEMBERSHIP_CANCEL]"),
+  { requireAuth: true, requireTenant: true, requiredPermissions: FITNESS_DESK }
 );

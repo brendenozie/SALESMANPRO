@@ -65,14 +65,14 @@ const ClientCard = ({
   onEdit: (client: ClientData) => void;
   onDelete: (client: ClientData) => void;
 }) => {
-  const statusColors = {
+  const statusColors: Record<string, string> = {
     ACTIVE: 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-green-600/30 dark:text-green-300 dark:border-green-600',
     EXPIRED: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-red-600/30 dark:text-red-300 dark:border-red-600',
     FROZEN: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-yellow-400/30 dark:text-yellow-300 dark:border-yellow-400',
     PENDING: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-600/30 dark:text-blue-300 dark:border-blue-600',
   };
 
-  const statusIcons = {
+  const statusIcons: Record<string, React.ReactNode> = {
     ACTIVE: <CheckCircleIcon className="w-4 h-4 mr-2" />,
     EXPIRED: <ArrowPathIcon className="w-4 h-4 mr-2" />,
     FROZEN: <ArrowPathIcon className="w-4 h-4 mr-2" />,
@@ -105,7 +105,7 @@ const ClientCard = ({
               className="transition-transform duration-300 hover:scale-110"
               loader={customLoader}
               onError={(e) => {
-                e.currentTarget.src = 'https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo';
+                e.currentTarget.style.display = 'none';
               }}
             />
           ) : (
@@ -122,7 +122,7 @@ const ClientCard = ({
       <div className="border-t border-slate-100 dark:border-zinc-800 pt-4 mt-auto">
         <div className={`px-3 py-1.5 mb-4 rounded-xl text-xs font-bold flex items-center justify-center border ${statusColors[client.membershipStatus] || statusColors.PENDING}`}>
           {statusIcons[client.membershipStatus] || statusIcons.PENDING}
-          <span>{formattedStatus} Member</span>
+          <span>{(client.membershipStatus as string) === 'NONE' ? 'No membership' : formattedStatus}</span>
         </div>
 
         <div className="space-y-2.5 text-sm text-slate-500 dark:text-zinc-400">
@@ -343,7 +343,7 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
             />
           </div>
           <div className="flex flex-wrap gap-2">
-            {['ALL', 'ACTIVE', 'PENDING', 'FROZEN', 'EXPIRED'].map((st) => (
+            {['ALL', 'ACTIVE', 'RENEWAL_DUE', 'PENDING', 'FROZEN', 'EXPIRED', 'NONE'].map((st) => (
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
@@ -353,7 +353,7 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
                     : 'bg-white text-slate-600 border-slate-200 hover:border-slate-300 dark:bg-zinc-900 dark:text-zinc-400 dark:border-zinc-800'
                 }`}
               >
-                {st}
+                {({ NONE: 'NO MEMBERSHIP', RENEWAL_DUE: 'RENEWAL DUE' } as Record<string, string>)[st] || st}
               </button>
             ))}
           </div>
@@ -406,7 +406,7 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
         onClose={() => setIsClientModalOpen(false)}
         onSave={handleSaveClient}
         client={currentClient}
-        slug={slug}
+        companyId={companyId}
       />
 
       {/* Confirmation Modal for Deletion */}

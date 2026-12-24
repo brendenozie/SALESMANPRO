@@ -204,7 +204,7 @@ export default function TrainersClient({ slug, companyId }: TrainersClientProps)
           <div>
             <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Fitness Roster</h1>
             <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
-              Manage system access permissions, visual showcase details, and specialist credentials.
+              The people who lead classes and sessions. Active trainers are shown on the website.
             </p>
           </div>
           <button
@@ -236,7 +236,7 @@ export default function TrainersClient({ slug, companyId }: TrainersClientProps)
             <button
               onClick={() => {
                 const rows = [
-                  ['Trainer', 'Email', 'Completed Sessions', 'Commission Rate (%)', 'Flat Session Fee ($)', 'Gross Revenue ($)', 'Earned Commission ($)'],
+                  ['Trainer', 'Email', 'Completed Sessions', 'Commission Rate (%)', 'Fee per Session', 'Value of Sessions', 'Commission Earned'],
                   ...payouts.map((p) => [
                     `"${String(p.name || '').replace(/"/g, '""')}"`,
                     p.email || '',
@@ -283,9 +283,9 @@ export default function TrainersClient({ slug, companyId }: TrainersClientProps)
                       <tr key={p.trainerId}>
                         <td className="py-3.5 px-4 font-semibold text-slate-900 dark:text-white">{p.name}</td>
                         <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{p.completedSessions}</td>
-                        <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{p.commissionRate}% + ${p.flatSessionFee}</td>
-                        <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">${p.grossRevenue.toFixed(2)}</td>
-                        <td className="py-3.5 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400">${p.totalCommission.toFixed(2)}</td>
+                        <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{p.commissionRate}% + {p.flatSessionFee}</td>
+                        <td className="py-3.5 px-4 text-slate-600 dark:text-slate-300">{p.grossRevenue.toFixed(2)}</td>
+                        <td className="py-3.5 px-4 text-right font-bold text-emerald-600 dark:text-emerald-400">{p.totalCommission.toFixed(2)}</td>
                       </tr>
                     ))
                   )}
@@ -338,7 +338,7 @@ export default function TrainersClient({ slug, companyId }: TrainersClientProps)
         onClose={() => setIsTrainerModalOpen(false)}
         onSave={handleSaveTrainer}
         trainer={currentTrainer}
-        slug={slug}
+        companyId={companyId}
       />
 
       <ConfirmationModal

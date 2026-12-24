@@ -2143,14 +2143,27 @@ registerEditableComponent({
   componentKey: "FitnessHero",
   label: "Fitness & Training Hero",
   category: "hero",
-  description: "High-energy gym hero with membership pass CTA, class schedules, and trainer booking.",
+  description: "Gym hero with a join button, class search and the next class.",
   status: "FULLY_EDITABLE",
   capabilities: ["content", "presentation", "links"],
   properties: {
-    headline: { key: "headline", label: "Headline", type: "text", group: "content", defaultValue: "Transform Your Body & Mind" },
-    subline: { key: "subline", label: "Subline", type: "text", group: "content", defaultValue: "Elite trainers, state-of-the-art equipment & inspiring community" },
-    buttonText: { key: "buttonText", label: "Button Text", type: "text", group: "link", defaultValue: "Start Free Trial" },
-    buttonLink: { key: "buttonLink", label: "Button Destination", type: "link", group: "link", defaultValue: "/membership" },
+    headline: { key: "headline", label: "Headline", type: "text", group: "content", defaultValue: "Train with us" },
+    subline: { key: "subline", label: "Subline", type: "text", group: "content", defaultValue: "Classes, coaching and a gym floor for every level." },
+    buttonText: { key: "buttonText", label: "Button Text", type: "text", group: "link", defaultValue: "Join now" },
+    buttonLink: { key: "buttonLink", label: "Button Destination", type: "link", group: "link", defaultValue: "/fitness/memberships" },
+  },
+});
+
+registerEditableComponent({
+  componentKey: "MembershipPlansSection",
+  label: "Membership Plans",
+  category: "commerce",
+  description: "The gym's plans and prices, from Memberships & Plans in the admin.",
+  status: "FULLY_EDITABLE",
+  capabilities: ["content"],
+  properties: {
+    title: { key: "title", label: "Section Title", type: "text", group: "content", defaultValue: "Choose your membership" },
+    subtitle: { key: "subtitle", label: "Section Text", type: "textarea", group: "content", defaultValue: "Pick a plan, pay, and start today." },
   },
 });
 

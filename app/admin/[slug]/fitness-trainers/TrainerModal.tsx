@@ -32,13 +32,13 @@ interface TrainerModalProps {
   onClose: () => void;
   onSave: (trainer: TrainerData) => void;
   trainer?: TrainerData | null;
-  slug: string;
+  companyId: string;
 }
 
 const customLoader = ({ src, width }: { src: string; width: number }) => `${src}?w=${width}&q=75`;
 const TRAINER_STATUSES = ['ACTIVE', 'ON_LEAVE', 'INACTIVE'];
 
-const TrainerModal: React.FC<TrainerModalProps> = ({ isOpen, onClose, onSave, trainer, slug }) => {
+const TrainerModal: React.FC<TrainerModalProps> = ({ isOpen, onClose, onSave, trainer, companyId }) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
@@ -88,7 +88,7 @@ const TrainerModal: React.FC<TrainerModalProps> = ({ isOpen, onClose, onSave, tr
 
     const certificationsArray = certificationsInput.split(',').map(c => c.trim()).filter(Boolean);
     const method = trainer ? 'PUT' : 'POST';
-    const url = trainer ? `${apiBaseUrl}/admin/trainers/${trainer.id}` : `${apiBaseUrl}/admin/trainers?companyId=${slug}`;
+    const url = trainer ? `${apiBaseUrl}/admin/trainers/${trainer.id}` : `${apiBaseUrl}/admin/trainers?companyId=${companyId}`;
     const toastId = toast.loading('Syncing data properties...');
 
     try {

@@ -22,6 +22,7 @@ import { settleMpesaPayment } from "@/lib/subscriptions/settleMpesaPayment";
 import { closeMpesaPrompt, settleMpesaPrompt } from "@/lib/payments/mpesaPrompt";
 import { settlePurchase } from "@/lib/media/purchases";
 import { settleTravelPayment } from "@/lib/travel/payments";
+import { settleFitnessPayment } from "@/lib/fitness/payments";
 import { handleDarajaWebhookCallback as handlePosMpesaCallback } from "@/lib/pos/mpesaService";
 
 export interface MpesaStkCallbackPayload {
@@ -405,6 +406,21 @@ async function applyMpesaResult(payload: MpesaStkCallbackPayload): Promise<Mpesa
   });
   if (trip.matched) {
     return { success: isSuccess, message: isSuccess ? `Travel booking payment confirmed (${mpesaReceipt})` : "Travel booking payment was not completed" };
+  }
+
+  // =========================================================================
+  // 1D. MATCH GYM MEMBERSHIP, CLASS OR SESSION
+  // =========================================================================
+  const gym = await settleFitnessPayment({
+    reference: CheckoutRequestID || "",
+    paid: isSuccess,
+    amount: isSuccess ? amountPaid : undefined,
+    currency: "KES",
+    receipt: isSuccess ? mpesaReceipt : undefined,
+    reason: isSuccess ? undefined : ResultCode === 1032 ? "Cancelled on the phone" : ResultDesc || "Not paid",
+  });
+  if (gym.matched) {
+    return { success: isSuccess, message: isSuccess ? `Gym payment confirmed (${mpesaReceipt})` : "Gym payment was not completed" };
   }
 
   // =========================================================================

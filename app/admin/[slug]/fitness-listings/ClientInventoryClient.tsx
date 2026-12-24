@@ -165,7 +165,7 @@ export default function ClientInventoryClient({ pagination, companyId, categorie
                     <div>
                       <p className="text-gray-400 text-xs font-medium uppercase">Price</p>
                       <p className="text-xl font-black text-gray-900 dark:text-white">
-                        ${product.sellingPrice.toLocaleString()}
+                        {product.sellingPrice.toLocaleString("en-US")}
                       </p>
                     </div>
                     <div className="text-right">

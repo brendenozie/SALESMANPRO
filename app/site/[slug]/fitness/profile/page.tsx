@@ -1,195 +1,72 @@
 'use client';
-import { useParams as _useDownloadsParams } from "next/navigation";
-import _CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 
-import React, { useState, useEffect } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import { useSession } from 'next-auth/react';
-import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import { UserCircleIcon } from '@heroicons/react/24/solid';
+import { useParams, useSearchParams } from 'next/navigation';
+import CustomerDownloadsPanel from '@/components/site/shared/CustomerDownloadsPanel';
+import GymPage from '@/components/site/fitness/Page';
+import FeedbackForm from '@/components/site/fitness/FeedbackForm';
+import { ERROR, goToSignIn, PRIMARY, send, useStoreHref } from '@/components/site/fitness/ui';
+import Sidebar, { type View } from './components/dashboard/sideBar';
 import DashboardView from './components/dashboard/Views/DashboardView';
-import Sidebar from './components/dashboard/sideBar';
 import MessagesView from './components/dashboard/Views/MessagesView';
+import PaymentsView from './components/dashboard/Views/PaymentsView';
 import ProgramsView from './components/dashboard/Views/ProgramsView';
 import SettingsView from './components/dashboard/Views/SettingsView';
 import WorkoutsView from './components/dashboard/Views/WorkoutsView';
 
-interface UserProfile {
-  id: string;
-  name: string | null;
-  email: string;
-  avatar: string | null;
-  tier?: string;
-}
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-function FitnessDashboard() {
+function Account() {
   const { data: session, status } = useSession();
-  const { slug } = useParams() as { slug: string };
+  const slug = String((useParams() as any)?.slug || '');
+  const search = useSearchParams();
+  const href = useStoreHref(slug);
+  const [view, setView] = useState<View>('dashboard');
+  const [data, setData] = useState<any>(null);
+  const [profile, setProfile] = useState<any>(null);
+  const [error, setError] = useState('');
+  const [note, setNote] = useState('');
 
-  const [activeView, setActiveView] = useState('dashboard');
-  const [user, setUser] = useState<UserProfile | null>(null);
-  const [fitnessData, setFitnessData] = useState<{
-    items: any[];
-    memberships: any[];
-    checkIns: any[];
-    trainingPlans: any[];
-    bookings: any[];
-    consumer?: any;
-  }>({
-    items: [],
-    memberships: [],
-    checkIns: [],
-    trainingPlans: [],
-    bookings: [],
-    consumer: null,
-  });
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (status === 'authenticated' && session?.user) {
-      fetchUserData();
-    } else if (status === 'unauthenticated') {
-      setLoading(false);
-    }
-  }, [status, session, slug]);
-
-  const fetchUserData = async () => {
+  const load = useCallback(async () => {
     try {
-      setLoading(true);
-      const [profileRes, fitnessRes] = await Promise.all([
-        fetch(`${apiBaseUrl}/site/${slug}/me/profile`),
-        fetch(`${apiBaseUrl}/site/${slug}/me/fitness`),
-      ]);
+      const base = `/api/site/${encodeURIComponent(slug)}/me`;
+      const [fitness, person] = await Promise.all([fetch(`${base}/fitness`), fetch(`${base}/profile`)]);
+      if (!fitness.ok) throw new Error();
+      setData(await fitness.json());
+      if (person.ok) setProfile(await person.json());
+      setError('');
+    } catch { setError('Your account could not be loaded. Please refresh the page.'); }
+  }, [slug]);
+  useEffect(() => { if (status === 'authenticated') void load(); }, [status, load]);
 
-      if (profileRes.ok) {
-        const profileData = await profileRes.json();
-        setUser(profileData);
-      }
+  // Back from the card page: ask the gateway, not the address bar, whether it was paid.
+  const reference = search?.get('reference') || search?.get('trxref') || '';
+  useEffect(() => {
+    if (status !== 'authenticated' || !reference) return;
+    send(`/api/site/${encodeURIComponent(slug)}/fitness/payments/verify`, { reference }).then((r) => { setNote(r.message); void load(); }, () => {});
+  }, [status, reference, slug, load]);
 
-      if (fitnessRes.ok) {
-        const resData = await fitnessRes.json();
-        setFitnessData({
-          items: resData.items || [],
-          memberships: resData.memberships || [],
-          checkIns: resData.checkIns || [],
-          trainingPlans: resData.trainingPlans || [],
-          bookings: resData.bookings || [],
-          consumer: resData.consumer || null,
-        });
-      }
-    } catch (error) {
-      console.error('Error fetching user data:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  if (status === 'loading' || loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="animate-pulse text-xl text-gray-600">Loading...</div>
-      </div>
-    );
-  }
-
-  if (status === 'unauthenticated') {
-    return (
-      <section className="flex items-center justify-center min-h-screen bg-gray-50">
-        <div className="text-center">
-          <UserCircleIcon className="w-20 h-20 mx-auto text-gray-400 mb-4" />
-          <h2 className="text-2xl font-bold text-gray-800 mb-2">
-            Please sign in to access your fitness dashboard.
-          </h2>
-          <Link href={`/auth/signin`}>
-            <button className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg">
-              Sign In
-            </button>
-          </Link>
-        </div>
-      </section>
-    );
-  }
-
-  const displayUser = {
-    name: user?.name || session?.user?.name || 'Athlete',
-    avatar: user?.avatar || session?.user?.image || 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?q=80&w=1976&auto=format&fit=crop',
-    location: 'Active Gym Member',
-    streak: `${fitnessData.checkIns.length} Check-ins`,
-  };
-
-  const renderContent = () => {
-    switch (activeView) {
-      case 'dashboard':
-        return (
-          <DashboardView
-            displayUser={displayUser}
-            programs={fitnessData.items}
-            memberships={fitnessData.memberships}
-            checkIns={fitnessData.checkIns}
-            bookings={fitnessData.bookings}
-            consumer={fitnessData.consumer}
-            onRefresh={fetchUserData}
-            slug={slug}
-          />
-        );
-      case 'workouts':
-        return (
-          <WorkoutsView
-            trainingPlans={fitnessData.trainingPlans}
-            slug={slug}
-          />
-        );
-      case 'programs':
-        return (
-          <ProgramsView
-            programs={fitnessData.items}
-            slug={slug}
-          />
-        );
-      case 'messages':
-        return <MessagesView slug={slug} bookings={fitnessData.bookings} />;
-      case 'settings':
-        return <SettingsView user={user} slug={slug} memberships={fitnessData.memberships} onSaved={fetchUserData} />;
-
-      default:
-        return (
-          <DashboardView
-            displayUser={displayUser}
-            programs={fitnessData.items}
-            memberships={fitnessData.memberships}
-            checkIns={fitnessData.checkIns}
-            bookings={fitnessData.bookings}
-            consumer={fitnessData.consumer}
-            onRefresh={fetchUserData}
-            slug={slug}
-          />
-        );
-    }
-  };
+  if (status === 'unauthenticated') return <div className="space-y-4"><p className="text-lg">Sign in to see your membership, bookings and payments.</p><button type="button" onClick={() => goToSignIn()} className={PRIMARY}>Sign in</button></div>;
+  if (error) return <p role="alert" className={ERROR}>{error}</p>;
+  if (!data) return <p role="status">Loading your account…</p>;
+  const user = { name: profile?.name || session?.user?.name || 'Member', email: profile?.email || session?.user?.email || '', phone: profile?.phone || null };
+  const been = (data.checkIns || []).length > 0 || (data.bookings || []).some((b: any) => ['ATTENDED', 'COMPLETED'].includes(b.status));
 
   return (
-    <div className="min-h-screen flex bg-gray-50 font-sans selection:bg-emerald-200">
-      <Sidebar activeView={activeView} setActiveView={setActiveView} />
-      <main className="flex-1 overflow-y-auto mt-16">
-        {renderContent()}
-      </main>
+    <div className="grid gap-10 lg:grid-cols-[14rem_1fr]">
+      <div className="print:hidden"><Sidebar activeView={view} setActiveView={setView} home={href('/')} /></div>
+      <div className="min-w-0 space-y-10">
+        {note && <p role="status" className="rounded-xl bg-neutral-100 px-4 py-3 font-semibold dark:bg-neutral-900">{note}</p>}
+        {view === 'dashboard' && <><DashboardView data={data} slug={slug} onRefresh={load} openMessages={() => setView('messages')} />{been && <FeedbackForm slug={slug} />}</>}
+        {view === 'payments' && <PaymentsView payments={data.payments || []} member={user.name} />}
+        {view === 'workouts' && <WorkoutsView trainingPlans={data.trainingPlans || []} slug={slug} />}
+        {view === 'programs' && <><ProgramsView programs={data.items || []} slug={slug} /><CustomerDownloadsPanel slug={slug} /></>}
+        {view === 'messages' && <MessagesView slug={slug} user={user} messages={data.messages || []} onSent={load} />}
+        {view === 'settings' && <SettingsView user={profile} slug={slug} memberships={data.memberships || []} onSaved={load} />}
+      </div>
     </div>
   );
 }
 
-export default function ProfileWithDownloadsWrapper(props: any) {
-  const _params = _useDownloadsParams();
-  const _slug = String((_params as any)?.slug || "");
-  return (
-    <>
-      <FitnessDashboard {...props} />
-      {_slug && (
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-          <_CustomerDownloadsPanel slug={_slug} />
-        </div>
-      )}
-    </>
-  );
+export default function FitnessAccountPage() {
+  return <GymPage id="account" title="My account"><Suspense fallback={<p role="status">Loading your account…</p>}><Account /></Suspense></GymPage>;
 }

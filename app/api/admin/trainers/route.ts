@@ -4,6 +4,7 @@ import prisma from '@/server/db/prismadb';
 import bcrypt from 'bcryptjs';
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from '@/lib/hooks/withApiHandler';
+import { GYM_TRAINER_TITLE } from '@/lib/rbac/roleTemplates';
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -54,7 +55,7 @@ async function handleGET(_request: Request, context: { companyId?: string }) {
       specialty: trainer.specialty || 'General Fitness',
       bio: trainer.bio || 'No bio available.',
       certifications: trainer.certifications || [],
-      photoUrl: trainer.photoUrl || 'https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo',
+      photoUrl: trainer.photoUrl || null,
       status: trainer.status,
       commissionRate: trainer.commissionRate ?? 0,
       flatSessionFee: trainer.flatSessionFee ?? 0,
@@ -105,7 +106,8 @@ async function handlePOST(request: Request, context: any) {
           company: { connect: { id: companyId } },
           staffProfile: { create: { 
             companyId,
-            jobTitle: 'Trainer',
+            jobTitle: GYM_TRAINER_TITLE,
+            accessScope: 'OWN_RECORDS',
             department: 'Fitness',
             employmentStatus: 'ACTIVE',
            } },
@@ -142,7 +144,7 @@ async function handlePOST(request: Request, context: any) {
       specialty: newTrainer.specialty || 'General Fitness',
       bio: newTrainer.bio || 'No bio available.',
       certifications: newTrainer.certifications || [],
-      photoUrl: newTrainer.photoUrl || 'https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo',
+      photoUrl: newTrainer.photoUrl || null,
       status: newTrainer.status,
     };
 
@@ -155,5 +157,5 @@ async function handlePOST(request: Request, context: any) {
 }
 
 // Export with handlers wrapped
-export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "staff.view"] });
+export const GET = withApiHandler(handleGET, { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage", "fitness.desk", "staff.view"] });
 export const POST = withApiHandler(handlePOST, { requireAuth: true, requireTenant: true, requiredPermissions: ["staff.create"] });

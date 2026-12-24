@@ -1,7 +1,9 @@
 import React from "react";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
+import { memberWhere } from "@/lib/fitness/members";
 import CheckInClient from "./CheckInClient";
 
 interface PageProps {
@@ -17,6 +19,7 @@ export default async function FitnessCheckInPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-zinc-400">Company not found</div>;
   }
+  await requireAdminPage(company, "fitness-check-in");
 
   const [locations, members, recentCheckIns] = await Promise.all([
     prisma.location.findMany({
@@ -25,7 +28,7 @@ export default async function FitnessCheckInPage({ params }: PageProps) {
       orderBy: { name: "asc" },
     }),
     prisma.consumer.findMany({
-      where: { companyId: company.id },
+      where: memberWhere(company.id),
       select: {
         id: true,
         loginCode: true,
@@ -34,7 +37,7 @@ export default async function FitnessCheckInPage({ params }: PageProps) {
         user: { select: { id: true, name: true, email: true, phone: true } },
       },
       orderBy: { createdAt: "desc" },
-      take: 200,
+      take: 50,
     }),
     prisma.gymCheckIn.findMany({
       where: { companyId: company.id },
