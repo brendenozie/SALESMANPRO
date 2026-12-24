@@ -7,6 +7,7 @@ import Section from '@/components/site/Section/Section';
 import ProductGrid from '@/components/site/productGrid/ProductGrid';
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { notHidden } from '@/lib/marketplace/hiddenListings';
 import { applyDestinationQueryFilters } from "@/lib/website-builder/apply-list-destination-filters";
 
 type Category = { id: string; name: string };
@@ -42,8 +43,7 @@ export default async function ProductListPage({ params, searchParams }: PageProp
   if (!baseCompany) notFound();
 
   // Build filters
-  // Same rule as HIDDEN_LISTING_STATUSES in lib/tenant-product-service.ts
-  const where: any = { companyId: baseCompany.id, status: { notIn: ["INACTIVE", "DRAFT", "Draft", "REJECTED"] } };
+  const where: any = { companyId: baseCompany.id, AND: [await notHidden(baseCompany.id)] };
   if (search) where.name = { contains: search, mode: 'insensitive' };
   if (categoryId) {
     if (/^[0-9a-fA-F]{24}$/.test(categoryId)) {

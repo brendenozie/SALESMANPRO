@@ -3,6 +3,7 @@ import React from "react";
 import { unstable_cache, revalidateTag } from "next/cache";
 import prisma from "@/server/db/prismadb";
 import { PUBLIC_EVENT_SELECT } from "@/lib/events/publicEvents";
+import { isHiddenListing } from "@/lib/marketplace/hiddenListings";
 import { fetchWithCache, buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 
 // Safe per-request memoization helper compatible with React 18 types
@@ -118,9 +119,11 @@ async function findCompanyFn(cleanIdentifier: string, strategy: FetchStrategy) {
   }
 
   const latestSubscription: any = (company as any).subscriptionCompanies?.[0] || null;
+  const listings: any[] | undefined = (company as any).marketplaceListings;
 
   return {
     ...company,
+    ...(listings ? { marketplaceListings: listings.filter((l) => !isHiddenListing(l)).slice(0, 12) } : {}),
     subscription: latestSubscription
       ? {
         isActive:
@@ -349,9 +352,8 @@ export function pageDataInclude() {
     Collection: { ...orderedAsc, take: 24 },
     appPromos: { take: 10 },
     marketplaceListings: {
-      // Same rule as HIDDEN_LISTING_STATUSES in lib/tenant-product-service.ts
-      where: { status: { notIn: ["INACTIVE", "DRAFT", "Draft", "REJECTED"] as any[] } },
-      take: 12,
+      // Hidden ones are removed in findCompanyFn: a database filter would also drop records saved without a status.
+      take: 60,
       select: {
         duration: true,
         itemType: true,

@@ -184,11 +184,13 @@ export async function syncMarketplaceListingsTx(
     product.status !== "INACTIVE" && product.status !== "ARCHIVED";
   const listings = await tx.marketplaceListings.findMany({
     where: { productId },
-    select: { id: true, status: true, listingSystemStatus: true },
+    select: { id: true, status: true, listingSystemStatus: true, itemType: true },
   });
 
   let syncedCount = 0;
   for (const listing of listings) {
+    // Services are not sold from stock, so a stock change never switches one off.
+    if (listing.itemType === "SERVICE") continue;
     const listingActive =
       listing.status === "ACTIVE" &&
       listing.listingSystemStatus !== "INACTIVE";
@@ -508,6 +510,7 @@ export async function fetchCompanyInventoryProducts(
           select: {
             id: true,
             name: true,
+            itemType: true,
             status: true,
             ghubaStatus: true,
             showOnGhuba: true,
@@ -578,6 +581,7 @@ export async function fetchCompanyInventoryProducts(
       // Also heal any attached marketplaceListing whose quantity drifted from authoritativeQty
       if (Array.isArray(p.marketplaceListings)) {
         for (const listing of p.marketplaceListings) {
+          if (listing.itemType === "SERVICE") continue;
           const shouldBeAvailable =
             listing.status === "ACTIVE" &&
             listing.listingSystemStatus !== "INACTIVE" &&
