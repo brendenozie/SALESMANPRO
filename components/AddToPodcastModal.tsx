@@ -16,7 +16,8 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 export async function uploadFiles(
   files: File[],
   type: "image" | "video" | "book",
-  onProgress?: (progress: number, file: File) => void
+  onProgress?: (progress: number, file: File) => void,
+  companyId?: string
 ): Promise<{ url: string; key: string; contentType: string }[]> {
   if (!files?.length) return [];
 
@@ -30,6 +31,7 @@ export async function uploadFiles(
           type,
           contentType: file.type || (type === "video" ? "video/mp4" : "image/jpeg"),
           fileSize: file.size,
+          companyId,
         }),
       });
 
@@ -67,7 +69,7 @@ export async function uploadFiles(
         fetch(`${apiBaseUrl}/media/verify-upload`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mediaId }),
+          body: JSON.stringify({ mediaId, companyId }),
         }).catch(() => {});
       }
 
@@ -82,7 +84,7 @@ export async function uploadFiles(
 }
 
 type Podcast = {
-  _id: string;
+  id: string;
   creatorId: string;
   creatorType: string;
   podcastId: string;
@@ -239,7 +241,7 @@ export default function AddToPodcastModal({
 
       const uploadedFiles = await uploadFiles([file], "video", (progress) => {
         setAudioProgress(progress);
-      });
+      }, companyId);
 
       if (uploadedFiles.length > 0) {
         setFormData(prev => ({ ...prev, audioUrl: uploadedFiles[0].url }));
@@ -261,7 +263,7 @@ export default function AddToPodcastModal({
       setError(null);
       const uploadedFiles = await uploadFiles([file], "image", (progress) => {
         setImageProgress(progress);
-      });
+      }, companyId);
 
       if (uploadedFiles.length > 0) {
         setFormData(prev => ({ ...prev, coverImageUrl: uploadedFiles[0].url }));
@@ -279,7 +281,7 @@ export default function AddToPodcastModal({
     setError(null);
 
     if (!formData.title || !formData.description || !formData.audioUrl || !formData.duration || !formData.releaseDate) {
-      setError("Please fill out all mandatory components: Upload Audio File, set Title, Description and Release dates.");
+      setError("Add an audio file, a title, a description and a release date.");
       setLoading(false);
       return;
     }
@@ -292,16 +294,18 @@ export default function AddToPodcastModal({
         creatorType: "admin",
         podcastId: podcastToEdit?.podcastId || `pod_${Date.now()}`,
         tags: Array.isArray(formData.tags) ? formData.tags : [],
+        // The API links records by id, one per entry.
+        categories: String(formData.categories || "").split(",").map((c) => c.trim()).filter(Boolean),
       };
 
       if (podcastToEdit) {
-        response = await fetch(`${apiBaseUrl}/admin/podcasts/${podcastToEdit._id}`, {
+        response = await fetch(`${apiBaseUrl}/admin/podcasts/${podcastToEdit.id}?companyId=${companyId}`, {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
         });
       } else {
-        response = await fetch(`${apiBaseUrl}/admin/podcasts`, {
+        response = await fetch(`${apiBaseUrl}/admin/podcasts?companyId=${companyId}`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
@@ -310,13 +314,13 @@ export default function AddToPodcastModal({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || "Failed to update directory stream parameters.");
+        throw new Error(errorData.message || "The episode was not saved.");
       }
 
       setShowModal(false);
       if (onSuccess) onSuccess();
     } catch (err: any) {
-      setError(err.message || "An unexpected dynamic pipeline issue error code raised.");
+      setError(err.message || "The episode was not saved. Please try again.");
     } finally {
       setLoading(false);
     }

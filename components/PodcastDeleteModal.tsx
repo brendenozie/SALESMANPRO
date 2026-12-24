@@ -6,7 +6,7 @@ import React, { useState } from "react";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 type Podcast = {
-  _id: string;
+  id: string;
   title: string;
   // Only title is strictly needed for display here, but include other fields if useful for confirmation message.
   // ... other podcast fields
@@ -35,7 +35,7 @@ export default function PodcastDeleteModal({
     setError(null);
 
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/podcasts/${podcast._id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/podcasts/${podcast.id}?companyId=${companyId}`, {
         method: "DELETE",
         headers: {
           "Content-Type": "application/json",

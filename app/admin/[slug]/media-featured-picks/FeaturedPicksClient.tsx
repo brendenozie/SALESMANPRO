@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { usePathname, useRouter } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   PlusIcon,
@@ -12,7 +13,7 @@ import {
 } from '@heroicons/react/24/solid';
 import Image from 'next/image';
 
-export type VideoType = 'Video' | 'Article' | 'Series' | 'Interview';
+export type VideoType = 'Video' | 'Article' | 'Gallery' | 'Podcast' | 'Content';
 
 export interface Video {
   id: string;
@@ -23,6 +24,8 @@ export interface Video {
   companyId: string;
   userId?: string;
   status?: string;
+  /** Visitors can see it now. A pick that is not live stays off the website until it is published. */
+  isLive?: boolean;
   createdAt?: string;
   updatedAt?: string;
 }
@@ -70,96 +73,6 @@ const Toast: React.FC<{ message: string; type: ToastData['type']; onClose: () =>
       <button onClick={onClose} className="text-white hover:text-slate-800 dark:text-slate-200 transition-colors">
         <XMarkIcon className="h-5 w-5" />
       </button>
-    </motion.div>
-  );
-};
-
-// --- Modal Component ---
-const AddPickModal: React.FC<{ onClose: () => void; onAdd: (pick: { title: string; type: string; imageUrl: string }) => Promise<void> }> = ({
-  onClose,
-  onAdd,
-}) => {
-  const [title, setTitle] = useState('');
-  const [type, setType] = useState<string>('Article');
-  const [imageUrl, setImageUrl] = useState('');
-  const [isAdding, setIsAdding] = useState(false);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (title && type && imageUrl) {
-      setIsAdding(true);
-      await onAdd({ title, type, imageUrl });
-      setIsAdding(false);
-      onClose();
-    }
-  };
-
-  return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-    >
-      <motion.div
-        initial={{ scale: 0.8, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.8, opacity: 0 }}
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl p-8 max-w-lg w-full relative"
-      >
-        <button onClick={onClose} className="absolute top-4 right-4 text-slate-500 dark:text-slate-400 hover:text-white p-2">
-          <XMarkIcon className="h-6 w-6" />
-        </button>
-        <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-6">Add New Content Pick</h3>
-        <form onSubmit={handleSubmit} className="space-y-4 text-sm">
-          <div>
-            <label htmlFor="title" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Title</label>
-            <input
-              type="text"
-              id="title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-2.5 focus:border-rose-500 focus:outline-none"
-              required
-            />
-          </div>
-          <div>
-            <label htmlFor="type" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Type</label>
-            <select
-              id="type"
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-2.5 focus:border-rose-500 focus:outline-none"
-              required
-            >
-              <option value="Article">Article</option>
-              <option value="Video">Video</option>
-            </select>
-          </div>
-          <div>
-            <label htmlFor="imageUrl" className="block text-sm font-medium text-slate-700 dark:text-slate-300">Cover Image URL</label>
-            <input
-              type="url"
-              id="imageUrl"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-2.5 focus:border-rose-500 focus:outline-none"
-              required
-            />
-          </div>
-          <motion.button
-            type="submit"
-            disabled={isAdding}
-            className={`w-full py-3 mt-4 text-white font-semibold rounded-xl shadow-lg transition-colors ${
-              isAdding ? 'bg-rose-800 cursor-not-allowed' : 'bg-rose-600 hover:bg-rose-700'
-            }`}
-            whileHover={{ scale: isAdding ? 1 : 1.02 }}
-            whileTap={{ scale: isAdding ? 1 : 0.98 }}
-          >
-            {isAdding ? 'Adding...' : 'Add Featured Pick'}
-          </motion.button>
-        </form>
-      </motion.div>
     </motion.div>
   );
 };
@@ -222,7 +135,7 @@ const FeaturedPickCard: React.FC<{
       </div>
       <div className="p-6">
         <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1 line-clamp-1">{title}</h3>
-        <p className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider mb-4">{type}</p>
+        <p className="text-slate-500 dark:text-slate-400 text-xs uppercase tracking-wider mb-4">{type}{pick.isLive === false ? ' · not published yet' : ''}</p>
         <div className="flex justify-end">
           <motion.button
             onClick={handleToggle}
@@ -246,7 +159,8 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
   const [contentList, setContentList] = useState<Video[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [showModal, setShowModal] = useState(false);
+  const router = useRouter();
+  const pathname = usePathname() || '';
   const [toast, setToast] = useState<ToastData | null>(null);
 
   const fetchContent = useCallback(async () => {
@@ -288,26 +202,6 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
     await fetchContent();
   };
 
-  const handleAddPick = async (newPick: { title: string; type: string; imageUrl: string }) => {
-    const res = await fetch('/api/admin/content', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      credentials: 'include',
-      body: JSON.stringify({
-        title: newPick.title,
-        type: newPick.type,
-        thumbnailUrl: newPick.imageUrl,
-        published: true,
-        status: 'Published',
-        companyId,
-        tags: ['featured'],
-      }),
-    });
-    if (!res.ok) throw new Error('Failed to add pick');
-    await fetchContent();
-    setToast({ message: `Successfully added "${newPick.title}"!`, type: 'add' });
-  };
-
   const featuredContent = contentList.filter((p) => p.isFeatured);
   const nonFeaturedContent = contentList.filter((p) => !p.isFeatured);
 
@@ -336,12 +230,12 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
             <ArrowPathIcon className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
           </button>
           <motion.button
-            onClick={() => setShowModal(true)}
+            onClick={() => router.push(pathname.replace(/media-featured-picks.*$/, 'media-content'))}
             className="inline-flex items-center px-6 py-3 bg-rose-600 hover:bg-rose-700 text-white font-semibold rounded-full shadow-lg transition-colors active:scale-95"
             whileHover={{ scale: 1.05 }}
             whileTap={{ scale: 0.95 }}
           >
-            <PlusIcon className="h-5 w-5 mr-2" /> Add New Pick
+            <PlusIcon className="h-5 w-5 mr-2" /> Create an item
           </motion.button>
         </div>
       </motion.div>
@@ -404,11 +298,6 @@ export default function FeaturedPicksClient({ companyId }: FeaturedPicksClientPr
           )}
         </section>
       )}
-
-      {/* Add Modal */}
-      <AnimatePresence>
-        {showModal && <AddPickModal onClose={() => setShowModal(false)} onAdd={handleAddPick} />}
-      </AnimatePresence>
 
       {/* Toast Notifications */}
       <AnimatePresence>

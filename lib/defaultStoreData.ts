@@ -1562,22 +1562,22 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
       faqs: [
         {
           question: "How can I audition?",
-          answer: "Please submit your portfolio via our talent contact page.",
+          answer: "Please send us a message on the contact page.",
           order: 1,
         },
       ],
       heroSlides: [
         {
           imageUrl: getSampleImageUrl("media"),
-          headline: "New Series Launching This Fall",
-          subline: "Watch the thrilling trailer now.",
-          ctaText: "Watch Trailer",
-          ctaLink: "/trailer",
+          headline: "Watch, read and listen",
+          subline: "Everything we make, in one place.",
+          ctaText: "Browse",
+          ctaLink: "/media/products",
           id: "",
           companyId: "",
           price: null,
           productImageUrl: null,
-          badgeText: "Exclusive",
+          badgeText: null,
           endsAt: null,
           order: 0,
           iconKey: null,
@@ -1585,17 +1585,10 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           textColor: null,
           videoLink: null,
           type: "image",
-            stats:[ {
-            label: "Over 500,000 subscribers and counting!",
-            value: null,
-          },]
+          stats: [],
         },
       ],
-      metrics: [
-        { label: "Subscribers", value: 500000 },
-        { label: "Average View Time", value: 10 },
-        { label: "Social Engagement", value: 20000 },
-      ],
+      metrics: [],
       seo: {
         id: "",
         title:
@@ -1610,15 +1603,8 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           "film releases",
         ],
       },
-      stats: [
-        { label: "Subscribers", value: 500000 },
-        { label: "Average View Time", value: "10 minutes" },
-        { label: "Social Engagement", value: 20000 },
-      ],
-      awards: [
-        { name: "Best New Series 2024", iconUrl: "/icons/award.svg" },
-        { name: "Top Entertainment Channel 2024", iconUrl: "/icons/award.svg" },
-      ],
+      stats: [],
+      awards: [],
       policies: [
         {
           type: PolicyType.PRIVACY,
@@ -1632,7 +1618,7 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           description:
             "Subscribe now to get exclusive content and early access to trailers.",
           ctaText: "Subscribe Now",
-          ctaLink: "/subscribe",
+          ctaLink: "/media/subscriptions",
           companyId: "",
           perks: [{ id: "", label: "Exclusive Content", icon: "StarIcon" }],
           trustLogos: [],
@@ -1643,28 +1629,7 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
       sectionTitle: "Media & Entertainment",
       sectionDescription:
         "Showcasing the latest trailers, exclusive behind-the-scenes content, and upcoming film/series releases.",
-      partnerLogos: [
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand A",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand B",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand C",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand D",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand E",
-        },
-      ],
+      partnerLogos: [],
     }),
 
     "Finance & Legal": withOverrides({

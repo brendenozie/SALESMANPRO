@@ -90,6 +90,8 @@ These coexist. `lib/services/unifiedBookingsReader.ts` reads them as one list.
 | --- | --- |
 | `Website` | One per company; `publishedConfig` holds the live builder settings |
 | `Blog` | Articles. `status` decides what is live; `published` only mirrors it. `BlogRevision`, `BlogEditorialComment` and `BlogAuditLog` hold its history |
+| `Video`, `PhotoAlbum`, `Content`, `Podcast` | What a media store publishes. `isPremium` with a `price` sells one; both unset means free. `Content` can show a video or photo album. Read through `lib/media/catalogue.ts` |
+| `ContentAccess` | A content or membership payment (`contentType: MEDIA_SUBSCRIPTION`, `contentId` the plan) and the access it buys. `collectedBy` is PLATFORM or STORE. Completed only by `lib/media/purchases.ts`; `refunds` lists money returned and is written only by `lib/media/refunds.ts` |
 | `SyncChangeLog` | Ordered change feed for desktop. Unique per company and sequence |
 | `AICreditTransaction` | AI credit ledger, paired with the balance on Company |
 

@@ -19,6 +19,8 @@ import {
   ArrowPathIcon
 } from "@heroicons/react/24/outline";
 import Link from "next/link";
+import { goToSignIn } from "@/components/site/healthcare/signIn";
+import { waitForPayment } from "@/app/site/[slug]/media/waitForPayment";
 import { resolvePodcastMedia, formatAudioDuration } from "@/lib/media/content-media-resolver";
 import { useContentTelemetry } from "@/hooks/useContentTelemetry";
 
@@ -57,6 +59,17 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
   const [phone, setPhone] = useState("");
   const [purchasing, setPurchasing] = useState(false);
   const [purchaseMessage, setPurchaseMessage] = useState<string | null>(null);
+
+  // A paid episode starts with its preview, and switches to the recording once access is confirmed.
+  const [source, setSource] = useState(media.audioUrl);
+  const unlock = async (): Promise<boolean> => {
+    const res = await fetch(`/api/content/stream?contentType=PODCAST&contentId=${episode.id}`).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    if (!res?.ok || !data?.streamUrl) return false;
+    setSource(data.streamUrl);
+    setHasAccess(true);
+    return true;
+  };
 
   // Playback State
   const [isPlaying, setIsPlaying] = useState(false);
@@ -98,11 +111,8 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
       try {
         const res = await fetch(`/api/content/access?contentType=PODCAST&contentId=${episode.id}`);
         const data = await res.json();
-        if (data.hasAccess) {
-          setHasAccess(true);
-        } else {
-          setHasAccess(false);
-        }
+        if (data.hasAccess) await unlock();
+        else setHasAccess(false);
       } catch {
         setHasAccess(false);
       }
@@ -150,7 +160,8 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
   const handleLoadedMetadata = () => {
     if (audioRef.current) {
       const dur = audioRef.current.duration;
-      if (!isNaN(dur) && dur > 0) {
+      // The preview is a short file, so its length is not the episode's.
+      if (hasAccess && Number.isFinite(dur) && dur > 0) {
         setDuration(dur);
       }
     }
@@ -215,17 +226,21 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
       });
 
       const data = await res.json();
-      if (data.success && data.hasAccess) {
-        setHasAccess(true);
-        setPaywallTriggered(false);
-        recordPodcastPurchase(episode.price || 0);
-        setPurchaseMessage("Episode unlocked! Resuming playback...");
-        if (audioRef.current) {
-          audioRef.current.play().then(() => setIsPlaying(true));
-        }
-      } else {
-        throw new Error(data.error || "Payment prompt sent. Please authorize on your phone.");
+      if (data.requiresLogin) return goToSignIn("signin", window.location.pathname);
+      if (!res.ok) throw new Error(data.error || "The payment could not be started.");
+      if (!data.hasAccess) {
+        setPurchaseMessage("Check your phone and enter your M-Pesa PIN.");
+        const outcome = await waitForPayment(async () => {
+          const state = await fetch(`/api/content/access?contentType=PODCAST&contentId=${episode.id}`).then((r) => r.json());
+          return state.hasAccess ? "PAID" : state.paymentStatus === "FAILED" ? "FAILED" : "WAITING";
+        });
+        if (outcome === "FAILED") throw new Error("The payment was cancelled or did not go through. You have not been charged.");
+        if (outcome === "WAITING") throw new Error("We have not heard from M-Pesa yet. If you have paid, the episode opens as soon as they confirm. There is no need to pay again.");
       }
+      if (!(await unlock())) throw new Error("You have access. Reload the page to listen.");
+      setPaywallTriggered(false);
+      recordPodcastPurchase(episode.price || 0);
+      setPurchaseMessage("Payment received. Press play to listen.");
     } catch (err: any) {
       setPurchaseMessage(err.message || "Failed to initiate payment");
     } finally {
@@ -488,7 +503,7 @@ export default function PodcastEpisodeClient({ episode }: PodcastEpisodeClientPr
       {/* HTML5 Audio Player */}
       <audio
         ref={audioRef}
-        src={media.audioUrl}
+        src={source}
         onTimeUpdate={handleTimeUpdate}
         onLoadedMetadata={handleLoadedMetadata}
         onEnded={() => setIsPlaying(false)}

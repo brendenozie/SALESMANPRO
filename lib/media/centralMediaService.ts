@@ -53,6 +53,15 @@ export const MEDIA_RULES: Record<MediaCategory, MediaRule> = {
       "application/vnd.apple.mpegurl",
       "application/x-mpegurl",
       "video/mp2t",
+      // Podcast episodes and music are uploaded the same way.
+      "audio/mpeg",
+      "audio/mp3",
+      "audio/mp4",
+      "audio/x-m4a",
+      "audio/aac",
+      "audio/wav",
+      "audio/x-wav",
+      "audio/ogg",
     ],
     maxSizeBytes: 100 * 1024 * 1024, // 100MB
     defaultExt: "mp4",

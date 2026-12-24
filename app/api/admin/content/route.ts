@@ -1,13 +1,11 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { ContentType, ContentStatus } from "@prisma/client";
-
-import { z } from "zod";
+import { ContentStatus } from "@prisma/client";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { clearMediaCaches, contentCreate } from "@/lib/media/adminService";
 
-const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
 
@@ -27,7 +25,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   const where: any = {
     ...(companyId ? { companyId } : {}),
     ...(type ? { type } : {}),
-    ...(status ? { status: status as ContentStatus } : {}),
+    ...(status && status in ContentStatus ? { status: status as ContentStatus } : {}),
     ...(search
       ? {
           OR: [
@@ -50,7 +48,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
       where,
       skip,
       take: limit,
-      orderBy: { createdAt: "desc" },
+      orderBy: status === "Scheduled" ? { publishDate: "asc" } : { createdAt: "desc" },
       include: {
         photoAlbum: {
           include: {
@@ -93,6 +91,8 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     category: item.category,
     duration: item.duration,
     tags: item.tags,
+    isPremium: Boolean(item.isPremium),
+    price: item.price || 0,
     companyId: item.companyId,
     photoAlbumId: item.photoAlbumId,
     photoAlbum: item.photoAlbum
@@ -139,68 +139,50 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
   return formatResponse(true, payload, "Content fetched successfully", 200);
 }, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { photoAlbumId: "photoAlbum", videoAlbumId: "videoAlbum" } });
 
-export const POST = withApiHandler(async (request: Request, context: any) => {
-  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
-  if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-  const {
-    title,
-    description,
-    excerpt,
-    type,
-    contentType = "VIDEO",
-    status = "Draft",
-    publishDate,
-    photoAlbumId,
-    videoAlbumId,
-    category,
-    duration,
-    tags = [],
-    contentUrl,
-    thumbnailUrl,
-    published = false,
-  } = body;
+const TYPE_KIND: Record<string, "VIDEO" | "IMAGE_GALLERY" | "ARTICLE"> = {
+  VideoAlbum: "VIDEO",
+  Video: "VIDEO",
+  PhotoAlbum: "IMAGE_GALLERY",
+  Article: "ARTICLE",
+};
 
+export const POST = withApiHandler(async (request: Request, context: any) => {
+  const parsed = await parseJsonBody(request, contentCreate);
+  if (!parsed.success) return parsed.response;
+  const body = parsed.data;
   const companyId = context.companyId;
 
-  if (!title) {
-    return formatResponse(false, null, "Title is required", 400);
-  }
-
-  if (!companyId) {
-    return formatResponse(false, null, "Company ID is required", 400);
-  }
+  const type = body.type || (body.videoAlbumId ? "VideoAlbum" : body.photoAlbumId ? "PhotoAlbum" : "Article");
+  // `status` decides. Older callers send only `published`.
+  const status = body.status || (body.published ? "Published" : "Draft");
 
   const newContent = await prisma.content.create({
     data: {
-      title,
-      description: description || null,
-      excerpt: excerpt || null,
-      type: type || (videoAlbumId ? "VideoAlbum" : photoAlbumId ? "PhotoAlbum" : "Article"),
-      contentType: contentType as ContentType,
-      status: (status as ContentStatus) || "Draft",
-      publishDate: publishDate ? new Date(publishDate) : null,
-      published: Boolean(published),
-      category: category || null,
-      duration: duration ? parseFloat(duration) : null,
-      tags: Array.isArray(tags) ? tags : [],
-      contentUrl: contentUrl || null,
-      thumbnailUrl: thumbnailUrl || null,
+      title: body.title,
+      description: body.description || null,
+      excerpt: body.excerpt || null,
+      type,
+      contentType: body.contentType || TYPE_KIND[type] || "ARTICLE",
+      status,
+      publishDate: body.publishDate || null,
+      published: status === "Published",
+      isPremium: Boolean(body.isPremium),
+      price: body.isPremium ? body.price || 0 : 0,
+      category: body.category || null,
+      duration: body.duration || null,
+      tags: body.tags || [],
+      contentUrl: body.contentUrl || null,
+      thumbnailUrl: body.thumbnailUrl || null,
       companyId,
       authorId: context.user?.id || null,
-      photoAlbumId: photoAlbumId || null,
-      videoAlbumId: videoAlbumId || null,
+      photoAlbumId: body.photoAlbumId || null,
+      videoAlbumId: body.videoAlbumId || null,
     },
     include: {
-      photoAlbum: true,
-      videoAlbum: true,
+      photoAlbum: { include: { photos: { take: 1, include: { mediaAsset: { select: { url: true } } } } } },
+      videoAlbum: { include: { videos: { take: 1, include: { mediaAsset: { select: { thumbnailUrl: true } } } } } },
     },
   });
-
-  try {
-    await cacheDel(`tenant:${companyId}:content:*`);
-    await cacheDel(`admin:content:*`);
-  } catch (e) {}
-
+  await clearMediaCaches(companyId);
   return formatResponse(true, newContent, "Content created successfully", 201);
 }, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { photoAlbumId: "photoAlbum", videoAlbumId: "videoAlbum" } });

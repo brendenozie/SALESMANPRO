@@ -17,6 +17,7 @@ import {
 } from '@heroicons/react/24/solid';
 import Image, { ImageLoaderProps } from 'next/image';
 import Link from 'next/link';
+import toast, { Toaster } from 'react-hot-toast';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -146,7 +147,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             value={form.companyName}
             onChange={handleChange}
             required
-            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
@@ -158,7 +159,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             value={form.websiteUrl}
             onChange={handleChange}
             required
-            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
@@ -169,7 +170,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             name="contactName"
             value={form.contactName}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
@@ -181,7 +182,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             value={form.contactEmail}
             onChange={handleChange}
             required
-            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
@@ -192,7 +193,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             name="contactPhone"
             value={form.contactPhone}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
@@ -203,7 +204,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             name="logoUrl"
             value={form.logoUrl}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           />
         </div>
         <div>
@@ -213,7 +214,7 @@ const SponsorForm: React.FC<SponsorFormProps> = ({ sponsor, onSubmit, onCancel, 
             name="status"
             value={form.status}
             onChange={handleChange}
-            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
+            className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white shadow-sm focus:border-purple-500 focus:ring-purple-500 p-3 transition-colors"
           >
             <option value="ACTIVE">Active</option>
             <option value="PENDING">Pending</option>
@@ -397,13 +398,13 @@ export default function SponsorsClient({ companyId, slug }: SponsorsClientProps)
       });
 
       if (!response.ok) {
-        throw new Error('Failed to add sponsor');
+        throw new Error((await response.json().catch(() => null))?.message || 'The sponsor was not added.');
       }
-      const newSponsor: Sponsor = await response.json();
+      const newSponsor: Sponsor = (await response.json()).data;
       setSponsors(prev => [...prev, newSponsor]);
       setIsAddModalOpen(false);
-    } catch {
-      // Handle error
+    } catch (err: any) {
+      toast.error(err?.message || 'Something went wrong. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -425,13 +426,13 @@ export default function SponsorsClient({ companyId, slug }: SponsorsClientProps)
       });
 
       if (!response.ok) {
-        throw new Error('Failed to update sponsor');
+        throw new Error((await response.json().catch(() => null))?.message || 'The sponsor was not saved.');
       }
       const updatedSponsor: Sponsor = (await response.json()).data;
       setSponsors(prev => prev.map(s => s.id === updatedSponsor.id ? updatedSponsor : s));
       setIsEditModalOpen(false);
-    } catch {
-      // Handle error
+    } catch (err: any) {
+      toast.error(err?.message || 'Something went wrong. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -448,18 +449,18 @@ export default function SponsorsClient({ companyId, slug }: SponsorsClientProps)
     try {
       const response = await fetch(`${apiBaseUrl}/admin/sponsors/${selectedSponsor.id}`, {
         method: 'DELETE',
-        headers: { 'Credentials': 'include' }
+        credentials: 'include',
       });
 
       if (!response.ok) {
-        throw new Error('Failed to delete sponsor');
+        throw new Error((await response.json().catch(() => null))?.message || 'The sponsor was not deleted.');
       }
 
       setSponsors(prev => prev.filter(s => s.id !== selectedSponsor.id));
       setIsDeleteModalOpen(false);
       setSelectedSponsor(null);
-    } catch {
-      // Handle error
+    } catch (err: any) {
+      toast.error(err?.message || 'Something went wrong. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
@@ -467,6 +468,7 @@ export default function SponsorsClient({ companyId, slug }: SponsorsClientProps)
 
   return (
     <AdminLayout>
+      <Toaster position="top-right" />
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-12">
         <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white leading-tight mb-4 sm:mb-0">
           Sponsors & <span className="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 to-pink-600">Partnerships</span>
@@ -474,7 +476,7 @@ export default function SponsorsClient({ companyId, slug }: SponsorsClientProps)
         <div className="flex flex-wrap gap-3">
           {slug && (
             <Link
-              href={`/site/${slug}/media`}
+              href={`/site/${slug}`}
               target="_blank"
               className="inline-flex items-center px-5 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-full shadow-lg transition-colors duration-200 hover:bg-slate-200 dark:hover:bg-slate-700"
             >

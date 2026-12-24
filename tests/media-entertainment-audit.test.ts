@@ -55,13 +55,13 @@ console.log("[TEST 2] Verifying Paywall & Payment Verification Hardening...");
     path.join(process.cwd(), "app/api/content/checkout/route.ts"),
     "utf8"
   );
-  assert.ok(
-    checkoutSrc.includes('normalizedMethod === "TEST_INSTANT"'),
-    "checkout/route.ts must explicitly reject TEST_INSTANT"
-  );
-  assert.ok(
-    checkoutSrc.includes('paymentStatus = "PENDING"'),
-    "checkout/route.ts must set PENDING for async M-Pesa STK push"
+  assert.ok(checkoutSrc.includes("startPurchase"), "checkout/route.ts must buy through lib/media/purchases.ts");
+  const purchasesSrc = fs.readFileSync(path.join(process.cwd(), "lib/media/purchases.ts"), "utf8");
+  assert.ok(!/TEST_INSTANT/.test(purchasesSrc), "there is no test payment method");
+  assert.strictEqual(
+    purchasesSrc.split('paymentStatus: "COMPLETED" }').length - 1,
+    2,
+    "only settlePurchase completes a purchase"
   );
 
   const viewSrc = fs.readFileSync(
@@ -90,17 +90,14 @@ console.log("[TEST 2] Verifying Paywall & Payment Verification Hardening...");
     !streamSrc.includes('searchParams.get("customerId")'),
     "stream/route.ts must not trust unauthenticated customerId query param"
   );
-  assert.ok(
-    streamSrc.includes("isPubliclyPublished"),
-    "stream/route.ts must enforce published status before streaming"
-  );
+  assert.ok(streamSrc.includes("checkMediaAccess"), "stream/route.ts must check access before streaming");
 
   const mpesaCbSrc = fs.readFileSync(
     path.join(process.cwd(), "lib/whatsapp/payments/mpesaCallbackHandler.ts"),
     "utf8"
   );
   assert.ok(
-    mpesaCbSrc.includes("prisma.contentAccess.findFirst"),
+    mpesaCbSrc.includes("prisma.contentAccess.findFirst") && mpesaCbSrc.includes("settlePurchase"),
     "mpesaCallbackHandler.ts must reconcile ContentAccess on STK callback"
   );
   console.log("  ✓ Paywall, stream protection, and M-Pesa callback reconciliation verified.");
@@ -136,8 +133,8 @@ console.log("[TEST 3] Verifying Tenant Isolation & Runtime Bug Fixes...");
     "utf8"
   );
   assert.ok(
-    scheduleClient.includes("rawData?.items"),
-    "ScheduleClient.tsx must unwrap paginated data.items from /api/admin/content"
+    scheduleClient.includes("content?.items"),
+    "ScheduleClient.tsx must unwrap paginated items from /api/admin/content"
   );
 
   const usersById = fs.readFileSync(
@@ -198,15 +195,16 @@ console.log("[TEST 4] Verifying Digital Rights & Licensing Evaluation...");
     path.join(process.cwd(), "app/api/content/stream/route.ts"),
     "utf8"
   );
-  assert.ok(streamSrc.includes("evaluateMediaRights"));
-  assert.ok(streamSrc.includes("hasActiveMediaSubscription"));
+  assert.ok(streamSrc.includes("checkMediaAccess"));
 
   const accessSrc = fs.readFileSync(
     path.join(process.cwd(), "app/api/content/access/route.ts"),
     "utf8"
   );
-  assert.ok(accessSrc.includes("evaluateMediaRights"));
-  assert.ok(accessSrc.includes("hasActiveMediaSubscription"));
+  assert.ok(accessSrc.includes("checkMediaAccess"));
+  const rulesSrc = ["access.ts", "catalogue.ts"].map((f) => fs.readFileSync(path.join(process.cwd(), "lib/media", f), "utf8")).join("");
+  assert.ok(rulesSrc.includes("evaluateMediaRights"));
+  assert.ok(rulesSrc.includes("hasActiveMediaSubscription"));
   console.log("  ✓ Digital rights evaluation and subscription checks verified.");
 }
 

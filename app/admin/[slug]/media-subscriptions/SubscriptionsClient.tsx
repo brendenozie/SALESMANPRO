@@ -12,6 +12,7 @@ import {
   XMarkIcon,
   ArrowTopRightOnSquareIcon,
 } from "@heroicons/react/24/outline";
+import { Badge, Dialog, adminRequest, errorText, field, plainButton, primaryButton } from "@/components/admin/media/kit";
 
 interface PlanRecord {
   id: string;
@@ -54,6 +55,30 @@ interface FailedCheckoutRecord {
   createdAt: string;
 }
 
+interface MemberRecord {
+  id: string;
+  name: string;
+  email: string;
+  planName: string;
+  active: boolean;
+  endsSoon: boolean;
+  expiresAt: string | null;
+}
+
+interface SaleRecord {
+  id: string;
+  title: string;
+  status: string;
+  refunded: number;
+  buyer: string;
+  contentType: string;
+  amount: number;
+  currency: string;
+  createdAt: string;
+}
+
+const SALE_LABEL: Record<string, string> = { VIDEO: "Video", PHOTO_ALBUM: "Gallery", CONTENT: "Feature", BLOG: "Article", PODCAST: "Episode", MEDIA_SUBSCRIPTION: "Membership" };
+
 export default function SubscriptionsClient({
   companyId,
   slug,
@@ -67,6 +92,12 @@ export default function SubscriptionsClient({
   const [summary, setSummary] = useState<SubscriptionSummary | null>(null);
   const [expiringSoon, setExpiringSoon] = useState<ExpiringRecord[]>([]);
   const [failedCheckouts, setFailedCheckouts] = useState<FailedCheckoutRecord[]>([]);
+  const [members, setMembers] = useState<MemberRecord[]>([]);
+  const [recentSales, setRecentSales] = useState<SaleRecord[]>([]);
+  const [canRefund, setCanRefund] = useState(false);
+  const [refunding, setRefunding] = useState<SaleRecord | null>(null);
+  const [notice, setNotice] = useState("");
+  const [loadError, setLoadError] = useState("");
   const [loading, setLoading] = useState(true);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -77,7 +108,7 @@ export default function SubscriptionsClient({
     description: "",
     price: "",
     interval: "MONTHLY",
-    features: "Unlimited HD Video, Exclusive Articles, Early Premieres",
+    features: "",
   });
 
   const fetchPlans = useCallback(async () => {
@@ -86,8 +117,12 @@ export default function SubscriptionsClient({
       const res = await fetch(`/api/admin/media-subscriptions?companyId=${encodeURIComponent(companyId)}`, {
         credentials: "include",
       });
+      setLoadError(res.ok ? "" : "The memberships could not be loaded.");
       if (res.ok) {
         const json = await res.json();
+        setMembers(json.data?.members || []);
+        setRecentSales(json.data?.recentSales || []);
+        setCanRefund(Boolean(json.data?.canRefund));
         if (Array.isArray(json.data)) {
           setPlans(json.data);
         } else if (json.data) {
@@ -98,7 +133,7 @@ export default function SubscriptionsClient({
         }
       }
     } catch {
-      setPlans([]);
+      setLoadError("You seem to be offline. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
@@ -142,7 +177,7 @@ export default function SubscriptionsClient({
         description: "",
         price: "",
         interval: "MONTHLY",
-        features: "Unlimited HD Video, Exclusive Articles, Early Premieres",
+        features: "",
       });
       fetchPlans();
     } catch (err: any) {
@@ -303,6 +338,12 @@ export default function SubscriptionsClient({
           </section>
         )}
 
+        {loadError && (
+          <div role="alert" className="mb-6 rounded-2xl border border-rose-200 dark:border-rose-900 bg-rose-50 dark:bg-rose-950/40 p-4 text-sm text-rose-800 dark:text-rose-200">
+            {loadError} <button type="button" onClick={fetchPlans} className="font-semibold underline">Try again</button>
+          </div>
+        )}
+
         {/* Plans List */}
         {loading ? (
           <div className="text-center py-16 text-slate-500 dark:text-slate-400">Loading membership plans...</div>
@@ -384,6 +425,59 @@ export default function SubscriptionsClient({
           </div>
         )}
       </div>
+
+      {!loading && (members.length > 0 || recentSales.length > 0) && (
+        <div className="mx-auto mt-8 grid max-w-7xl grid-cols-1 gap-6 lg:grid-cols-2">
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+            <h2 className="mb-3 font-bold text-slate-900 dark:text-white">Members</h2>
+            {members.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">No members yet.</p>}
+            <ul className="max-h-96 divide-y divide-slate-100 dark:divide-slate-800 overflow-y-auto text-sm">
+              {members.map((m) => (
+                <li key={m.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900 dark:text-white">{m.name}</p>
+                    <p className="truncate text-slate-500 dark:text-slate-400">{m.planName}{m.email && m.email !== m.name ? ` · ${m.email}` : ""}</p>
+                  </div>
+                  <span className={`shrink-0 text-xs font-semibold ${!m.active ? "text-slate-500 dark:text-slate-400" : m.endsSoon ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+                    {m.active ? "Until" : "Ended"} {m.expiresAt ? new Date(m.expiresAt).toLocaleDateString() : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+            <h2 className="mb-3 font-bold text-slate-900 dark:text-white">Payments received</h2>
+            {notice && <p role="status" className="mb-2 text-sm text-emerald-700 dark:text-emerald-400">{notice}</p>}
+            {recentSales.length === 0 && <p className="text-sm text-slate-500 dark:text-slate-400">No payments yet.</p>}
+            <ul className="max-h-96 divide-y divide-slate-100 dark:divide-slate-800 overflow-y-auto text-sm">
+              {recentSales.map((s) => (
+                <li key={s.id} className="flex items-center justify-between gap-3 py-2.5">
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-slate-900 dark:text-white">{s.title}</p>
+                    <p className="truncate text-slate-500 dark:text-slate-400">{s.buyer} · {SALE_LABEL[s.contentType] || "Item"} · {new Date(s.createdAt).toLocaleDateString()}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {s.status === "REFUNDED" ? <Badge tone="slate">Refunded</Badge> : s.refunded > 0 ? <Badge tone="amber">{s.currency} {s.refunded.toLocaleString()} refunded</Badge> : null}
+                    <span className="font-semibold text-slate-900 dark:text-white">{s.currency} {s.amount.toLocaleString()}</span>
+                    {canRefund && s.status !== "REFUNDED" && (
+                      <button type="button" onClick={() => { setNotice(""); setRefunding(s); }} className={`${plainButton} !px-3 !py-1`} aria-label={`Refund ${s.title} for ${s.buyer}`}>Refund</button>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+      )}
+
+      {refunding && (
+        <RefundDialog
+          sale={refunding}
+          companyId={companyId}
+          onClose={() => setRefunding(null)}
+          onDone={(message) => { setRefunding(null); setNotice(message); fetchPlans(); }}
+        />
+      )}
 
       {/* Create Plan Modal */}
       {isCreateOpen && (
@@ -480,5 +574,55 @@ export default function SubscriptionsClient({
         </div>
       )}
     </div>
+  );
+}
+
+/** Records money already returned. Nothing is sent from here, so the dialog says so first. */
+function RefundDialog({ sale, companyId, onClose, onDone }: { sale: SaleRecord; companyId: string; onClose: () => void; onDone: (message: string) => void }) {
+  const left = Math.round((sale.amount - sale.refunded) * 100) / 100;
+  const [amount, setAmount] = useState(String(left));
+  const [note, setNote] = useState("");
+  const [requestId] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const full = Number(amount) >= left;
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const result = await adminRequest<{ full: boolean }>(companyId, "media-subscriptions/refund", "POST", { accessId: sale.id, amount: Number(amount), note, requestId });
+      onDone(result.full ? "Refund recorded. Their access has ended." : "Part refund recorded. They keep access.");
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog title={`Refund ${sale.title}`} onClose={() => !busy && onClose()}>
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        Send the money to {sale.buyer} first, by M-Pesa or from your card gateway. This records the refund; it does not send money.
+      </p>
+      <form onSubmit={submit} className="mt-4 space-y-4">
+        <label className="block text-sm font-medium">
+          Amount returned ({sale.currency})
+          <input type="number" required min="0.01" max={left} step="any" value={amount} onChange={(e) => setAmount(e.target.value)} className={field} />
+        </label>
+        <label className="block text-sm font-medium">
+          How you returned it
+          <input required minLength={3} maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} placeholder="M-Pesa code or card refund reference" className={field} />
+        </label>
+        <p className="text-sm text-slate-600 dark:text-slate-400">
+          {full ? `${sale.buyer} loses access and is told by email.` : `${sale.buyer} keeps access and is told by email.`}
+        </p>
+        {error && <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">{error}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={onClose} disabled={busy} className={plainButton}>Cancel</button>
+          <button disabled={busy} className={primaryButton}>{busy ? "Saving..." : "Record refund"}</button>
+        </div>
+      </form>
+    </Dialog>
   );
 }

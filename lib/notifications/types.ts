@@ -42,6 +42,8 @@ export type NotificationEventType =
   | "STAFF_INVITED"
   | "STAFF_ACCESS_REVOKED"
   | "STAFF_ROLE_CHANGED"
+  | "TASK_ASSIGNED"
+  | "TASK_UPDATED"
   // Observability & Platform Incidents
   | "OBSERVABILITY_ALERT"
   | "SECURITY_ALERT"

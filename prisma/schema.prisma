@@ -9222,6 +9222,10 @@ model Video {
 
   status VideoStatus @default(DRAFT)
 
+  // Paid access. Off, or a price of 0, means free.
+  isPremium Boolean @default(false)
+  price     Float   @default(0)
+
   albumId String @db.ObjectId
 
   album VideoAlbum @relation(fields: [albumId], references: [id])
@@ -9293,6 +9297,10 @@ model Content {
   type        String? // e.g., "Article", "PhotoAlbum", "VideoAlbum"
   status      ContentStatus @default(Draft)
   publishDate DateTime?
+
+  // Paid access. Off, or a price of 0, means free.
+  isPremium Boolean @default(false)
+  price     Float   @default(0)
   author      User?         @relation(fields: [authorId], references: [id])
   authorId    String?       @db.ObjectId
 
@@ -9320,6 +9328,10 @@ model PhotoAlbum {
   title       String
   description String?
   tags        String[]
+
+  // Paid access. Off, or a price of 0, means free.
+  isPremium Boolean @default(false)
+  price     Float   @default(0)
 
   // A single photo album can have multiple photos
   photos Photo[]
@@ -14127,6 +14139,11 @@ enum InteractionEventType {
   PODCAST_BOOKMARK
   PODCAST_PAYWALL_VIEW
   PODCAST_PURCHASE
+
+  // Videos, galleries and library items (lib/media/engagement.ts)
+  MEDIA_VIEW
+  MEDIA_LIKE
+  MEDIA_BOOKMARK
 }
 
 model ProductInteractionEvent {
@@ -14270,6 +14287,8 @@ model ContentAccess {
   orderId       String?
   paymentMethod String   @default("MPESA") // "MPESA", "CARD", "FREE_PASS"
   paymentStatus String   @default("COMPLETED")
+  collectedBy   String?  // PLATFORM: the platform took the money and owes the store its share. STORE: its own gateway did
+  refunds       Json?    // [{ id, amount, via, at, by, note }], written by lib/media/refunds.ts
   createdAt     DateTime @default(now())
 
   @@index([companyId, contentType, contentId])
@@ -14277,6 +14296,7 @@ model ContentAccess {
   @@index([consumerId, contentId])
   @@index([customerId, contentId])
   @@index([createdAt])
+  @@index([orderId])
 }
 
 model BlogDailyMetric {

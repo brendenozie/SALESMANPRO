@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import { 
   PlusIcon, 
   MagnifyingGlassIcon, 
@@ -18,9 +18,10 @@ import Link from "next/link";
 import AddToPodcastModal from "@/components/AddToPodcastModal";
 import PodcastDeleteModal from "@/components/PodcastDeleteModal";
 import { IStoreCategory } from "@/types/typings";
+import { State, adminRequest, errorText } from "@/components/admin/media/kit";
 
 type Podcast = {
-  _id: string;
+  id: string;
   creatorId: string;
   creatorType: string;
   podcastId: string;
@@ -42,23 +43,43 @@ type Podcast = {
 interface ClientProps {
   companyId: string;
   slug?: string;
-  podcastsData: Podcast[];
-  categoriesData: IStoreCategory[]; 
 }
 
 export default function PodcastsClient({
   companyId,
   slug,
-  categoriesData,
-  podcastsData = [],
 }: ClientProps) {
+  const [podcastsData, setPodcasts] = useState<Podcast[]>([]);
+  const [categoriesData, setCategories] = useState<IStoreCategory[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+
+  const load = useCallback(async () => {
+    setLoadError("");
+    try {
+      const [episodes, categories] = await Promise.all([
+        adminRequest<any[]>(companyId, "podcasts"),
+        adminRequest<any>(companyId, "get-store-categories").catch(() => null),
+      ]);
+      setPodcasts((episodes || []).map((p) => ({ ...p, categories: p.productCategoryId || "" })));
+      setCategories(categories?.results || (Array.isArray(categories) ? categories : []));
+    } catch (err) {
+      setLoadError(errorText(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [companyId]);
+  useEffect(() => {
+    load();
+  }, [load]);
+
   const [showDeletePodcastModal, setShowDeletePodcastModal] = useState(false);
   const [showAddEditPodcastModal, setShowAddEditPodcastModal] = useState(false);
   const [selectedPodcast, setSelectedPodcast] = useState<Podcast | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
 
   const handleSuccess = () => {
-    window.location.reload();
+    load();
   };
 
   // Live filter computed optimization
@@ -88,7 +109,7 @@ export default function PodcastsClient({
               Audio & Podcast Hub 🎙️
             </h1>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400 max-w-xl">
-              Effortlessly publish episodes, organize themes, track releases, and curate standout featured audio blocks.
+              Episodes appear on your website on their release date.
             </p>
           </div>
           <button
@@ -139,6 +160,7 @@ export default function PodcastsClient({
         </div>
 
         {/* Main Grid View */}
+        <State loading={loading} error={loadError} onRetry={load}>
         {filteredPodcasts.length > 0 ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredPodcasts.map((podcast) => {
@@ -149,7 +171,7 @@ export default function PodcastsClient({
 
               return (
                 <div
-                  key={podcast._id}
+                  key={podcast.id}
                   className="group relative flex flex-col bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800/80 rounded-2xl shadow-sm hover:shadow-md dark:hover:shadow-2xl overflow-hidden transition-all duration-300 transform hover:-translate-y-1"
                 >
                   {/* Cover Artwork Window */}
@@ -199,7 +221,7 @@ export default function PodcastsClient({
                         // Safe normalization handling array loops
                         const normalizedCategories = podcast.categories?.split(",") || [];
                         return normalizedCategories.map((catId) => {
-                          const category = categoriesData.find((c) => ((c as any)._id || c.id) === catId.trim());
+                          const category = categoriesData.find((c) => ((c as any).categoryId || c.id) === catId.trim());
                           return category ? (
                             <span
                               key={catId}
@@ -240,7 +262,7 @@ export default function PodcastsClient({
                     <div className="flex space-x-2 mt-5 pt-3 border-t border-slate-100 dark:border-slate-800/40">
                       {slug && (
                         <Link
-                          href={`/site/${slug}/blog/podcasts/${podcast._id}`}
+                          href={`/site/${slug}/blog/podcasts/${podcast.id}`}
                           target="_blank"
                           className="inline-flex justify-center items-center py-2 px-3 rounded-xl text-xs font-semibold bg-indigo-50 dark:bg-indigo-950/30 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 transition"
                           title="View on Storefront"
@@ -279,9 +301,9 @@ export default function PodcastsClient({
             <div className="p-4 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-5">
               <MusicalNoteIcon className="h-8 w-8 stroke-[1.8]" />
             </div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">No Records Available</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">No episodes</h3>
             <p className="text-xs text-slate-500 dark:text-slate-400 mb-6 leading-relaxed">
-              {searchTerm ? "No audio publications currently correlate with your chosen keyword queries." : "Your catalog index is clean. Onboard and schedule your media parameters directly down below."}
+              {searchTerm ? "No episode matches your search." : "Add your first episode. It appears on your website on its release date."}
             </p>
             <button
               onClick={() => {
@@ -294,6 +316,7 @@ export default function PodcastsClient({
             </button>
           </div>
         )}
+        </State>
       </div>
 
       {/* Roster Target Management Operations Modals Container */}

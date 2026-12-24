@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import {
   ClipboardDocumentCheckIcon,
   ArrowPathIcon,
@@ -21,12 +21,16 @@ export type TaskItem = {
   icon: string;
   status: "PENDING" | "IN_PROGRESS" | "COMPLETED" | "CANCELED" | string;
   priority?: "LOW" | "MEDIUM" | "HIGH" | string;
+  assignedToId?: string | null;
+  assignedToName?: string | null;
 };
 
 type Props = {
   tasksData: TaskItem[];
   companyId: string;
   slug: string;
+  /** Managers hand out, change and delete work. Others see and move their own. */
+  canManage?: boolean;
 };
 
 const COLUMNS = [
@@ -35,7 +39,15 @@ const COLUMNS = [
   { id: "COMPLETED", label: "Finished", icon: CheckCircleIcon, badge: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" },
 ] as const;
 
-export default function TaskDashboard({ tasksData, companyId }: Props) {
+export default function TaskDashboard({ tasksData, companyId, canManage = false }: Props) {
+  const [team, setTeam] = useState<Array<{ id: string; name: string }>>([]);
+  useEffect(() => {
+    if (!canManage) return;
+    fetch(`/api/admin/tasks?team=1&companyId=${encodeURIComponent(companyId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => setTeam(json?.data || []))
+      .catch(() => undefined);
+  }, [canManage, companyId]);
   const [tasks, setTasks] = useState<TaskItem[]>(tasksData || []);
   const [draggedOverStatus, setDraggedOverStatus] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -47,6 +59,7 @@ export default function TaskDashboard({ tasksData, companyId }: Props) {
     dueDate: new Date().toISOString().split("T")[0],
     dueTime: "09:00",
     priority: "MEDIUM" as "LOW" | "MEDIUM" | "HIGH",
+    assignedToId: "",
   });
 
   const groupedTasks = useMemo(() => {
@@ -85,6 +98,23 @@ export default function TaskDashboard({ tasksData, companyId }: Props) {
     }
   };
 
+  const handleAssign = async (taskId: string, assignedToId: string) => {
+    const previous = tasks;
+    setTasks((prev) => prev.map((t) => (t.id === taskId ? { ...t, assignedToId: assignedToId || null } : t)));
+    setError(null);
+    try {
+      const res = await fetch(`/api/admin/tasks?companyId=${encodeURIComponent(companyId)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: taskId, assignedToId, companyId }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.message || "The task was not assigned.");
+    } catch (err: any) {
+      setTasks(previous);
+      setError(err?.message || "The task was not assigned.");
+    }
+  };
+
   const handleDrop = (e: React.DragEvent, newStatus: string) => {
     e.preventDefault();
     setDraggedOverStatus(null);
@@ -120,6 +150,8 @@ export default function TaskDashboard({ tasksData, companyId }: Props) {
           icon: created.icon || "",
           status: created.status || "PENDING",
           priority: created.priority || "MEDIUM",
+          assignedToId: created.assignedToId,
+          assignedToName: created.assignedToName,
         },
         ...prev,
       ]);
@@ -129,6 +161,7 @@ export default function TaskDashboard({ tasksData, companyId }: Props) {
         dueDate: new Date().toISOString().split("T")[0],
         dueTime: "09:00",
         priority: "MEDIUM",
+        assignedToId: "",
       });
       setIsModalOpen(false);
     } catch (err: any) {
@@ -162,16 +195,16 @@ export default function TaskDashboard({ tasksData, companyId }: Props) {
               Action Items &amp; <span className="text-indigo-600 dark:text-indigo-400">Follow-Ups</span>
             </h1>
             <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
-              Drag and drop tasks across columns or update status directly.
+              {canManage ? "Give work to your team and follow it here." : "The work you have been given. Move it as you go."}
             </p>
           </div>
-          <button
+          {canManage && <button
             onClick={() => setIsModalOpen(true)}
             className="flex items-center gap-2 px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-2xl text-sm font-bold shadow-sm transition"
           >
             <PlusIcon className="h-4 w-4" />
             <span>New Task</span>
-          </button>
+          </button>}
         </header>
 
         {error && (
@@ -235,13 +268,14 @@ export default function TaskDashboard({ tasksData, companyId }: Props) {
                           >
                             {task.priority || "MEDIUM"}
                           </span>
-                          <button
+                          {canManage && <button
+                            aria-label={`Delete ${task.taskName}`}
                             onClick={() => handleDeleteTask(task.id)}
                             className="text-slate-400 hover:text-rose-500 transition"
                             title="Delete task"
                           >
                             <TrashIcon className="w-4 h-4" />
-                          </button>
+                          </button>}
                         </div>
                         <p className="font-bold text-sm text-slate-900 dark:text-white">{task.taskName}</p>
                         {task.description && (
@@ -256,6 +290,28 @@ export default function TaskDashboard({ tasksData, companyId }: Props) {
                             <ClockIcon className="w-3.5 h-3.5" />
                             {task.dueTime}
                           </span>
+                        </div>
+                        <div className="flex gap-2 text-xs">
+                          <select
+                            aria-label={`Status of ${task.taskName}`}
+                            value={col.id}
+                            onChange={(e) => handleStatusChange(task.id, e.target.value)}
+                            className="min-w-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-slate-700 dark:text-slate-200"
+                          >
+                            {COLUMNS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                          </select>
+                          {canManage && (
+                            <select
+                              aria-label={`Who does ${task.taskName}`}
+                              value={task.assignedToId || ""}
+                              onChange={(e) => handleAssign(task.id, e.target.value)}
+                              className="min-w-0 flex-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2 py-1.5 text-slate-700 dark:text-slate-200"
+                            >
+                              <option value="">Nobody yet</option>
+                              {task.assignedToId && !team.some((p) => p.id === task.assignedToId) && <option value={task.assignedToId}>{task.assignedToName || "Assigned"}</option>}
+                              {team.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                            </select>
+                          )}
                         </div>
                       </div>
                     ))
@@ -296,6 +352,18 @@ export default function TaskDashboard({ tasksData, companyId }: Props) {
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   className="w-full px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
                 />
+              </div>
+              <div>
+                <label htmlFor="task-assignee" className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Who does it</label>
+                <select
+                  id="task-assignee"
+                  value={form.assignedToId}
+                  onChange={(e) => setForm({ ...form, assignedToId: e.target.value })}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
+                >
+                  <option value="">Decide later</option>
+                  {team.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div>

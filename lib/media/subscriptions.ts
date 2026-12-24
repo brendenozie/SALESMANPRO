@@ -8,10 +8,42 @@ export interface ActiveMediaSubscriptionResult {
   subscriptionId?: string;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+interface PaidPeriod {
+  id: string;
+  contentId: string;
+  createdAt: Date;
+}
+interface PlanTerms {
+  id: string;
+  name: string;
+  durationDays: number | null;
+}
+
 /**
- * Checks whether a user/consumer holds an active recurring media subscription
- * (MembershipPlan with hasDigitalAccess = true + COMPLETED ContentAccess record
- * within the plan's durationDays window).
+ * When one member's access ends. Renewing early adds to the time already paid for; a payment made
+ * after a gap starts from its own date.
+ */
+export function membershipOf(payments: PaidPeriod[], plans: Map<string, PlanTerms>, now = new Date()): ActiveMediaSubscriptionResult {
+  let end = 0;
+  let current: ActiveMediaSubscriptionResult = { active: false };
+  for (const payment of [...payments].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
+    const plan = plans.get(payment.contentId);
+    if (!plan) continue;
+    const start = Math.max(end, payment.createdAt.getTime());
+    end = start + Math.max(1, plan.durationDays || 30) * DAY_MS;
+    // The plan named is the one covering today; the end date covers everything paid for.
+    if (start <= now.getTime() && end > now.getTime()) {
+      current = { active: true, planId: plan.id, planName: plan.name, subscriptionId: payment.id };
+    }
+  }
+  return end > now.getTime() ? { ...current, active: true, expiresAt: new Date(end) } : { active: false, expiresAt: end ? new Date(end) : undefined };
+}
+
+/**
+ * Whether someone holds a paid-up membership of the store: a COMPLETED `MEDIA_SUBSCRIPTION` payment
+ * for one of its plans with digital access, still within the plan's days.
  */
 export async function hasActiveMediaSubscription(
   companyId: string | null | undefined,
@@ -26,54 +58,46 @@ export async function hasActiveMediaSubscription(
   if (identity.userEmail) {
     orConditions.push({ customerId: identity.userEmail });
   }
+  if (orConditions.length === 0) return { active: false };
 
-  if (orConditions.length === 0) {
-    return { active: false };
-  }
-
-  const subRecords = await prisma.contentAccess.findMany({
+  const payments = await prisma.contentAccess.findMany({
     where: {
       companyId,
       contentType: "MEDIA_SUBSCRIPTION",
       paymentStatus: "COMPLETED",
       OR: orConditions,
     },
+    select: { id: true, contentId: true, createdAt: true },
     orderBy: { createdAt: "desc" },
-    take: 10,
+    take: 60,
   });
+  if (payments.length === 0) return { active: false };
 
-  if (subRecords.length === 0) {
-    return { active: false };
-  }
-
-  const planIds = Array.from(new Set(subRecords.map((s) => s.contentId)));
   const plans = await prisma.membershipPlan.findMany({
-    where: {
-      id: { in: planIds },
-      companyId,
-      hasDigitalAccess: true,
-    },
+    where: { id: { in: [...new Set(payments.map((p) => p.contentId))] }, companyId, hasDigitalAccess: true },
     select: { id: true, name: true, durationDays: true },
   });
+  return membershipOf(payments, new Map(plans.map((p) => [p.id, p])));
+}
 
+/** People whose membership covers today. */
+export async function countActiveMembers(companyId: string, now = new Date()): Promise<number> {
+  const plans = await prisma.membershipPlan.findMany({
+    where: { companyId, hasDigitalAccess: true },
+    select: { id: true, name: true, durationDays: true },
+  });
+  if (plans.length === 0) return 0;
+  const payments = await prisma.contentAccess.findMany({
+    where: { companyId, contentType: "MEDIA_SUBSCRIPTION", paymentStatus: "COMPLETED" },
+    select: { id: true, contentId: true, createdAt: true, userId: true, consumerId: true, customerId: true },
+    orderBy: { createdAt: "desc" },
+    take: 5000,
+  });
   const planMap = new Map(plans.map((p) => [p.id, p]));
-  const nowMs = Date.now();
-
-  for (const record of subRecords) {
-    const plan = planMap.get(record.contentId);
-    if (!plan) continue;
-    const durationMs = Math.max(1, plan.durationDays || 30) * 24 * 60 * 60 * 1000;
-    const expiresAt = new Date(record.createdAt.getTime() + durationMs);
-    if (expiresAt.getTime() > nowMs) {
-      return {
-        active: true,
-        planId: plan.id,
-        planName: plan.name,
-        expiresAt,
-        subscriptionId: record.id,
-      };
-    }
+  const byMember = new Map<string, typeof payments>();
+  for (const p of payments) {
+    const who = p.userId || p.consumerId || p.customerId || p.id;
+    byMember.set(who, [...(byMember.get(who) || []), p]);
   }
-
-  return { active: false };
+  return [...byMember.values()].filter((mine) => membershipOf(mine, planMap, now).active).length;
 }

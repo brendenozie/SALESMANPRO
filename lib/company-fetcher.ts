@@ -405,7 +405,29 @@ export function pageDataInclude() {
       where: { user: { isNot: null } },
       include: { user: userSelect },
     },
-    Podcast: { take: 16 },
+    // Released episodes, without the recording: a paid one must not be playable from the page source.
+    Podcast: {
+      where: { releaseDate: { lte: new Date() } },
+      orderBy: { releaseDate: "desc" as const },
+      take: 16,
+      select: {
+        id: true,
+        podcastId: true,
+        companyId: true,
+        title: true,
+        description: true,
+        coverImageUrl: true,
+        duration: true,
+        episodeNumber: true,
+        releaseDate: true,
+        createdAt: true,
+        isFeatured: true,
+        isPremium: true,
+        price: true,
+        currency: true,
+        previewDuration: true,
+      },
+    },
     courses: { take: 24, orderBy: { createdAt: "desc" as const } },
     // Sent to every visitor: public events only, and never the joining link that a ticket buys.
     events: {

@@ -15,6 +15,7 @@ import { getPropertyStage, isPropertyOpen, isRental, STAGE_LABELS } from "@/lib/
 import { isUnset } from "@/lib/isUnset";
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import { resolveMediaProfile } from "@/lib/media/mediaProfile";
+import { countActiveMembers } from "@/lib/media/subscriptions";
 import { scoreToCbcRating } from "@/lib/school/cbcEngine";
 
 // Helper: Start and end of today
@@ -4906,8 +4907,8 @@ export async function getMediaDashboardData(
       .count({ where: { companyId, status: { in: ["DRAFT", "PROCESSING"] } } })
       .catch(() => 0),
     prisma.blog.count({ where: { companyId } }).catch(() => 0),
-    prisma.blog.count({ where: { companyId, published: true } }).catch(() => 0),
-    prisma.blog.count({ where: { companyId, published: false } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, isDeleted: false, status: { in: ["PUBLISHED", "UPDATED"] } } }).catch(() => 0),
+    prisma.blog.count({ where: { companyId, isDeleted: false, status: { notIn: ["PUBLISHED", "UPDATED", "ARCHIVED"] } } }).catch(() => 0),
     prisma.photoAlbum.count({ where: { companyId } }).catch(() => 0),
     prisma.podcast.count({ where: { companyId } }).catch(() => 0),
     prisma.content.count({ where: { companyId } }).catch(() => 0),
@@ -5047,9 +5048,10 @@ export async function getMediaDashboardData(
       .catch(() => []),
     prisma.productInteractionEvent
       .findMany({
-        where: { companyId, createdAt: { gte: trendStart } },
+        // Articles and podcasts are counted from their daily figures above.
+        where: { companyId, eventType: "MEDIA_VIEW", createdAt: { gte: trendStart } },
         select: { createdAt: true },
-        take: 2500,
+        take: 20000,
       })
       .catch(() => []),
     prisma.video
@@ -5105,12 +5107,11 @@ export async function getMediaDashboardData(
 
   let subscriptionRevenue = 0;
   let contentSalesRevenue = 0;
-  let activeSubscriptionsCount = 0;
+  const activeSubscriptionsCount = await countActiveMembers(companyId, now).catch(() => 0);
   completedContentAccess.forEach((ca) => {
     const amt = ca.amount || 0;
     if (ca.contentType === "MEDIA_SUBSCRIPTION") {
       subscriptionRevenue += amt;
-      activeSubscriptionsCount += 1;
     } else {
       contentSalesRevenue += amt;
     }

@@ -25,5 +25,5 @@ export default async function ContentLibraryPage({ params }: PageProps) {
     return <div>Company not found</div>;
   }
 
-  return <ContentLibraryClient companyId={company.id} />;
+  return <ContentLibraryClient companyId={company.id} slug={company.slug || slug} currency={company.currency || "KES"} />;
 }

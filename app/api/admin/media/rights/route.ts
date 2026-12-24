@@ -6,6 +6,7 @@ import { evaluateMediaRights, MediaRightsMetadata } from "@/lib/media/rights";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { isUnset } from "@/lib/isUnset";
+import { clearMediaCaches } from "@/lib/media/adminService";
 
 const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(async (_request: Request, context: any) => {
@@ -96,7 +97,7 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
     data: {
       metadata: {
         ...existingMetadata,
-        rights: nextRights,
+        rights: { ...nextRights },
       },
       ...(nextRights.takedownStatus === "TAKEDOWN_ACTIVE"
         ? { approvalStatus: "REJECTED" }
@@ -105,6 +106,7 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
     },
     select: { id: true, metadata: true, approvalStatus: true },
   });
+  await clearMediaCaches(companyId);
 
   return formatResponse(
     true,

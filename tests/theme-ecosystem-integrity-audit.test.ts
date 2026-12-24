@@ -298,7 +298,11 @@ test("E4: All storefront theme /profile pages wire CustomerDownloadsPanel and ad
     const p = path.join(APP_SITE_DIR, d, "profile", "page.tsx");
     if (!fs.existsSync(p)) continue;
     profileCount++;
-    const c = fs.readFileSync(p, "utf8");
+    let c = fs.readFileSync(p, "utf8");
+    // The media profile sends people to their library page, which holds the downloads.
+    if (c.includes(`redirect(buildTenantUrl({ slug, path: "/${d}/dashboard"`)) {
+      c = fs.readFileSync(path.join(APP_SITE_DIR, d, "dashboard", "page.tsx"), "utf8");
+    }
     if (!c.includes("CustomerDownloadsPanel")) missingDownloads.push(d);
   }
   assert.ok(profileCount >= 50, `Expected >= 50 theme profile pages, found ${profileCount}`);

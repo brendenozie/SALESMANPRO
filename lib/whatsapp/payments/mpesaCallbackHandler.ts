@@ -20,6 +20,7 @@ import { NotificationService } from "@/lib/notifications/notificationService";
 import { reconcileEventTicketPayment } from "@/lib/events/paymentReconciliation";
 import { settleMpesaPayment } from "@/lib/subscriptions/settleMpesaPayment";
 import { closeMpesaPrompt, settleMpesaPrompt } from "@/lib/payments/mpesaPrompt";
+import { settlePurchase } from "@/lib/media/purchases";
 import { handleDarajaWebhookCallback as handlePosMpesaCallback } from "@/lib/pos/mpesaService";
 
 export interface MpesaStkCallbackPayload {
@@ -813,12 +814,7 @@ async function applyMpesaResult(payload: MpesaStkCallbackPayload): Promise<Mpesa
       };
     }
 
-    await prisma.contentAccess.update({
-      where: { id: contentAccess.id },
-      data: {
-        paymentStatus: isSuccess ? "COMPLETED" : "FAILED",
-      },
-    });
+    await settlePurchase(contentAccess.id, { paid: isSuccess });
 
     return {
       success: isSuccess,

@@ -7,6 +7,7 @@ import { cacheGet, cacheSet } from "@/lib/cache";
 import { extractListingId } from "@/lib/ghuba-slug";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { SEOService } from "@/lib/seo/seo-service";
+import { podcastPreviewUrl } from "@/lib/media/catalogue";
 import PodcastEpisodeClient from "./PodcastEpisodeClient";
 
 interface PageProps {
@@ -15,7 +16,13 @@ interface PageProps {
 
 const OBJECT_ID_RE = /^[a-f\d]{24}$/i;
 
+/** Null until the release date. The date is checked on every visit, because the record is cached. */
 async function getEpisodeRecord(companyId: string, id: string) {
+  const episode = (await loadEpisode(companyId, id)) as any;
+  return episode && new Date(episode.releaseDate) <= new Date() ? episode : null;
+}
+
+async function loadEpisode(companyId: string, id: string) {
   const cacheKey = `public:podcast-episode:${companyId}:${id}`;
 
   // 1. Check transient cache ring
@@ -109,7 +116,8 @@ export default async function PodcastEpisodePage({ params }: PageProps) {
     title: episode.title,
     slug: episode.podcastId || episode.id,
     description: episode.description ?? null,
-    audioUrl: episode.audioUrl,
+    // A paid recording never reaches the page. The player asks for it once access is confirmed.
+    audioUrl: episode.isPremium && episode.price > 0 ? podcastPreviewUrl(episode.id) : episode.audioUrl,
     coverImage: episode.coverImageUrl ?? null,
     coverImageUrl: episode.coverImageUrl ?? null,
     duration: episode.duration ?? null,

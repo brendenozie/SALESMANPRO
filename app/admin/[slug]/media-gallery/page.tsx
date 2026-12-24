@@ -24,5 +24,5 @@ export default async function PhotoGalleryPage({ params }: PageProps) {
     return <div>Company not found</div>;
   }
 
-  return <GalleryClient companyId={company.id} />;
+  return <GalleryClient companyId={company.id} slug={company.slug || slug} currency={company.currency || "KES"} />;
 }

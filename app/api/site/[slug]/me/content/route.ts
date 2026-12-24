@@ -15,6 +15,9 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { resolveBlogMedia, resolvePodcastMedia } from "@/lib/media/content-media-resolver";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { getMediaItem, mediaPath, posterOf, toMediaKind } from "@/lib/media/catalogue";
+import { getMediaMarks, isEngagedKind, setMediaMark } from "@/lib/media/engagement";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -43,12 +46,16 @@ export async function GET(
 
     // Resolve company from slug
     const company = await prisma.company.findFirst({
-      where: {
-        OR: [{ slug }, { id: slug.length === 24 ? slug : undefined }] },
-      select: { id: true, name: true, slug: true },
+      where: isValidObjectId(slug) ? { OR: [{ slug }, { id: slug }] } : { slug },
+      select: { id: true, name: true, slug: true, currency: true },
     });
+    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
-    const companyId = company?.id;
+    const companyId = company.id;
+    const storeCurrency = company.currency || "KES";
+
+    const markedItem = new URL(request.url).searchParams.get("marks");
+    if (markedItem) return NextResponse.json({ success: true, ...(await getMediaMarks(markedItem, userId)) });
 
     // 1. Fetch Subscribed Content (ContentAccess)
     const accessRecords = await prisma.contentAccess.findMany({
@@ -161,7 +168,7 @@ export async function GET(
             price: true,
             currency: true,
             media: true,
-            author: { select: { name: true, profileImage: true } } },
+            author: { select: { name: true, image: true } } },
         })
       : [];
 
@@ -223,7 +230,6 @@ export async function GET(
     const contents = contentAccessIds.length > 0
       ? await prisma.content.findMany({
           where: { id: { in: contentAccessIds } },
-          include: { mediaAsset: true },
         })
       : [];
     const contentsMap = new Map(contents.map((c) => [c.id, c]));
@@ -276,15 +282,13 @@ export async function GET(
           return {
             id: video.id,
             type: "VIDEO" as const,
-            title: video.title || video.album?.title || "Video Feature",
+            title: video.title || video.album?.title || "Video",
             slug: video.id,
             excerpt: video.description || "",
-            coverImage: video.mediaAsset?.thumbnailUrl || video.mediaAsset?.url || "",
+            coverImage: posterOf(video.mediaAsset?.thumbnailUrl),
             category: "Video",
-            author: "Media Producer",
-            duration: video.duration || "",
             price: access.amount || 0,
-            currency: access.currency || "USD",
+            currency: access.currency || storeCurrency,
             unlockedAt: access.createdAt,
             url: `/site/${slug}/media/products/${video.id}`,
             isPremium: true,
@@ -298,14 +302,13 @@ export async function GET(
             title: album.title,
             slug: album.id,
             excerpt: album.description || "",
-            coverImage: album.videos?.[0]?.mediaAsset?.thumbnailUrl || album.videos?.[0]?.mediaAsset?.url || "",
+            coverImage: posterOf(album.videos?.[0]?.mediaAsset?.thumbnailUrl),
             category: "Video Album",
-            author: "Media Producer",
             itemCount: album.videos?.length || 0,
             price: access.amount || 0,
-            currency: access.currency || "USD",
+            currency: access.currency || storeCurrency,
             unlockedAt: access.createdAt,
-            url: `/site/${slug}/media/products/${album.id}`,
+            url: `/site/${slug}/media/products/${album.videos?.[0]?.id || ""}`,
             isPremium: true,
           };
         } else if (access.contentType === "PHOTO_ALBUM") {
@@ -319,12 +322,11 @@ export async function GET(
             excerpt: pAlbum.description || "",
             coverImage: pAlbum.photos?.[0]?.mediaAsset?.url || "",
             category: "Photo Gallery",
-            author: "Staff Photographer",
             itemCount: pAlbum.photos?.length || 0,
             price: access.amount || 0,
-            currency: access.currency || "USD",
+            currency: access.currency || storeCurrency,
             unlockedAt: access.createdAt,
-            url: `/site/${slug}/media/gallery`,
+            url: `/site/${slug}/media/products/${pAlbum.id}`,
             isPremium: true,
           };
         } else if (access.contentType === "CONTENT") {
@@ -336,11 +338,10 @@ export async function GET(
             title: item.title,
             slug: item.id,
             excerpt: item.description || "",
-            coverImage: item.mediaAsset?.thumbnailUrl || item.mediaAsset?.url || "",
-            category: item.type || "Exclusive Media",
-            author: "Content Creator",
+            coverImage: posterOf(item.thumbnailUrl),
+            category: item.category || "Feature",
             price: access.amount || 0,
-            currency: access.currency || "USD",
+            currency: access.currency || storeCurrency,
             unlockedAt: access.createdAt,
             url: `/site/${slug}/media/products/${item.id}`,
             isPremium: true,
@@ -478,18 +479,54 @@ export async function GET(
       }
     });
 
+    // Videos, galleries and library items the person liked, saved or watched.
+    const marks = await prisma.productInteractionEvent.findMany({
+      where: { userId, companyId, eventType: { in: ["MEDIA_LIKE", "MEDIA_BOOKMARK", "MEDIA_VIEW"] } },
+      orderBy: { createdAt: "desc" },
+      take: 150,
+      select: { eventType: true, metadata: true, createdAt: true },
+    });
+    const history: any[] = [];
+    const items = new Map<string, Promise<any>>();
+    for (const mark of marks) {
+      const { contentId, contentType } = (mark.metadata || {}) as { contentId?: string; contentType?: string };
+      const kind = toMediaKind(contentType);
+      if (!contentId || !kind) continue;
+      if (!items.has(contentId)) items.set(contentId, getMediaItem(kind, contentId, companyId));
+      const item = await items.get(contentId);
+      if (!item?.isPublic || item.rightsReason) continue;
+      const card = {
+        id: item.id,
+        type: item.kind,
+        title: item.title,
+        slug: item.id,
+        excerpt: item.description,
+        coverImage: item.image,
+        category: item.kind === "VIDEO" ? "Video" : item.kind === "PHOTO_ALBUM" ? "Photo Gallery" : "Feature",
+        url: `/site/${slug}${mediaPath(item.kind, item.id)}`,
+        isPremium: item.isPremium,
+        price: item.price,
+        currency: item.currency,
+        at: mark.createdAt,
+      };
+      if (mark.eventType === "MEDIA_LIKE") liked.push(card);
+      else if (mark.eventType === "MEDIA_BOOKMARK") bookmarked.push(card);
+      else if (!history.some((h) => h.id === card.id)) history.push(card);
+    }
+
     return NextResponse.json({
       success: true,
       subscribed,
       liked,
       shared,
       bookmarked,
+      history,
       stats: {
         subscribedCount: subscribed.length,
         likedCount: liked.length,
         sharedCount: shared.length,
         bookmarkedCount: bookmarked.length,
-        articlesReadCount: Math.max(readArticlesCount, Math.floor(userEvents.length * 0.4)) },
+        articlesReadCount: readArticlesCount },
     });
   } catch (error: any) {
     console.error("[GET_USER_CONTENT_ERROR]", error);
@@ -532,11 +569,23 @@ export async function POST(
 
     const { slug } = await params;
     const company = await prisma.company.findFirst({
-      where: { OR: [{ slug }, { id: slug.length === 24 ? slug : undefined }] },
+      where: isValidObjectId(slug) ? { OR: [{ slug }, { id: slug }] } : { slug },
       select: { id: true },
     });
+    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
-    const companyId = company?.id;
+    const companyId = company.id;
+
+    const kind = toMediaKind(contentType);
+    if (isEngagedKind(kind)) {
+      const item = await getMediaItem(kind, contentId, companyId);
+      if (!item?.isPublic) return NextResponse.json({ error: "This item is not available." }, { status: 404 });
+      if (["like", "unlike"].includes(action)) await setMediaMark(item, userId, "MEDIA_LIKE", action === "like");
+      else if (["bookmark", "unbookmark"].includes(action)) await setMediaMark(item, userId, "MEDIA_BOOKMARK", action === "bookmark");
+      else return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
+      return NextResponse.json({ success: true, ...(await getMediaMarks(item.id, userId)) });
+    }
+    if (!["BLOG", "PODCAST"].includes(contentType)) return NextResponse.json({ error: "Unsupported content type" }, { status: 400 });
 
     if (action === "bookmark") {
       const eventType = contentType === "BLOG" ? "BLOG_BOOKMARK" : "PODCAST_BOOKMARK";

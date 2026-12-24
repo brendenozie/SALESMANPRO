@@ -302,3 +302,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: A patient record per clinic, separate from the account. Cleaner, but it means moving every clinical relation.
 - **Affects**: Booking, all clinical routes, `lib/auth/tenantRecords.ts`.
 - **Migration**: None. Do not send to `@guest.invalid` addresses; use the contact details on the appointment or patient.
+
+## ADR-034: Content is sold through one record, and the platform passes the money on
+
+- **Date**: 2026-12-24
+- **Decision**: `ContentAccess` stays the record of a content payment and of the access it buys. Only `settlePurchase` in `lib/media/purchases.ts` completes one, after a gateway has confirmed. `collectedBy` says whose gateway account took the money; `PLATFORM` sales are credited to the store's balance less the same commission as tickets, in the transaction that opens the content. A video, gallery or library item has its own price, or takes the price of the album or article it is sold through. Memberships do not renew by themselves: paying early adds to the time left.
+- **Reason**: Video had no price field, so pay-per-view could not be sold. Stores without their own gateway could not take M-Pesa for content at all, and money the platform collected would have had no way to reach them. One card reference could activate any number of memberships.
+- **Alternatives**: `CustomerOrder` through `createOrder`. It would add stock, delivery and order screens to something that has none, and existing access records would need moving.
+- **Affects**: `lib/media/`, `/api/content/*`, `/api/site/[slug]/media/*`, `lib/events/ticketSettlement.ts` (shared credit), `mpesaCallbackHandler.ts`. Goods sold by a media store still go through `createOrder`.
+- **Migration**: `npx prisma db push`. Earlier content payments have no `collectedBy` and are not credited. Refunds go through `lib/media/refunds.ts`: staff record money they returned, and a Paystack refund notice takes the credit back.

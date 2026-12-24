@@ -1,79 +1,31 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-// app/api/photos/route.ts
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-
-import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { clearMediaCaches, createPhoto, fileUrl } from "@/lib/media/adminService";
 
-const portalPayloadSchema = z.object({}).passthrough();
-// GET /api/photos - Fetch all photos
-export const GET = withApiHandler(async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+const photoInput = z.object({ imageUrl: fileUrl, albumId: z.string().max(64), title: z.string().trim().max(200).nullish() });
 
-  const cacheKey = buildTenantCacheKey(companyId, "photos", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
-
+// GET /api/admin/photos - The store's photos, newest first
+export const GET = withApiHandler(async (_request: Request, context: any) => {
   const photos = await prisma.photo.findMany({
-    where: companyId ? { companyId } : {},
+    where: { companyId: context.companyId },
+    include: { mediaAsset: { select: { url: true, thumbnailUrl: true } } },
     take: 200,
     orderBy: { createdAt: "desc" },
   });
+  return formatResponse(true, photos.map((p) => ({ ...p, imageUrl: p.mediaAsset?.url || "" })), null, 200);
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"] });
 
-  try {
-    if (photos) {
-      await cacheSet(cacheKey, photos, 60);
-    }
-  } catch (e) {}
-
-  return formatResponse(true, photos, null, 200);
-});
-
-// POST /api/photos - Create a new photo
+// POST /api/admin/photos - Add an uploaded photo to an album
 export const POST = withApiHandler(async (request: Request, context: any) => {
-  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
-  if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const { title, description, imageUrl, tags, userId } = body;
-
-  if (!title || !imageUrl) {
-    return formatResponse(false, null, "Title and imageUrl are required", 400);
-  }
-
-  if (body.albumId) {
-    const album = await prisma.photoAlbum.findUnique({ where: { id: body.albumId } });
-    if (!album) {
-      return formatResponse(false, null, "Album not found", 404);
-    }
-    if (album.companyId !== companyId) {
-      return formatResponse(false, null, "Album does not belong to the specified company", 400);
-    }
-  } else {
-    return formatResponse(false, null, "albumId is required", 400);
-  }
-
-  const newPhoto = await prisma.photo.create({
-    data: {
-      title,
-      description,
-      imageUrl,
-      tags: tags || [],
-      companyId,
-      userId,
-      album: { connect: { id: body.albumId } },
-    },
-  });
-
-    try {
-      await cacheDel(`tenant:${companyId}:photos:*`);
-      await cacheDel(`admin:photos:*`);
-    } catch (e) {}
-    return formatResponse(true, newPhoto, null, 201);
-});
+  const parsed = await parseJsonBody(request, photoInput);
+  if (!parsed.success) return parsed.response;
+  const { imageUrl, albumId, title } = parsed.data;
+  const album = await prisma.photoAlbum.findFirst({ where: { id: albumId, companyId: context.companyId } });
+  if (!album) return formatResponse(false, null, "Album not found", 404);
+  const photo = await createPhoto(context.companyId, context.user?.id, album, imageUrl, title);
+  await clearMediaCaches(context.companyId);
+  return formatResponse(true, { id: photo.id, albumId, title: photo.title, imageUrl: photo.mediaAsset.url }, null, 201);
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { albumId: "photoAlbum" } });

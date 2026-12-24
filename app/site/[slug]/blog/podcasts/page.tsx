@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { notFound } from "next/navigation";
 import { SEOService } from "@/lib/seo/seo-service";
+import { podcastPreviewUrl, publicPodcastWhere } from "@/lib/media/catalogue";
 
 export type PodcastEpisode = {
   id: string;
@@ -37,16 +38,15 @@ async function getPodcastEpisodes(page: number, limit: number, companyId: string
 
   const offset = (page - 1) * limit;
 
+  const where = publicPodcastWhere(companyId);
   const [results, totalItems] = await Promise.all([
     prisma.podcast.findMany({
-      where: { companyId },
-      orderBy: { createdAt: "desc" },
+      where,
+      orderBy: { releaseDate: "desc" },
       skip: offset,
       take: limit,
     }),
-    prisma.podcast.count({
-      where: { companyId }
-    })
+    prisma.podcast.count({ where })
   ]);
 
   const totalPages = Math.ceil(totalItems / limit);
@@ -109,14 +109,15 @@ export default async function PodcastsPage({ params, searchParams }: PageProps) 
   const page = Number.isFinite(rawPage) && rawPage > 0 ? rawPage : 1;
   const limit = 12;
 
-  const { results, totalItems, totalPages } = await getPodcastEpisodes(page, limit, baseCompany.id);
+  const { results, totalItems, totalPages } = (await getPodcastEpisodes(page, limit, baseCompany.id)) as any;
 
   // Parse server datetime stamps cleanly prior to component hydrate boundaries
   const serializedEpisodes = (results as any[]).map((ep) => ({
     id: ep.id,
     title: ep.title,
     description: ep.description ?? null,
-    audioUrl: ep.audioUrl,
+    // A paid recording never reaches the page: visitors get its opening seconds.
+    audioUrl: ep.isPremium && ep.price > 0 ? podcastPreviewUrl(ep.id) : ep.audioUrl,
     coverImage: ep.coverImageUrl ?? null,
     duration: typeof ep.duration === "number" ? formatDuration(ep.duration) : ep.duration ?? null,
     publishedAt: ep.releaseDate ? new Date(ep.releaseDate).toISOString() : null,
