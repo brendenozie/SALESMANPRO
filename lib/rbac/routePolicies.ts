@@ -1411,7 +1411,7 @@ export function canAccessEducationRoute(
   }
 
   if (["TEACHER", "EDUCATOR", "TUTOR", "LECTURER"].includes(role)) {
-    const restricted = ["fee", "staff-payroll", "staff-roles", "db-management", "subscriptions", "subscriptionpayments", "etims", "payments", "invoices", "settings"];
+    const restricted = ["fee", "staff-payroll", "staff-roles", "db-management", "subscriptions", "subscriptionpayments", "etims", "payments", "companypaymentsdashboard", "invoices", "settings"];
     if (restricted.some((p) => subPath === p || subPath.startsWith(`${p}/`) || subPath.startsWith(`${p}-`))) {
       return { allowed: false, reason: "Teachers cannot access school finance, payroll, or system settings." };
     }

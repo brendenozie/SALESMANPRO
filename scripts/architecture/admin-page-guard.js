@@ -19,7 +19,7 @@ const GUARD = "requireAdminPage";
 /** Awaited calls that say who is asking or which business this is. Nothing they return is shown by itself. */
 const HARMLESS_CALLS = new Set([
   "getAuthSession", "getServerSession", "getCurrentUser", "findCompanyCached", "cookies", "headers", "Promise.resolve",
-  "resolveAuthorizationContext", "resolveAuthorizedCompany", "authorizeSchoolDocumentAccess", GUARD,
+  "resolveAuthorizationContext", "resolveAuthorizedCompany", "authorizeSchoolDocumentAccess", "requirePlatformStaff", GUARD,
 ]);
 /** Fields of a company that its public website shows too. Passing the whole company, or any other field, counts as data. */
 const PLAIN_COMPANY_FIELDS = new Set(["id", "slug", "name", "category", "currency", "logoUrl", "userId", "industry", "subCategory", "businessType"]);

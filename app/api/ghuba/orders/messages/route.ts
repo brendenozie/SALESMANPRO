@@ -7,6 +7,9 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
+import { platformRoleOf } from "@/lib/auth/platformStaff";
+import { requireStaffOf } from "@/lib/rbac/requireStaffOf";
+import { storeHasOrder } from "@/lib/orders/storeHasOrder";
 import { sendGhubaOrderMessage, getGhubaOrderMessages } from "@/lib/orders/ghubaCoordinationService";
 
 import { z } from "zod";
@@ -28,8 +31,7 @@ export async function GET(req: NextRequest) {
     }
 
     const user = session.user as any;
-    const userRole = String(user?.role || "").toUpperCase();
-    const isPlatformAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN" || userRole === "GHUBA_ADMIN";
+    const isPlatformAdmin = Boolean(await platformRoleOf(user));
 
     const { searchParams } = new URL(req.url);
     const orderId = searchParams.get("orderId");
@@ -39,14 +41,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ success: false, error: "orderId is required" }, { status: 400 });
     }
 
-    // Enforce tenant isolation: non-platform admins can only view messages for their own company
+    // A store reads its own conversation only
+    let effectiveCompanyId = requestedCompanyId;
     if (!isPlatformAdmin) {
-      if (!user.companyId || (requestedCompanyId && requestedCompanyId !== user.companyId)) {
-        return NextResponse.json({ success: false, error: "Forbidden" }, { status: 403 });
-      }
+      const scope = await requireStaffOf(user, requestedCompanyId || user.companyId, ["orders.view", "orders.process"]);
+      if (!scope.ok) return NextResponse.json({ success: false, error: scope.error }, { status: scope.status });
+      effectiveCompanyId = scope.companyId;
     }
-
-    const effectiveCompanyId = isPlatformAdmin ? requestedCompanyId : user.companyId;
     const messages = await getGhubaOrderMessages(orderId, effectiveCompanyId);
 
     return NextResponse.json({ success: true, data: messages });
@@ -84,11 +85,18 @@ export async function POST(req: NextRequest) {
     }
 
     const user = session.user as any;
-    const userRole = String(user?.role || "").toUpperCase();
-    const isPlatformAdmin = userRole === "ADMIN" || userRole === "SUPER_ADMIN";
+    const isPlatformAdmin = Boolean(await platformRoleOf(user));
 
     const senderRole = isPlatformAdmin ? ("GHUBA_ADMIN" as const) : ("STORE_OWNER" as const);
-    const effectiveCompanyId = companyId || user.companyId;
+    let effectiveCompanyId = companyId || user.companyId;
+    if (!isPlatformAdmin) {
+      const scope = await requireStaffOf(user, effectiveCompanyId, ["orders.process"]);
+      if (!scope.ok) return NextResponse.json({ success: false, error: scope.error }, { status: scope.status });
+      effectiveCompanyId = scope.companyId;
+      if (!(await storeHasOrder(orderId, effectiveCompanyId))) {
+        return NextResponse.json({ success: false, error: "Order not found in your store" }, { status: 404 });
+      }
+    }
 
     if (!effectiveCompanyId) {
       return NextResponse.json(

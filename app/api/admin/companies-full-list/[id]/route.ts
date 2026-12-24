@@ -114,9 +114,10 @@ async function handleDelete(_req: Request, context: { params: { id: string } }) 
   }
 }
 
-export const GET = withApiHandler(handleGet);
-export const PATCH = withApiHandler(handlePatch);
-export const DELETE = withApiHandler(handleDelete);
+const platformOnly = { requireAuth: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN"] };
+export const GET = withApiHandler(handleGet, platformOnly);
+export const PATCH = withApiHandler(handlePatch, platformOnly);
+export const DELETE = withApiHandler(handleDelete, platformOnly);
 // import { NextResponse } from 'next/server';
 
 
