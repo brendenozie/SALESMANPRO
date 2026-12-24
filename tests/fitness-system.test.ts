@@ -150,7 +150,7 @@ function run() {
   }
 
   // 9. Revenue field accuracy in fitness-report
-  const reportApiSrc = read("app/api/admin/fitness-report/route.ts");
+  const reportApiSrc = read("app/api/admin/fitness-report/route.ts") + read("lib/fitness/reports.ts");
   assert(reportApiSrc.includes("totalFinalPrice"), "fitness-report must aggregate totalFinalPrice on CustomerOrder");
   assert(!reportApiSrc.includes("totalAmount"), "fitness-report must not query non-existent totalAmount on CustomerOrder");
 

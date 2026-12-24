@@ -6,6 +6,12 @@ Format: **Change** → architectural impact. Affected docs.
 
 ## 2026-12-24
 
+- **Gym memberships and sessions keep their own payments** → `lib/fitness/payments.ts` settles M-Pesa, Paystack and staff payments; `server/services/fitnessService.ts` holds the lifecycle. Joining online works for the first time. New optional fields on `FitnessMembership` and `Booking`, with indexes: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE, ADR-037. `npm run test:fitness-business`. Report: `docs/fitness-certification.md`.
+- **Gym roles** → permissions `fitness.desk` and `fitness.coach`, and three templates in `lib/rbac/roleTemplates.ts`. Trainers see their own classes and members. AUTH, ADR-037.
+- **Gym admin pages and `/admin/[slug]` call `requireAdminPage`** → `lib/rbac/adminPageGuard.ts`, before their first query. The admin layout uses the same rule for who belongs to a business. AUTH.
+- **A person can belong to more than one gym** → `memberWhere` in `lib/fitness/members.ts` replaces filters on `Consumer.companyId`. DATABASE.
+- **The gym website shows only the gym's own records** → `/api/site/[slug]/fitness/home`. New pages `classes` and `memberships`, a new home section for plans, and no invented people, prices or awards. Paid lessons are no longer sent to visitors. ROUTES.
+
 - **Dealerships have one vehicle stage and one way to sell** → `lib/automotive/`. `vehicleStatus.ts` reads and writes the four status fields together; `deals.ts` holds, releases and sells a vehicle in one transaction. Website reservations are requests and no longer lock stock. New optional fields on `Inquiry`, `OfferContract`, `TradeInAppraisal` and `FinancingApplication`: run `npx prisma generate`. BUSINESS_LOGIC, DATABASE, ADR-036. `npm run test:automotive-business`
 - **Dealership leads use the property lead rules** → `leadKind` in `lib/properties/leads.ts`. Test drives are requested, then confirmed. The Enquiries and Test drives screens are shared with property. BUSINESS_LOGIC, ADR-036.
 - **Dealership roles** → four templates in `lib/rbac/roleTemplates.ts`. Agents a dealership adds see their own leads. Vehicle status needs product permissions, margins need finance ones. AUTH.

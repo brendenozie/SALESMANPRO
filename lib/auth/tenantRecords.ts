@@ -18,6 +18,7 @@ const COMPANY_PATH: Record<string, (companyId: string) => object> = {
   hostelAllocation: (companyId) => ({ room: { block: { companyId } } }),
   hostelMaintenanceRequest: (companyId) => ({ room: { block: { companyId } } }),
   company: (companyId) => ({ id: companyId }),
+  property: (companyId) => ({ location: { companyId } }),
   transportAssignment: (companyId) => ({ route: { companyId } }),
   eventTicketAttendee: (companyId) => ({ event: { companyId } }),
   eventTicket: (companyId) => ({ event: { companyId } }),

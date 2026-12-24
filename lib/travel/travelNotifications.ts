@@ -15,7 +15,7 @@ import { buildSignedTrackingToken } from "../services/trackingToken";
 import { NotificationService } from "../notifications/notificationService";
 import type { NotificationEventType, NotificationSeverity } from "../notifications/types";
 import { ACCOUNT_ID, withAccounts } from "./accounts";
-import { formatDay, moneyOf, referenceOf, refundToSettle } from "./bookingRules";
+import { formatDay, moneyOf, referenceOf, refundToSettle, TRAVEL_BOOKING_TYPES } from "./bookingRules";
 
 export type TravelUpdateEvent =
   | "REQUESTED"
@@ -195,7 +195,8 @@ export function sendSoon(bookingId: string) {
 /** Cron: sends messages that never went out and retries the ones a gateway refused. */
 export async function retryTravelUpdates(limit = 100) {
   const due = await prisma.booking.findMany({
-    where: { customerUpdateDueAt: { lte: new Date() } },
+    // Gym bookings keep their messages in the same field: lib/fitness/notifications.ts.
+    where: { customerUpdateDueAt: { lte: new Date() }, bookingType: { in: [...TRAVEL_BOOKING_TYPES] } },
     select: { id: true },
     orderBy: { customerUpdateDueAt: "asc" },
     take: limit,

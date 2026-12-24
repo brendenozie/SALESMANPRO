@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import toast from "react-hot-toast";
+import { api, when } from "@/components/admin/fitness/shared";
 import {
   QrCodeIcon,
   CheckCircleIcon,
@@ -86,16 +87,16 @@ export default function CheckInClient({ companyId, slug, locations, members, ini
     setCodeInput("");
   };
 
-  const filteredMembers = members.filter((m) => {
-    if (!search.trim()) return true;
-    const q = search.toLowerCase();
-    return (
-      (m.user?.name || "").toLowerCase().includes(q) ||
-      (m.user?.email || "").toLowerCase().includes(q) ||
-      (m.user?.phone || "").toLowerCase().includes(q) ||
-      (m.loginCode || "").toLowerCase().includes(q)
-    );
-  });
+  // The page opens with the newest members. A search asks the server, so nobody is out of reach.
+  const [found, setFound] = useState<any[] | null>(null);
+  useEffect(() => {
+    const q = search.trim();
+    if (!q) return setFound(null);
+    let live = true;
+    const timer = setTimeout(() => api<any[]>(`fitness-clients?q=${encodeURIComponent(q)}`, companyId).then((r) => live && setFound(r.data.filter((m) => m.consumerId).map((m) => ({ id: m.id, loginCode: m.loginCode, note: `${m.membershipType}, ${String(m.membershipStatus).replace(/_/g, " ").toLowerCase()}`, user: { name: m.name, email: m.email === "N/A" ? "" : m.email } }))), () => live && setFound([])), 250);
+    return () => { live = false; clearTimeout(timer); };
+  }, [search, companyId]);
+  const filteredMembers: any[] = found || members;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-100 p-6 md:p-8 space-y-6">
@@ -160,7 +161,7 @@ export default function CheckInClient({ companyId, slug, locations, members, ini
             <div>
               <p className="font-bold text-sm">
                 {lastDecision.memberName ? `${lastDecision.memberName}: ` : ""}
-                {lastDecision.success ? "ACCESS GRANTED" : `ACCESS DENIED (${lastDecision.status})`}
+                {lastDecision.success ? "Let in" : "Not let in"}
               </p>
               <p className="text-xs opacity-80">{lastDecision.message}</p>
             </div>
@@ -182,12 +183,12 @@ export default function CheckInClient({ companyId, slug, locations, members, ini
                 value={codeInput}
                 onChange={(e) => setCodeInput(e.target.value)}
                 placeholder="Enter 6-digit login code or scan QR..."
-                className="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm outline-none focus:border-emerald-500"
+                className="w-full min-w-0 flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm outline-none focus:border-emerald-500"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
+                className="shrink-0 whitespace-nowrap px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold"
               >
                 Check In
               </button>
@@ -212,16 +213,16 @@ export default function CheckInClient({ companyId, slug, locations, members, ini
             <div className="max-h-96 overflow-y-auto divide-y divide-slate-100 dark:divide-zinc-800">
               {filteredMembers.map((m) => (
                 <div key={m.id} className="py-2.5 flex items-center justify-between gap-2">
-                  <div>
+                  <div className="min-w-0 break-words">
                     <div className="text-sm font-semibold text-slate-900 dark:text-white">{m.user?.name || "Member"}</div>
                     <div className="text-xs text-slate-500 dark:text-zinc-400">
-                      {m.user?.email} {m.loginCode ? `• #${m.loginCode}` : ""}
+                      {m.user?.email} {m.loginCode ? `• #${m.loginCode}` : ""} {m.note ? `• ${m.note}` : ""}
                     </div>
                   </div>
                   <button
                     disabled={loading}
                     onClick={() => submitCheckIn({ consumerId: m.id }, m.user?.name || undefined)}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-600/20 dark:text-emerald-400 dark:hover:bg-emerald-600/30 text-xs font-semibold"
+                    className="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-600/20 dark:text-emerald-400 dark:hover:bg-emerald-600/30 text-xs font-semibold"
                   >
                     Check In
                   </button>
@@ -281,7 +282,7 @@ export default function CheckInClient({ companyId, slug, locations, members, ini
                         </span>
                       </td>
                       <td className="py-2.5 px-3 text-slate-500 dark:text-zinc-400">
-                        {new Date(ci.checkInTime).toLocaleString()}
+                        {when(ci.checkInTime)}
                       </td>
                     </tr>
                   ))

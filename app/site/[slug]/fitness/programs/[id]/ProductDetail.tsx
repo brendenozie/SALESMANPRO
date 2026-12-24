@@ -54,7 +54,7 @@ export function ProductDetail({
     : null;
 
   // Deriving fallback prices directly from configuration objects
-  const finalPriceValue = activeTier?.price ?? product.finalPrice ?? product.sellingPrice ?? 1000;
+  const finalPriceValue = activeTier?.price ?? product.finalPrice ?? product.sellingPrice ?? 0;
   const formattedPrice = finalPriceValue.toLocaleString();
 
   const currentImages = (product.images as ImageObj[])?.length 
@@ -98,7 +98,7 @@ export function ProductDetail({
               />
               <div className="absolute top-4 left-4 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md px-3 py-1 rounded-full text-xs font-semibold flex items-center gap-1.5 shadow-sm text-slate-800 dark:text-slate-200">
                 <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                Instant Timetable Scheduling Active
+                Book online
               </div>
             </div>
 
@@ -107,7 +107,7 @@ export function ProductDetail({
               <div>
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">What you will get out of this session</h3>
                 <p className="text-slate-600 dark:text-slate-300 text-sm leading-relaxed">
-                  {product.description || "A comprehensive personalized routine matching physical goals with expert instructions."}
+                  {product.description || ""}
                 </p>
               </div>
 
@@ -265,7 +265,7 @@ export function ProductDetail({
                 <div className="text-center pt-2">
                   <p className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center justify-center gap-1">
                     <ShieldCheckIcon className="h-4 w-4 text-emerald-500" />
-                    Secure Marketplace Transaction Loop Active
+                    You pay the price shown
                   </p>
                 </div>
               </div>
@@ -283,7 +283,7 @@ export function ProductDetail({
                       <PhoneIcon className="h-3 w-3" /> Phone:
                     </div>
                     <a href={`tel:${product.contact}`} className="font-semibold hover:underline text-slate-800 dark:text-slate-200">
-                      {product.contact || "07003456778"}
+                      {product.contact || "Ask us on the contact page"}
                     </a>
                   </div>
                   <div className="flex items-center justify-between text-slate-700 dark:text-slate-300">

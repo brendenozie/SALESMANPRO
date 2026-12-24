@@ -5,11 +5,17 @@ import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { canAccessDashboard } from "@/lib/auth/authorization";
 import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
 import prisma from "@/server/db/prismadb";
+import { memberWhere } from "@/lib/fitness/members";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const requestPayloadSchema = z.object({}).passthrough();
+const requestPayloadSchema = z.object({
+  companyId: z.string().min(1),
+  targetType: z.enum(["COURSE", "PROGRAM", "CLASS", "TRAINING_PLAN", "GENERAL_DIGITAL"]),
+  targetId: z.string().min(1).max(60),
+  consumerId: z.string().regex(/^[0-9a-f]{24}$/i).optional(),
+});
   export const POST = withApiHandler(
     async (request, { user }) => {
       if (!user) {
@@ -18,7 +24,7 @@ const requestPayloadSchema = z.object({}).passthrough();
 
       const parsed_body = await parseJsonBody(request, requestPayloadSchema);
       if (!parsed_body.success) return parsed_body.response;
-      const body = parsed_body.data as any;
+      const body = parsed_body.data;
       const { companyId, targetType, targetId } = body;
 
       if (!companyId || !targetType || !targetId) {
@@ -39,13 +45,13 @@ const requestPayloadSchema = z.object({}).passthrough();
           return formatResponse(false, null, tenant.error || "Forbidden", tenant.status || 403);
         }
         const c = await prisma.consumer.findFirst({
-          where: { id: body.consumerId, companyId: company.id },
+          where: { AND: [{ id: body.consumerId }, memberWhere(company.id)] },
           select: { id: true },
         });
         consumerId = c?.id;
       } else {
         const consumer = await prisma.consumer.findFirst({
-          where: { companyId: company.id, userId: user.id },
+          where: { userId: user.id },
           select: { id: true },
         });
         consumerId = consumer?.id;

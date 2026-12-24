@@ -156,6 +156,27 @@ Every change to a restaurant order goes through `transitionRestaurantOrder` in `
 
 A delivery step moves its order, and the board's rider buttons move the delivery: both meet in `transitionDeliveryStatus`. Menu and register screens: `app/admin/[slug]/menu`, `/orders` (the live board), `/pos`, `/pos/kds`, `/recipes`, `/reservations`.
 
+### Fitness and wellness
+
+Memberships, classes, sessions and check-ins are changed only by `server/services/fitnessService.ts`, whichever screen or worker asks. Rules, money, messages and access are in `lib/fitness/`.
+
+| Question | Where |
+| --- | --- |
+| Is a membership current | `isCurrent` and `currentWhere` in `lib/fitness/rules.ts`: `ACTIVE` and not past its end, with three days of grace while an automatic renewal waits for its payment |
+| What may a membership become | The transition table in `updateMembershipStatus`. Pausing keeps the days that were left |
+| Taking a payment | `startFitnessPayment`, then `settleFitnessPayment` once the gateway confirms, in `lib/fitness/payments.ts`. References start with `FITM-` or `FITB-`. Staff record money with `recordStaffPayment` |
+| Refunds | `recordStaffRefund` records money already returned; nothing is sent from here. `reconcileFitnessRefund` handles a Paystack notice. The two are compared, not added |
+| A place in a class | `bookClassWithCapacity` takes it atomically. A class without a price is for members. A full class has a waiting list, and a place that frees up goes to the first in line |
+| Class packs | One credit when a place is booked, given back when it is cancelled in time, and not charged again at the door |
+| Who came | `markBookingAttendance` for classes and sessions, `performGymCheckIn` at the door |
+| Income | `listIncome` in `lib/fitness/reports.ts`. Each payment counts once, on its membership, its session or its order. The dashboard and the report both use it |
+| Telling people | `queueFitnessUpdate` writes the message with the change; the cron worker retries it. The gym's own people are told by `notifyFitnessTeam` |
+| Who sees and does what | `lib/fitness/access.ts`. Trainers get the classes and sessions they lead, and the members in them |
+| Who is a member here | `memberWhere` in `lib/fitness/members.ts`. Do not filter `Consumer` by `companyId` alone: it is only the first business a person joined |
+| What the public sees | `lib/fitness/publicFitness.ts` selects public columns only. Lesson contents come from `getProgramLessons`, after `verifyEntitlement` |
+
+Money the platform collects is credited to the gym less commission through `lib/events/ticketSettlement.ts`.
+
 ### Travel and tours
 
 Every travel booking is created, moved, changed or cancelled by `lib/travel/bookings.ts`, whichever screen it came from. Seats, balance, history and the customer's message are written in one transaction.
@@ -202,7 +223,7 @@ AI may propose content or actions. It is never the source of prices, stock or ba
 
 | Domain | Location | Rule to know |
 | --- | --- | --- |
-| Fitness | `server/services/fitnessService.ts` | Paid content is gated by `verifyEntitlement` on the server |
+| Fitness | `server/services/fitnessService.ts`, `lib/fitness/` | See "Fitness and wellness" above |
 | Event sales | `app/api/events/checkout/route.ts` | Prices, limits and capacity come from the server. A lock and a guarded increment prevent overselling |
 | Event payments | `lib/events/paymentReconciliation.ts`, `lib/events/ticketPayment.ts` | The only place a ticket order becomes paid, cancelled or refunded, for the whole checkout (ADR-028) |
 | Ticket money held by the platform | `lib/events/ticketSettlement.ts` | Credited to the store less 5% once a gateway confirms it, taken back on a gateway refund (ADR-030) |

@@ -2,6 +2,7 @@
 import React from 'react';
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from '@/server/db/prismadb';
 import SettingsClient from './SettingsClient';
 
@@ -22,6 +23,7 @@ export default async function SettingsPage({ params }: SettingsProps) {
   if (!company) {
     return <div className="p-8 text-slate-500 dark:text-zinc-400">Company not found</div>;
   }
+  await requireAdminPage(company, "fitness-settings");
 
   // 3. Fetch real settings from database or fallback to company profile
   const dbSettings = await prisma.companySettings.findUnique({

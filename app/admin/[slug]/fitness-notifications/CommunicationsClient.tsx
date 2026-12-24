@@ -313,7 +313,7 @@ export default function CommunicationsClient({ companyId, slug }: Communications
         onClose={() => setIsCommunicationModalOpen(false)}
         onSave={handleSaveCommunication}
         communication={currentCommunication}
-        slug={slug}
+        companyId={companyId}
       />
 
       <ConfirmationModal

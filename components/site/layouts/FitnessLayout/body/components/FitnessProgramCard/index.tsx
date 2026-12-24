@@ -10,6 +10,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { resolveProductMedia } from '@/lib/product-media-resolver';
 import { VideoCameraIcon } from '@heroicons/react/24/solid';
+import { useStoreHref } from '@/components/site/fitness/ui';
 import QuickViewModal from '@/components/site/layouts/EcommerceLayout/body/components/QuickViewModal';
 
 interface ProductCardProps {
@@ -37,10 +38,11 @@ const FitnessProgramCard: React.FC<ProductCardProps> = ({ product, slug = 'fitne
     (typeof images?.[0] === 'string' ? images[0] : 'https://dozi4r4ug9739.cloudfront.net/images/1779884960821-pexels-ketut-subiyanto-4720807.jpg');
 
   // Unified routing path for scheduling/booking
-  const detailPageUrl = `/fitness/programs/${id}`;
+  const href = useStoreHref(slug);
+  const detailPageUrl = href(`/fitness/programs/${id}`);
 
   // WhatsApp Config Matrix
-  const whatsappNumber = `${storeFormData?.contactPhone || '2547003456778'}`.replace(/\s+/g, '');
+  const whatsappNumber = `${storeFormData?.contactPhone || ''}`.replace(/\s+/g, '');
   const message = encodeURIComponent(`Hi! I'm looking into booking the "${name}" session (${currencySymbol} ${finalPrice?.toLocaleString()}). Are there slots open soon?`);
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`;
 

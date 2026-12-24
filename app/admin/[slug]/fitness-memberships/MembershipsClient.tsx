@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import toast from "react-hot-toast";
+import { api, day, INPUT, LABEL, MemberPicker, Modal, money, MoneyDialog, PRIMARY, type PickedMember } from "@/components/admin/fitness/shared";
 import {
   PlusIcon,
   CheckBadgeIcon,
@@ -38,6 +39,10 @@ interface Membership {
   endDate: string;
   remainingCredits?: number | null;
   notes?: string | null;
+  currency?: string | null;
+  autoRenew?: boolean;
+  history?: Array<{ timestamp: string; action: string; actorName?: string; note?: string }> | null;
+  money?: { balanceDue: number; amountPaid: number; refundAmount: number } | null;
   plan: Plan;
   consumer: {
     id: string;
@@ -46,19 +51,14 @@ interface Membership {
   };
 }
 
-interface MemberOption {
-  id: string;
-  loginCode?: string | null;
-  user?: { id: string; name?: string | null; email?: string | null } | null;
-}
-
 interface Props {
   companyId: string;
   slug: string;
   initialPlans: Plan[];
   initialMemberships: Membership[];
-  members: MemberOption[];
   locations: { id: string; name: string }[];
+  currency: string;
+  can: { manage: boolean; desk: boolean; takePayment: boolean; refund: boolean };
 }
 
 const STATUS_BADGE: Record<string, string> = {
@@ -73,7 +73,9 @@ export default function MembershipsClient({
   companyId,
   initialPlans,
   initialMemberships,
-  members,
+  locations,
+  currency,
+  can,
 }: Props) {
   const [tab, setTab] = useState<"memberships" | "plans">("memberships");
   const [plans, setPlans] = useState<Plan[]>(initialPlans);
@@ -96,15 +98,31 @@ export default function MembershipsClient({
     features: "",
     planType: "TIME_BASED",
     totalCredits: "10",
+    allowedLocationIds: [] as string[],
   });
+  const [editing, setEditing] = useState<Plan | null>(null);
+  const [paying, setPaying] = useState<Membership | null>(null);
+  const [showing, setShowing] = useState<Membership | null>(null);
+  const [cancelling, setCancelling] = useState<Membership | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const emptyPlan = { name: "", description: "", price: "", interval: "MONTHLY", durationDays: "30", hasGymAccess: true, hasClassAccess: true, hasDigitalAccess: true, features: "", planType: "TIME_BASED", totalCredits: "10", allowedLocationIds: [] as string[] };
+  const openPlan = (plan: Plan | null) => {
+    setEditing(plan);
+    setPlanForm(plan ? { ...emptyPlan, ...plan, description: plan.description || "", price: String(plan.price), durationDays: String(plan.durationDays), features: (plan.features || []).join(", "), planType: plan.planType || "TIME_BASED", totalCredits: String(plan.totalCredits || 10), allowedLocationIds: plan.allowedLocationIds || [] } : emptyPlan);
+    setShowPlanModal(true);
+  };
 
   // Assign membership modal state
   const [showAssignModal, setShowAssignModal] = useState(false);
   const [assignForm, setAssignForm] = useState({
-    consumerId: members[0]?.id || "",
     planId: initialPlans.find((p) => p.isActive)?.id || initialPlans[0]?.id || "",
     notes: "",
+    paid: "",
+    method: "CASH",
+    reference: "",
+    complimentary: false,
   });
+  const [member, setMember] = useState<PickedMember | null>(null);
 
   const refreshData = async () => {
     const [pRes, mRes] = await Promise.all([
@@ -125,11 +143,12 @@ export default function MembershipsClient({
     e.preventDefault();
     setBusyId("create-plan");
     try {
-      const res = await fetch(`/api/admin/fitness-memberships/plans?companyId=${companyId}`, {
-        method: "POST",
+      const res = await fetch(`/api/admin/fitness-memberships/plans${editing ? `/${editing.id}` : ""}?companyId=${companyId}`, {
+        method: editing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          ...planForm,
+          name: planForm.name, description: planForm.description, interval: planForm.interval, hasGymAccess: planForm.hasGymAccess, hasClassAccess: planForm.hasClassAccess, hasDigitalAccess: planForm.hasDigitalAccess,
+          planType: planForm.planType, totalCredits: planForm.planType === "CREDIT_PACK" ? planForm.totalCredits : null, allowedLocationIds: planForm.allowedLocationIds,
           price: parseFloat(planForm.price),
           durationDays: parseInt(planForm.durationDays, 10) || 30,
           features: planForm.features
@@ -143,19 +162,8 @@ export default function MembershipsClient({
         toast.error(json.message || "Failed to create plan");
         return;
       }
-      toast.success("Membership plan created");
+      toast.success(editing ? "Plan saved. The website shows it now." : "Membership plan created");
       setShowPlanModal(false);
-      setPlanForm({
-        name: "",
-        description: "",
-        price: "",
-        interval: "MONTHLY",
-        durationDays: "30",
-        hasGymAccess: true,
-        hasClassAccess: true,
-        hasDigitalAccess: true,
-        features: "",
-      });
       await refreshData();
     } finally {
       setBusyId(null);
@@ -184,7 +192,7 @@ export default function MembershipsClient({
 
   const handleAssignMembership = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!assignForm.consumerId || !assignForm.planId) {
+    if (!member || !assignForm.planId) {
       toast.error("Select both a member and a plan");
       return;
     }
@@ -193,15 +201,20 @@ export default function MembershipsClient({
       const res = await fetch(`/api/admin/fitness-memberships?companyId=${companyId}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(assignForm),
+        body: JSON.stringify({
+          consumerId: member.id, planId: assignForm.planId, notes: assignForm.notes || undefined, complimentary: assignForm.complimentary || undefined,
+          payment: !assignForm.complimentary && Number(assignForm.paid) > 0 ? { amount: assignForm.paid, method: assignForm.method, reference: assignForm.reference || null } : undefined,
+        }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
         toast.error(json.message || "Failed to assign membership");
         return;
       }
-      toast.success("Membership assigned and activated");
+      toast.success(json.message || "Membership assigned and activated");
       setShowAssignModal(false);
+      setMember(null);
+      setAssignForm((f) => ({ ...f, notes: "", paid: "", reference: "", complimentary: false }));
       await refreshData();
     } finally {
       setBusyId(null);
@@ -214,12 +227,8 @@ export default function MembershipsClient({
       let body: any = {};
       if (action === "SUSPEND") body = { status: "SUSPENDED" };
       if (action === "ACTIVATE") body = { status: "ACTIVE" };
-      if (action === "CANCEL") body = { status: "CANCELLED" };
-      if (action === "RENEW") {
-        const base = new Date(m.endDate) > new Date() ? new Date(m.endDate) : new Date();
-        base.setDate(base.getDate() + (m.plan?.durationDays || 30));
-        body = { status: "ACTIVE", endDate: base.toISOString() };
-      }
+      if (action === "CANCEL") body = { status: "CANCELLED", reason: cancelReason || undefined };
+      if (action === "RENEW") body = { action: "RENEW" };
 
       const res = await fetch(`/api/admin/fitness-memberships/${m.id}?companyId=${companyId}`, {
         method: "PUT",
@@ -231,7 +240,7 @@ export default function MembershipsClient({
         toast.error(json.message || "Failed to update membership");
         return;
       }
-      toast.success(`Membership ${action.toLowerCase()}ed`);
+      toast.success({ SUSPEND: "Membership paused", ACTIVATE: "Membership active", RENEW: `Renewed. ${money(m.currency || currency, m.plan.price)} was added to what they owe.`, CANCEL: "Membership cancelled" }[action]);
       await refreshData();
     } finally {
       setBusyId(null);
@@ -287,26 +296,26 @@ export default function MembershipsClient({
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <button
+          {can.manage && <button
             disabled={busyId === "reminders"}
             onClick={handleSendReminders}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-900 hover:bg-slate-100 dark:hover:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-sm font-semibold border border-slate-200 dark:border-zinc-700 transition disabled:opacity-50"
           >
             <BellAlertIcon className="w-4 h-4 text-amber-500" />
             {busyId === "reminders" ? "Sending..." : "Send Expiry Reminders"}
-          </button>
-          <button
-            onClick={() => setShowPlanModal(true)}
+          </button>}
+          {can.manage && <button
+            onClick={() => openPlan(null)}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white dark:bg-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-700 text-slate-800 dark:text-zinc-100 text-sm font-semibold border border-slate-200 dark:border-zinc-700 transition"
           >
             <PlusIcon className="w-4 h-4" /> New Plan
-          </button>
-          <button
+          </button>}
+          {can.desk && <button
             onClick={() => setShowAssignModal(true)}
             className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold transition"
           >
-            <UserPlusIcon className="w-4 h-4" /> Assign Membership
-          </button>
+            <UserPlusIcon className="w-4 h-4" /> Sell Membership
+          </button>}
         </div>
       </div>
 
@@ -387,7 +396,7 @@ export default function MembershipsClient({
                   filteredMemberships.map((m) => (
                     <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-zinc-800/40 transition">
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900 dark:text-white">{m.consumer?.user?.name || "Member"}</div>
+                        <button type="button" onClick={() => setShowing(m)} className="font-semibold text-slate-900 underline-offset-2 hover:underline dark:text-white">{m.consumer?.user?.name || "Member"}</button>
                         <div className="text-xs text-slate-500 dark:text-zinc-400">
                           {m.consumer?.user?.email} {m.consumer?.loginCode ? `• Code: ${m.consumer.loginCode}` : ""}
                         </div>
@@ -395,7 +404,7 @@ export default function MembershipsClient({
                       <td className="py-3.5 px-4">
                         <div className="font-medium text-slate-800 dark:text-zinc-200">{m.plan?.name}</div>
                         <div className="text-xs text-slate-500 dark:text-zinc-400">
-                          {m.plan?.price?.toLocaleString()} / {m.plan?.interval}
+                          {money(m.currency || currency, m.plan?.price)} for {m.plan?.durationDays} days
                         </div>
                       </td>
                       <td className="py-3.5 px-4">
@@ -408,7 +417,8 @@ export default function MembershipsClient({
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-xs text-slate-600 dark:text-zinc-300">
-                        <div>{new Date(m.startDate).toLocaleDateString()} → {new Date(m.endDate).toLocaleDateString()}</div>
+                        <div>{m.status === "PENDING" ? "Starts when paid" : `${day(m.startDate)} → ${day(m.endDate)}`}</div>
+                        {m.money && (m.money.balanceDue > 0 || m.money.amountPaid > 0) && <div className={m.money.balanceDue > 0 ? "font-bold text-rose-700 dark:text-rose-300" : ""}>{m.money.balanceDue > 0 ? `${money(m.currency || currency, m.money.balanceDue)} due` : `${money(m.currency || currency, m.money.amountPaid)} paid`}</div>}
                         {m.remainingCredits !== null && m.remainingCredits !== undefined && (
                           <span className="inline-block mt-1 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300 font-semibold">
                             {m.remainingCredits} credits left
@@ -417,15 +427,16 @@ export default function MembershipsClient({
                       </td>
                       <td className="py-3.5 px-4 text-right">
                         <div className="inline-flex items-center gap-2">
-                          <button
+                          {((can.takePayment && (m.status === "PENDING" || (m.money?.balanceDue || 0) > 0)) || (can.refund && (m.money?.amountPaid || 0) > (m.money?.refundAmount || 0))) && <button type="button" onClick={() => setPaying(m)} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 hover:bg-slate-200 dark:bg-zinc-800 dark:text-zinc-100 text-xs font-semibold">Money</button>}
+                          {can.desk && ["ACTIVE", "EXPIRED", "CANCELLED"].includes(m.status) && <button
                             disabled={busyId === m.id}
                             onClick={() => handleUpdateMembership(m, "RENEW")}
                             className="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-600/20 dark:text-emerald-400 dark:hover:bg-emerald-600/30 text-xs font-semibold inline-flex items-center gap-1"
                             title="Extend/Renew"
                           >
                             <ArrowPathIcon className="w-3.5 h-3.5" /> Renew
-                          </button>
-                          {m.status === "ACTIVE" ? (
+                          </button>}
+                          {!can.desk ? null : m.status === "ACTIVE" ? (
                             <button
                               disabled={busyId === m.id}
                               onClick={() => handleUpdateMembership(m, "SUSPEND")}
@@ -433,7 +444,7 @@ export default function MembershipsClient({
                             >
                               <PauseCircleIcon className="w-3.5 h-3.5" /> Suspend
                             </button>
-                          ) : (
+                          ) : ["SUSPENDED", "PENDING"].includes(m.status) && (
                             <button
                               disabled={busyId === m.id}
                               onClick={() => handleUpdateMembership(m, "ACTIVATE")}
@@ -442,10 +453,10 @@ export default function MembershipsClient({
                               <PlayCircleIcon className="w-3.5 h-3.5" /> Activate
                             </button>
                           )}
-                          {m.status !== "CANCELLED" && (
+                          {can.desk && m.status !== "CANCELLED" && (
                             <button
                               disabled={busyId === m.id}
-                              onClick={() => handleUpdateMembership(m, "CANCEL")}
+                              onClick={() => { setCancelReason(""); setCancelling(m); }}
                               className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-600/20 dark:text-rose-400 dark:hover:bg-rose-600/30 text-xs font-semibold inline-flex items-center gap-1"
                             >
                               <XCircleIcon className="w-3.5 h-3.5" /> Cancel
@@ -483,7 +494,7 @@ export default function MembershipsClient({
                   </span>
                 </div>
                 <p className="text-3xl font-extrabold text-emerald-600 dark:text-emerald-400 mt-3">
-                  {plan.price.toLocaleString()}{" "}
+                  {money(currency, plan.price)}{" "}
                   <span className="text-xs font-normal text-slate-500 dark:text-zinc-400">
                     / {plan.interval} ({plan.durationDays}d)
                   </span>
@@ -503,13 +514,14 @@ export default function MembershipsClient({
               </div>
 
               <div className="mt-6 pt-4 border-t border-slate-100 dark:border-zinc-800 flex justify-end">
-                <button
+                {can.manage && <button type="button" onClick={() => openPlan(plan)} className="mr-2 text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-200">Edit</button>}
+                {can.manage && <button
                   disabled={busyId === plan.id}
                   onClick={() => handleTogglePlanActive(plan)}
                   className="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 dark:bg-zinc-800 dark:hover:bg-zinc-700 dark:text-zinc-200 transition"
                 >
                   {plan.isActive ? "Deactivate" : "Activate"}
-                </button>
+                </button>}
               </div>
             </div>
           ))}
@@ -523,7 +535,8 @@ export default function MembershipsClient({
             onSubmit={handleCreatePlan}
             className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-xl"
           >
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Create Membership Plan</h2>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">{editing ? `Change ${editing.name}` : "Create Membership Plan"}</h2>
+            {editing && <p className="text-xs text-slate-500 dark:text-zinc-400">Members keep the days they have paid for. A new price counts from their next renewal.</p>}
             <input
               required
               placeholder="Plan name (e.g. All-Access Gold)"
@@ -613,6 +626,11 @@ export default function MembershipsClient({
                 Digital Courses & Programmes
               </label>
             </div>
+            {locations.length > 1 && (
+              <fieldset className="text-xs text-slate-700 dark:text-zinc-300"><legend className="mb-1 font-semibold">Branches (none ticked means all)</legend>
+                <div className="flex flex-wrap gap-3">{locations.map((l) => <label key={l.id} className="flex items-center gap-2"><input type="checkbox" checked={planForm.allowedLocationIds.includes(l.id)} onChange={(e) => setPlanForm({ ...planForm, allowedLocationIds: e.target.checked ? [...planForm.allowedLocationIds, l.id] : planForm.allowedLocationIds.filter((x) => x !== l.id) })} />{l.name}</label>)}</div>
+              </fieldset>
+            )}
             <input
               placeholder="Features (comma-separated)"
               value={planForm.features}
@@ -632,7 +650,7 @@ export default function MembershipsClient({
                 disabled={busyId === "create-plan"}
                 className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold"
               >
-                Create Plan
+                {editing ? "Save plan" : "Create Plan"}
               </button>
             </div>
           </form>
@@ -646,23 +664,8 @@ export default function MembershipsClient({
             onSubmit={handleAssignMembership}
             className="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-2xl p-6 w-full max-w-md space-y-4 shadow-xl"
           >
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Assign Membership to Member</h2>
-            <div>
-              <label className="text-xs text-slate-500 dark:text-zinc-400 block mb-1">Member</label>
-              <select
-                required
-                value={assignForm.consumerId}
-                onChange={(e) => setAssignForm({ ...assignForm, consumerId: e.target.value })}
-                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-950 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-zinc-100 text-sm"
-              >
-                <option value="">Select member...</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.user?.name || m.user?.email || m.id} {m.loginCode ? `(${m.loginCode})` : ""}
-                  </option>
-                ))}
-              </select>
-            </div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Sell a membership</h2>
+            <MemberPicker companyId={companyId} value={member} onPick={setMember} />
             <div>
               <label className="text-xs text-slate-500 dark:text-zinc-400 block mb-1">Membership Plan</label>
               <select
@@ -676,11 +679,19 @@ export default function MembershipsClient({
                   .filter((p) => p.isActive)
                   .map((p) => (
                     <option key={p.id} value={p.id}>
-                      {p.name} — {p.price.toLocaleString()} ({p.durationDays}d)
+                      {p.name}, {money(currency, p.price)}, {p.durationDays} days
                     </option>
                   ))}
               </select>
             </div>
+            {can.manage && <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={assignForm.complimentary} onChange={(e) => setAssignForm({ ...assignForm, complimentary: e.target.checked })} />Free of charge</label>}
+            {can.takePayment && !assignForm.complimentary && (
+              <div className="grid grid-cols-2 gap-3">
+                <label><span className={LABEL}>Paid now ({currency})</span><input type="number" min="0" step="0.01" placeholder="0" value={assignForm.paid} onChange={(e) => setAssignForm({ ...assignForm, paid: e.target.value })} className={INPUT} /></label>
+                <label><span className={LABEL}>How</span><select value={assignForm.method} onChange={(e) => setAssignForm({ ...assignForm, method: e.target.value })} className={INPUT}><option value="CASH">Cash</option><option value="MPESA">M-Pesa to our till</option><option value="CARD">Card machine</option><option value="BANK">Bank transfer</option></select></label>
+                {assignForm.method !== "CASH" && <label className="col-span-2"><span className={LABEL}>Reference</span><input value={assignForm.reference} onChange={(e) => setAssignForm({ ...assignForm, reference: e.target.value })} className={INPUT} /></label>}
+              </div>
+            )}
             <textarea
               placeholder="Notes (optional)"
               value={assignForm.notes}
@@ -701,11 +712,34 @@ export default function MembershipsClient({
                 disabled={busyId === "assign"}
                 className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold"
               >
-                Assign & Activate
+                Start membership
               </button>
             </div>
           </form>
         </div>
+      )}
+      {paying && (
+        <MoneyDialog companyId={companyId} path={`fitness-memberships/${paying.id}/payments`} title={`${paying.consumer?.user?.name || "Member"}: ${paying.plan.name}`} currency={paying.currency || currency}
+          due={paying.status === "PENDING" ? Math.max(0, paying.plan.price - (paying.money?.amountPaid || 0)) : paying.money?.balanceDue || 0} paid={(paying.money?.amountPaid || 0) - (paying.money?.refundAmount || 0)}
+          canPay={can.takePayment} canRefund={can.refund} onClose={() => setPaying(null)} onDone={(message) => { toast.success(message); setPaying(null); void refreshData(); }} />
+      )}
+      {cancelling && (
+        <Modal title={`Cancel ${cancelling.consumer?.user?.name || "this"} membership?`} onClose={() => setCancelling(null)}>
+          <form className="space-y-4" onSubmit={async (e) => { e.preventDefault(); const m = cancelling; setCancelling(null); await handleUpdateMembership(m, "CANCEL"); }}>
+            <p className="text-sm">It stops today, and the member is told. {(cancelling.money?.amountPaid || 0) > 0 ? "Money already paid stays with you until you record a refund." : ""}</p>
+            <label className="block"><span className={LABEL}>Reason, shown to the member (optional)</span><input value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} className={INPUT} /></label>
+            <button type="submit" className={`${PRIMARY} w-full !bg-rose-700 hover:!bg-rose-600`}>Cancel membership</button>
+          </form>
+        </Modal>
+      )}
+      {showing && (
+        <Modal title={showing.consumer?.user?.name || "Member"} onClose={() => setShowing(null)}>
+          <p className="text-sm">{showing.plan.name}. {showing.autoRenew ? "Renewal request by M-Pesa when it ends." : "Renews only when asked."}</p>
+          <p className="mb-3 text-sm text-slate-600 dark:text-zinc-300">{[showing.consumer?.user?.phone, showing.consumer?.user?.email].filter(Boolean).join(", ")}</p>
+          <h3 className="mb-2 text-sm font-bold">History</h3>
+          <ul className="space-y-2 text-sm">{(showing.history || []).slice().reverse().map((h, n) => <li key={n}><span className="font-semibold">{h.action.replace(/_/g, " ").toLowerCase()}</span>{h.note ? `, ${h.note}` : ""}<span className="block text-xs text-slate-500 dark:text-zinc-400">{new Date(h.timestamp).toLocaleString("en-GB")}{h.actorName ? `, ${h.actorName}` : ""}</span></li>)}</ul>
+          {!showing.history?.length && <p className="text-sm text-slate-500 dark:text-zinc-400">Nothing was recorded before this was kept.</p>}
+        </Modal>
       )}
     </div>
   );

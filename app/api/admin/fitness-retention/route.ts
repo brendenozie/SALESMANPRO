@@ -19,7 +19,7 @@ export const GET = withApiHandler(
     const members = await getAtRiskMembers(companyId, inactiveDays);
     return formatResponse(true, members, "At-risk members retrieved", 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
 );
 
 export const POST = withApiHandler(
@@ -32,7 +32,7 @@ export const POST = withApiHandler(
     if (!parsed.success) return parsed.response;
 
     const result = await sendWinBackCampaign(companyId, parsed.data.consumerIds);
-    return formatResponse(true, result, "Win-back campaign dispatched", 200);
+    return formatResponse(true, result, `${result.sentCount} of ${result.targeted} messages were sent`, 200);
   },
-  { requireAuth: true, requireTenant: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
 );

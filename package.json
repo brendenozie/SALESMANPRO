@@ -22,6 +22,7 @@
     "test:media-business": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/media-certification.test.ts",
     "test:automotive-business": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/automotive-certification.test.ts",
     "test:travel-business": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/travel-certification.test.ts",
+    "test:fitness-business": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/fitness-business.test.ts",
     "test:healthcare": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/healthcare-certification.test.ts",
     "test:service-listings": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/service-listing-visibility.test.ts",
     "test:services": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/service-provider-certification.test.ts",

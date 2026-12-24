@@ -194,6 +194,8 @@ function getMenuItemsFor(
     case "LECTURER":
     case "TUTOR":
     case "EDUCATOR":
+      // A gym trainer has the gym's menu, less what their role does not open.
+      if (categoryType === "Fitness & Wellness" && allCategoryMenus[categoryType]) return allCategoryMenus[categoryType];
       if (categoryType === "Online Courses" || categoryType === "Training Institute") {
         return (
           allCategoryMenus.OnlineInstructor ??

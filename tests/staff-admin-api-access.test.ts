@@ -93,6 +93,9 @@ const PARAM_MODEL: Record<string, string> = {
   "fitness-curriculum/module/[id]": "module",
   "fitness-equipment/[id]": "equipment",
   "fitness-memberships/[id]": "fitnessMembership",
+  "fitness-memberships/[id]/payments": "fitnessMembership",
+  "fitness-bookings/[bookingId]/payments": "booking",
+  "fitness-class-schedules/[scheduleId]": "fitnessClassSchedule",
   "fitness-memberships/plans/[id]": "membershipPlan",
   "trainers/[trainerId]": "educator",
   "communications/[commId]": "communication",
@@ -339,7 +342,7 @@ const oid = () => randomBytes(12).toString("hex");
 /** Every account's stored password. No response may contain it. */
 const HASH = "STOREDPASSWORDHASH";
 
-type Company = { id: string; slug: string; mark: string; made: Map<string, string> };
+type Company = { id: string; slug: string; mark: string; made: Map<string, string>; bookingType?: string };
 
 /** The smallest valid record of a model in this company, with the records it depends on. One per model. */
 async function make(company: Company, model: string): Promise<string> {
@@ -359,8 +362,8 @@ async function make(company: Company, model: string): Promise<string> {
     else if (f.isRequired && !f.hasDefaultValue && !f.isUpdatedAt && !f.isList) data[f.name] = sample(f, company);
   }
   if (model === "user") Object.assign(data, { password: HASH, role: "CONSUMER", email: `${id}@example.com`, name: company.mark });
-  // The travel screens refuse other kinds of booking, such as a gym session.
-  if (model === "booking") data.bookingType = "TOUR_PACKAGE_BOOKING";
+  // The travel and gym screens each refuse the other kind of booking.
+  if (model === "booking") data.bookingType = company.bookingType || "TOUR_PACKAGE_BOOKING";
   await (prisma as any)[model].create({ data: { id, ...data } });
   return id;
 }
@@ -646,6 +649,7 @@ async function checkRoute(route: string, anyOf: string[]) {
   }
   // Two companies of its own, so routes can be checked side by side.
   const [ours, theirs] = await Promise.all([makeCompany("OURSECRET"), makeCompany("THEIRS")]);
+  if (route.startsWith("fitness")) ours.bookingType = theirs.bookingType = "PERSONAL_TRAINING";
 
   const params: Record<string, string> = {};
   const theirParams: Record<string, string> = {};

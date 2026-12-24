@@ -14,6 +14,9 @@ import { mapToFitnessProgramDTO, FitnessListDTO } from "@/types/dto";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { clampLimit } from "@/lib/api/pagination";
+import { membershipMoney, onlineMethods, paymentsOf } from "@/lib/fitness/payments";
+import { findGym } from "@/lib/fitness/publicFitness";
+import { FITNESS_BOOKING, membershipLabel, moneyOf } from "@/lib/fitness/rules";
 export async function GET(
   request: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
@@ -51,51 +54,28 @@ export async function GET(
       sort: (searchParams.get("sort") || "desc") as "asc" | "desc",
     };
 
-    // 1. Resolve company
-    let companyId: string | undefined = undefined;
-    if (slug) {
-      const comp = await prisma.company.findFirst({
-        where: { OR: [{ slug }, { id: /^[0-9a-fA-F]{24}$/.test(slug) ? slug : undefined }] },
-        select: { id: true },
-      });
-      if (comp) companyId = comp.id;
-    }
+    // A person has one customer record; what is shown is only what belongs to this gym.
+    const company = await findGym(slug);
+    if (!company) return NextResponse.json({ error: "Gym not found" }, { status: 404 });
+    const companyId = company.id;
+    const consumer = await prisma.consumer.findUnique({ where: { userId }, select: { id: true, loginCode: true } });
+    const mine = { companyId, consumerId: consumer?.id || "000000000000000000000000" };
 
-    // 2. Fetch consumer record
-    const consumer = await prisma.consumer.findFirst({
-      where: {
-        userId,
-        ...(companyId ? { companyId } : {}),
-      },
-      select: { id: true, loginCode: true, membershipType: true, membershipStatus: true },
-    });
-
-    const [enrollments, memberships, checkIns, trainingPlans, bookings] = await Promise.all([
+    const [enrollments, memberships, checkIns, trainingPlans, bookings, assessments, payments, methods, inquiries] = await Promise.all([
       getUserFitness(userId, slug, filters),
-      consumer ? prisma.fitnessMembership.findMany({
-        where: { consumerId: consumer.id },
-        include: { plan: true },
-        orderBy: { createdAt: "desc" },
-      }) : [],
-      consumer ? prisma.gymCheckIn.findMany({
-        where: { consumerId: consumer.id },
-        include: { location: { select: { name: true } } },
-        orderBy: { checkInTime: "desc" },
-        take: 10,
-      }) : [],
-      consumer ? prisma.fitnessTrainingPlan.findMany({
-        where: { consumerId: consumer.id },
-        include: { trainer: { select: { user: { select: { name: true } } } } },
-        orderBy: { createdAt: "desc" },
-      }) : [],
-      consumer ? prisma.booking.findMany({
-        where: { consumerId: consumer.id },
-        include: { educator: { select: { user: { select: { name: true } } } } },
-        orderBy: { startTime: "desc" },
-        take: 10,
-      }) : [],
+      prisma.fitnessMembership.findMany({ where: mine, include: { plan: true }, orderBy: { createdAt: "desc" }, take: 50 }),
+      prisma.gymCheckIn.findMany({ where: { ...mine, status: "SUCCESS" }, include: { location: { select: { name: true } } }, orderBy: { checkInTime: "desc" }, take: 20 }),
+      prisma.fitnessTrainingPlan.findMany({ where: { ...mine, status: { not: "DRAFT" } }, include: { trainer: { select: { user: { select: { name: true } } } } }, orderBy: { createdAt: "desc" }, take: 50 }),
+      prisma.booking.findMany({
+        where: { ...mine, ...FITNESS_BOOKING }, orderBy: { startTime: "desc" }, take: 60,
+        include: { educator: { select: { id: true, user: { select: { name: true } } } }, location: { select: { name: true } } },
+      }),
+      prisma.fitnessAssessment.findMany({ where: mine, orderBy: { assessedAt: "desc" }, take: 20 }),
+      consumer ? paymentsOf(companyId, consumer.id) : [],
+      onlineMethods(companyId),
+      session.user.email ? prisma.inquiry.findMany({ where: { companyId, clientId: userId }, orderBy: { receivedAt: "desc" }, take: 20, select: { id: true, message: true, propertyName: true, status: true, receivedAt: true, activity: true } }) : [],
     ]);
-    
+
     const programDTOs = enrollments.map(mapToFitnessProgramDTO);
     
     const response: FitnessListDTO & {
@@ -104,14 +84,30 @@ export async function GET(
       trainingPlans?: any[];
       bookings?: any[];
       consumer?: any;
+      [key: string]: any;
     } = {
       items: programDTOs,
       nextCursor: enrollments.length === filters.limit ? enrollments[enrollments.length - 1]?.id || null : null,
       total: programDTOs.length,
-      memberships,
-      checkIns,
+      // Staff notes, references and message logs stay with the gym.
+      memberships: memberships.map((m) => ({
+        id: m.id, status: membershipLabel(m), startDate: m.startDate, endDate: m.endDate, gracePeriodEndsAt: m.gracePeriodEndsAt, remainingCredits: m.remainingCredits, autoRenew: m.autoRenew, money: membershipMoney(m),
+        plan: { id: m.plan.id, name: m.plan.name, price: m.plan.price, durationDays: m.plan.durationDays, planType: m.plan.planType, isActive: m.plan.isActive },
+      })),
+      checkIns: checkIns.map((c) => ({ id: c.id, status: c.status, checkInTime: c.checkInTime, location: c.location })),
       trainingPlans,
-      bookings,
+      bookings: bookings.map((b) => ({
+        id: b.id, title: b.title, bookingType: b.bookingType, startTime: b.startTime, endTime: b.endTime, status: b.status, waitlistPosition: b.waitlistPosition, awaitingPayment: Boolean(b.status === "PENDING" && b.holdExpiresAt && b.holdExpiresAt > new Date()),
+        holdExpiresAt: b.holdExpiresAt, balanceDue: moneyOf(b).balanceDue, currency: b.currency, isClass: Boolean(b.classScheduleId), educator: b.educator, location: b.location,
+      })),
+      assessments: assessments.map(({ companyId: _c, consumerId: _m, ...a }) => a),
+      payments,
+      methods,
+      currency: company.currency || "KES",
+      messages: inquiries.map((q) => ({
+        id: q.id, about: q.propertyName, status: q.status,
+        thread: [{ from: "ME", text: q.message, at: q.receivedAt }, ...(Array.isArray(q.activity) ? (q.activity as any[]) : []).filter((a) => a?.type === "REPLY").map((a) => ({ from: "GYM", text: a.text, at: a.at }))],
+      })),
       consumer,
     };
 

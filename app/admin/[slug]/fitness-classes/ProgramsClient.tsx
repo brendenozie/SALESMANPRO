@@ -211,7 +211,7 @@ const ProgramCard = ({
 };
 
 // --- Polymorphic Form Modal Component (Handles Create & Update) ---
-const ProgramFormModal = ({ isOpen, onClose, onSave, program, slug }: any) => {
+const ProgramFormModal = ({ isOpen, onClose, onSave, program, slug, companyId }: any) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
   
   const [formData, setFormData] = useState({
@@ -225,7 +225,7 @@ const ProgramFormModal = ({ isOpen, onClose, onSave, program, slug }: any) => {
     status: "draft" as "active" | "draft" | "inactive",
     type: "program" as "class" | "program",
     imageUrl: "",
-    companyId: slug
+    companyId: companyId || slug
   });
   
   const [trainers, setTrainers] = useState<TrainerSelectOption[]>([]);
@@ -335,8 +335,8 @@ const ProgramFormModal = ({ isOpen, onClose, onSave, program, slug }: any) => {
       };
 
       const url = program 
-        ? `${apiBaseUrl}/admin/fitness-classes/${program.id}?id=${slug}`
-        : `${apiBaseUrl}/admin/fitness-classes?id=${slug}`;
+        ? `${apiBaseUrl}/admin/fitness-classes/${program.id}?companyId=${companyId || slug}`
+        : `${apiBaseUrl}/admin/fitness-classes?companyId=${companyId || slug}`;
         
       const method = program ? "PUT" : "POST";
 
@@ -503,7 +503,7 @@ const ProgramFormModal = ({ isOpen, onClose, onSave, program, slug }: any) => {
                 />
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Valuation Price ($)</label>
+                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Price</label>
                 <input
                   required
                   type="number"
@@ -686,6 +686,7 @@ export default function ProgramsClient({ slug, companyId }: Props) {
         onSave={handleSaveProgram}
         program={editingProgram}
         slug={slug}
+        companyId={companyId}
       />
     </div>
   );

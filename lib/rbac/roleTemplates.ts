@@ -453,8 +453,42 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
     landingSection: "vehicles",
     permissions: ["dashboard.view", "products.view", "products.create", "products.edit", "products.publish", "inventory.view", "cms.view"],
   },
+  {
+    key: "gym_manager",
+    name: "Gym Manager",
+    description: "Runs plans, classes, trainers, members, and bookings, and sees attendance and sales reports.",
+    vertical: "fitness",
+    defaultScope: "ASSIGNED_LOCATIONS",
+    landingSection: "fitness-dashboard",
+    permissions: [
+      "dashboard.view", "services.view", "services.manage",
+      "customers.view", "customers.create", "customers.edit",
+      "staff.view", "staff.create", "staff.edit", "reports.sales", "cms.view",
+    ],
+  },
+  {
+    key: "gym_front_desk",
+    name: "Gym Front Desk",
+    description: "Registers members, sells memberships, checks people in, books classes, and takes payments. Cannot change plans, classes, or prices.",
+    vertical: "fitness",
+    defaultScope: "ASSIGNED_LOCATIONS",
+    landingSection: "fitness-check-in",
+    permissions: ["dashboard.view", "fitness.desk", "customers.view", "customers.create", "customers.edit", "pos.access", "pos.create_sale", "pos.print"],
+  },
+  {
+    key: "gym_trainer",
+    name: "Gym Trainer",
+    description: "Sees the classes and sessions they lead, records attendance, and keeps assessments and training plans for their own members.",
+    vertical: "fitness",
+    defaultScope: "OWN_RECORDS",
+    landingSection: "fitness-trainer-portal",
+    permissions: ["dashboard.view", "fitness.coach"],
+  },
 ];
 
+/** Job titles of people added on a gym's Trainers page. Accounts from before 2026-12-24 have the shorter one. */
+export const GYM_TRAINER_TITLE = "Gym Trainer";
+const GYM_TRAINER_TITLES = [GYM_TRAINER_TITLE.toUpperCase(), "TRAINER"];
 /** Job title given to agents added on the Real Estate Agents page. */
 export const REAL_ESTATE_AGENT_TITLE = "Real Estate Agent";
 /** Job title given to agents added on a dealership's Agents page. */
@@ -494,6 +528,9 @@ export function getFallbackPermissionsForLegacyStaff(opts: {
     ROLE_TEMPLATE_MAP.get("real_estate_agent")?.permissions.forEach((p) => out.add(p));
   } else if (title === VEHICLE_SALES_TITLE.toUpperCase()) {
     ROLE_TEMPLATE_MAP.get("vehicle_sales_representative")?.permissions.forEach((p) => out.add(p));
+  } else if (role === "EDUCATOR" && GYM_TRAINER_TITLES.includes(title)) {
+    // Every staff profile is a cashier by default, and an educator would otherwise get school access.
+    ROLE_TEMPLATE_MAP.get("gym_trainer")?.permissions.forEach((p) => out.add(p));
   } else if (posRole === "MANAGER" || role === "MANAGER" || title.includes("MANAGER")) {
     ROLE_TEMPLATE_MAP.get("store_manager")?.permissions.forEach((p) => out.add(p));
   } else if (posRole === "CASHIER" || role === "CASHIER" || title.includes("CASHIER")) {

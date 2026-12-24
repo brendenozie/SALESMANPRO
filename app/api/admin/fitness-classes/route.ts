@@ -181,7 +181,7 @@ const postProgramsLogic = async (request: Request, context: RouteContext) => {
         imageUrl,
         credits: 0,
         code: `COURSE-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`,
-        status: "DRAFT",
+        status: ({ active: "ACTIVE", inactive: "INACTIVE" } as const)[String(body.status || "").toLowerCase() as "active" | "inactive"] || "DRAFT",
         CourseEducatorAssignment: {
           create: {
             educator: { connect: { id: educator.id } },

@@ -55,8 +55,9 @@ async function resolveOrCreateConsumer(params: {
   const userId = isObjectId(params.customerUserId) ? params.customerUserId : null;
 
   if (userId) {
+    // An account has one customer record, whichever store made it.
     const byUser = await prisma.consumer.findFirst({
-      where: { companyId: params.companyId, userId },
+      where: { userId },
       select: { id: true },
     });
     if (byUser) return byUser.id;
@@ -72,16 +73,14 @@ async function resolveOrCreateConsumer(params: {
 
   if (!email && !userId) return null;
 
-  const created = await prisma.consumer.create({
-    data: {
-      companyId: params.companyId,
-      email: email || `member-${Date.now()}@salesmanpro.local`,
-      name: params.customerName || email.split("@")[0] || "Member",
-      ...(userId ? { userId } : {}),
-    } as any,
-    select: { id: true },
-  });
-  return created.id;
+  // A customer record belongs to an account. Someone who bought without one is served by the emailed link.
+  const ownerId = userId || (await prisma.user.findFirst({ where: { email: { equals: email, mode: "insensitive" } }, select: { id: true } }))?.id;
+  if (!ownerId) return null;
+  const known = await prisma.consumer.findUnique({ where: { userId: ownerId }, select: { id: true } });
+  if (known) return known.id;
+  return prisma.consumer
+    .create({ data: { companyId: params.companyId, userId: ownerId }, select: { id: true } })
+    .then((c) => c.id, () => null);
 }
 
 /**
@@ -103,6 +102,8 @@ export async function fulfillOrderAccessEntitlements(params: {
 }> {
   const { companyId, order, metadata } = params;
   const grantSource = params.grantSource || "PURCHASE";
+  // The course checkout notes the buyer's account on the order; callers often only have the customer record.
+  if (isObjectId(order?.channelMetadata?.userId)) params = { ...params, customerUserId: order.channelMetadata.userId };
   const email = normalizeEmail(
     params.customerEmail ||
       order?.customerEmail ||

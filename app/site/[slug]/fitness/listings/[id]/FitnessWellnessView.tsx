@@ -1,331 +1,75 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import Image from "next/image";
-import { motion } from "framer-motion";
-import {
-  PlayIcon,
-  ClockIcon,
-  FireIcon,
-  BoltIcon,
-  ChevronDownIcon,
-  BookOpenIcon,
-  DocumentIcon, // Replaced ArrowDownTrayIcon with DocumentIcon
-} from "@heroicons/react/24/outline";
+import React, { useState } from "react";
+import useSWR from "swr";
+import type { PublicProgramDetail } from "@/lib/fitness/publicFitness";
+import GymPage from "@/components/site/fitness/Page";
+import { CARD, formatMoney, MUTED, PRIMARY, send, useStoreHref } from "@/components/site/fitness/ui";
 import CourseCheckoutView from "./CourseCheckoutView";
-import NewsletterSection from "@/components/site/NewsletterSection/NewsletterSection";
 
-const loader = ({ src }: { src: string }) => src;
+const embed = (url: string) => {
+  const yt = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/.exec(url)?.[1];
+  const vimeo = /vimeo\.com\/(?:video\/)?(\d+)/.exec(url)?.[1];
+  return yt ? `https://www.youtube-nocookie.com/embed/${yt}` : vimeo ? `https://player.vimeo.com/video/${vimeo}` : null;
+};
+type Lesson = { id: string; text: string | null; video: string | null; files: Array<{ id: string; title: string; url: string }> };
 
-interface FitnessWellnessViewProps {
-  program: any;
-  totalModules: number;
-  totalLessons: number;
-  totalDuration: number;
-  student: any;
-  slug: string;
-}
-
-export default function FitnessWellnessView({
-  program,
-  totalModules,
-  totalLessons,
-  totalDuration,
-  // student,
-  slug,
-}: FitnessWellnessViewProps) {
-  const [openModule, setOpenModule] = useState<string | null>(null);
-  const [checkedOut, setCheckedOut] = useState(false);
-  const [hasEntitlement, setHasEntitlement] = useState(false);
-
-  useEffect(() => {
-    if (!program?.companyId || !program?.id) return;
-    fetch("/api/fitness/entitlements/verify", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        companyId: program.companyId,
-        targetType: "COURSE",
-        targetId: program.id,
-      }),
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (json?.success && json?.data?.hasAccess) {
-          setHasEntitlement(true);
-        }
-      })
-      .catch(() => { });
-  }, [program?.companyId, program?.id]);
-
-  const instructor =
-    program?.CourseEducatorAssignment?.[0]?.educator?.user?.name || "Elite Coach";
-
-  const heroImage =
-    program?.imageUrl ||
-    "https://images.unsplash.com/photo-1517836357463-d25dfeac3438?q=80&w=1200";
-
-  const metrics = useMemo(
-    () => [
-      {
-        label: "Modules",
-        value: totalModules,
-        icon: <BookOpenIcon className="w-5 h-5" />,
-      },
-      {
-        label: "Lessons",
-        value: totalLessons,
-        icon: <PlayIcon className="w-5 h-5" />,
-      },
-      {
-        label: "Duration",
-        value: `${Math.floor(totalDuration / 60)} hrs`,
-        icon: <ClockIcon className="w-5 h-5" />,
-      },
-      {
-        label: "Intensity",
-        value: "Elite",
-        icon: <BoltIcon className="w-5 h-5" />,
-      },
-    ],
-    [totalModules, totalLessons, totalDuration],
-  );
-
-  // Guard clause to swap views efficiently without unneeded landing DOM overhead
-  if (checkedOut) {
-    return (
-      <CourseCheckoutView
-        course={program}
-        companyId={program?.companyId}
-        slug={slug}
-      />
-    );
-  }
-
+/**
+ * A programme and, for members and buyers, its lessons. Whether someone may open them is decided by the server with the
+ * same rule as /api/fitness/entitlements/verify; without access their contents are never sent.
+ */
+export default function FitnessWellnessView({ slug, companyId, program }: { slug: string; companyId: string; program: PublicProgramDetail }) {
+  const href = useStoreHref(slug);
+  const [buying, setBuying] = useState(false);
+  const { data, mutate } = useSWR(`/api/site/${encodeURIComponent(slug)}/fitness/programs/${program.id}`, (url: string) => send(url));
+  const open = new Map<string, Lesson>(((data?.data?.lessons || []) as Lesson[]).map((l) => [l.id, l]));
+  const mine = Boolean(data?.data?.hasAccess);
+  const count = program.modules.reduce((n, m) => n + m.lessons.length, 0);
   return (
-    <div className="min-h-screen bg-white dark:bg-[#050505] text-black dark:text-white">
-      {/* HERO */}
-      <section className="relative min-h-screen grid lg:grid-cols-2">
-        {/* LEFT */}
-        <div className="relative h-[50vh] lg:h-screen">
-          <Image
-            src={heroImage}
-            alt={program?.title}
-            fill
-            loader={loader}
-            className="object-cover"
-            priority
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-black/60 to-black/10" />
-          <div className="absolute bottom-10 left-10 z-10">
-            <div className="px-5 py-2 rounded-full bg-white/10 backdrop-blur-xl border border-white/10 text-white text-xs font-black uppercase tracking-[0.3em] inline-flex items-center gap-3">
-              <FireIcon className="w-4 h-4 text-orange-400" />
-              Peak Performance Course
-            </div>
+    <GymPage id={`programme.${program.id}`} title={program.title}>
+      <div className="grid gap-12 lg:grid-cols-[1.6fr_1fr]">
+        <div className="space-y-10">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          {program.image && <img src={program.image} alt="" className="aspect-video w-full rounded-3xl object-cover" />}
+          {program.description && <p className="whitespace-pre-line text-lg leading-relaxed">{program.description}</p>}
+          <section>
+            <h2 className="mb-4 text-3xl font-black uppercase italic tracking-tight">What is in it</h2>
+            {program.modules.length === 0 && <p className={MUTED}>The lessons are being prepared.</p>}
+            {program.modules.map((m, i) => (
+              <details key={m.id} open={i === 0} className="border-t border-neutral-200 py-5 last:border-b dark:border-neutral-800">
+                <summary className="cursor-pointer text-xl font-bold">{m.title}</summary>
+                {m.description && <p className={`mt-2 ${MUTED}`}>{m.description}</p>}
+                <ul className="mt-4 space-y-4">
+                  {m.lessons.map((l) => {
+                    const inside = open.get(l.id);
+                    const frame = inside?.video ? embed(inside.video) : null;
+                    return (
+                      <li key={l.id} className={CARD}>
+                        <div className="flex flex-wrap items-baseline justify-between gap-2"><h3 className="text-lg font-bold">{l.title}</h3><span className={`text-sm ${MUTED}`}>{[l.minutes ? `${Math.round(l.minutes)} min` : null, inside ? (mine ? null : "Free preview") : "For members and buyers"].filter(Boolean).join(", ")}</span></div>
+                        {l.description && <p className={`mt-1 ${MUTED}`}>{l.description}</p>}
+                        {inside?.video && <div className="mt-4 aspect-video overflow-hidden rounded-2xl bg-black">{frame ? <iframe src={frame} title={l.title} loading="lazy" allowFullScreen className="h-full w-full" /> : <video controls preload="none" src={inside.video} className="h-full w-full" />}</div>}
+                        {inside?.text && <p className="mt-4 whitespace-pre-line">{inside.text.replace(/<[^>]+>/g, " ")}</p>}
+                        {inside ? inside.files.length > 0 && <ul className="mt-4 flex flex-wrap gap-3">{inside.files.map((f) => <li key={f.id}><a href={f.url} target="_blank" rel="noopener noreferrer" className="font-bold underline underline-offset-4">{f.title}</a></li>)}</ul>
+                          : l.files.length > 0 && <p className={`mt-3 text-sm ${MUTED}`}>With {l.files.join(", ")}</p>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </details>
+            ))}
+          </section>
+        </div>
+        <aside className={`${CARD} h-fit lg:sticky lg:top-28`}>
+          <p className="text-3xl font-black">{program.price > 0 ? formatMoney(program.currency, program.price) : "Free"}</p>
+          <p className={`mt-1 ${MUTED}`}>{count} {count === 1 ? "lesson" : "lessons"}</p>
+          {program.trainers.length > 0 && <p className="mt-4">With {program.trainers.map((t) => t.name).join(", ")}</p>}
+          <div className="mt-6">
+            {mine ? <p role="status" className="font-bold">You can open every lesson.</p>
+              : buying ? <CourseCheckoutView slug={slug} companyId={companyId} course={program} onOpened={() => void mutate()} />
+                : <><button type="button" onClick={() => setBuying(true)} className={`${PRIMARY} w-full`}>{program.price > 0 ? "Buy this programme" : "Start"}</button><p className={`mt-4 text-sm ${MUTED}`}>Or join with a <a className="underline" href={href("/fitness/memberships")}>membership that includes online programmes</a>.</p></>}
           </div>
-        </div>
-
-        {/* RIGHT */}
-        <div className="flex flex-col justify-center px-8 lg:px-20 py-20">
-          <motion.div
-            initial={{ opacity: 0, y: 35 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7 }}
-          >
-            <p className="uppercase text-xs tracking-[0.4em] text-zinc-400 font-black mb-6">
-              Fitness Academy
-            </p>
-
-            <h1 className="text-5xl lg:text-7xl font-black tracking-tight leading-[0.9] uppercase italic mb-8">
-              {program?.title}
-            </h1>
-
-            <p className="text-zinc-500 text-lg leading-relaxed max-w-2xl mb-10">
-              {program?.description ||
-                "Elite fitness transformation system built for high-performance results."}
-            </p>
-
-            {/* STATS */}
-            <div className="flex flex-wrap gap-4 mb-12">
-              <div className="px-5 py-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900">
-                <p className="text-xs text-zinc-500 uppercase font-black tracking-widest">
-                  Instructor
-                </p>
-                <p className="font-bold mt-1">{instructor}</p>
-              </div>
-
-              <div className="px-5 py-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900">
-                <p className="text-xs text-zinc-500 uppercase font-black tracking-widest">
-                  Modules
-                </p>
-                <p className="font-bold mt-1">{totalModules}</p>
-              </div>
-
-              <div className="px-5 py-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900">
-                <p className="text-xs text-zinc-500 uppercase font-black tracking-widest">
-                  Lessons
-                </p>
-                <p className="font-bold mt-1">{totalLessons}</p>
-              </div>
-            </div>
-
-            {/* CTA */}
-            <div className="flex flex-wrap gap-5 items-center">
-              <button
-                onClick={() => setCheckedOut(true)}
-                className="h-16 px-10 rounded-2xl bg-black dark:bg-white text-white dark:text-black font-black uppercase tracking-[0.2em] text-xs hover:scale-105 transition-all"
-              >
-                Start Training
-              </button>
-
-              <button className="flex items-center gap-3 uppercase tracking-[0.2em] text-xs font-black text-zinc-500 hover:text-black dark:hover:text-white transition-colors">
-                <PlayIcon className="w-6 h-6" />
-                Watch Preview
-              </button>
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      {/* METRICS */}
-      <section className="border-y border-zinc-100 dark:border-zinc-900 py-20">
-        <div className="max-w-7xl mx-auto px-6 lg:px-10 grid grid-cols-2 lg:grid-cols-4 gap-8">
-          {metrics.map((metric, idx) => (
-            <div
-              key={idx}
-              className="p-8 rounded-3xl bg-zinc-50 dark:bg-zinc-900/50 border border-zinc-100 dark:border-zinc-800"
-            >
-              <div className="flex items-center gap-3 mb-4 text-orange-500">
-                {metric.icon}
-              </div>
-              <h3 className="text-4xl font-black mb-2">{metric.value}</h3>
-              <p className="uppercase text-xs tracking-[0.3em] text-zinc-500 font-black">
-                {metric.label}
-              </p>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* MODULES / CURRICULUM */}
-      <section className="max-w-7xl mx-auto px-6 lg:px-10 py-24">
-        <div className="mb-16">
-          <h2 className="text-5xl font-black tracking-tight mb-6">Course Curriculum</h2>
-          <p className="text-zinc-500 text-lg max-w-3xl">
-            Structured performance-focused training designed to progressively transform endurance,
-            strength, mobility, and recovery.
-          </p>
-        </div>
-
-        <div className="space-y-6">
-          {program?.modules?.map((module: any) => (
-            <div
-              key={module.id}
-              className="border border-zinc-100 dark:border-zinc-800 rounded-[2rem] overflow-hidden"
-            >
-              <button
-                onClick={() => setOpenModule(openModule === module.id ? null : module.id)}
-                className="w-full p-8 flex justify-between items-center bg-zinc-50 dark:bg-zinc-900/40"
-              >
-                <div className="text-left">
-                  <p className="uppercase text-xs tracking-[0.3em] text-orange-500 font-black mb-3">
-                    Module {module.order}
-                  </p>
-                  <h4 className="text-2xl font-black">{module.title}</h4>
-                  <p className="text-zinc-500 mt-3">{module.description}</p>
-                </div>
-                <ChevronDownIcon
-                  className={`w-6 h-6 transition-transform ${openModule === module.id ? "rotate-180" : ""
-                    }`}
-                />
-              </button>
-
-              {openModule === module.id && (
-                <div className="p-8 space-y-4">
-                  {module.lessons?.map((lesson: any) => (
-                    <div
-                      key={lesson.id}
-                      className="p-6 rounded-2xl border border-zinc-100 dark:border-zinc-800"
-                    >
-                      <div className="flex justify-between items-start gap-5">
-                        <div>
-                          <h5 className="font-black text-lg mb-2">{lesson.title}</h5>
-                          <p className="text-zinc-500 text-sm">
-                            {lesson.description}
-                          </p>
-                        </div>
-                        <div className="px-4 py-2 rounded-full bg-orange-100 dark:bg-orange-500/10 text-orange-500 text-xs uppercase tracking-widest font-black">
-                          {lesson.duration || 0} min
-                        </div>
-                      </div>
-
-                      {/* MATERIALS - NOW VIEW ONLY */}
-                      {lesson.materials?.length > 0 && (
-                        <div className="mt-6 flex flex-wrap gap-3">
-                          {lesson.materials.map((material: any) =>
-                            hasEntitlement && material.fileUrl ? (
-                              <a
-                                key={material.id}
-                                href={material.fileUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs font-black uppercase tracking-widest hover:bg-emerald-500/20 transition"
-                              >
-                                <DocumentIcon className="w-4 h-4" />
-                                {material.title}
-                              </a>
-                            ) : (
-                              <div
-                                key={material.id}
-                                title="Enroll or join a membership to access this material"
-                                className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-zinc-100 dark:bg-zinc-900 text-xs font-black uppercase tracking-widest text-zinc-500 cursor-not-allowed select-none"
-                              >
-                                <DocumentIcon className="w-4 h-4" />
-                                {material.title} (Locked)
-                              </div>
-                            )
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* ENROLLMENT ACTION BANNER */}
-      <section className="max-w-7xl mx-auto px-6 lg:px-10 pb-32">
-        <div className="p-10 rounded-[3rem] bg-zinc-50 dark:bg-zinc-900 border border-zinc-100 dark:border-zinc-800">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div>
-              <p className="uppercase text-xs tracking-[0.3em] text-zinc-500 font-black mb-4">
-                Enrollment
-              </p>
-              <h3 className="text-5xl font-black mb-4">
-                KSh {(program?.price || 0).toLocaleString()}
-              </h3>
-              <p className="text-zinc-500 text-lg">
-                Lifetime access to all lessons, downloadable materials, future updates, and premium
-                fitness guidance.
-              </p>
-            </div>
-
-            <div>
-              <button
-                onClick={() => setCheckedOut(true)}
-                className="w-full h-16 rounded-2xl bg-black dark:bg-white text-white dark:text-black uppercase text-xs tracking-[0.3em] font-black hover:scale-[1.02] transition-all"
-              >
-                Enroll In Course
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <NewsletterSection />
-    </div>
+        </aside>
+      </div>
+    </GymPage>
   );
 }

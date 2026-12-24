@@ -16,12 +16,13 @@ const PAGES: Record<Kind, { title: string; match: RegExp }> = {
 };
 
 /** Shows what the business itself has written. Nothing is made up when it has not written anything. */
-export default function PolicyPage({ kind, base = '/service-provider' }: { kind: Kind; base?: '/service-provider' | '/restaurent' | '/healthcare' | '/media' | '/travel' | '/automotive' }) {
+export default function PolicyPage({ kind, base = '/service-provider' }: { kind: Kind; base?: '/service-provider' | '/restaurent' | '/healthcare' | '/media' | '/travel' | '/automotive' | '/fitness' }) {
   const isRestaurant = base === '/restaurent';
   const isClinic = base === '/healthcare';
   const isMedia = base === '/media';
   const isTravel = base === '/travel';
   const isDealership = base === '/automotive';
+  const isGym = base === '/fitness';
   const { storeFormData } = useStoreContext();
   const storeUrl = useStoreUrl();
   const store = (storeFormData || {}) as any;
@@ -31,8 +32,8 @@ export default function PolicyPage({ kind, base = '/service-provider' }: { kind:
   const link = 'font-semibold underline';
 
   return (
-    <main className={`mx-auto min-h-[50vh] max-w-3xl px-4 ${isRestaurant || isClinic || isMedia || isTravel || isDealership ? 'pb-20 pt-36' : 'py-12'} text-gray-900 dark:text-gray-100 sm:px-6`}>
-      <h1 className="text-3xl font-bold">{isMedia && kind === 'travel' ? 'Delivery' : isTravel && kind === 'travel' ? 'Before you travel' : isDealership && kind === 'travel' ? 'Vehicle delivery' : page.title}</h1>
+    <main className={`mx-auto min-h-[50vh] max-w-3xl px-4 ${isRestaurant || isClinic || isMedia || isTravel || isDealership || isGym ? 'pb-20 pt-36' : 'py-12'} text-gray-900 dark:text-gray-100 sm:px-6`}>
+      <h1 className="text-3xl font-bold">{isMedia && kind === 'travel' ? 'Delivery' : isTravel && kind === 'travel' ? 'Before you travel' : isDealership && kind === 'travel' ? 'Vehicle delivery' : isGym && kind === 'travel' ? 'Delivery' : isGym && kind === 'terms' ? 'Membership terms' : page.title}</h1>
       {policies.map((p, i) => (
         <section key={p.id || i} className="mt-6">
           {p.title && <h2 className="text-xl font-bold">{p.title}</h2>}

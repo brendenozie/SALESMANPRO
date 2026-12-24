@@ -162,9 +162,9 @@ export const VERTICAL_ROLE_REGISTRY: Record<string, VerticalRegistryEntry> = {
     label: "Gym & Fitness",
     roles: [
       { roleKey: "gym_owner", label: "Gym Owner", category: "ADMIN", experience: "ADMIN_DASHBOARD", landingSubpath: "", defaultScope: "COMPANY", permissions: [...FULL_ADMIN_PERMS, "services.view", "services.manage"] },
-      { roleKey: "gym_manager", label: "Gym Manager", category: "OPERATIONAL", experience: "STAFF_OPERATIONAL_WORKSPACE", landingSubpath: "/fitness-dashboard", defaultScope: "ASSIGNED_LOCATIONS", permissions: ["dashboard.view", "services.view", "services.manage", "customers.view", "staff.view"] },
-      { roleKey: "personal_trainer", label: "Personal Trainer / Instructor", category: "PROFESSIONAL", experience: "TRAINER_WORKSPACE", landingSubpath: "/fitness-trainer-portal", defaultScope: "OWN_RECORDS", permissions: ["dashboard.view", "services.view", "customers.view"] },
-      { roleKey: "receptionist", label: "Receptionist / Membership Officer", category: "OPERATIONAL", experience: "STAFF_OPERATIONAL_WORKSPACE", landingSubpath: "/fitness-check-in", defaultScope: "ASSIGNED_LOCATIONS", permissions: ["dashboard.view", "services.view", "customers.view", "customers.create", "pos.access"] },
+      { roleKey: "gym_manager", label: "Gym Manager", category: "OPERATIONAL", experience: "STAFF_OPERATIONAL_WORKSPACE", landingSubpath: "/fitness-dashboard", defaultScope: "ASSIGNED_LOCATIONS", permissions: ["dashboard.view", "services.view", "services.manage", "customers.view", "customers.create", "customers.edit", "staff.view", "reports.sales"] },
+      { roleKey: "personal_trainer", label: "Personal Trainer / Instructor", category: "PROFESSIONAL", experience: "TRAINER_WORKSPACE", landingSubpath: "/fitness-trainer-portal", defaultScope: "OWN_RECORDS", permissions: ["dashboard.view", "fitness.coach"] },
+      { roleKey: "receptionist", label: "Receptionist / Membership Officer", category: "OPERATIONAL", experience: "STAFF_OPERATIONAL_WORKSPACE", landingSubpath: "/fitness-check-in", defaultScope: "ASSIGNED_LOCATIONS", permissions: ["dashboard.view", "fitness.desk", "customers.view", "customers.create", "pos.access", "pos.create_sale"] },
       { roleKey: "member", label: "Member", category: "CUSTOMER_PORTAL", experience: "MEMBER_PORTAL", landingSubpath: "", defaultScope: "OWN_RECORDS", permissions: [] },
     ],
   },

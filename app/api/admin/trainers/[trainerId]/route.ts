@@ -78,7 +78,7 @@ async function handlePUT(request: Request, context: any) {
       specialty: updatedTrainerData.specialty ?? 'General Fitness',
       bio: updatedTrainerData.bio ?? 'No bio available.',
       certifications: updatedTrainerData.certifications ?? [],
-      photoUrl: updatedTrainerData.photoUrl ?? 'https://placehold.co/128x128/E0E7FF/4338CA?text=No+Photo',
+      photoUrl: updatedTrainerData.photoUrl || null,
       status: updatedTrainerData.status,
       commissionRate: updatedTrainerData.commissionRate ?? 0,
       flatSessionFee: updatedTrainerData.flatSessionFee ?? 0,
@@ -110,13 +110,18 @@ async function handleDELETE(request: Request, context: any) {
 
     const trainerToDelete = await prisma.educator.findUnique({
       where: { id: trainerId },
-      select: { companyId: true },
+      select: { companyId: true, userId: true },
     });
     if (!trainerToDelete || trainerToDelete.companyId !== company.id) {
       return formatResponse(false, null, 'Trainer not found or does not belong to this company', 404);
     }
 
+    const ahead = { companyId: company.id, educatorId: trainerId, startTime: { gte: new Date() } };
+    const busy = (await prisma.fitnessClassSchedule.count({ where: { ...ahead, isCancelled: false } })) + (await prisma.booking.count({ where: { ...ahead, status: { in: ['CONFIRMED', 'PENDING'] } } }));
+    if (busy > 0) return formatResponse(false, null, `This trainer still has ${busy} upcoming classes or sessions. Give them to someone else first, or set the trainer to inactive.`, 409);
     await prisma.educator.delete({ where: { id: trainerId } });
+    // Their sign-in must not keep opening the gym.
+    if (trainerToDelete.userId) await prisma.staffProfile.updateMany({ where: { userId: trainerToDelete.userId, companyId: company.id }, data: { employmentStatus: 'TERMINATED' } });
     
     try {
       await cacheDel(`tenant:${companyId}:trainers:*`);

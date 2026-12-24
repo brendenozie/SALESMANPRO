@@ -30,7 +30,10 @@ import { retryTravelUpdates } from "../lib/travel/travelNotifications";
 import { scanAndSendTravelReminders } from "../lib/travel/travelReminderNotifier";
 import { scanAndSendDueServiceReminders } from "../lib/automotive/serviceRetentionNotifier";
 import { deliverWeeklyLearningImpactDigests } from "../lib/learning-engine/weeklyDigestDeliveryService";
-import { dispatchExpiringMembershipReminders, expirePastDueMemberships, processAutoRenewMemberships } from "../server/services/fitnessService";
+import {
+  dispatchExpiringMembershipReminders, expirePastDueMemberships, processAutoRenewMemberships, releaseUnpaidClassHolds, remindUpcomingSessions,
+} from "../server/services/fitnessService";
+import { retryFitnessUpdates } from "../lib/fitness/notifications";
 import { runBenefitExpirationSweep } from "../lib/benefits/expirationWorker";
 import { releaseExpiredPendingEventPurchases } from "../lib/events/paymentReconciliation";
 import { queueEventReminders, retryTicketUpdates } from "../lib/events/ticketNotifier";
@@ -170,6 +173,12 @@ async function runTick(): Promise<void> {
       const tripUpdates = await retryTravelUpdates();
       if (trips.expired > 0 || tripUpdates.scanned > 0) {
         console.log(`[CronWorker] Travel: expiredHolds=${trips.expired}, updatesDue=${tripUpdates.scanned}, sent=${tripUpdates.sent}, failed=${tripUpdates.failed}`);
+      }
+      const gymHolds = await releaseUnpaidClassHolds();
+      const gymReminders = await remindUpcomingSessions();
+      const gymUpdates = await retryFitnessUpdates();
+      if (gymHolds.released > 0 || gymReminders.reminded > 0 || gymUpdates.scanned > 0) {
+        console.log(`[CronWorker] Fitness: releasedHolds=${gymHolds.released}, reminders=${gymReminders.reminded}, updatesDue=${gymUpdates.scanned}, sent=${gymUpdates.sent}, failed=${gymUpdates.failed}`);
       }
       const clinic = await retryAppointmentUpdates();
       if (clinic.scanned > 0) {

@@ -40,7 +40,7 @@ interface CommunicationModalProps {
   onClose: () => void;
   onSave: (comm: CommunicationData) => void;
   communication?: CommunicationData | null;
-  slug: string;
+  companyId: string;
 }
 
 const COMMUNICATION_TYPES = [
@@ -56,7 +56,7 @@ const COMMUNICATION_STATUSES = [
   { value: 'SENT', label: 'Send Now', icon: CheckCircleIcon },
 ] as const;
 
-const CommunicationModal: React.FC<CommunicationModalProps> = ({ isOpen, onClose, onSave, communication, slug }) => {
+const CommunicationModal: React.FC<CommunicationModalProps> = ({ isOpen, onClose, onSave, communication, companyId }) => {
   const [subject, setSubject] = useState('');
   const [content, setContent] = useState('');
   const [communicationType, setCommunicationType] = useState<CommunicationData['communicationType']>('EMAIL');
@@ -74,7 +74,7 @@ const CommunicationModal: React.FC<CommunicationModalProps> = ({ isOpen, onClose
       if (!isOpen) return;
       setLoadingForm(true);
       try {
-        const response = await fetch(`${apiBaseUrl}/admin/fitness-clients?companyId=${slug}`, { 
+        const response = await fetch(`${apiBaseUrl}/admin/fitness-clients?companyId=${companyId}`, { 
           credentials: 'include' 
         });
         const resData = await response.json();
@@ -89,7 +89,7 @@ const CommunicationModal: React.FC<CommunicationModalProps> = ({ isOpen, onClose
     };
 
     fetchClients();
-  }, [isOpen, slug]);
+  }, [isOpen, companyId]);
 
   useEffect(() => {
     if (communication) {
@@ -149,7 +149,7 @@ const CommunicationModal: React.FC<CommunicationModalProps> = ({ isOpen, onClose
     const method = communication ? 'PUT' : 'POST';
     const url = communication 
       ? `${apiBaseUrl}/admin/communications/${communication.id}` 
-      : `${apiBaseUrl}/admin/communications?companyId=${slug}`;
+      : `${apiBaseUrl}/admin/communications?companyId=${companyId}`;
 
     try {
       const response = await fetch(url, {

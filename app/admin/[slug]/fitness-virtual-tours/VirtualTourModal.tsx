@@ -25,7 +25,7 @@ interface VirtualTourModalProps {
   onClose: () => void;
   onSave: (tour: VirtualTourData) => void;
   tour?: VirtualTourData | null;
-  slug: string;
+  companyId: string;
 }
 
 const customLoader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => {
@@ -78,7 +78,7 @@ async function uploadFiles(
   return Promise.all(uploads);
 }
 
-const VirtualTourModal: React.FC<VirtualTourModalProps> = ({ isOpen, onClose, onSave, tour, slug }) => {
+const VirtualTourModal: React.FC<VirtualTourModalProps> = ({ isOpen, onClose, onSave, tour, companyId }) => {
   const [title, setTitle] = useState(tour?.title || '');
   const [location, setLocation] = useState(tour?.location || '');
   const [duration, setDuration] = useState(tour?.duration || '');
@@ -177,7 +177,7 @@ const VirtualTourModal: React.FC<VirtualTourModalProps> = ({ isOpen, onClose, on
     }
 
     const method = tour ? 'PUT' : 'POST';
-    const url = tour ? `${apiBaseUrl}/admin/virtual-tours/${tour.id}` : `${apiBaseUrl}/admin/virtual-tours?companyId=${slug}`;
+    const url = tour ? `${apiBaseUrl}/admin/virtual-tours/${tour.id}` : `${apiBaseUrl}/admin/virtual-tours?companyId=${companyId}`;
     const toastId = toast.loading(`${tour ? 'Updating' : 'Writing'} spatial records...`);
 
     try {
@@ -197,7 +197,7 @@ const VirtualTourModal: React.FC<VirtualTourModalProps> = ({ isOpen, onClose, on
           thumbnailUrl,
           description: description || null,
           published,
-          companyId: slug,
+          companyId,
         }),
       });
 

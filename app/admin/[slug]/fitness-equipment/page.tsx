@@ -1,6 +1,7 @@
 import React from "react";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { listEquipment } from "@/server/services/fitnessService";
 import EquipmentClient from "./EquipmentClient";
@@ -18,6 +19,7 @@ export default async function FitnessEquipmentPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-zinc-400">Company not found</div>;
   }
+  await requireAdminPage(company, "fitness-equipment");
 
   const [equipment, locations] = await Promise.all([
     listEquipment(company.id),

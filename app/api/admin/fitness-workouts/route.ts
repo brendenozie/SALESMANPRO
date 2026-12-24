@@ -1,4 +1,6 @@
-import { findForeignLink } from "@/lib/auth/tenantRecords";
+import { ownsRecords } from "@/lib/auth/tenantRecords";
+import { FITNESS_COACH, memberScope, planScope, seesOwnOnly } from "@/lib/fitness/access";
+import { memberWhere } from "@/lib/fitness/members";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
@@ -9,7 +11,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 export const GET = withApiHandler(
-  async (_req, { companyId }) => {
+  async (_req, { companyId, authContext }) => {
     if (!companyId) {
       return formatResponse(false, null, "Authorized tenant companyId is required", 403);
     }
@@ -22,7 +24,7 @@ export const GET = withApiHandler(
       }),
       prisma.fitnessTrainingPlan.findMany({
         take: 200,
-        where: { companyId },
+        where: { companyId, ...planScope(authContext) },
         include: {
           consumer: { select: { id: true, user: { select: { name: true, email: true } } } },
           trainer: { select: { id: true, user: { select: { name: true } } } },
@@ -33,7 +35,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, { exercises, plans }, "Workouts and exercises fetched", 200);
   },
-  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", "services.manage"] }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.view", ...FITNESS_COACH] }
 );
 
 export const POST = withApiHandler(
@@ -46,8 +48,14 @@ export const POST = withApiHandler(
     const parsed_body = await parseJsonBody(req, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const foreign = await findForeignLink(companyId, { consumer: body.consumerId, educator: body.trainerId });
-    if (foreign) return formatResponse(false, null, "Member or trainer not found for this company", 404);
+    let trainerId: string | null = body.trainerId || null;
+    if (seesOwnOnly(context.authContext) || (!trainerId && context.user?.id)) {
+      trainerId = (await prisma.educator.findFirst({ where: { companyId, userId: context.user!.id }, select: { id: true } }))?.id || null;
+    }
+    const member = body.consumerId
+      ? await prisma.consumer.findFirst({ where: { AND: [{ id: String(body.consumerId) }, memberWhere(companyId), memberScope(context.authContext, companyId)] }, select: { id: true } }).catch(() => null)
+      : null;
+    if ((body.consumerId && !member) || !(await ownsRecords(companyId, "educator", trainerId))) return formatResponse(false, null, "Member or trainer not found for this company", 404);
 
     if (body.kind === "exercise") {
       if (!body.name || !body.category || !body.muscleGroup) {
@@ -81,7 +89,7 @@ export const POST = withApiHandler(
         title: body.title,
         description: body.description || null,
         consumerId: body.consumerId || null,
-        trainerId: body.trainerId || null,
+        trainerId,
         status: (body.status as TrainingPlanStatus) || TrainingPlanStatus.ACTIVE,
         weeksCount: body.weeksCount ? parseInt(body.weeksCount, 10) : 4,
         difficulty: body.difficulty || "INTERMEDIATE",
@@ -95,5 +103,5 @@ export const POST = withApiHandler(
 
     return formatResponse(true, plan, "Training plan created", 201);
   },
-  { requireAuth: true, requireTenant: true, requiredPermissions: ["services.manage"] }
+  { requireAuth: true, requireTenant: true, requiredPermissions: FITNESS_COACH }
 );

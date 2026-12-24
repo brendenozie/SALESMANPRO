@@ -28,24 +28,26 @@ async function handleFitnessExpiryCron(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const cronSecret = req.headers.get("x-cron-secret") || searchParams.get("secret");
-    const configuredSecret = process.env.CRON_SECRET || "salesmanpro-cron-secret-key-2026";
+    const configuredSecret = process.env.CRON_SECRET;
 
     const session = await getAuthSession();
-    const isSuperAdmin =
-      session?.user?.role === "SUPER_ADMIN" || session?.user?.role === "ADMIN";
+    const role = String(session?.user?.role || "");
+    // Without a configured secret, only a signed-in person can run this.
+    const everywhere = (Boolean(configuredSecret) && cronSecret === configuredSecret) || role === "SUPER_ADMIN";
+    const ownCompanyId = role === "ADMIN" ? ((session?.user as any)?.companyId as string | undefined) : undefined;
 
-    if (cronSecret !== configuredSecret && !isSuperAdmin) {
+    if (!everywhere && !ownCompanyId) {
       return NextResponse.json(
         { success: false, error: "Unauthorized: Invalid cron secret or session" },
         { status: 401 }
       );
     }
 
-    const daysAhead = parseInt(searchParams.get("days") || "7", 10);
+    const daysAhead = Math.min(60, Math.max(1, parseInt(searchParams.get("days") || "7", 10) || 7));
 
     // Find all companies with active fitness memberships
     const companiesWithMemberships = await prisma.fitnessMembership.findMany({
-      where: { status: "ACTIVE" },
+      where: { status: "ACTIVE", ...(everywhere ? {} : { companyId: ownCompanyId }) },
       select: { companyId: true },
       distinct: ["companyId"],
       take: 500,

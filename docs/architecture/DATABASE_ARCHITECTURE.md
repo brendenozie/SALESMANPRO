@@ -66,8 +66,10 @@ Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quanti
 | `EventTicketAttendee` | One ticket with its code. It has no `companyId`: scope it through `event` |
 | `Task` | Store task. With `eventId` it is work at an event, by `kind` (ADR-029) |
 | `Appointment` | Clinic appointment. Change it only through `lib/healthcare/appointments.ts`. `contactName`, `contactEmail` and `contactPhone` are what was typed when booking and may differ from the account |
-| `Booking` | Shared by travel, fitness and property. For travel, write it only through `lib/travel/`. `payments` holds every payment attempt and refund, `paymentRefs` finds a booking from a gateway notice, `customerUpdates` holds messages and their delivery. Bookings made before 2026-12-24 may have a user id in `consumerId` |
+| `Booking` | Shared by travel, fitness and property. For travel, write it only through `lib/travel/`, for gyms only through `server/services/fitnessService.ts` (`membershipId` and `creditUsed` say what paid for a place). `payments` holds every payment attempt and refund, `paymentRefs` finds a booking from a gateway notice, `customerUpdates` holds messages and their delivery. Bookings made before 2026-12-24 may have a user id in `consumerId` |
 | `TourDeparture` | One dated run of a `TourPackage`. `bookedSeats` is changed only by `lib/travel/bookings.ts`. `guideId` is a user id |
+| `FitnessMembership` | Written only through `server/services/fitnessService.ts` and `lib/fitness/payments.ts`. `price` is what has been billed so far, or empty when an order holds the money. `payments`, `paymentRefs` and `customerUpdates` work as on a travel `Booking` |
+| `Consumer` | One per person: `userId` is unique, and `companyId` is only the first business they joined. A gym finds its members with `memberWhere` in `lib/fitness/members.ts` |
 | `PatientInvoices` | Patient bill. `payments` and `amountPaid` change together. Invoices paid before payments were recorded have no `amountPaid` |
 | `Booking` | Property and accommodation booking |
 | `FinanceAppointment` | Legal and finance appointments |

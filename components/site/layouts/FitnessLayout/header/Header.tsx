@@ -13,7 +13,8 @@ import {
 import { useStoreContext } from "@/contexts/StoreContext";
 import { EditableElement } from "@/contexts/EditableContentContext";
 import { useSession, signOut } from "next-auth/react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { goToSignIn, inkOn, useStoreHref } from "@/components/site/fitness/ui";
 import StoreHeaderSearch from "@/components/search/StoreHeaderSearch";
 
 const defaultStoreData = {
@@ -76,21 +77,23 @@ export default function Header() {
     return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
+  const href = useStoreHref();
   const navLinks = [
-    { name: "Programs", href: "/#programs" },
-    { name: "Trainers", href: "/#trainers" },
-    { name: "Membership", href: "/#pricing" },
-    { name: "Contact", href: "#contact" },
+    { name: "Classes", href: href("/fitness/classes") },
+    { name: "Memberships", href: href("/fitness/memberships") },
+    { name: "Trainers", href: href("/fitness/trainers") },
+    { name: "Programmes", href: href("/fitness/listings") },
+    { name: "Contact", href: href("/fitness/contact") },
   ];
+  // Over the home page picture the bar is see-through and its text is white. Elsewhere it needs a background to be read.
+  const overPicture = /^\/(site\/[^/]+\/?)?$/.test(usePathname() || "/") && !scrolled;
 
   const handleUserAction = () => {
     if (!user) {
-      const url = new URL("https://auth.salesmanpro.store/signin");
-      url.searchParams.set("callbackUrl", window.location.href);
-      window.location.href = url.toString();
+      goToSignIn();
       return;
     }
-    router.push(user.role === "admin" ? "/dashboards" : "/fitness/profile");
+    router.push(user.role?.toLowerCase() === "admin" ? "/dashboards" : href("/fitness/profile"));
   };
 
   return (
@@ -104,13 +107,13 @@ export default function Header() {
         className={`fixed inset-x-0 mx-auto z-[60] border transition-colors duration-500 ${
           scrolled 
             ? "py-3 px-6 bg-white/80 dark:bg-neutral-900/80 border-neutral-200/50 dark:border-neutral-800/50 shadow-lg shadow-neutral-100/40 dark:shadow-black/40" 
-            : "py-5 px-8 bg-transparent border-transparent"
+            : overPicture ? "py-5 px-8 bg-transparent border-transparent" : "py-5 px-8 bg-white dark:bg-neutral-950 border-neutral-200/60 dark:border-neutral-800"
         }`}
       >
         <div className="max-w-7xl mx-auto flex items-center justify-between">
           
           {/* LOGO SECTION */}
-          <Link href={`/`} className="relative z-10 shrink-0 group flex items-center gap-2">
+          <Link href={href("/")} className="relative z-10 shrink-0 group flex items-center gap-2">
             {logoUrl ? (
               <Image decoding="async"
                 src={logoUrl}
@@ -129,8 +132,8 @@ export default function Header() {
                 inline
               >
                 {(val) => (
-                  <span className="text-xl font-black tracking-tight text-neutral-900 dark:text-white transition-colors duration-300">
-                    {val}<span style={{ color: primaryColor }} className="animate-pulse">.</span>
+                  <span className={`text-xl font-black tracking-tight transition-colors duration-300 ${overPicture ? "text-white" : "text-neutral-900 dark:text-white"}`}>
+                    {val}<span style={{ color: primaryColor }}>.</span>
                   </span>
                 )}
               </EditableElement>
@@ -138,7 +141,7 @@ export default function Header() {
           </Link>
 
           {/* CENTER NAV: INTEGRATED LAYOUT PILL SLIDER */}
-          <nav className="hidden lg:flex items-center space-x-1 bg-neutral-100/60 dark:bg-neutral-800/40 border border-neutral-200/40 dark:border-neutral-700/30 p-1.5 rounded-full relative">
+          <nav className={`hidden lg:flex items-center space-x-1 border p-1.5 rounded-full relative ${overPicture ? "bg-black/30 border-white/20" : "bg-neutral-100/60 dark:bg-neutral-800/40 border-neutral-200/40 dark:border-neutral-700/30"}`}>
             {navLinks.map((link, idx) => (
               <EditableElement
                 key={link.name}
@@ -154,7 +157,7 @@ export default function Header() {
                     href={link.href}
                     onMouseEnter={() => setHoveredIndex(idx)}
                     onMouseLeave={() => setHoveredIndex(null)}
-                    className="px-4 py-1.5 rounded-full text-xs font-semibold tracking-wide relative text-neutral-600 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white transition-colors duration-200"
+                    className={`px-4 py-1.5 rounded-full text-sm font-semibold relative isolate transition-colors duration-200 ${overPicture ? "text-white hover:text-neutral-900 dark:hover:text-white" : "text-neutral-700 dark:text-neutral-300 hover:text-neutral-900 dark:hover:text-white"}`}
                   >
                     {hoveredIndex === idx && (
                       <motion.span
@@ -178,7 +181,8 @@ export default function Header() {
             {/* SEARCH */}
             <StoreHeaderSearch
               variant="button"
-              className="p-2 text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800/60 rounded-full transition-all duration-200"
+              buttonClassName={`transition-all duration-200 ${overPicture ? "!text-white hover:!bg-white/15" : ""}`}
+              placeholder="Search classes, trainers and programmes"
             />
 
             <div className="h-4 w-[1px] bg-neutral-200 dark:bg-neutral-800 hidden sm:block" />
@@ -203,10 +207,10 @@ export default function Header() {
             ) : (
               <button
                 onClick={handleUserAction}
-                style={{ backgroundColor: primaryColor }}
-                className="relative px-5 py-2 overflow-hidden rounded-full font-bold text-xs text-white shadow-md shadow-orange-500/10 hover:brightness-110 active:scale-95 transition-all duration-200"
+                style={{ backgroundColor: primaryColor, color: inkOn(primaryColor) }}
+                className="relative hidden whitespace-nowrap px-5 py-2.5 sm:block overflow-hidden rounded-full font-bold text-sm shadow-md hover:brightness-95 active:scale-95 transition-all duration-200"
               >
-                Join Club
+                Sign in
               </button>
             )}
 
@@ -214,6 +218,8 @@ export default function Header() {
             <button 
               className="lg:hidden p-2 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-full text-neutral-800 dark:text-white transition-colors"
               onClick={() => setMobileOpen(true)}
+              aria-label="Open menu"
+              aria-expanded={mobileOpen}
             >
               <Bars3BottomRightIcon className="w-5 h-5" />
             </button>
@@ -249,6 +255,7 @@ export default function Header() {
                   </span>
                   <button 
                     onClick={() => setMobileOpen(false)}
+                    aria-label="Close menu"
                     className="p-2.5 bg-neutral-100 dark:bg-neutral-800 hover:bg-neutral-200 dark:hover:bg-neutral-700 rounded-full text-neutral-800 dark:text-white transition-colors"
                   >
                     <XMarkIcon className="w-5 h-5" />
@@ -280,10 +287,10 @@ export default function Header() {
                 {!user && (
                   <button
                     onClick={() => { handleUserAction(); setMobileOpen(false); }}
-                    style={{ backgroundColor: primaryColor }}
-                    className="w-full py-3 rounded-xl font-bold text-sm text-white shadow-lg text-center block transition-transform active:scale-[0.99]"
+                    style={{ backgroundColor: primaryColor, color: inkOn(primaryColor) }}
+                    className="w-full py-3 rounded-xl font-bold text-sm shadow-lg text-center block transition-transform active:scale-[0.99]"
                   >
-                    Join Club
+                    Sign in
                   </button>
                 )}
                 {user && (
@@ -291,7 +298,7 @@ export default function Header() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: 0.3 }}
-                    onClick={() => { signOut({ redirect: true, callbackUrl: "/" }); setMobileOpen(false); }}
+                    onClick={() => { signOut({ redirect: true, callbackUrl: href("/") }); setMobileOpen(false); }}
                     className="w-full py-3 border border-neutral-200 dark:border-neutral-800 text-neutral-500 hover:text-red-500 rounded-xl font-medium text-sm transition-colors text-center"
                   >
                     Sign Out

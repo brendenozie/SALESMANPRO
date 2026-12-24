@@ -329,3 +329,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: `CustomerOrder` through `createOrder`, for the reasons above. A separate reservation model, which would split one sale over two records. Online deposits, left for later: they need the gateway settlement travel and media have.
 - **Affects**: `lib/automotive/`, `lib/properties/leads.ts`, the offers, showings and inquiries APIs, `post-market-list`, `my-market-place`, Ghuba listing queries, the dashboard.
 - **Migration**: Optional fields only. Vehicles saved by older screens are read by `getVehicleStage`. Earlier deals count their typed deposit as paid until a payment is recorded.
+
+## ADR-037: A gym membership keeps its own payments, and gyms have two narrow permissions
+
+- **Date**: 2026-12-24
+- **Decision**: `FitnessMembership` and gym `Booking` records hold their payment attempts, refunds and history, the way travel bookings do (ADR-035). Only `settleFitnessPayment` in `lib/fitness/payments.ts` marks an online payment received. A plan sold through an order keeps its money on the order, and its membership has no price. An unpaid online place is held for 30 minutes. A person is a gym's member when they are registered there, or hold a membership, booking or check-in there. `fitness.desk` opens reception's work and `fitness.coach` a trainer's; `services.manage` still covers both.
+- **Reason**: The website sold plans through the shop checkout, which refused anything without a product, so nobody could join online, and a gateway's answer had nothing to match. `Consumer.userId` is unique, so a person could not belong to two gyms. Trainers had no permission that fitted, and giving them `services.manage` would open plans and prices.
+- **Alternatives**: `CustomerOrder` through `createOrder`, which adds a cart, stock and delivery to a membership and splits renewals over many orders. One `Consumer` for each gym, which needs a change to a unique index that other verticals rely on. Permissions for each gym screen, which would be many for two jobs.
+- **Affects**: `lib/fitness/`, `server/services/fitnessService.ts`, the gym routes, the Paystack webhook, `mpesaCallbackHandler.ts`, the cron worker, `lib/rbac/`.
+- **Migration**: `npx prisma db push`. New fields are optional. Earlier memberships have no payment record. People who work at a gym need one of the three gym roles; trainers added on the Trainers page have theirs already.

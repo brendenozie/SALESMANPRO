@@ -87,9 +87,12 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       answer: f.answer,
       order: f.order,
     })),
-    testimonials: raw.testimonials?.map((t: any) => ({
+    // Hidden ones, and feedback customers sent that nobody has read yet, stay in the admin.
+    testimonials: raw.testimonials?.filter((t: any) => t.status !== "HIDDEN" && !(t.status === "PENDING" && t.authorId)).map((t: any) => ({
       id: t.id,
       author: t.author,
+      authorName: t.authorName ?? undefined,
+      authorTitle: t.authorTitle ?? undefined,
       quote: t.quote,
       rating: t.rating ?? undefined,
       avatarUrl: t.avatarUrl ?? undefined,

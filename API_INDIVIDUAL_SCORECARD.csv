@@ -2633,3 +2633,15 @@ API-1591-GET,BATCH-147,P2,"/api/site/[slug]/automotive/vehicles",GET,"app/api/si
 API-1592-GET,BATCH-147,P2,"/api/site/[slug]/me/automotive/saved",GET,"app/api/site/[slug]/me/automotive/saved/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1592-POST,BATCH-147,P2,"/api/site/[slug]/me/automotive/saved",POST,"app/api/site/[slug]/me/automotive/saved/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1592-DELETE,BATCH-147,P2,"/api/site/[slug]/me/automotive/saved",DELETE,"app/api/site/[slug]/me/automotive/saved/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0286-GET,BATCH-029,P0,"/api/admin/fitness-bookings/[bookingId]",GET,"app/api/admin/fitness-bookings/[bookingId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1593-POST,BATCH-148,P0,"/api/admin/fitness-bookings/[bookingId]/payments",POST,"app/api/admin/fitness-bookings/[bookingId]/payments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1594-GET,BATCH-148,P0,"/api/admin/fitness-class-schedules/[scheduleId]",GET,"app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1594-PUT,BATCH-148,P0,"/api/admin/fitness-class-schedules/[scheduleId]",PUT,"app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1594-DELETE,BATCH-148,P0,"/api/admin/fitness-class-schedules/[scheduleId]",DELETE,"app/api/admin/fitness-class-schedules/[scheduleId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1595-POST,BATCH-148,P0,"/api/admin/fitness-memberships/[id]/payments",POST,"app/api/admin/fitness-memberships/[id]/payments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1236-PATCH,BATCH-115,P2,"/api/site/[slug]/fitness/bookings",PATCH,"app/api/site/[slug]/fitness/bookings/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1596-GET,BATCH-149,P2,"/api/site/[slug]/fitness/home",GET,"app/api/site/[slug]/fitness/home/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1597-POST,BATCH-149,P2,"/api/site/[slug]/fitness/payments/verify",POST,"app/api/site/[slug]/fitness/payments/verify/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1598-GET,BATCH-149,P2,"/api/site/[slug]/fitness/programs/[id]",GET,"app/api/site/[slug]/fitness/programs/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1599-POST,BATCH-149,P2,"/api/site/[slug]/fitness/reviews",POST,"app/api/site/[slug]/fitness/reviews/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1600-POST,BATCH-149,P2,"/api/site/[slug]/me/fitness/membership",POST,"app/api/site/[slug]/me/fitness/membership/route.ts",,,,,,,,,,,,NOT VERIFIED

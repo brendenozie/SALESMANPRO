@@ -9,6 +9,7 @@ import { decryptSecret } from "@/lib/payments/decrypt";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { reconcileContentRefund } from "@/lib/media/refunds";
 import { reconcileTravelRefund, settleTravelPayment } from "@/lib/travel/payments";
+import { isFitnessReference, reconcileFitnessRefund, settleFitnessPayment } from "@/lib/fitness/payments";
 import { reconcileEventTicketPayment, reconcileEventTicketRefund } from "@/lib/events/paymentReconciliation";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
@@ -435,6 +436,17 @@ export async function POST(req: Request) {
               }
 
               // =========================================================================
+              // 2D. GYM MEMBERSHIPS, CLASSES AND SESSIONS
+              // =========================================================================
+              if (isFitnessReference(reference)) {
+                const gym = await settleFitnessPayment({
+                  reference, paid: true, amount: amountInUnits, currency: data.currency, receipt: String(data.id || "") || undefined, signedByStore,
+                });
+                if (gym.refused && signedByStore) return refuseStore();
+                if (gym.matched) return NextResponse.json({ ok: true, type: "FITNESS", alreadyProcessed: Boolean(gym.repeated) });
+              }
+
+              // =========================================================================
               // 3. CUSTOMER ORDER RECONCILIATION
               // =========================================================================
               const order = await prisma.customerOrder.findFirst({
@@ -526,6 +538,10 @@ export async function POST(req: Request) {
             } else if (event.event === "charge.failed") {
               const data = event.data;
               const reference = String(data?.reference || "");
+              if (isFitnessReference(reference)) {
+                await settleFitnessPayment({ reference, paid: false, reason: data?.gateway_response || "Declined", signedByStore });
+                return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
+              }
               if (reference.startsWith("TRV-")) {
                 await settleTravelPayment({ reference, paid: false, reason: data?.gateway_response || "Declined", signedByStore });
                 return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
@@ -625,7 +641,10 @@ export async function POST(req: Request) {
                   const trip = tickets.matched || content?.matched
                     ? null
                     : await reconcileTravelRefund({ reference, amount: Number(data?.amount || 0) / 100, refundId, signedByStore });
-                  if (!tickets.matched && !content?.matched && !trip?.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
+                  const gym = tickets.matched || content?.matched || trip?.matched
+                    ? null
+                    : await reconcileFitnessRefund({ reference, amount: Number(data?.amount || 0) / 100, refundId, signedByStore });
+                  if (!tickets.matched && !content?.matched && !trip?.matched && !gym?.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
                 }
               }
               return NextResponse.json({ ok: true, type: "REFUND_PROCESSED" });

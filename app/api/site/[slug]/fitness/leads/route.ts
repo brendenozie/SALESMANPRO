@@ -1,75 +1,42 @@
-import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/server/db/prismadb";
-import { resolveCompany } from "@/server/services/fitnessService";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
-
+import { NextResponse } from "next/server";
+import { getServerSession } from "next-auth/next";
 import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { authOptions } from "@/lib/auth";
+import prisma from "@/server/db/prismadb";
+import { findGym } from "@/lib/fitness/publicFitness";
+import { notifyFitnessTeam } from "@/lib/fitness/notifications";
+import { failed, limited, refuse } from "@/lib/fitness/siteRequest";
 
-const storefrontPayloadSchema = z.object({}).passthrough();
-export async function POST(
-  request: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
-) {
-  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
+const schema = z.object({
+  name: z.string().trim().min(1, "Enter your name").max(120),
+  email: z.string().trim().email("Enter a valid email").max(200).optional().or(z.literal("")).nullable(),
+  phone: z.string().trim().max(30).optional().nullable(),
+  interest: z.string().trim().max(120).optional().nullable(),
+  notes: z.string().trim().max(3000).optional().nullable(),
+  // Only a bot fills this in.
+  website: z.string().max(200).optional(),
+});
 
+/** A question or a request for a visit. Saved with the gym's other enquiries, and the team is told. */
+export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const tooMany = limited(request);
+  if (tooMany) return tooMany;
   try {
-    const { slug } = await params;
-    const company = await resolveCompany(slug);
-    if (!company) {
-      return NextResponse.json({ success: false, message: "Gym not found" }, { status: 404 });
-    }
-
-    const parsedBody = await parseJsonBody(request, storefrontPayloadSchema);
-    if (!parsedBody.success) return parsedBody.response;
-    const body = parsedBody.data as any;
-    const { name, email, phone, interest, notes } = body;
-
-    if (!phone && !email) {
-      return NextResponse.json(
-        { success: false, message: "Please provide a phone number or email address" },
-        { status: 400 }
-      );
-    }
-
-    const normalizedPhone = (phone || `email:${email}`).trim();
-
-    const lead = await prisma.lead.upsert({
-      where: { phone: normalizedPhone },
-      update: {
-        ...(name && { name }),
-        ...(email && { email }),
-        notes: notes || interest || "Gym website enquiry",
-        consentSource: "WEBSITE_FORM",
-        consentUpdatedAt: new Date(),
-      },
-      create: {
-        phone: normalizedPhone,
-        name: name || null,
-        email: email || null,
-        businessType: "FITNESS",
-        stage: "new",
-        tag: interest || "GYM_ENQUIRY",
-        preferredChannel: phone ? "WHATSAPP" : "EMAIL",
-        consentStatus: "OPTED_IN",
-        consentSource: "WEBSITE_FORM",
-        consentUpdatedAt: new Date(),
-        notes: notes || interest || "Gym website enquiry / trial request",
-        companyId: company.id,
-      },
+    const parsed = schema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return refuse(parsed.error.errors[0]?.message || "Check the form and try again");
+    const { name, email, phone, interest, notes, website } = parsed.data;
+    if (!phone && !email) return refuse("Please provide a phone number or email address");
+    const gym = await findGym((await params).slug);
+    if (!gym) return refuse("Gym not found", 404);
+    const thanks = NextResponse.json({ success: true, data: null, message: "Thank you. The gym will be in touch." }, { status: 201 });
+    if (website) return thanks;
+    const user = (await getServerSession(authOptions).catch(() => null))?.user as { id?: string } | undefined;
+    const inquiry = await prisma.inquiry.create({
+      data: { companyId: gym.id, clientId: user?.id || null, clientName: name, clientEmail: email || "", clientPhone: phone || null, propertyName: interest || null, message: notes || interest || "Please contact me about the gym.", kind: "ENQUIRY", activity: [] },
     });
-
-    return NextResponse.json(
-      { success: true, data: { id: lead.id }, message: "Thank you! Our gym team will reach out shortly." },
-      { status: 201 }
-    );
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, message: err?.message || "Failed to submit enquiry" },
-      { status: 500 }
-    );
+    void notifyFitnessTeam({ companyId: gym.id, page: "inquiries", id: inquiry.id, eventType: "CUSTOMER_MESSAGE", title: `New enquiry from ${name}`, message: `${interest ? `${interest}: ` : ""}${inquiry.message}`, key: `inquiry:${inquiry.id}:new` });
+    return thanks;
+  } catch (error) {
+    return failed(error, "[GYM_ENQUIRY]");
   }
 }

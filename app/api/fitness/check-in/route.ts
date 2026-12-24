@@ -5,12 +5,24 @@ import { resolveCompany, performGymCheckIn } from "@/server/services/fitnessServ
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { canAccessDashboard } from "@/lib/auth/authorization";
 import { resolveStaffCompany } from "@/lib/rbac/requireStaffOf";
+import { FITNESS_DESK } from "@/lib/fitness/access";
+import { findMember, memberWhere } from "@/lib/fitness/members";
+import { FitnessError } from "@/lib/fitness/rules";
 import { CheckInMethod } from "@prisma/client";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const requestPayloadSchema = z.object({}).passthrough();
+const CHECK_IN = [...FITNESS_DESK, "services.view" as const];
+const requestPayloadSchema = z.object({
+  companyId: z.string().optional(),
+  consumerId: z.string().optional(),
+  loginCode: z.string().max(20).optional(),
+  userId: z.string().optional(),
+  locationId: z.string().optional().nullable(),
+  method: z.nativeEnum(CheckInMethod).optional(),
+  notes: z.string().max(500).optional(),
+});
   export const GET = withApiHandler(
     async (request, { user }) => {
       if (!user) {
@@ -29,7 +41,7 @@ const requestPayloadSchema = z.object({}).passthrough();
         return formatResponse(false, null, "Company not found", 404);
       }
 
-      const isStaff = canAccessDashboard(user) && (await resolveStaffCompany(user, company.id)).authorized;
+      const isStaff = canAccessDashboard(user) && (await resolveStaffCompany(user, company.id, CHECK_IN)).authorized;
       let authorizedCompanyId: string | undefined;
 
               if(isStaff) {
@@ -47,7 +59,7 @@ const requestPayloadSchema = z.object({}).passthrough();
 
               if(!isStaff) {
                 const ownConsumer = await prisma.consumer.findFirst({
-                  where: { companyId: authorizedCompanyId, userId: user.id },
+                  where: { userId: user.id },
                   select: { id: true },
                 });
                 if (!ownConsumer) {
@@ -93,7 +105,7 @@ return formatResponse(true, checkIns, "Check-in logs fetched successfully", 200)
       const { searchParams } = new URL(request.url);
       const parsed_body = await parseJsonBody(request, requestPayloadSchema);
       if (!parsed_body.success) return parsed_body.response;
-      const body = parsed_body.data as any;
+      const body = parsed_body.data;
       const companyIdentifier = body.companyId || searchParams.get("companyId") || searchParams.get("adminSlug");
 
       if (!companyIdentifier) {
@@ -105,7 +117,7 @@ return formatResponse(true, checkIns, "Check-in logs fetched successfully", 200)
         return formatResponse(false, null, "Company not found", 404);
       }
 
-      const isStaff = canAccessDashboard(user) && (await resolveStaffCompany(user, company.id)).authorized;
+      const isStaff = canAccessDashboard(user) && (await resolveStaffCompany(user, company.id, CHECK_IN)).authorized;
       if (isStaff) {
         const tenant = await resolveAuthorizedCompany(user, company.id);
         if (!tenant.authorized) {
@@ -117,20 +129,17 @@ return formatResponse(true, checkIns, "Check-in logs fetched successfully", 200)
 
   if (isStaff) {
     if (body.consumerId) {
-      const c = await prisma.consumer.findFirst({
-        where: { id: body.consumerId, companyId: company.id },
-        select: { id: true },
-      });
+      const c = await findMember(company.id, body.consumerId);
       if (c) consumerId = c.id;
     } else if (body.loginCode) {
       const c = await prisma.consumer.findFirst({
-        where: { companyId: company.id, loginCode: body.loginCode },
+        where: { AND: [{ loginCode: body.loginCode.trim() }, memberWhere(company.id)] },
         select: { id: true },
       });
       if (c) consumerId = c.id;
     } else if (body.userId) {
       const c = await prisma.consumer.findFirst({
-        where: { companyId: company.id, userId: body.userId },
+        where: { AND: [{ userId: body.userId }, memberWhere(company.id)] },
         select: { id: true },
       });
       if (c) consumerId = c.id;
@@ -138,7 +147,7 @@ return formatResponse(true, checkIns, "Check-in logs fetched successfully", 200)
   } else {
     // Members can only check themselves in
     const ownConsumer = await prisma.consumer.findFirst({
-      where: { companyId: company.id, userId: user.id },
+      where: { AND: [{ userId: user.id }, memberWhere(company.id)] },
       select: { id: true },
     });
     if (ownConsumer) consumerId = ownConsumer.id;
@@ -148,12 +157,18 @@ return formatResponse(true, checkIns, "Check-in logs fetched successfully", 200)
     return formatResponse(false, null, "Valid member record not found for this gym", 404);
   }
 
+  // A member cannot let themselves in from home: only the gym's own desk or kiosk records a visit.
+  if (!isStaff) return formatResponse(false, null, "Show your entry code at the desk or type it at the kiosk.", 403);
   const result = await performGymCheckIn(company.id, {
     consumerId,
-    locationId: body.locationId,
-    method: (body.method as CheckInMethod) || (isStaff ? CheckInMethod.MANUAL_STAFF : CheckInMethod.QR_CODE),
+    locationId: body.locationId || undefined,
+    method: body.method || CheckInMethod.MANUAL_STAFF,
     notes: body.notes,
+  }).catch((error) => {
+    if (error instanceof FitnessError) return error;
+    throw error;
   });
+  if (result instanceof FitnessError) return formatResponse(false, null, result.message, result.status);
 
   return formatResponse(result.success, result, result.message, result.success ? 200 : 403);
 },

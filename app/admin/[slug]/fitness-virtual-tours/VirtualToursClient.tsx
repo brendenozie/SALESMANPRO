@@ -307,7 +307,7 @@ export default function VirtualToursClient({ slug, companyId }: VirtualToursClie
         onClose={() => setIsTourModalOpen(false)}
         onSave={handleSaveTour}
         tour={currentTour}
-        slug={slug}
+        companyId={companyId}
       />
 
       <ConfirmationModal
