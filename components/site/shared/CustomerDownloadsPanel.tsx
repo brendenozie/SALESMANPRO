@@ -8,9 +8,12 @@ const fetcher = (url: string) => fetch(url).then((r) => r.json());
 
 export interface CustomerDownloadsPanelProps {
   slug: string;
+  /** For businesses that do not usually sell files: show nothing until the customer has one. */
+  hideWhenEmpty?: boolean;
+  className?: string;
 }
 
-export default function CustomerDownloadsPanel({ slug }: CustomerDownloadsPanelProps) {
+export default function CustomerDownloadsPanel({ slug, hideWhenEmpty = false, className = "" }: CustomerDownloadsPanelProps) {
   const { data, isLoading, mutate } = useSWR(
     slug ? `/api/site/${slug}/downloads` : null,
     fetcher
@@ -39,8 +42,10 @@ export default function CustomerDownloadsPanel({ slug }: CustomerDownloadsPanelP
     }
   };
 
+  if (hideWhenEmpty && entitlements.length === 0) return null;
+
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${className}`}>
       <div className="flex items-center justify-between">
         <div>
           <h2 className="text-2xl font-bold text-slate-900">My Digital Downloads</h2>

@@ -256,6 +256,12 @@
   ],
   "ghubaFlutterParityQueue": [
     {
+      "date": "2026-12-24",
+      "api": "/api/ghuba/listings/[id] (GET)",
+      "change": "The answer no longer carries buyingPrice, profitMargin, reconCost, inspectionSummary, lastServiceReminderAt or vin. A vehicle that is a draft, archived, or kept off Ghuba by its dealership answers 404.",
+      "mobileAction": "Do not read those fields. Show not available on a 404. Offer an enquiry, never the cart, for a dealership vehicle."
+    },
+    {
       "date": "2026-12-23",
       "api": "/api/events/checkout (POST), /api/events/orders (GET, POST), /api/site/[slug]/me/events (GET), /api/site/events (GET)",
       "change": "Checkout returns orderToken, status, currency and authorizationUrl. Unpaid tickets return ticketCode and qrCodeUrl as null. me/events lists tickets of the store in the address only and no longer lists organised events. site/events returns upcoming public events with isOnline instead of the joining link.",
