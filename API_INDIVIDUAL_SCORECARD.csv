@@ -1145,7 +1145,6 @@ API-0631-POST,BATCH-064,P0,"/api/admin/sales-agents",POST,"app/api/admin/sales-a
 API-0632-PUT,BATCH-064,P0,"/api/admin/sales-agents/[id]",PUT,"app/api/admin/sales-agents/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0632-DELETE,BATCH-064,P0,"/api/admin/sales-agents/[id]",DELETE,"app/api/admin/sales-agents/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0633-GET,BATCH-064,P0,"/api/admin/schedule",GET,"app/api/admin/schedule/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
-API-0633-POST,BATCH-064,P0,"/api/admin/schedule",POST,"app/api/admin/schedule/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0633-PATCH,BATCH-064,P0,"/api/admin/schedule",PATCH,"app/api/admin/schedule/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0634-PUT,BATCH-064,P0,"/api/admin/schedule/[id]",PUT,"app/api/admin/schedule/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
 API-0634-DELETE,BATCH-064,P0,"/api/admin/schedule/[id]",DELETE,"app/api/admin/schedule/[id]/route.ts",19,20,14,14,10,10,5,5,97,,97,PASS
@@ -2618,3 +2617,13 @@ API-1582-OPTIONS,BATCH-143,P3,"/api/sync/public-key",OPTIONS,"app/api/sync/publi
 API-1582-GET,BATCH-143,P3,"/api/sync/public-key",GET,"app/api/sync/public-key/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1583-OPTIONS,BATCH-143,P3,"/api/sync/snapshots",OPTIONS,"app/api/sync/snapshots/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1583-GET,BATCH-143,P3,"/api/sync/snapshots",GET,"app/api/sync/snapshots/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1584-POST,BATCH-144,P0,"/api/admin/health-billing/[id]/payments",POST,"app/api/admin/health-billing/[id]/payments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1585-POST,BATCH-144,P0,"/api/admin/media-subscriptions/refund",POST,"app/api/admin/media-subscriptions/refund/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0542-DELETE,BATCH-055,P0,"/api/admin/prescriptions/[id]",DELETE,"app/api/admin/prescriptions/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0736-GET,BATCH-074,P0,"/api/admin/travel-bookings/[bookingId]",GET,"app/api/admin/travel-bookings/[bookingId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0742-PUT,BATCH-075,P0,"/api/admin/travel-users/[userId]",PUT,"app/api/admin/travel-users/[userId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1586-GET,BATCH-145,P2,"/api/site/[slug]/me/healthcare",GET,"app/api/site/[slug]/me/healthcare/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1586-PATCH,BATCH-145,P2,"/api/site/[slug]/me/healthcare",PATCH,"app/api/site/[slug]/me/healthcare/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1587-GET,BATCH-145,P2,"/api/site/[slug]/property-insights",GET,"app/api/site/[slug]/property-insights/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1588-GET,BATCH-145,P2,"/api/site/[slug]/travel/bookings/manage",GET,"app/api/site/[slug]/travel/bookings/manage/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1588-POST,BATCH-145,P2,"/api/site/[slug]/travel/bookings/manage",POST,"app/api/site/[slug]/travel/bookings/manage/route.ts",,,,,,,,,,,,NOT VERIFIED
