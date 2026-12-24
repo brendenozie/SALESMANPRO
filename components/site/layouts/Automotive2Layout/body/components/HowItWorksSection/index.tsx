@@ -21,7 +21,7 @@ const stepVariants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.5, ease: "easeOut" } },
 };
 
-export default function HowItWorks() {
+export default function HowItWorks({ title, subtitle }: { title?: string; subtitle?: string }) {
   const isEditorMode = useWebsiteBuilderStore((s) => s.isEditorMode);
   const isPreviewMode = useWebsiteBuilderStore((s) => s.isPreviewMode);
   const [activeTab, setActiveTab] = useState<"BUY" | "SELL">("BUY");
@@ -30,23 +30,23 @@ export default function HowItWorks() {
     {
       step: "01",
       icon: MagnifyingGlassIcon,
-      title: "Discover Assets",
+      title: "Find a vehicle",
       description:
-        "Filter through verified commercial trucks, heavy machinery, and haulage equipment across the country.",
+        "Search our stock by make, type, price and mileage, and compare the ones you like.",
     },
     {
       step: "02",
       icon: ChatBubbleBottomCenterTextIcon,
-      title: "Connect directly",
+      title: "See it and drive it",
       description:
-        "Engage verified sellers, review full vehicle telemetry, schedule inspections, and request formal quotations.",
+        "Ask a question or book a test drive online. We confirm the time with you.",
     },
     {
       step: "03",
       icon: KeyIcon,
-      title: "Close & Deploy",
+      title: "Reserve and collect",
       description:
-        "Finalize payment terms or lease agreements securely and add high-performance fleet power to your operations.",
+        "Ask us to hold the vehicle, agree the payment with us, and collect it when the paperwork is ready.",
     },
   ];
 
@@ -54,23 +54,23 @@ export default function HowItWorks() {
     {
       step: "01",
       icon: DocumentCheckIcon,
-      title: "List Inventory",
+      title: "Tell us about it",
       description:
-        "Upload vehicle specifications, maintenance records, photos, and set custom pricing for sale or lease.",
+        "Send the make, model, year, mileage and condition of your vehicle.",
     },
     {
       step: "02",
       icon: ShieldCheckIcon,
-      title: "Get Verified",
+      title: "Get an estimate",
       description:
-        "Our team authenticates fleet assets to provide prospective commercial buyers total transparency.",
+        "We reply with an estimate, then confirm it after an inspection.",
     },
     {
       step: "03",
       icon: TruckIcon,
-      title: "Complete Deal",
+      title: "Use it for your next one",
       description:
-        "Receive direct buyer leads, negotiate offers seamlessly, and scale your commercial dealership operations.",
+        "The agreed value comes off the price of the vehicle you choose.",
     },
   ];
 
@@ -95,7 +95,7 @@ export default function HowItWorks() {
                   activeTab === "BUY" ? "bg-amber-500 text-slate-950 font-black shadow" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                 }`}
               >
-                Buying / Renting Fleet
+                Buying
               </button>
               <button
                 type="button"
@@ -104,7 +104,7 @@ export default function HowItWorks() {
                   activeTab === "SELL" ? "bg-amber-500 text-slate-950 font-black shadow" : "bg-slate-800 text-slate-300 hover:bg-slate-700"
                 }`}
               >
-                Selling / Listing Inventory
+                Trading in
               </button>
             </div>
           </div>
@@ -120,7 +120,7 @@ export default function HowItWorks() {
           >
             <SparklesIcon className="h-4 w-4" />
             <EditableElement targetId="automotive2.home.howItWorks.badge" label="Badge Text" inline>
-              <span>Seamless Fleet Procurement</span>
+              <span>Step by step</span>
             </EditableElement>
           </motion.div>
 
@@ -132,7 +132,7 @@ export default function HowItWorks() {
               transition={{ delay: 0.1 }}
               className="text-3xl md:text-5xl font-black uppercase tracking-tight text-slate-900 dark:text-white mb-4"
             >
-              How <span className="text-amber-500 dark:text-amber-400">SalesmanPro</span> Works
+              {title || "How it works"}
             </motion.h2>
           </EditableElement>
 
@@ -144,7 +144,7 @@ export default function HowItWorks() {
               transition={{ delay: 0.2 }}
               className="text-slate-600 dark:text-slate-400 text-base md:text-lg font-medium mb-8"
             >
-              Optimized commercial transactions whether you are scaling up your enterprise fleet or liquidating heavy assets.
+              {subtitle || "Three steps, and you can ask us anything on the way."}
             </motion.p>
           </EditableElement>
 
@@ -158,7 +158,7 @@ export default function HowItWorks() {
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              Buying / Renting Fleet
+              Buying
             </button>
             <button
               onClick={() => setActiveTab("SELL")}
@@ -168,7 +168,7 @@ export default function HowItWorks() {
                   : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
               }`}
             >
-              Selling / Listing Inventory
+              Trading in
             </button>
           </div>
         </div>
@@ -228,7 +228,7 @@ export default function HowItWorks() {
 
                   {/* Accent Line */}
                   <div className="mt-8 pt-4 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-xs font-bold text-amber-600 dark:text-amber-500 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <span>Step {stepItem.step} Workflow</span>
+                    <span>Step {stepItem.step}</span>
                     <ArrowRightIcon className="h-4 w-4" />
                   </div>
                 </motion.div>
@@ -251,23 +251,23 @@ export default function HowItWorks() {
           <div className="text-center md:text-left relative z-10 max-w-xl">
             <EditableElement targetId="automotive2.home.howItWorks.bannerTitle" label="Banner Title" inline>
               <h3 className="text-2xl md:text-3xl font-black uppercase tracking-tight text-white mb-3">
-                Ready to Expand Your Fleet Operations?
+                Have a vehicle to trade in?
               </h3>
             </EditableElement>
             <EditableElement targetId="automotive2.home.howItWorks.bannerDescription" label="Banner Description" inline>
               <p className="text-slate-300 text-sm md:text-base font-medium">
-                List your commercial vehicles today or talk directly with our verified platform dealers across Kenya.
+                Tell us about it and we will send you an estimate towards your next one.
               </p>
             </EditableElement>
           </div>
 
           <div className="flex flex-col sm:flex-row gap-4 relative z-10 w-full md:w-auto">
             <Link
-              href="/automotive/listings"
+              href="/automotive/trade-in"
               className="inline-flex items-center justify-center px-8 py-4 text-xs font-extrabold uppercase tracking-wider rounded-xl text-slate-950 bg-amber-500 hover:bg-amber-400 transition-all shadow-lg shadow-amber-500/20 active:scale-95 text-center"
             >
               <EditableElement targetId="automotive2.home.howItWorks.bannerCta" label="Banner CTA Text" inline>
-                <span>Explore Fleet Inventory</span>
+                <span>Get an estimate</span>
               </EditableElement>
               <ArrowRightIcon className="ml-2.5 h-4 w-4" />
             </Link>

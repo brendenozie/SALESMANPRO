@@ -1,125 +1,50 @@
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
-import prisma from "@/server/db/prismadb";
-import AutoDetailsClient from "./AutoDetailsClient";
 import { SEOService } from "@/lib/seo";
 import { extractListingId } from "@/lib/ghuba-slug";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { findPublicVehicle, findSimilarVehicles } from "@/lib/automotive/publicVehicles";
+import VehicleView from "@/components/site/automotive/VehicleView";
+import type { FormKind } from "@/components/site/automotive/forms";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
 interface PageProps {
-  params: Promise<{ id: string; slug: string }> | { id: string; slug: string };
+  params: Promise<{ id: string; slug: string }>;
+  searchParams: Promise<{ form?: string }>;
+}
+const FORMS: Record<string, FormKind> = { reserve: "RESERVE", "test-drive": "TEST_DRIVE", quote: "QUOTE", ask: "ENQUIRY" };
+
+async function load(params: PageProps["params"]) {
+  const { slug, id } = await params;
+  const company = slug ? await findCompanyCached(slug, "lean") : null;
+  const vehicle = company ? await findPublicVehicle(company.id, extractListingId(id)) : null;
+  if (!company || !vehicle) return null;
+  const path = `/automotive/listings/${id}`;
+  const seo = SEOService.generate({
+    siteType: "TENANT_STORE",
+    pageType: "VEHICLE",
+    tenant: { id: company.id, slug: company.slug || slug, domain: company.domain, name: company.name },
+    entity: vehicle,
+    currentPath: path,
+    breadcrumbs: [{ name: "Home", url: "/" }, { name: "Vehicles", url: "/automotive/listings" }, { name: vehicle.name, url: path }],
+  });
+  return { company, vehicle, seo };
 }
 
-// 1. Optimized SEO Metadata
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const resolved = (params as any) instanceof Promise ? await params : params;
-  const realId = extractListingId(resolved.id);
-  const company = resolved.slug ? await findCompanyCached(resolved.slug, "lean") : null;
-  if (!company) return { title: "Vehicle Not Found | Auto Deals" };
-
-  const listing = await prisma.marketplaceListings.findFirst({
-    where: { id: realId, companyId: company.id },
-    select: {
-      id: true,
-      name: true,
-      description: true,
-      make: true,
-      model: true,
-      finalPrice: true,
-      sellingPrice: true,
-      images: true,
-      transmission: true,
-      fuelType: true,
-      mileage: true,
-    },
-  });
-
-  if (!listing) return { title: "Vehicle Not Found | Auto Deals" };
-
-  const seoResult = SEOService.generate({
-    siteType: "TENANT_STORE",
-    pageType: "VEHICLE",
-    tenant: {
-      id: company.id,
-      slug: company.slug || resolved.slug,
-      domain: company.domain,
-      name: company.name,
-    },
-    entity: listing,
-    currentPath: `/automotive/listings/${resolved.id}`,
-    breadcrumbs: [
-      { name: "Home", url: "/" },
-      { name: "Autos", url: "/automotive" },
-      { name: listing.name, url: `/automotive/listings/${resolved.id}` },
-    ],
-  });
-
-  return seoResult.metadata;
+  return (await load(params))?.seo.metadata || { title: "Vehicle not found" };
 }
 
-export default async function ListingPage({ params }: PageProps) {
-  const resolved = (params as any) instanceof Promise ? await params : params;
-  const realId = extractListingId(resolved.id);
-  const company = resolved.slug ? await findCompanyCached(resolved.slug, "lean") : null;
-  if (!company) return notFound();
-
-  // Fetch with strict tenant isolation
-  const listing = await prisma.marketplaceListings.findFirst({
-    where: { id: realId, companyId: company.id },
-  });
-
-  if (!listing) return notFound();
-
-  const seoResult = SEOService.generate({
-    siteType: "TENANT_STORE",
-    pageType: "VEHICLE",
-    tenant: {
-      id: company.id,
-      slug: company.slug || resolved.slug,
-      domain: company.domain,
-      name: company.name,
-    },
-    entity: listing,
-    currentPath: `/automotive/listings/${resolved.id}`,
-    breadcrumbs: [
-      { name: "Home", url: "/" },
-      { name: "Autos", url: "/automotive" },
-      { name: listing.name, url: `/automotive/listings/${resolved.id}` },
-    ],
-  });
-
-  // 3. Robust Serialization (strip internal cost fields)
-  const serializedListing = {
-    ...listing,
-    createdAt: listing.createdAt?.toISOString(),
-    updatedAt: listing.updatedAt?.toISOString(),
-    finalPrice: Number(listing.finalPrice || 0),
-    sellingPrice: Number(listing.sellingPrice || 0),
-    buyingPrice: 0,
-    costPrice: 0,
-    quantity: Number(listing.quantity || 0),
-    discount: Number(listing.discount || 0),
-    images: listing.images || [],
-    location: listing.location && typeof listing.location === "object"
-      ? {
-        ...(listing.location as Record<string, unknown>),
-        createdAt:
-          typeof (listing.location as { createdAt?: unknown }).createdAt === "object"
-            ? ((listing.location as { createdAt?: Date }).createdAt?.toISOString() ?? null)
-            : (listing.location as { createdAt?: unknown }).createdAt,
-      }
-      : null,
-  };
-
+export default async function VehiclePage({ params, searchParams }: PageProps) {
+  const found = await load(params);
+  if (!found) return notFound();
+  const { company, vehicle, seo } = found;
+  const similar = await findSimilarVehicles(company.id, vehicle);
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(seoResult.jsonLd) }}
-      />
-      <AutoDetailsClient data={serializedListing} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(seo.jsonLd).replace(/</g, "\\u003c") }} />
+      <VehicleView key={vehicle.id} vehicle={JSON.parse(JSON.stringify(vehicle))} similar={JSON.parse(JSON.stringify(similar))} startWith={FORMS[(await searchParams).form || ""] || null} />
     </>
   );
 }

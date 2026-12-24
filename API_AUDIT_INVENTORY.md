@@ -1,67 +1,67 @@
 # API Audit Inventory
 
-- **Git Commit**: `915c00b3f`
-- **Discovered At**: `2026-12-23T20:22:09.924Z`
-- **Total Route Files**: **1577**
-- **Total HTTP Method Handlers (Audit Denominator)**: **2619**
-- **Total Audit Batches**: **143**
+- **Git Commit**: `18f5e4c11`
+- **Discovered At**: `2026-12-24T10:37:53.714Z`
+- **Total Route Files**: **1586**
+- **Total HTTP Method Handlers (Audit Denominator)**: **2634**
+- **Total Audit Batches**: **147**
 
 ## Denominator Breakdown
 
 ### By HTTP Method
 | Method | Handler Count |
 |---|---:|
-| GET | 1074 |
-| POST | 802 |
-| DELETE | 266 |
-| PATCH | 213 |
-| PUT | 189 |
+| GET | 1080 |
+| POST | 807 |
+| DELETE | 268 |
+| PATCH | 214 |
+| PUT | 190 |
 | OPTIONS | 74 |
 | UNKNOWN | 1 |
 
 ### By Priority Tier
 | Tier | Handler Count |
 |---|---:|
-| P0 (Critical Security & Financial) | 1836 |
+| P0 (Critical Security & Financial) | 1841 |
 | P1 (Core Multi-Tenant Operations) | 246 |
-| P2 (Platform & Verticals) | 411 |
+| P2 (Platform & Verticals) | 421 |
 | P3 (System, Cron & Utilities) | 126 |
 
 ### By Access Level (Static Initial Classification)
 | Access Level | Handler Count |
 |---|---:|
-| admin | 1532 |
-| authenticated | 520 |
-| unclassified_or_public | 392 |
+| admin | 1537 |
+| authenticated | 526 |
+| unclassified_or_public | 396 |
 | super-admin | 132 |
 | cron | 21 |
 | webhook | 14 |
 | public | 8 |
 
 ### Infrastructure Signals (Route Files)
-- **Routes accessing Prisma/MongoDB**: 1216 / 1577
-- **Routes with external dependencies**: 311 / 1577
-- **Routes with cache signals**: 608 / 1577
-- **Routes with rate-limiting signals**: 1525 / 1577
+- **Routes accessing Prisma/MongoDB**: 1218 / 1586
+- **Routes with external dependencies**: 307 / 1586
+- **Routes with cache signals**: 598 / 1586
+- **Routes with rate-limiting signals**: 1529 / 1586
 
 ### Static Risk Flags (Initial Automated Triage — Requires Batch Verification)
 | Static Flag | Route Files Flagged |
 |---|---:|
-| `WILDCARD_CORS` | 1171 |
+| `WILDCARD_CORS` | 1176 |
 | `NO_AUTH_DETECTED` | 278 |
-| `NO_SCHEMA_VALIDATION_DETECTED` | 95 |
-| `BODY_COMPANY_ID_TRUST_RISK` | 81 |
-| `NO_RATE_LIMIT` | 52 |
-| `UNBOUNDED_FINDMANY_RISK` | 27 |
-| `NO_TRY_CATCH` | 26 |
-| `POTENTIAL_N_PLUS_1_LOOP` | 5 |
+| `NO_SCHEMA_VALIDATION_DETECTED` | 101 |
+| `BODY_COMPANY_ID_TRUST_RISK` | 86 |
+| `NO_RATE_LIMIT` | 57 |
+| `UNBOUNDED_FINDMANY_RISK` | 28 |
+| `NO_TRY_CATCH` | 27 |
+| `POTENTIAL_N_PLUS_1_LOOP` | 6 |
 
 ## Category Breakdown
 | Category | Priority | Route Files | HTTP Handlers |
 |---|---|---:|---:|
-| admin | P0 | 849 | 1532 |
+| admin | P0 | 852 | 1537 |
 | super-admin | P0 | 89 | 132 |
-| site | P2 | 79 | 114 |
+| site | P2 | 85 | 124 |
 | ai | P2 | 58 | 75 |
 | pos | P0 | 26 | 52 |
 | shop | P2 | 31 | 49 |
@@ -1297,7 +1297,6 @@
 | API-0632-PUT | BATCH-064 | P0 | `/api/admin/sales-agents/[id]` | PUT | admin | verifyAuth, withApiHandler(auth) | salesAgent, user | BODY_COMPANY_ID_TRUST_RISK, NO_SCHEMA_VALIDATION_DETECTED, WILDCARD_CORS | PASS |
 | API-0632-DELETE | BATCH-064 | P0 | `/api/admin/sales-agents/[id]` | DELETE | admin | verifyAuth, withApiHandler(auth) | salesAgent, user | BODY_COMPANY_ID_TRUST_RISK, NO_SCHEMA_VALIDATION_DETECTED, WILDCARD_CORS | PASS |
 | API-0633-GET | BATCH-064 | P0 | `/api/admin/schedule` | GET | admin | verifyAuth, withApiHandler(auth) | company, content, video | NO_SCHEMA_VALIDATION_DETECTED, UNBOUNDED_FINDMANY_RISK, WILDCARD_CORS | PASS |
-| API-0633-POST | BATCH-064 | P0 | `/api/admin/schedule` | POST | admin | verifyAuth, withApiHandler(auth) | company, content, video | NO_SCHEMA_VALIDATION_DETECTED, UNBOUNDED_FINDMANY_RISK, WILDCARD_CORS | PASS |
 | API-0633-PATCH | BATCH-064 | P0 | `/api/admin/schedule` | PATCH | admin | verifyAuth, withApiHandler(auth) | company, content, video | NO_SCHEMA_VALIDATION_DETECTED, UNBOUNDED_FINDMANY_RISK, WILDCARD_CORS | PASS |
 | API-0634-PUT | BATCH-064 | P0 | `/api/admin/schedule/[id]` | PUT | admin | verifyAuth, withApiHandler(auth) | subject | NO_SCHEMA_VALIDATION_DETECTED, WILDCARD_CORS | PASS |
 | API-0634-DELETE | BATCH-064 | P0 | `/api/admin/schedule/[id]` | DELETE | admin | verifyAuth, withApiHandler(auth) | subject | NO_SCHEMA_VALIDATION_DETECTED, WILDCARD_CORS | PASS |
@@ -2770,3 +2769,19 @@
 | API-1582-GET | BATCH-143 | P3 | `/api/sync/public-key` | GET | unclassified_or_public | None |  | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |
 | API-1583-OPTIONS | BATCH-143 | P3 | `/api/sync/snapshots` | OPTIONS | authenticated | withApiHandler(auth) | company | WILDCARD_CORS | NOT VERIFIED |
 | API-1583-GET | BATCH-143 | P3 | `/api/sync/snapshots` | GET | authenticated | withApiHandler(auth) | company | WILDCARD_CORS | NOT VERIFIED |
+| API-1584-POST | BATCH-144 | P0 | `/api/admin/health-billing/[id]/payments` | POST | admin | withApiHandler(auth) | patientInvoices | WILDCARD_CORS | NOT VERIFIED |
+| API-1585-POST | BATCH-144 | P0 | `/api/admin/media-subscriptions/refund` | POST | admin | withApiHandler(auth) |  | WILDCARD_CORS | NOT VERIFIED |
+| API-0542-DELETE | BATCH-055 | P0 | `/api/admin/prescriptions/[id]` | DELETE | admin | withApiHandler(auth) | prescription | WILDCARD_CORS | NOT VERIFIED |
+| API-0736-GET | BATCH-074 | P0 | `/api/admin/travel-bookings/[bookingId]` | GET | admin | withApiHandler(auth) | booking | WILDCARD_CORS | NOT VERIFIED |
+| API-0742-PUT | BATCH-075 | P0 | `/api/admin/travel-users/[userId]` | PUT | admin | withApiHandler(auth) | client, user | WILDCARD_CORS | NOT VERIFIED |
+| API-1586-GET | BATCH-145 | P2 | `/api/site/[slug]/me/healthcare` | GET | authenticated | withApiHandler(auth) | appointment, company, labOrder, patient… | BODY_COMPANY_ID_TRUST_RISK, WILDCARD_CORS | NOT VERIFIED |
+| API-1586-PATCH | BATCH-145 | P2 | `/api/site/[slug]/me/healthcare` | PATCH | authenticated | withApiHandler(auth) | appointment, company, labOrder, patient… | BODY_COMPANY_ID_TRUST_RISK, WILDCARD_CORS | NOT VERIFIED |
+| API-1587-GET | BATCH-145 | P2 | `/api/site/[slug]/property-insights` | GET | unclassified_or_public | None | company | NO_AUTH_DETECTED, WILDCARD_CORS | NOT VERIFIED |
+| API-1588-GET | BATCH-145 | P2 | `/api/site/[slug]/travel/bookings/manage` | GET | unclassified_or_public | None | booking | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |
+| API-1588-POST | BATCH-145 | P2 | `/api/site/[slug]/travel/bookings/manage` | POST | unclassified_or_public | None | booking | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |
+| API-1589-POST | BATCH-146 | P0 | `/api/admin/automotive/deals/[offerId]/payments` | POST | admin | withApiHandler(auth) | offerContract | WILDCARD_CORS | NOT VERIFIED |
+| API-1590-POST | BATCH-147 | P2 | `/api/site/[slug]/automotive/requests` | POST | authenticated | getServerSession |  | NO_SCHEMA_VALIDATION_DETECTED | NOT VERIFIED |
+| API-1591-GET | BATCH-147 | P2 | `/api/site/[slug]/automotive/vehicles` | GET | unclassified_or_public | None |  | NO_AUTH_DETECTED | NOT VERIFIED |
+| API-1592-GET | BATCH-147 | P2 | `/api/site/[slug]/me/automotive/saved` | GET | authenticated | getServerSession | wishlist, wishlistItem | NO_TRY_CATCH | NOT VERIFIED |
+| API-1592-POST | BATCH-147 | P2 | `/api/site/[slug]/me/automotive/saved` | POST | authenticated | getServerSession | wishlist, wishlistItem | NO_TRY_CATCH | NOT VERIFIED |
+| API-1592-DELETE | BATCH-147 | P2 | `/api/site/[slug]/me/automotive/saved` | DELETE | authenticated | getServerSession | wishlist, wishlistItem | NO_TRY_CATCH | NOT VERIFIED |

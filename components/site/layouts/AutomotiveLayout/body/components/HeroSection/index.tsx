@@ -15,28 +15,20 @@ import {
   ChevronRightIcon,
 } from "@heroicons/react/24/outline";
 import { MagnifyingGlassIcon, SparklesIcon } from "@heroicons/react/24/solid";
-import { IStoreCategory, ISubcategory, StoreForm, HeroSlide } from "@/types/typings";
+import { StoreForm, HeroSlide } from "@/types/typings";
+import { useShowroom } from "@/components/site/automotive/home";
+import { useDealership } from "@/components/site/automotive/hooks";
 import { useEditableContent, EditableElement } from "@/contexts/EditableContentContext";
 
-export interface SearchFilters {
-  location: string;
-  vehicleType: string;
-  make: string;
-  model: string;
-  minPrice: string;
-  maxPrice: string;
-  isBuy: boolean;
-  category?: string;
-  subcategory?: string;
-}
+const DROPDOWN_ITEM = "w-full rounded-xl px-4 py-2.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:text-white dark:hover:bg-white/10";
 
 const defaultSlides: HeroSlide[] = [
   {
     id: "1",
     imageUrl: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560",
-    headline: "VELOCITY\nWITHOUT BORDERS",
-    subline: "The world's most exclusive automotive icons, delivered to your coordinates.",
-    badgeText: "Exclusive Inventory Access",
+    headline: "Find your\nnext vehicle",
+    subline: "See what we have, book a test drive, or ask us a question.",
+    badgeText: "",
     type: null,
     companyId: "",
     productImageUrl: null,
@@ -56,20 +48,16 @@ const defaultSlides: HeroSlide[] = [
 export default function LuxuryCommandHero({
   store,
   onSearch,
-  trendingLocations = [
-    { name: "Monaco" },
-    { name: "Dubai Marina" },
-    { name: "Beverly Hills" },
-    { name: "London Mayfair" },
-    { name: "Nairobi Westlands" },
-  ],
 }: {
   store?: StoreForm | null;
-  onSearch: (filters: SearchFilters) => void;
-  trendingLocations?: { name: string }[];
+  onSearch: (query: Record<string, string | undefined>) => void;
 }) {
+  const { facets, total } = useShowroom();
+  const { currency } = useDealership();
+  const places = facets?.locations || [];
+  const types = facets?.bodyTypes || [];
+  const makes = facets?.makes || [];
   const heroSlides = store?.heroSlides?.length ? store.heroSlides : defaultSlides;
-  const categories = (store?.StoreCategory ?? []).filter((c) => c.visible ?? true);
 
   const [current, setCurrent] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
@@ -78,8 +66,8 @@ export default function LuxuryCommandHero({
   const [isBuy, setIsBuy] = useState(true);
   const [location, setLocation] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<IStoreCategory | null>(null);
-  const [selectedSubcategory, setSelectedSubcategory] = useState<ISubcategory | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [activeDropdown, setActiveDropdown] = useState<"loc" | "cat" | "sub" | null>(null);
 
   const consoleRef = useRef<HTMLDivElement>(null);
@@ -141,14 +129,10 @@ export default function LuxuryCommandHero({
     setActiveDropdown(null);
     onSearch({
       location: location.trim(),
-      minPrice: "",
+      vehicleType: selectedCategory,
+      make: selectedSubcategory,
       maxPrice: maxPrice.trim(),
-      category: selectedCategory?.id,
-      subcategory: selectedSubcategory?.id,
-      vehicleType: selectedCategory?.displayName || "",
-      make: "",
-      model: selectedSubcategory?.name || "",
-      isBuy,
+      transactionType: facets?.hasRentals && facets.hasSales ? (isBuy ? "SALE" : "RENT") : undefined,
     });
   };
 
@@ -164,7 +148,7 @@ export default function LuxuryCommandHero({
       onMouseMove={handleMouseMove}
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      aria-label="Featured Automotive Showcase & Search"
+      aria-label="Find a vehicle"
       className="relative min-h-[100svh] w-full bg-slate-50 dark:bg-[#060608] text-slate-900 dark:text-white selection:bg-blue-500/30 flex flex-col justify-between transition-colors duration-500"
     >
       {/* Editor Mode Slide Switcher */}
@@ -242,7 +226,7 @@ export default function LuxuryCommandHero({
       {/* 2. CENTER EDITORIAL & COMMAND LAYER */}
       <div className="relative z-20 flex flex-col items-center justify-center px-4 sm:px-6 lg:px-10 py-10 sm:py-14 w-full max-w-7xl mx-auto my-auto">
         {/* Eyebrow Pill */}
-        <motion.div
+        {activeSlide.badgeText && <motion.div
           initial={{ opacity: 0, y: -14 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.6, ease: "easeOut" }}
@@ -250,9 +234,9 @@ export default function LuxuryCommandHero({
         >
           <SparklesIcon className="h-3.5 w-3.5 sm:h-4 sm:w-4 text-sky-400 shrink-0" />
           <span className="text-[10px] sm:text-xs font-bold uppercase tracking-[0.22em] text-white">
-            {activeSlide.badgeText || "Exclusive Inventory Access"}
+            {activeSlide.badgeText}
           </span>
-        </motion.div>
+        </motion.div>}
 
         {/* Headline & Subline */}
         <div className="mb-8 sm:mb-12 text-center w-full max-w-4xl mx-auto">
@@ -270,7 +254,7 @@ export default function LuxuryCommandHero({
                 componentKey="LuxuryCommandHero"
                 elementKey="headline"
                 label="Main Headline"
-                defaultValue={activeSlide.headline}
+                defaultValue={activeSlide.headline || defaultSlides[0].headline}
               >
                 {(val) => (
                   <h1 className="text-4xl sm:text-6xl md:text-7xl lg:text-[5.25rem] font-black leading-[0.96] tracking-tight text-white uppercase drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)] whitespace-pre-line">
@@ -306,11 +290,11 @@ export default function LuxuryCommandHero({
           transition={{ delay: 0.25, duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
           className="relative z-40 w-full max-w-6xl"
         >
-          {/* Mode Tabs (Buy vs Charter/Lease) */}
-          <div className="flex items-center justify-center sm:justify-start mb-3 px-1">
+          {/* Buying or renting, when the dealership does both */}
+          {facets?.hasRentals && facets.hasSales && <div className="flex items-center justify-center sm:justify-start mb-3 px-1">
             <div
               role="tablist"
-              aria-label="Acquisition Type"
+              aria-label="Buy or rent"
               className="inline-flex p-1 rounded-full bg-white/85 dark:bg-neutral-900/85 backdrop-blur-xl border border-slate-200/80 dark:border-white/10 shadow-md"
             >
               <button
@@ -323,7 +307,7 @@ export default function LuxuryCommandHero({
                     : "text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
               >
-                Acquire / Buy
+                Buy
               </button>
               <button
                 type="button"
@@ -335,10 +319,10 @@ export default function LuxuryCommandHero({
                     : "text-slate-600 dark:text-neutral-400 hover:text-slate-900 dark:hover:text-white"
                   }`}
               >
-                Charter / Lease
+                Rent
               </button>
             </div>
-          </div>
+          </div>}
 
           {/* Main Search Bar */}
           <form
@@ -347,8 +331,8 @@ export default function LuxuryCommandHero({
           >
             {/* 1. Location Field */}
             <CommandField
-              label="Coordinates"
-              value={location || "Worldwide"}
+              label="Location"
+              value={location || "Anywhere"}
               hasValue={Boolean(location)}
               onClear={() => setLocation("")}
               icon={<MapPinIcon className="h-5 w-5" />}
@@ -357,22 +341,8 @@ export default function LuxuryCommandHero({
               isFirst
             >
               <Dropdown isOpen={activeDropdown === "loc"}>
-                <div className="p-2 border-b border-slate-200/70 dark:border-white/10 mb-1.5">
-                  <input
-                    type="text"
-                    value={location}
-                    onChange={(e) => setLocation(e.target.value)}
-                    placeholder="Type city, airport, or region..."
-                    autoFocus
-                    className="w-full px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-white/40 outline-none focus:ring-2 focus:ring-blue-500"
-                  />
-                </div>
-                <div className="px-3 py-1">
-                  <span className="text-[10px] font-extrabold text-slate-400 dark:text-white/40 uppercase tracking-widest">
-                    Trending Hubs
-                  </span>
-                </div>
-                {trendingLocations.map((loc, i) => (
+                {places.length === 0 && <p className="px-4 py-3 text-xs">All our vehicles are at one location</p>}
+                {places.map((loc, i) => (
                   <button
                     type="button"
                     key={i}
@@ -380,7 +350,7 @@ export default function LuxuryCommandHero({
                       setLocation(loc.name);
                       setActiveDropdown(null);
                     }}
-                    className="dropdown-item flex items-center justify-between"
+                    className={`${DROPDOWN_ITEM} flex items-center justify-between`}
                   >
                     <span>{loc.name}</span>
                     {location === loc.name && (
@@ -393,39 +363,35 @@ export default function LuxuryCommandHero({
 
             {/* 2. Collection / Category */}
             <CommandField
-              label="Collection"
-              value={selectedCategory?.displayName || "All Classes"}
+              label="Type"
+              value={selectedCategory || "Any type"}
               hasValue={Boolean(selectedCategory)}
-              onClear={() => {
-                setSelectedCategory(null);
-                setSelectedSubcategory(null);
-              }}
+              onClear={() => setSelectedCategory("")}
               icon={<CpuChipIcon className="h-5 w-5" />}
               active={activeDropdown === "cat"}
               onClick={() => setActiveDropdown(activeDropdown === "cat" ? null : "cat")}
             >
               <Dropdown isOpen={activeDropdown === "cat"}>
-                {categories.length > 0 ? (
-                  categories.map((cat) => (
+                {types.length > 0 ? (
+                  types.map((cat) => (
                     <button
                       type="button"
-                      key={cat.id}
+                      key={cat.name}
                       onClick={() => {
-                        setSelectedCategory(cat);
-                        setSelectedSubcategory(null);
+                        setSelectedCategory(cat.name);
                         setActiveDropdown(null);
                       }}
-                      className="dropdown-item flex items-center justify-between"
+                      className={`${DROPDOWN_ITEM} flex items-center justify-between`}
                     >
-                      <span>{cat.displayName}</span>
-                      {selectedCategory?.id === cat.id && (
+                      <span>{cat.name} ({cat.count})</span>
+                      {selectedCategory === cat.name && (
                         <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
                       )}
                     </button>
                   ))
                 ) : (
                   <p className="px-4 py-3 text-xs text-slate-500 dark:text-neutral-400">
-                    No vehicle classes configured
+                    No vehicles are listed yet
                   </p>
                 )}
               </Dropdown>
@@ -433,28 +399,28 @@ export default function LuxuryCommandHero({
 
             {/* 3. Model Variant / Subcategory */}
             <CommandField
-              label="Specification"
-              value={selectedSubcategory?.name || "All Variants"}
+              label="Make"
+              value={selectedSubcategory || "Any make"}
               hasValue={Boolean(selectedSubcategory)}
-              onClear={() => setSelectedSubcategory(null)}
+              onClear={() => setSelectedSubcategory("")}
               icon={<AdjustmentsHorizontalIcon className="h-5 w-5" />}
               active={activeDropdown === "sub"}
-              disabled={!selectedCategory || !(selectedCategory.subcategories?.length)}
+              disabled={makes.length === 0}
               onClick={() => setActiveDropdown(activeDropdown === "sub" ? null : "sub")}
             >
               <Dropdown isOpen={activeDropdown === "sub"}>
-                {(selectedCategory?.subcategories || []).map((sub) => (
+                {makes.map((sub) => (
                   <button
                     type="button"
-                    key={sub.id}
+                    key={sub.name}
                     onClick={() => {
-                      setSelectedSubcategory(sub);
+                      setSelectedSubcategory(sub.name);
                       setActiveDropdown(null);
                     }}
-                    className="dropdown-item flex items-center justify-between"
+                    className={`${DROPDOWN_ITEM} flex items-center justify-between`}
                   >
-                    <span>{sub.name}</span>
-                    {selectedSubcategory?.id === sub.id && (
+                    <span>{sub.name} ({sub.count})</span>
+                    {selectedSubcategory === sub.name && (
                       <span className="h-1.5 w-1.5 rounded-full bg-blue-600 dark:bg-blue-400" />
                     )}
                   </button>
@@ -468,17 +434,17 @@ export default function LuxuryCommandHero({
                 htmlFor="hero-max-budget"
                 className="text-[10px] font-black text-blue-600 dark:text-sky-400 uppercase tracking-widest mb-1"
               >
-                {isBuy ? "Max Budget" : "Max / Day"}
+                {isBuy ? "Price up to" : "A day, up to"}
               </label>
               <div className="flex items-center gap-2">
                 <BanknotesIcon className="h-5 w-5 text-slate-400 dark:text-white/40 group-focus-within:text-blue-600 dark:group-focus-within:text-sky-400 transition-colors shrink-0" />
-                <span className="text-sm font-bold text-slate-400 dark:text-white/40">$</span>
+                <span className="text-sm font-bold text-slate-500 dark:text-white/60">{currency}</span>
                 <input
                   id="hero-max-budget"
                   type="number"
                   min={0}
                   inputMode="numeric"
-                  placeholder={isBuy ? "250,000" : "2,500"}
+                  placeholder="Any price"
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(e.target.value)}
                   className="bg-transparent text-sm sm:text-base font-bold tabular-nums text-slate-900 dark:text-white outline-none placeholder:text-slate-400 dark:placeholder:text-white/30 w-full"
@@ -504,7 +470,7 @@ export default function LuxuryCommandHero({
               <div className="relative z-10 flex items-center justify-center gap-2.5 py-4 lg:py-0 px-7 h-full">
                 <MagnifyingGlassIcon className="h-5 w-5 transition-transform duration-300 group-hover/btn:scale-110" />
                 <span className="text-xs sm:text-sm font-black uppercase tracking-widest">
-                  Explore
+                  Search
                 </span>
                 <ArrowRightIcon className="h-4 w-4 opacity-70 transition-transform duration-300 group-hover/btn:translate-x-1" />
               </div>
@@ -516,13 +482,10 @@ export default function LuxuryCommandHero({
       {/* 4. BOTTOM SLIDE CONTROLS & AMBIENT STATUS BAR */}
       <div className="relative z-20 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-10 pb-6 sm:pb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
         {/* Live Telemetry / Trust Micro-strip */}
-        <div className="flex items-center gap-4 text-[11px] font-semibold uppercase tracking-widest text-slate-600 dark:text-white/60">
+        <div className="flex items-center gap-4 text-[11px] font-semibold uppercase tracking-widest text-slate-900 dark:text-white/60">
           <span className="inline-flex items-center gap-2">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            Verified Concierge Fleet
+            {total > 0 && `${total} ${total === 1 ? "vehicle" : "vehicles"} in stock`}
           </span>
-          <span className="hidden md:inline text-slate-300 dark:text-white/20">•</span>
-          <span className="hidden md:inline">Global Door-to-Door Logistics</span>
         </div>
 
         {/* Slide Pagination (Visible when multiple slides exist) */}
@@ -563,35 +526,6 @@ export default function LuxuryCommandHero({
           </div>
         )}
       </div>
-
-      <style jsx global>{`
-        .dropdown-item {
-          @apply w-full text-left px-4 py-2.5 text-xs font-bold 
-          text-slate-700 dark:text-white/85 
-          hover:text-blue-600 dark:hover:text-white 
-          hover:bg-slate-100 dark:hover:bg-white/10 
-          transition-colors uppercase tracking-[0.12em] rounded-xl;
-          user-select: none;
-          -webkit-tap-highlight-color: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 5px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          @apply bg-slate-300 dark:bg-white/20 rounded-full;
-        }
-        input[type="number"]::-webkit-inner-spin-button,
-        input[type="number"]::-webkit-outer-spin-button {
-          -webkit-appearance: none;
-          margin: 0;
-        }
-        input[type="number"] {
-          -moz-appearance: textfield;
-        }
-      `}</style>
     </section>
   );
 }

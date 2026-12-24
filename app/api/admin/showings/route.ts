@@ -8,7 +8,7 @@ import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
 import { sendTenantWhatsAppNotification } from "@/lib/whatsapp/outbound";
 import {
-  afterwards, findCustomerContact, findLeadCompany, findListingAgent, findTeamMember, formatViewingTime, isPropertyBusiness, notifyTeam, resolveLeadListing, tellCustomer, visibleLeads,
+  afterwards, findCustomerContact, findLeadCompany, findListingAgent, findTeamMember, formatViewingTime, leadKind, LEAD_WORDS, notifyTeam, resolveLeadListing, tellCustomer, visibleLeads,
 } from "@/lib/properties/leads";
 
 import { z } from "zod";
@@ -79,7 +79,8 @@ async function createShowing(req: Request) {
       return formatResponse(false, null, "Company not found", 404);
     }
     const companyId = company.id;
-    const propertyBusiness = isPropertyBusiness(company);
+    const managed = leadKind(company);
+    const words = LEAD_WORDS[managed || "PROPERTY"];
 
     if (isNaN(new Date(dateTime).getTime())) {
       return formatResponse(false, null, "Invalid dateTime format. Must be a valid date string.", 400);
@@ -97,15 +98,15 @@ async function createShowing(req: Request) {
       return formatResponse(false, null, `Invalid status. Must be one of: ${validStatuses.join(", ")}`, 400);
     }
 
-    const { listing, problem } = await resolveLeadListing(company, propertyId);
+    const { listing, problem } = await resolveLeadListing(company, propertyId, "VISIT");
     if (problem && !isPrivilegedStaff) return formatResponse(false, null, problem.message, problem.status);
     const viewedName = listing?.name || propertyName;
     if (!isValidObjectId(propertyId) || !viewedName) {
       return formatResponse(false, null, "Missing required fields", 400);
     }
 
-    // On a property website a visitor asks and the business confirms. Other verticals book directly.
-    const asksOnly = propertyBusiness && !isPrivilegedStaff;
+    // On a property or dealership website a visitor asks and the business confirms. Other verticals book directly.
+    const asksOnly = Boolean(managed) && !isPrivilegedStaff;
     const safeStatus: ShowingStatus = isPrivilegedStaff && status
       ? (status as ShowingStatus)
       : asksOnly ? ShowingStatus.Requested : ShowingStatus.Scheduled;
@@ -121,7 +122,7 @@ async function createShowing(req: Request) {
 
     const agent = isPrivilegedStaff && agentId
       ? await findTeamMember(companyId, agentId)
-      : (await findListingAgent(companyId, listing)) || (propertyBusiness ? null : await findTeamMember(companyId, agentId));
+      : (await findListingAgent(companyId, listing)) || (managed ? null : await findTeamMember(companyId, agentId));
     if (isPrivilegedStaff && agentId && !agent) return formatResponse(false, null, "Agent not found", 404);
 
     const requestedTime = new Date(dateTime);
@@ -186,24 +187,24 @@ async function createShowing(req: Request) {
     if (!isPrivilegedStaff) {
       notifyTeam({
         company, model: "showing", id: newShowing.id, key: "new", agentId: agent?.id,
-        title: `${asksOnly ? "Viewing requested by" : "New appointment with"} ${clientName}`,
+        title: `${asksOnly ? `${words.Visit} requested by` : "New appointment with"} ${clientName}`,
         message: `${viewedName}, ${when}`,
       });
     } else if (agent) {
       notifyTeam({
         company, model: "showing", id: newShowing.id, key: `assigned-${agent.id}`, agentId: agent.id, onlyAgent: true,
-        title: "A viewing was assigned to you", message: `${viewedName}, ${when}, with ${clientName}`,
+        title: `A ${words.visit} was assigned to you`, message: `${viewedName}, ${when}, with ${clientName}`,
       });
     }
-    if (propertyBusiness && (contact.email || contact.phone) && ["Requested", "Scheduled"].includes(safeStatus)) {
+    if (managed && (contact.email || contact.phone) && ["Requested", "Scheduled"].includes(safeStatus)) {
       afterwards(tellCustomer({
         company, model: "showing", id: newShowing.id, key: safeStatus, name: String(clientName), ...contact,
-        subject: `${asksOnly ? "Viewing request received" : "Viewing confirmed"}: ${viewedName}`,
+        subject: `${asksOnly ? `${words.Visit} request received` : `${words.Visit} confirmed`}: ${viewedName}`,
         text: asksOnly
-          ? `We have received your request to view ${viewedName} on ${when}. We will confirm the time shortly.`
-          : `Your viewing of ${viewedName} on ${when} is confirmed.`,
+          ? `We have received your request to ${managed === "VEHICLE" ? "test drive" : "view"} ${viewedName} on ${when}. We will confirm the time shortly.`
+          : `Your ${words.visitOf} ${viewedName} on ${when} is confirmed.`,
       }));
-    } else if (!propertyBusiness && rawClientPhone && safeStatus === ShowingStatus.Scheduled) {
+    } else if (!managed && rawClientPhone && safeStatus === ShowingStatus.Scheduled) {
       void sendTenantWhatsAppNotification({
         companyId,
         to: String(rawClientPhone),
@@ -211,7 +212,7 @@ async function createShowing(req: Request) {
       }).catch(() => {});
     }
 
-    return formatResponse(true, newShowing, "Showing created successfully", 201);
+    return formatResponse(true, managed === "VEHICLE" && !isPrivilegedStaff ? { id: newShowing.id, status: newShowing.status, dateTime: newShowing.dateTime, propertyName: viewedName } : newShowing, "Showing created successfully", 201);
   } catch (error: any) {
     console.error("Error creating showing:", error);
     if (error.code === "P2025") {

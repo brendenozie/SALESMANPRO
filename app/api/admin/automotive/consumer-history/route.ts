@@ -91,8 +91,7 @@ export const GET = withApiHandler(
             .findMany({
               where: {
                 companyId,
-                taskName: { contains: "Service Checkup:" },
-                OR: taskOr,
+                AND: [{ OR: [{ kind: { startsWith: "SERVICE_REMINDER" } }, { taskName: { contains: "Service Checkup:" } }] }, { OR: taskOr }],
               },
               orderBy: { dueDate: "asc" },
               take: 25,

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { getVehicleStage } from "@/lib/automotive/vehicleStatus";
 
 /**
  * GET /api/admin/automotive/margins
@@ -14,7 +15,7 @@ export const GET = withApiHandler(
       const nowMs = Date.now();
 
       const listings = await prisma.marketplaceListings.findMany({
-        where: { companyId },
+        where: { companyId, itemType: "PRODUCT" },
         select: {
           id: true,
           name: true,
@@ -30,6 +31,7 @@ export const GET = withApiHandler(
           isAvailable: true,
           status: true,
           fulfillmentStatus: true,
+          listingMarketStatus: true,
           createdAt: true,
         },
         orderBy: { createdAt: "desc" },
@@ -46,14 +48,13 @@ export const GET = withApiHandler(
         const daysInStock = v.createdAt
           ? Math.max(0, Math.floor((nowMs - new Date(v.createdAt).getTime()) / (1000 * 60 * 60 * 24)))
           : 0;
-        const isActiveAvailable =
-          v.status === "ACTIVE" &&
-          v.isAvailable !== false &&
-          !["SOLD", "RESERVED"].includes(String(v.fulfillmentStatus || "").toUpperCase());
+        const stage = getVehicleStage(v);
+        const isActiveAvailable = stage === "AVAILABLE";
         const ageingPriceDropAlert = isActiveAvailable && daysInStock > 45;
 
         return {
           ...v,
+          stage,
           costPrice: acquisitionCost,
           reconCost,
           totalCostBasis: costBasis,
@@ -65,11 +66,14 @@ export const GET = withApiHandler(
         };
       });
 
-      const totalCostValuation = rows.reduce((s, r) => s + r.totalCostBasis * Math.max(1, r.quantity || 1), 0);
-      const totalReconCost = rows.reduce((s, r) => s + r.reconCost * Math.max(1, r.quantity || 1), 0);
-      const totalRetailValuation = rows.reduce((s, r) => s + r.effectiveSellingPrice * Math.max(1, r.quantity || 1), 0);
+      // Sold and archived vehicles are no longer stock.
+      const stock = rows.filter((r) => !["SOLD", "ARCHIVED"].includes(r.stage));
+      const totalCostValuation = stock.reduce((s, r) => s + r.totalCostBasis * Math.max(1, r.quantity || 1), 0);
+      const totalReconCost = stock.reduce((s, r) => s + r.reconCost * Math.max(1, r.quantity || 1), 0);
+      const totalRetailValuation = stock.reduce((s, r) => s + r.effectiveSellingPrice * Math.max(1, r.quantity || 1), 0);
       const ageingAlertCount = rows.filter((r) => r.ageingPriceDropAlert).length;
-      const pricedRows = rows.filter((r) => r.effectiveSellingPrice > 0);
+      // Without a buying price the margin is unknown, not 100%.
+      const pricedRows = stock.filter((r) => r.effectiveSellingPrice > 0 && r.totalCostBasis > 0);
       const averageMarginPct =
         pricedRows.length > 0
           ? Number((pricedRows.reduce((s, r) => s + r.marginPct, 0) / pricedRows.length).toFixed(1))
@@ -79,7 +83,7 @@ export const GET = withApiHandler(
         success: true,
         data: {
           summary: {
-            vehicleCount: rows.length,
+            vehicleCount: stock.length,
             totalCostValuation,
             totalReconCost,
             totalRetailValuation,
@@ -95,5 +99,5 @@ export const GET = withApiHandler(
       return NextResponse.json({ success: false, message: "Failed to compute margins" }, { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true },
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["finance.view", "reports.finance"] },
 );

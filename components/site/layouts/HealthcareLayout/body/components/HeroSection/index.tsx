@@ -66,7 +66,7 @@ interface HealthcareHeroProps {
 
 export default function HealthcareHero({ heroSlides, themeSettings, hasDoctors }: HealthcareHeroProps) {
   const { isEditorMode, isPreviewMode } = useEditableContent();
-  const url = useClinicUrl();
+  const buildUrl = useClinicUrl();
   const [activeSlideIndex, setActiveSlideIndex] = React.useState(0);
 
   const defaultSlide = {
@@ -226,7 +226,7 @@ export default function HealthcareHero({ heroSlides, themeSettings, hasDoctors }
           <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
             {ctaLink && (
               <Link
-                href={url(primarySlide.ctaText && /book|appoint|consult|schedule/i.test(primarySlide.ctaText) && ctaLink === '/products' ? '/healthcare/booking' : ctaLink)}
+                href={buildUrl(primarySlide.ctaText && /book|appoint|consult|schedule/i.test(primarySlide.ctaText) && ctaLink === '/products' ? '/healthcare/booking' : ctaLink)}
                 className="group relative flex items-center justify-center px-8 py-4 rounded-2xl text-white font-bold shadow-lg transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 hover:shadow-xl"
                 style={{ backgroundColor: primaryColor }}
               >
@@ -245,7 +245,7 @@ export default function HealthcareHero({ heroSlides, themeSettings, hasDoctors }
             )}
 
             <Link
-              href={url(hasDoctors ? '/healthcare/doctors' : '/healthcare/services')}
+              href={buildUrl(hasDoctors ? '/healthcare/doctors' : '/healthcare/services')}
               className="group flex items-center justify-center px-8 py-4 rounded-2xl bg-white dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white text-slate-700 font-semibold border border-slate-200 shadow-sm transition-all duration-300 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300"
             >
               <EditableElement

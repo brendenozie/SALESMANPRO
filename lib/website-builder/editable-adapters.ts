@@ -2328,7 +2328,7 @@ registerEditableComponent({
       label: "Main Headline",
       type: "text",
       group: "content",
-      defaultValue: "VELOCITY\nWITHOUT BORDERS",
+      defaultValue: "Find your\nnext vehicle",
       placeholder: "Enter hero headline...",
     },
     subline: {
@@ -2336,7 +2336,7 @@ registerEditableComponent({
       label: "Narrative Eyebrow / Subline",
       type: "textarea",
       group: "content",
-      defaultValue: "The world's most exclusive automotive icons, delivered to your coordinates.",
+      defaultValue: "See what we have, book a test drive, or ask us a question.",
       placeholder: "Enter hero subline...",
     },
     badgeText: {
@@ -2344,7 +2344,7 @@ registerEditableComponent({
       label: "Badge Pill Text",
       type: "text",
       group: "content",
-      defaultValue: "Exclusive Inventory Access",
+      defaultValue: "",
     },
     imageUrl: {
       key: "imageUrl",
@@ -2369,7 +2369,7 @@ registerEditableComponent({
       label: "Main Headline",
       type: "text",
       group: "content",
-      defaultValue: "VELOCITY\nWITHOUT BORDERS",
+      defaultValue: "Find your\nnext vehicle",
       placeholder: "Enter hero headline...",
     },
     subline: {
@@ -2377,7 +2377,7 @@ registerEditableComponent({
       label: "Narrative Eyebrow / Subline",
       type: "textarea",
       group: "content",
-      defaultValue: "The world's most exclusive automotive icons, delivered to your coordinates.",
+      defaultValue: "See what we have, book a test drive, or ask us a question.",
       placeholder: "Enter hero subline...",
     },
     badgeText: {
@@ -2385,7 +2385,7 @@ registerEditableComponent({
       label: "Badge Pill Text",
       type: "text",
       group: "content",
-      defaultValue: "Exclusive Inventory Access",
+      defaultValue: "",
     },
     imageUrl: {
       key: "imageUrl",

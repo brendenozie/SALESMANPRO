@@ -27,8 +27,8 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
   } = storeFormData || {};
 
   // Global default contact details
-  const primaryPhone = contactPhone || storeFormData?.phone || "+254 700 000 000";
-  const primaryEmail = contactEmail || storeFormData?.email || "info@commercialfleets.co.ke";
+  const primaryPhone = contactPhone || storeFormData?.phone || "";
+  const primaryEmail = contactEmail || storeFormData?.email || "";
 
   // Extract up to 3 addresses or fallback to legacy/default headquarters
   const regionalAddresses =
@@ -36,8 +36,8 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
       ? addresses.slice(0, 3)
       : [
           {
-            label: "Global Headquarters",
-            address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+            label: "",
+            address: legacyAddress || "",
             contactPhone: primaryPhone,
             contactEmail: primaryEmail,
           },
@@ -58,7 +58,7 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
             componentKey="Footer"
             elementKey="brandName"
             label="Brand Name"
-            defaultValue={storeFormData?.name || "Commercial Fleets"}
+            defaultValue={storeFormData?.name || "Our dealership"}
             inline
           >
             {(val) => (
@@ -74,7 +74,7 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
             elementKey="bio"
             label="Bio / Description"
             type="textarea"
-            defaultValue={storeFormData?.description || "Discover everything you need from our trusted marketplace. Fast delivery, great deals, and top-notch service—trusted by thousands every day."}
+            defaultValue={storeFormData?.description || ""}
           >
             {(val) => (
               <p className="text-sm leading-relaxed text-gray-400 max-w-sm">
@@ -85,20 +85,20 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
 
           {/* Quick Contact Links */}
           <div className="space-y-2 text-xs pt-2">
-            <a
+            {primaryPhone && <a
               href={`tel:${primaryPhone}`}
               className="flex items-center gap-2 text-gray-300 hover:text-orange-500 transition-colors"
             >
               <PhoneIcon className="w-4 h-4 text-orange-500 flex-shrink-0" />
               <span>{primaryPhone}</span>
-            </a>
-            <a
+            </a>}
+            {primaryEmail && <a
               href={`mailto:${primaryEmail}`}
               className="flex items-center gap-2 text-gray-300 hover:text-orange-500 transition-colors"
             >
               <EnvelopeIcon className="w-4 h-4 text-orange-500 flex-shrink-0" />
               <span>{primaryEmail}</span>
-            </a>
+            </a>}
           </div>
         </div>
 
@@ -119,12 +119,12 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
               </Link>
             </li>
             <li>
-              <Link href="/automotive/privacy" className="hover:text-white transition-colors">
+              <Link href="/automotive/privacypolicy" className="hover:text-white transition-colors">
                 Privacy Policy
               </Link>
             </li>
             <li>
-              <Link href="/automotive/terms" className="hover:text-white transition-colors">
+              <Link href="/automotive/termsofservice" className="hover:text-white transition-colors">
                 Terms of Service
               </Link>
             </li>
@@ -167,7 +167,8 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
               transition={{ duration: 0.15 }}
               className="p-3.5 bg-gray-800/80 border border-gray-700/60 rounded-xl space-y-2 text-xs"
             >
-              <div className="flex items-start gap-2 text-gray-200">
+              {!selectedBranch?.address && !legacyAddress && <Link href="/automotive/contact" className="text-gray-300 underline">Contact us</Link>}
+              <div className={`items-start gap-2 text-gray-200 ${selectedBranch?.address || legacyAddress ? "flex" : "hidden"}`}>
                 <MapPinIcon className="w-4 h-4 text-orange-500 flex-shrink-0 mt-0.5" />
                 <span className="leading-snug">
                   {selectedBranch?.address || selectedBranch?.location || legacyAddress}
@@ -200,7 +201,7 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
         </div>
 
         {/* Col 4: Follow Us / Socials */}
-        <div>
+        {socialLinks?.length > 0 && <div>
           <h3 className="text-sm font-bold uppercase tracking-wider text-orange-500 mb-4">
             Connect With Us
           </h3>
@@ -209,34 +210,22 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
           </p>
 
           <div className="flex flex-wrap gap-2">
-            {socialLinks?.length > 0 ? (
-              socialLinks.map((s: any, idx: number) => (
+            {socialLinks.map((s: any, idx: number) => (
                 <motion.a
                   key={idx}
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
-                  href={s?.url || "#"}
+                  href={s?.url || "/"}
+                  aria-label={s?.platform || s?.name || "Social media"}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-gray-400 hover:text-white bg-gray-800 border border-gray-700 p-2.5 rounded-lg flex items-center justify-center transition-colors"
                 >
                   <ShareIcon className="h-4 w-4" />
                 </motion.a>
-              ))
-            ) : (
-              <div className="flex gap-2">
-                {["Facebook", "Twitter", "Instagram", "LinkedIn"].map((platform, i) => (
-                  <span
-                    key={i}
-                    className="text-[11px] px-2.5 py-1 bg-gray-800 text-gray-400 rounded-md border border-gray-700"
-                  >
-                    {platform}
-                  </span>
-                ))}
-              </div>
-            )}
+              ))}
           </div>
-        </div>
+        </div>}
 
       </div>
 
@@ -247,7 +236,7 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
           componentKey="Footer"
           elementKey="copyrightText"
           label="Copyright Notice"
-          defaultValue={`© ${new Date().getFullYear()} ${storeFormData?.name || "Commercial Fleets"}. All rights reserved.`}
+          defaultValue={`© ${new Date().getFullYear()} ${storeFormData?.name || "Our dealership"}. All rights reserved.`}
           inline
         >
           {(val) => (

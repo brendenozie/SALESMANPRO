@@ -6,9 +6,10 @@ import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { getAuthSession } from "@/lib/auth";
 import {
-  afterwards, findLeadCompany, findListingAgent, findTeamMember, isPropertyBusiness, notifyTeam, resolveLeadListing, tellCustomer, visibleLeads,
+  afterwards, findLeadCompany, findListingAgent, findTeamMember, isPropertyBusiness, leadKind, notifyTeam, resolveLeadListing, tellCustomer, visibleLeads,
 } from "@/lib/properties/leads";
 import { isRental } from "@/lib/properties/propertyStatus";
+import { changeDealStatus, dealMoney, DealError, newDealReference, recordDealPayment } from "@/lib/automotive/deals";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -66,6 +67,10 @@ async function handleGetOffers(_request: Request, context: HandlerContext) {
     tradeInSummary: offer.tradeInSummary || null,
     handoverChecklist: offer.handoverChecklist || null,
     handoverCompletedAt: offer.handoverCompletedAt?.toISOString() || null,
+    kind: offer.kind || null,
+    reference: offer.reference || null,
+    payments: offer.payments || [],
+    amountPaid: dealMoney(offer).paid,
     createdAt: offer.createdAt.toISOString(),
     updatedAt: offer.updatedAt.toISOString(),
   }));
@@ -146,7 +151,7 @@ async function handlePostOffer(request: Request) {
     return formatResponse(false, null, "Invalid propertyId.", 400);
   }
 
-  const { listing: property, problem } = await resolveLeadListing(company, propertyId);
+  const { listing: property, problem } = await resolveLeadListing(company, propertyId, "BUY");
   if (problem && !(isPrivilegedStaff && problem.status === 409)) return formatResponse(false, null, problem.message, problem.status);
 
   if (!property) {
@@ -155,6 +160,9 @@ async function handlePostOffer(request: Request) {
 
   propertyName = property.name;
   const propertyBusiness = isPropertyBusiness(company);
+  const managed = leadKind(company);
+  const vehicleBusiness = managed === "VEHICLE";
+  if (vehicleBusiness && !isPrivilegedStaff && !clientEmail) return formatResponse(false, null, "Enter your email address", 400);
 
   if (!clientId) {
     if (clientEmail) {
@@ -180,7 +188,7 @@ async function handlePostOffer(request: Request) {
     }
   }
 
-  const chosenAgent = isPrivilegedStaff || !propertyBusiness ? await findTeamMember(companyId, agentId) : null;
+  const chosenAgent = isPrivilegedStaff || !managed ? await findTeamMember(companyId, agentId) : null;
   if (isPrivilegedStaff && agentId && !chosenAgent) return formatResponse(false, null, "Agent not found", 404);
   const agent = chosenAgent || (await findListingAgent(companyId, property));
   agentId = agent?.id;
@@ -206,11 +214,14 @@ async function handlePostOffer(request: Request) {
     isPrivilegedStaff && status && VALID_STATUSES.includes(status) ? status : "Pending";
   const finalOfferDate = isPrivilegedStaff && offerDate ? new Date(offerDate) : new Date();
 
-  const parsedDeposit = Math.max(0, Number(depositAmount || 0) || 0);
-  const parsedTradeIn = Math.max(0, Number(tradeInValue || 0) || 0);
+  // At a dealership only staff say what was paid or agreed. A sale moves the vehicle, so it is applied below.
+  const typedDeposit = Math.max(0, Number(depositAmount || 0) || 0);
+  if (vehicleBusiness && !isPrivilegedStaff) financingStatus = lenderName = logbookStatus = tradeInSummary = handoverChecklist = undefined;
+  const parsedDeposit = vehicleBusiness ? 0 : typedDeposit;
+  const parsedTradeIn = vehicleBusiness && !isPrivilegedStaff ? 0 : Math.max(0, Number(tradeInValue || 0) || 0);
   const computedBalance = Math.max(0, parsedAmount - parsedDeposit - parsedTradeIn);
 
-  const newOffer = await prisma.offerContract.create({
+  let newOffer = await prisma.offerContract.create({
     data: {
       companyId,
       propertyId,
@@ -220,7 +231,8 @@ async function handlePostOffer(request: Request) {
       agentId,
       agentName: agentName || "Agent",
       offerAmount: parsedAmount,
-      status: validStatus,
+      status: vehicleBusiness ? "Pending" : validStatus,
+      ...(vehicleBusiness ? { reference: newDealReference("DEAL") } : {}),
       offerDate: finalOfferDate,
       // From a customer this is the date they would like to close or move in.
       closureDate: closureDate && !isNaN(new Date(closureDate).getTime()) ? new Date(closureDate) : null,
@@ -244,6 +256,21 @@ async function handlePostOffer(request: Request) {
     },
   });
 
+  if (vehicleBusiness && isPrivilegedStaff && (typedDeposit > 0 || validStatus !== "Pending")) {
+    const by = session?.user?.name || session?.user?.email;
+    try {
+      if (typedDeposit > 0) await recordDealPayment(company, newOffer.id, { kind: "DEPOSIT", amount: typedDeposit, method: "CASH", reference: "Entered with the deal", by });
+      if (validStatus !== "Pending") await changeDealStatus(company, newOffer.id, validStatus, { by });
+      newOffer = { ...newOffer, ...(await prisma.offerContract.findUnique({ where: { id: newOffer.id } })) };
+    } catch (error) {
+      if (!(error instanceof DealError)) throw error;
+      // Nothing was agreed, so there is no deal to keep.
+      const saved = await prisma.offerContract.findUnique({ where: { id: newOffer.id }, select: { status: true } });
+      if (saved?.status === "Pending") await prisma.offerContract.delete({ where: { id: newOffer.id } });
+      return formatResponse(false, null, error.message, error.status);
+    }
+  }
+
   try {
     await cacheDel(`tenant:${companyId}:offers:*`);
     await cacheDel(`admin:offers:*`);
@@ -257,7 +284,7 @@ async function handlePostOffer(request: Request) {
       title: `New ${kind} from ${clientName || "a customer"}`,
       message: `${propertyName}: ${amount}`,
     });
-    if (propertyBusiness) {
+    if (managed) {
       afterwards(tellCustomer({
         company, model: "offerContract", id: newOffer.id, key: "received", name: clientName || "there", email: clientEmail, phone: clientPhone,
         subject: `We received your ${kind}: ${propertyName}`,
@@ -267,7 +294,7 @@ async function handlePostOffer(request: Request) {
   }
 
   // The full record names the agent's and customer's accounts. A visitor gets a receipt.
-  return formatResponse(true, isPrivilegedStaff || !propertyBusiness ? newOffer : { id: newOffer.id, status: newOffer.status, propertyName, offerAmount: parsedAmount }, "Offer created successfully", 201);
+  return formatResponse(true, isPrivilegedStaff || !managed ? newOffer : { id: newOffer.id, status: newOffer.status, propertyName, offerAmount: parsedAmount }, "Offer created successfully", 201);
 }
 
 export const GET = withApiHandler(handleGetOffers, {

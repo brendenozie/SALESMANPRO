@@ -6394,6 +6394,57 @@ export const getCategoryMenus = (
         // minTier removed: dashboard always accessible
       },
       {
+        label: "Vehicles",
+        href: `/admin/${adminSlug}/vehicles`,
+        icon: TruckIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Enquiries",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Test drives",
+        href: `/admin/${adminSlug}/showings`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Deals",
+        href: `/admin/${adminSlug}/offers`,
+        icon: BanknotesIcon,
+      },
+      {
+        label: "Tasks",
+        href: `/admin/${adminSlug}/tasks`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Workshop & rentals",
+        href: `/admin/${adminSlug}/appointments`,
+        icon: WrenchScrewdriverIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Service Job Cards",
+        href: `/admin/${adminSlug}/job-cards`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Quotations",
+        href: `/admin/${adminSlug}/quotations`,
+        icon: DocumentTextIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Staff",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UsersIcon,
+      },
+      {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
         icon: ClipboardDocumentListIcon,
@@ -6411,18 +6462,6 @@ export const getCategoryMenus = (
         icon: PhotoIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Vehicles",
-        href: `/admin/${adminSlug}/vehicles`,
-        icon: BuildingOfficeIcon,
-        minTier: "Ghuba Starter",
-      }, // vehicle-manage Manage all property listings (add, edit, delete, status)
-      {
-        label: "Inquiries",
-        href: `/admin/${adminSlug}/inquiries`,
-        icon: ChatBubbleLeftRightIcon,
-        minTier: "Ghuba Starter",
-      }, // Track and manage all property inquiries and messages
       {
         label: "Blogs",
         href: `/admin/${adminSlug}/blogs`,
@@ -6542,34 +6581,10 @@ export const getCategoryMenus = (
         ],
       },
       {
-        label: "Test Drives & Viewings",
-        href: `/admin/${adminSlug}/showings`,
-        icon: CalendarDaysIcon,
-        minTier: "Ghuba Growth",
-      },
-      {
         label: "Packages & Bundles",
         href: `/admin/${adminSlug}/packages`,
         icon: CubeIcon,
       },
-      {
-        label: "Quotations",
-        href: `/admin/${adminSlug}/quotations`,
-        icon: DocumentTextIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Service Job Cards",
-        href: `/admin/${adminSlug}/job-cards`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Growth",
-      },
-      {
-        label: "Offers & Contracts",
-        href: `/admin/${adminSlug}/offers`,
-        icon: DocumentTextIcon,
-        // minTier removed: payments dashboard always accessible
-      }, // Manage offers, sales agreements, and contracts
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
@@ -6599,6 +6614,57 @@ export const getCategoryMenus = (
         // minTier removed: dashboard always accessible
       },
       {
+        label: "Vehicles",
+        href: `/admin/${adminSlug}/vehicles`,
+        icon: TruckIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Enquiries",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Test drives",
+        href: `/admin/${adminSlug}/showings`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Deals",
+        href: `/admin/${adminSlug}/offers`,
+        icon: BanknotesIcon,
+      },
+      {
+        label: "Tasks",
+        href: `/admin/${adminSlug}/tasks`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Workshop & rentals",
+        href: `/admin/${adminSlug}/appointments`,
+        icon: WrenchScrewdriverIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Service Job Cards",
+        href: `/admin/${adminSlug}/job-cards`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Quotations",
+        href: `/admin/${adminSlug}/quotations`,
+        icon: DocumentTextIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Staff",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UsersIcon,
+      },
+      {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
         icon: ClipboardDocumentListIcon,
@@ -6616,18 +6682,6 @@ export const getCategoryMenus = (
         icon: PhotoIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Vehicles",
-        href: `/admin/${adminSlug}/vehicles`,
-        icon: BuildingOfficeIcon,
-        minTier: "Ghuba Starter",
-      }, // vehicle-manage Manage all property listings (add, edit, delete, status)
-      {
-        label: "Inquiries",
-        href: `/admin/${adminSlug}/inquiries`,
-        icon: ChatBubbleLeftRightIcon,
-        minTier: "Ghuba Starter",
-      }, // Track and manage all property inquiries and messages
       
       {
         label: "Packages & Bundles",
@@ -6753,30 +6807,6 @@ export const getCategoryMenus = (
         ],
       },
       {
-        label: "Test Drives & Viewings",
-        href: `/admin/${adminSlug}/showings`,
-        icon: CalendarDaysIcon,
-        minTier: "Ghuba Growth",
-      }, // Schedule and manage property viewings
-      {
-        label: "Quotations",
-        href: `/admin/${adminSlug}/quotations`,
-        icon: DocumentTextIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Service Job Cards",
-        href: `/admin/${adminSlug}/job-cards`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Growth",
-      },
-      {
-        label: "Offers & Contracts",
-        href: `/admin/${adminSlug}/offers`,
-        icon: DocumentTextIcon,
-        // minTier removed: payments dashboard always accessible
-      }, // Manage offers, sales agreements, and contracts
-      {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,
         icon: BanknotesIcon,
@@ -6805,6 +6835,57 @@ export const getCategoryMenus = (
         // minTier removed: dashboard always accessible
       },
       {
+        label: "Vehicles",
+        href: `/admin/${adminSlug}/vehicles`,
+        icon: TruckIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Enquiries",
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: ChatBubbleLeftRightIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Test drives",
+        href: `/admin/${adminSlug}/showings`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Deals",
+        href: `/admin/${adminSlug}/offers`,
+        icon: BanknotesIcon,
+      },
+      {
+        label: "Tasks",
+        href: `/admin/${adminSlug}/tasks`,
+        icon: ClipboardDocumentListIcon,
+      },
+      {
+        label: "Workshop & rentals",
+        href: `/admin/${adminSlug}/appointments`,
+        icon: WrenchScrewdriverIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Service Job Cards",
+        href: `/admin/${adminSlug}/job-cards`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Quotations",
+        href: `/admin/${adminSlug}/quotations`,
+        icon: DocumentTextIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Staff",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UsersIcon,
+      },
+      {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
         icon: ClipboardDocumentListIcon,
@@ -6822,18 +6903,6 @@ export const getCategoryMenus = (
         icon: PhotoIcon,
         minTier: "Ghuba Starter",
       },
-      {
-        label: "Vehicles",
-        href: `/admin/${adminSlug}/vehicles`,
-        icon: BuildingOfficeIcon,
-        minTier: "Ghuba Starter",
-      }, // vehicle-manage Manage all property listings (add, edit, delete, status)
-      {
-        label: "Inquiries",
-        href: `/admin/${adminSlug}/inquiries`,
-        icon: ChatBubbleLeftRightIcon,
-        minTier: "Ghuba Starter",
-      }, // Track and manage all property inquiries and messages
       {
         label: "Packages & Bundles",
         href: `/admin/${adminSlug}/packages`,
@@ -6957,30 +7026,6 @@ export const getCategoryMenus = (
           },
         ],
       },
-      {
-        label: "Test Drives & Viewings",
-        href: `/admin/${adminSlug}/showings`,
-        icon: CalendarDaysIcon,
-        minTier: "Ghuba Growth",
-      }, // Schedule and manage property viewings
-      {
-        label: "Quotations",
-        href: `/admin/${adminSlug}/quotations`,
-        icon: DocumentTextIcon,
-        minTier: "Ghuba Starter",
-      },
-      {
-        label: "Service Job Cards",
-        href: `/admin/${adminSlug}/job-cards`,
-        icon: ClipboardDocumentListIcon,
-        minTier: "Ghuba Growth",
-      },
-      {
-        label: "Offers & Contracts",
-        href: `/admin/${adminSlug}/offers`,
-        icon: DocumentTextIcon,
-        // minTier removed: payments dashboard always accessible
-      }, // Manage offers, sales agreements, and contracts
       {
         label: "Payments",
         href: `/admin/${adminSlug}/companyPaymentsDashboard`,

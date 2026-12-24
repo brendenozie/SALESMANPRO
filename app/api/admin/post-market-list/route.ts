@@ -10,6 +10,9 @@ import { cacheDel } from "@/lib/cache";
 import { sanitizePublicListingData } from "@/lib/marketplace/productListingPolicy";
 import { isWebsiteOnlyService } from "@/lib/marketplace/websiteOnly";
 import { enforceMarketplaceAccess, enforceMarketplaceItemLimit } from "@/lib/subscriptions/enforce-limits";
+import { isVehicleBusiness } from "@/lib/automotive/business";
+import { refreshVehiclePages } from "@/lib/automotive/refresh";
+import { toVehicleStage, vehicleStatusFields } from "@/lib/automotive/vehicleStatus";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -458,6 +461,29 @@ async function handlePost(req: Request, context: any) {
     ...(sentItemType ? { itemType: sentItemType } : {}),
   };
 
+  // A dealership's vehicle moves between stages through its own rules (lib/automotive/deals.ts), never by saving this form.
+  const dealership = isVehicleBusiness(await prisma.company.findUnique({ where: { id: companyId }, select: { category: true, variant: true } }));
+  if (dealership && after.itemType !== "SERVICE") {
+    const plate = String(vin || "").trim().toUpperCase();
+    if (plate) {
+      const twin = await prisma.marketplaceListings.findFirst({
+        where: { companyId, vin: { equals: plate, mode: "insensitive" }, status: { in: ["ACTIVE", "DRAFT"] }, ...(id ? { id: { not: id } } : {}) },
+        select: { name: true },
+      });
+      if (twin) return formatResponse(false, null, `${twin.name} already has this VIN or registration number`, 409);
+    }
+    Object.assign(data, {
+      vin: plate || null, logbookStatus: logbookStatus || null, serviceHistory: serviceHistory || null,
+      mileage: mileage === undefined || mileage === null ? null : String(mileage), itemType: "PRODUCT",
+    });
+    if (id) {
+      // Days in stock count from when it was first added.
+      for (const field of ["status", "listingMarketStatus", "fulfillmentStatus", "isAvailable", "createdAt"]) delete data[field];
+    } else {
+      Object.assign(data, vehicleStatusFields(toVehicleStage(status) === "DRAFT" ? "DRAFT" : "AVAILABLE"), { quantity: Math.max(1, effectiveQuantity) });
+    }
+  }
+
   const sanitizedData = sanitizePublicListingData(data);
 
   let listing: any = {};
@@ -486,11 +512,12 @@ async function handlePost(req: Request, context: any) {
         data: sanitizedData as any,
         select: { id: true, name: true, company: { select: { id: true, slug: true } } },
       });
-    });
+    }, { timeout: 20_000 });
 
     if (listing?.company?.slug) {
       await revalidateCompanyCache(listing.company.slug);
       await clearListingPages(listing.company.id);
+      if (dealership) await refreshVehiclePages(listing.company, listing.id);
     }
 
     return formatResponse(
@@ -500,6 +527,7 @@ async function handlePost(req: Request, context: any) {
       id ? 200 : 201,
     );
   } catch (err: any) {
+    console.error("[POST_MARKET_LIST]", err?.message || err);
     return formatResponse(false, null, "Failed to process listing", 400);
   }
 }

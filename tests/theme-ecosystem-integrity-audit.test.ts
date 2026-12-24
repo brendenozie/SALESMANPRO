@@ -128,7 +128,6 @@ test("B2: applyWebsiteConfigToStoreData preserves saved DB heroSlides when websi
 
 test("B3: Tenant detail pages enforce companyId isolation and strip buyingPrice", () => {
   const guardedPages = [
-    "automotive/listings/[id]/page.tsx",
     "propertymanagement/listings/[id]/page.tsx",
     "fitness/listings/[id]/page.tsx",
     "fitness/products/[id]/page.tsx",
@@ -144,6 +143,12 @@ test("B3: Tenant detail pages enforce companyId isolation and strip buyingPrice"
   const search = fs.readFileSync(path.join(process.cwd(), "lib/properties/publicSearch.ts"), "utf8");
   assert.ok(/findFirst\(\{ where: \{ id, companyId \}, select: PUBLIC_PROPERTY_SELECT/.test(search), "findPublicProperty must match companyId and select public columns");
   assert.ok(!/buyingPrice|costPrice|profitMargin/.test(search.split("PUBLIC_PROPERTY_SELECT = {")[1].split("}")[0]), "public columns must not include costs");
+  // So do car dealerships.
+  const vehiclePage = fs.readFileSync(path.join(APP_SITE_DIR, "automotive/listings/[id]/page.tsx"), "utf8");
+  assert.ok(vehiclePage.includes("findPublicVehicle(company.id,") && !vehiclePage.includes("prisma"), "vehicle page must read through findPublicVehicle");
+  const vehicles = fs.readFileSync(path.join(process.cwd(), "lib/automotive/publicVehicles.ts"), "utf8");
+  assert.ok(vehicles.includes("where: { companyId, id: { in: wanted } }, select: PUBLIC_VEHICLE_SELECT"), "loadVehicles must match companyId and select public columns");
+  assert.ok(!/buyingPrice|reconCost|profitMargin|inspectionSummary|\bvin\b/.test(vehicles.split("PUBLIC_VEHICLE_SELECT = {")[1].split("}")[0]), "public vehicle columns must not include costs, notes or the VIN");
 });
 
 // --- LAYER C: NAVIGATION & HERO INTEGRITY ---
@@ -303,6 +308,8 @@ test("E4: All storefront theme /profile pages wire CustomerDownloadsPanel and ad
     if (c.includes(`redirect(buildTenantUrl({ slug, path: "/${d}/dashboard"`)) {
       c = fs.readFileSync(path.join(APP_SITE_DIR, d, "dashboard", "page.tsx"), "utf8");
     }
+    // The dealership account page is one shared component.
+    if (c.includes("<MyDealership />")) c = fs.readFileSync(path.join(ROOT, "components/site/automotive/MyDealership.tsx"), "utf8");
     if (!c.includes("CustomerDownloadsPanel")) missingDownloads.push(d);
   }
   assert.ok(profileCount >= 50, `Expected >= 50 theme profile pages, found ${profileCount}`);

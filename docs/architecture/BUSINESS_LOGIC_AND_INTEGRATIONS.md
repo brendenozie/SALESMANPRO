@@ -218,8 +218,23 @@ AI may propose content or actions. It is never the source of prices, stock or ba
 | Clinic patients | `lib/healthcare/patients.ts` | Who is a clinic's patient, and which file a website booking joins (ADR-033) |
 | Clinic billing | `lib/healthcare/billing.ts`, `/api/admin/health-billing/[id]/payments` | An invoice becomes paid only through recorded payments. Nothing is charged |
 | Clinic website | `lib/healthcare/publicClinic.ts`, `components/site/healthcare/clinic.tsx` | Services, doctors, hours and contact details come from records; only the wording is edited in the builder |
-| Nonprofit, automotive | `lib/nonprofit/`, `lib/automotive/` | |
+| Nonprofit | `lib/nonprofit/` | |
+| Car dealerships | `lib/automotive/` | See below. A shop selling parts is an online store, not a dealership: `isVehicleBusiness` |
 | Documents and PDF | `lib/documents/`, `lib/pdf-editor/` | |
+
+### Car dealerships
+
+| Question | Answer |
+| --- | --- |
+| What stage is a vehicle at | `getVehicleStage` in `lib/automotive/vehicleStatus.ts`. Always write the status fields with `vehicleStatusFields` |
+| Who may change it | `setVehicleStage` or a deal, in `lib/automotive/deals.ts`. Saving the vehicle form never does |
+| What does the website show | `lib/automotive/publicVehicles.ts`: available and reserved vehicles in lists, sold ones by link, the rest never. Public columns only |
+| May a visitor act on it | `resolveLeadListing`. Questions about reserved vehicles are welcome; test drives and reservations are not |
+| Reservations and sales | `changeDealStatus`: Pending, Accepted (held), Closed (sold), Rejected. Selling the last one ends other offers and test drives and tells those customers |
+| Payments | `recordDealPayment`. Staff record money; the first payment confirms the deal. A sale with a balance needs confirming |
+| Trade-ins and financing | `lib/automotive/requests.ts`: a row in their own queue and an `Inquiry` for contact, assignment and history |
+| Rentals and workshop | `ServiceBooking`, handled under Appointments |
+| Service reminders | `serviceRetentionNotifier.ts`, to the buyer on the deal. One that cannot be delivered stays in the staff member's tasks |
 
 ### Blog and content
 

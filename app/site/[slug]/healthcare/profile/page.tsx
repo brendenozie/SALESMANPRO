@@ -7,6 +7,7 @@ import { useSession } from "next-auth/react";
 import useSWR from "swr";
 import { clinicField, ClinicPage, BookLink, useClinic, useClinicUrl } from "@/components/site/healthcare/clinic";
 import { goToSignIn } from "@/components/site/healthcare/signIn";
+import CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
 import { formatDay, formatMoney, localDate } from "@/components/site/services/useServiceBooking";
 
 interface Visit { id: string; date: string; time: string; status: string; service: string | null; patientName: string | null; doctorId: string | null; doctorName: string | null }
@@ -160,6 +161,10 @@ export default function MyCarePage() {
           <p className="text-sm font-semibold">{i.balance > 0 ? `${formatMoney(i.balance, data.currency)} to pay at the clinic` : words(i.status)}</p></li>
       )))}
       {block("Past appointments", past.map((a) => visit(a, false)))}
+      {/* The panel has no dark styles, so it keeps a white card in both modes. */}
+      <section className="mt-10 rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800">
+        <CustomerDownloadsPanel slug={slug} />
+      </section>
     </ClinicPage>
   );
 }

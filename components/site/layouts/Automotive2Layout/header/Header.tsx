@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence, useScroll, useTransform } from "framer-motion";
@@ -12,14 +12,13 @@ import {
   SparklesIcon,
   MapPinIcon,
   PhoneIcon,
-  CheckBadgeIcon,
-  SunIcon,
-  MoonIcon,
 } from "@heroicons/react/24/solid";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { StoreForm } from "@/types/typings";
 import StoreHeaderSearch from "@/components/search/StoreHeaderSearch";
+import { goToSignIn } from "@/components/site/healthcare/signIn";
+import { whatsappUrl } from "@/components/site/automotive/ui";
 
 interface HeaderProps {
   storeFormData?: StoreForm;
@@ -42,62 +41,26 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [isDarkMode, setIsDarkMode] = useState(false);
-
-  // Sync initial theme mode preference
-  useEffect(() => {
-    if (typeof window !== "undefined") {
-      const isDark = document.documentElement.classList.contains("dark");
-      setIsDarkMode(isDark);
-    }
-  }, []);
-
-  const toggleTheme = () => {
-    if (isDarkMode) {
-      document.documentElement.classList.remove("dark");
-      setIsDarkMode(false);
-    } else {
-      document.documentElement.classList.add("dark");
-      setIsDarkMode(true);
-    }
-  };
-
   const { scrollY } = useScroll();
 
-  // Dynamic Transformations tailored for light and dark dynamic overlays
-  const bgOpacity = useTransform(
-    scrollY,
-    [0, 60],
-    [
-      isDarkMode ? "rgba(8, 11, 16, 0.75)" : "rgba(255, 255, 255, 0.8)",
-      isDarkMode ? "rgba(8, 11, 16, 0.95)" : "rgba(255, 255, 255, 0.95)",
-    ]
-  );
   const headerBlur = useTransform(scrollY, [0, 60], ["blur(12px)", "blur(24px)"]);
   const headerHeight = useTransform(scrollY, [0, 60], ["96px", "76px"]);
-  const borderColor = useTransform(
-    scrollY,
-    [0, 60],
-    [
-      isDarkMode ? "rgba(51, 65, 85, 0.3)" : "rgba(226, 232, 240, 0.8)",
-      isDarkMode ? "rgba(245, 158, 11, 0.25)" : "rgba(245, 158, 11, 0.4)",
-    ]
-  );
-
-  const phone = data?.contactPhone || data?.phone || "+254 732 771 353";
-  const address = data?.address || "Nairobi Yard, Kenya";
+  const phone = data?.contactPhone || data?.phone || "";
+  const address = data?.address || "";
 
   const navItems = [
-    { label: "Inventory", href: "/automotive/listings" },
-    { label: "Categories", href: "/automotive/categories" },
-    { label: "Services", href: "/automotive/services" },
+    { label: "Vehicles", href: "/automotive/listings" },
+    { label: "Browse", href: "/automotive/categories" },
+    { label: "Trade in", href: "/automotive/trade-in" },
     { label: "Financing", href: "/automotive/financing" },
+    { label: "Service", href: "/automotive/service" },
+    { label: "Contact", href: "/automotive/contact" },
   ];
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      router.push(`/automotive/listings?query=${encodeURIComponent(searchQuery.trim())}`);
+      router.push(`/automotive/listings?search=${encodeURIComponent(searchQuery.trim())}`);
     }
   };
 
@@ -111,16 +74,16 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
             </span>
-            <span>Live Inventory Yard</span>
+            <span>Open for enquiries</span>
           </div>
 
-          <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
+          {address && <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-300">
             <MapPinIcon className="w-3 h-3 text-rose-500" />
             <span>{address}</span>
-          </div>
+          </div>}
         </div>
 
-        <div className="flex items-center gap-4">
+        {phone && <div className="flex items-center gap-4">
           <a
             href={`tel:${phone}`}
             className="flex items-center gap-1.5 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
@@ -130,15 +93,15 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
           </a>
 
           <a
-            href={`https://wa.me/${phone.replace(/[^0-9]/g, "")}`}
+            href={whatsappUrl(phone, "Hello, I have a question.") || `tel:${phone}`}
             target="_blank"
             rel="noopener noreferrer"
             className="flex items-center gap-1 px-2 py-0.5 rounded-md bg-[#25D366]/10 text-[#25D366] border border-[#25D366]/30 hover:bg-[#25D366]/20 transition-colors"
           >
             <WhatsAppIcon className="w-3 h-3" />
-            <span>WhatsApp Dealership</span>
+            <span>WhatsApp</span>
           </a>
-        </div>
+        </div>}
       </div>
 
       {/* 2. MAIN NAVIGATION HEADER */}
@@ -146,10 +109,8 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
         style={{
           height: headerHeight,
           backdropFilter: headerBlur,
-          backgroundColor: bgOpacity,
-          borderColor: borderColor,
         }}
-        className="relative w-full border-b transition-colors duration-300 flex items-center"
+        className="relative w-full border-b border-slate-200/80 bg-white/90 dark:border-slate-700/40 dark:bg-[#080b10]/90 transition-colors duration-300 flex items-center"
       >
         {/* Ambient Glow */}
         <div className="absolute top-0 right-1/3 w-64 h-full bg-amber-500/5 blur-3xl pointer-events-none -z-10" />
@@ -158,7 +119,7 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
           
           {/* Brand Logo & Main Links */}
           <div className="flex items-center gap-8 lg:gap-10">
-            <Link href="/automotive" className="relative group flex items-center gap-3">
+            <Link href="/" className="relative group flex items-center gap-3">
               {data.logoUrl ? (
                 <div className="relative h-11 w-28 sm:w-36 transition-transform duration-300 group-hover:scale-105">
                   <Image
@@ -175,14 +136,7 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
                     <SparklesIcon className="w-5 h-5" />
                   </div>
                   <span className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white uppercase">
-                    {data.name ? (
-                      data.name
-                    ) : (
-                      <>
-                        <span>TRUCK</span>
-                        <span className="text-amber-500">HUB</span>
-                      </>
-                    )}
+                    {data.name || "Our dealership"}
                   </span>
                 </div>
               )}
@@ -210,39 +164,22 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
             <div className="hidden md:flex items-center">
               <StoreHeaderSearch
                 variant="pill"
-                placeholder="Search fleet stock..."
+                placeholder="Search vehicles"
                 buttonClassName="rounded-xl border-slate-300 dark:border-slate-700/80 bg-slate-100 dark:bg-slate-900/90 text-xs"
                 iconClassName="h-4 w-4 text-amber-500"
               />
             </div>
 
-            {/* Verification Badge Marker */}
-            <div className="hidden xl:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-900/80 border border-slate-300 dark:border-slate-800 text-[10px] font-black uppercase tracking-wider text-slate-700 dark:text-slate-300">
-              <CheckBadgeIcon className="w-4 h-4 text-amber-500" />
-              <span>Verified Fleet</span>
-            </div>
 
-            {/* Light / Dark Mode Toggle */}
-            <button
-              onClick={toggleTheme}
-              aria-label="Toggle Theme"
-              className="p-2.5 rounded-xl bg-slate-100 dark:bg-slate-900 border border-slate-300 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors"
-            >
-              {isDarkMode ? (
-                <SunIcon className="w-4 h-4 text-amber-400" />
-              ) : (
-                <MoonIcon className="w-4 h-4 text-slate-700" />
-              )}
-            </button>
 
             {/* User Auth Button */}
             <div className="hidden lg:flex items-center">
               {!user ? (
                 <button
-                  onClick={() => router.push("https://auth.salesmanpro.store/signin")}
+                  onClick={() => goToSignIn("signin", "/automotive/profile")}
                   className="text-xs font-black uppercase tracking-wider text-slate-950 bg-amber-500 hover:bg-amber-400 px-6 py-2.5 rounded-xl transition-all shadow-lg shadow-amber-500/20 active:scale-95"
                 >
-                  Login
+                  Sign in
                 </button>
               ) : (
                 <button
@@ -254,7 +191,7 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
                       {user.name}
                     </p>
                     <p className="text-[9px] font-black text-amber-500 uppercase tracking-wider">
-                      Verified Account
+                      My account
                     </p>
                   </div>
                   <div className="h-8 w-8 rounded-lg bg-amber-500/20 border border-amber-500/30 overflow-hidden flex items-center justify-center group-hover:scale-105 transition-transform">
@@ -295,24 +232,13 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -10 }}
             transition={{ duration: 0.2 }}
-            className="fixed inset-0 z-[110] bg-white/98 dark:bg-slate-950/98 backdrop-blur-2xl flex flex-col p-6 text-slate-900 dark:text-white"
+            className="fixed inset-0 z-[110] bg-white dark:bg-slate-950 flex flex-col overflow-y-auto p-6 text-slate-900 dark:text-white"
           >
             <div className="flex justify-between items-center pb-6 border-b border-slate-200 dark:border-slate-800 mb-8">
               <span className="text-xs font-black uppercase tracking-widest text-amber-500">
-                Fleet Marketplace Navigation
+                Menu
               </span>
               <div className="flex items-center gap-3">
-                <button
-                  onClick={toggleTheme}
-                  aria-label="Toggle Theme"
-                  className="p-2 bg-slate-100 dark:bg-slate-900 rounded-xl text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors border border-slate-300 dark:border-slate-800"
-                >
-                  {isDarkMode ? (
-                    <SunIcon className="h-5 w-5 text-amber-400" />
-                  ) : (
-                    <MoonIcon className="h-5 w-5 text-slate-700" />
-                  )}
-                </button>
                 <button
                   onClick={() => setMobileMenuOpen(false)}
                   className="p-2 bg-slate-100 dark:bg-slate-900 rounded-xl text-slate-900 dark:text-white hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors border border-slate-300 dark:border-slate-800"
@@ -329,7 +255,7 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search fleet stock..."
+                  placeholder="Search vehicles"
                   className="bg-transparent border-none outline-none text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 dark:placeholder:text-slate-500 w-full"
                 />
               </div>
@@ -356,25 +282,25 @@ const Header: React.FC<HeaderProps> = ({ storeFormData }) => {
             </nav>
 
             <div className="mt-auto pt-6 border-t border-slate-200 dark:border-slate-800 space-y-3">
-              <a
-                href={`https://wa.me/${phone.replace(/[^0-9]/g, "")}`}
+              {phone && <a
+                href={whatsappUrl(phone, "Hello, I have a question.") || `tel:${phone}`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="w-full py-3.5 bg-[#25D366]/10 text-[#25D366] border border-[#25D366]/30 rounded-xl font-bold uppercase tracking-wider text-xs flex items-center justify-center gap-2"
               >
                 <WhatsAppIcon className="w-4 h-4" />
-                <span>Contact Dealership Direct</span>
-              </a>
+                <span>WhatsApp us</span>
+              </a>}
 
               {!user ? (
                 <button
                   onClick={() => {
                     setMobileMenuOpen(false);
-                    router.push("https://auth.salesmanpro.store/signin");
+                    goToSignIn("signin", "/automotive/profile");
                   }}
                   className="w-full py-4 bg-amber-500 rounded-xl text-slate-950 font-black uppercase tracking-wider shadow-lg shadow-amber-500/20 active:scale-95 transition-transform"
                 >
-                  Login to Account
+                  Sign in
                 </button>
               ) : (
                 <button

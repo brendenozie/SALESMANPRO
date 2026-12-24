@@ -3,10 +3,11 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { afterwards, findCustomerContact, findLeadCompany, findTeamMember, followOffer, isPropertyBusiness, leadEvent, notifyTeam, seesOwnLeadsOnly, tellCustomer, visibleLeads } from "@/lib/properties/leads";
+import { afterwards, findCustomerContact, findLeadCompany, findTeamMember, followOffer, isPropertyBusiness, leadEvent, leadKind, notifyTeam, seesOwnLeadsOnly, tellCustomer, visibleLeads } from "@/lib/properties/leads";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { changeDealStatus, dealMoney, DealError } from "@/lib/automotive/deals";
 
 const portalPayloadSchema = z.object({}).passthrough();
 const VALID_STATUSES = ["Pending", "Accepted", "Rejected", "Closed"];
@@ -88,11 +89,13 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
 
           const existing = await prisma.offerContract.findFirst({
             where: { id: offerId, companyId, ...visibleLeads(context, "offerContract") },
-            select: { id: true, status: true, agentId: true, propertyId: true },
+            select: { id: true, status: true, agentId: true, propertyId: true, offerAmount: true, tradeInValue: true, depositAmount: true, payments: true },
           });
           if (!existing) {
             return formatResponse(false, null, "Offer not found.", 404);
           }
+          const company = await findLeadCompany(companyId);
+          const vehicleBusiness = leadKind(company) === "VEHICLE";
 
           const parsed_body = await parseJsonBody(request, portalPayloadSchema);
           if (!parsed_body.success) return parsed_body.response;
@@ -174,6 +177,20 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
               updateData.status = status;
             }
 
+            if (vehicleBusiness) {
+              // Money is recorded as payments (/api/admin/automotive/deals/[offerId]/payments), never typed over.
+              delete updateData.depositAmount;
+              delete updateData.handoverCompletedAt;
+              const { balance } = dealMoney({ ...existing, ...(updateData.offerAmount !== undefined ? { offerAmount: updateData.offerAmount } : {}), ...(updateData.tradeInValue !== undefined ? { tradeInValue: updateData.tradeInValue } : {}) });
+              updateData.balanceDue = balance;
+              if (updateData.propertyId && updateData.propertyId !== existing.propertyId && existing.status !== "Pending") {
+                return formatResponse(false, null, "The vehicle cannot be changed on a deal that has been accepted. Cancel it and start another", 409);
+              }
+              if (existing.status === "Closed" && (offerAmount !== undefined || tradeInValue !== undefined) && (updateData.offerAmount ?? existing.offerAmount) !== existing.offerAmount) {
+                return formatResponse(false, null, "The price of a completed sale cannot be changed", 409);
+              }
+            }
+
             if (Object.keys(updateData).length === 0) {
               return formatResponse(false, null, "No fields provided for update.", 400);
             }
@@ -181,21 +198,29 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
             const decided = Boolean(status && status !== existing.status);
             const by = context.user?.name || context.user?.email;
             const events = [
-              ...(decided ? [leadEvent("STATUS", `Marked ${status}`, { by })] : []),
+              ...(decided && !vehicleBusiness ? [leadEvent("STATUS", `Marked ${status}`, { by })] : []),
               ...(agent ? [leadEvent("ASSIGNED", `Assigned to ${agent.name}`, { by })] : []),
             ];
             if (events.length) updateData.activity = { push: events };
-            const updatedOffer = await prisma.offerContract.update({
-              where: { id: offerId },
-              data: updateData,
-            });
+            let updatedOffer;
+            if (vehicleBusiness && company && decided) {
+              const { status: _status, activity, closureDate: _closure, ...rest } = updateData;
+              try {
+                updatedOffer = await changeDealStatus(company, existing.id, status, { by, allowOutstanding: body.allowOutstanding === true }, rest);
+              } catch (error) {
+                if (error instanceof DealError) return formatResponse(false, null, error.message, error.status);
+                throw error;
+              }
+              if (activity) updatedOffer = await prisma.offerContract.update({ where: { id: existing.id }, data: { activity } });
+            } else {
+              updatedOffer = await prisma.offerContract.update({ where: { id: existing.id }, data: updateData });
+            }
 
             try {
               await cacheDel(`tenant:${companyId}:offers:*`);
               await cacheDel(`admin:offers:*`);
             } catch (e) { }
 
-            const company = decided || agent ? await findLeadCompany(companyId) : null;
             if (company && agent) {
               notifyTeam({
                 company, model: "offerContract", id: updatedOffer.id, key: `assigned-${agent.id}`, agentId: agent.id, onlyAgent: true,
@@ -239,10 +264,14 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
 
             const existing = await prisma.offerContract.findFirst({
               where: { id: offerId, companyId, ...visibleLeads(context, "offerContract") },
-              select: { id: true },
+              select: { id: true, status: true, payments: true, depositAmount: true },
             });
             if (!existing) {
               return formatResponse(false, null, "Offer not found.", 404);
+            }
+            if (leadKind(await findLeadCompany(companyId)) === "VEHICLE") {
+              if (existing.status === "Closed" || existing.payments.length || Number(existing.depositAmount) > 0) return formatResponse(false, null, "A deal with a sale or payments is part of your records and cannot be deleted", 409);
+              if (existing.status === "Accepted") return formatResponse(false, null, "Cancel this deal first, so the vehicle goes back on sale", 409);
             }
 
             await prisma.offerContract.delete({ where: { id: offerId } });

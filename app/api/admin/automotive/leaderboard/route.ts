@@ -91,14 +91,17 @@ export const GET = withApiHandler(
       const key = o.agentId || (o.agentName || "").toLowerCase();
       if (!key) continue;
       const row = ensure(o.agentId || key, o.agentName || "Agent");
-      if (o.status === "Accepted" || o.status === "Closed") {
+      // An accepted offer is a reservation. Only a completed one is a sale.
+      if (o.status === "Closed") {
         row.closedDeals += 1;
         row.dealVolume += Number(o.offerAmount || 0);
       }
     }
 
+    // Commissions name the agent record; the rows are kept by the person's account.
+    const accountOf = new Map(agents.map((a) => [a.id, a.userId || a.id]));
     for (const c of commissions) {
-      const row = map.get(c.salesAgentId);
+      const row = map.get(accountOf.get(c.salesAgentId) || c.salesAgentId);
       if (row) {
         row.commissionTotal += Number(c.commissionEarned || 0);
       }

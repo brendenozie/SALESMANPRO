@@ -8,6 +8,8 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { enforceSalesAgentLimit } from "@/lib/subscriptions/enforce-limits";
+import { isVehicleBusiness } from "@/lib/automotive/business";
+import { VEHICLE_SALES_TITLE } from "@/lib/rbac/roleTemplates";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -134,6 +136,7 @@ async function createAgent(req: Request, context: any) {
     if (existingUser)
       return formatResponse(false, null, "User with this email already exists.", 409);
 
+    const dealership = isVehicleBusiness(await prisma.company.findUnique({ where: { id: companyId }, select: { category: true, variant: true } }));
     const hashedPassword = password ? await bcrypt.hash(password, 10) : null;
 
     const newUser = await prisma.user.create({
@@ -148,7 +151,9 @@ async function createAgent(req: Request, context: any) {
         emailVerified: false,
         staffProfile: {
           create: {
-            companyId, jobTitle: "Sales Agent", department: "Sales",
+            companyId, jobTitle: dealership ? VEHICLE_SALES_TITLE : "Sales Agent", department: "Sales",
+            // At a dealership they work the leads assigned to them. Widen this in Staff.
+            ...(dealership ? { accessScope: "OWN_RECORDS" } : {}),
           },
         },
       },

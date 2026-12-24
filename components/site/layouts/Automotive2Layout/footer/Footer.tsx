@@ -14,6 +14,7 @@ import {
   BuildingStorefrontIcon,
   CheckCircleIcon,
 } from "@heroicons/react/24/solid";
+import { send } from "@/components/site/automotive/ui";
 import { StoreForm } from "../../../../../types/typings";
 
 /* -------------------------------------------------------------------------- */
@@ -46,9 +47,9 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
   const currentYear = new Date().getFullYear();
 
   // Primary fallbacks
-  const globalPhone = storeFormData?.contactPhone || storeFormData?.phone || "+254 700 000 000";
-  const globalEmail = storeFormData?.contactEmail || storeFormData?.email || "info@commercialfleets.co.ke";
-  const legacyAddress = storeFormData?.address || storeFormData?.location || "Lusingeti Road, Number 31, Industrial Area, Nairobi";
+  const globalPhone = storeFormData?.contactPhone || storeFormData?.phone || "";
+  const globalEmail = storeFormData?.contactEmail || storeFormData?.email || "";
+  const legacyAddress = storeFormData?.address || "";
 
   // Destructure array of multi-addresses from store data
   const { addresses = [] } = storeFormData || {};
@@ -58,7 +59,7 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
     ? addresses.slice(0, 3)
     : [
         {
-          label: "Global Headquarters",
+          label: "",
           address: legacyAddress,
           contactPhone: globalPhone,
           contactEmail: globalEmail,
@@ -73,17 +74,21 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubscribed, setIsSubscribed] = useState(false);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const [subscribeError, setSubscribeError] = useState("");
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!emailInput) return;
-    
     setIsSubmitting(true);
-    // Simulate API call
-    setTimeout(() => {
-      setIsSubmitting(false);
+    setSubscribeError("");
+    try {
+      await send(`/api/site/${storeFormData?.slug || storeFormData?.id}/newsletter/subscribe`, { email: emailInput, consentSource: "AUTOMOTIVE_FOOTER" });
       setIsSubscribed(true);
       setEmailInput("");
-    }, 1000);
+    } catch (error: any) {
+      setSubscribeError(error.message);
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const selectedBranch = regionalAddresses[activeLocation] || regionalAddresses[0];
@@ -105,8 +110,8 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
               <TruckIcon className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">Fleet Transit</h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Nationwide Yard Delivery & Transfer</p>
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">Test drives</h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Book a time online</p>
             </div>
           </div>
 
@@ -115,8 +120,8 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
               <ShieldCheckIcon className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">Verified Inventory</h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Inspected Commercial Assets</p>
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">Trade-ins</h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Ask us for an estimate</p>
             </div>
           </div>
 
@@ -125,8 +130,8 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
               <BuildingStorefrontIcon className="w-6 h-6" />
             </div>
             <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">Direct Dealership</h4>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400">Transparent Financing & Leasing</p>
+              <h4 className="text-xs font-black uppercase tracking-wider text-slate-900 dark:text-white">Financing</h4>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Work out a monthly payment</p>
             </div>
           </div>
         </div>
@@ -136,10 +141,10 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
 
           {/* Col 1: Store Branding & Description */}
           <div className="space-y-4">
-            <Link href="/automotive" className="inline-flex items-center gap-2">
-              {storeFormData?.logo ? (
+            <Link href="/" className="inline-flex items-center gap-2">
+              {storeFormData?.logoUrl ? (
                 <Image decoding="async"
-                  src={storeFormData.logo}
+                  src={storeFormData.logoUrl}
                   alt={storeFormData?.name || "Logo"}
                   width={140}
                   height={40}
@@ -147,32 +152,29 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
                 />
               ) : (
                 <span className="text-xl font-black uppercase tracking-tight text-slate-900 dark:text-white">
-                  {storeFormData?.name || "Commercial Fleets"}
+                  {storeFormData?.name || "Our dealership"}
                 </span>
               )}
             </Link>
 
             <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
-              {storeFormData?.description ||
-                "Your trusted hub for heavy commercial vehicles, buses, trucks, and utility equipment. Quality fleets, flexible lease terms, and reliable financing solutions."}
+              {storeFormData?.description || ""}
             </p>
-
-            {/* Quick Primary Contact */}
             <div className="space-y-2 text-xs pt-2">
-              <a 
+              {globalPhone && <a 
                 href={`tel:${globalPhone}`} 
                 className="flex items-center gap-2 text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
               >
                 <PhoneIcon className="w-4 h-4 text-amber-500 flex-shrink-0" />
                 <span>{globalPhone}</span>
-              </a>
-              <a 
+              </a>}
+              {globalEmail && <a 
                 href={`mailto:${globalEmail}`} 
                 className="flex items-center gap-2 text-slate-700 dark:text-slate-300 hover:text-amber-600 dark:hover:text-amber-400 transition-colors"
               >
                 <EnvelopeIcon className="w-4 h-4 text-amber-500 flex-shrink-0" />
                 <span>{globalEmail}</span>
-              </a>
+              </a>}
             </div>
           </div>
 
@@ -189,21 +191,21 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
               </li>
               <li>
                 <Link href="/automotive/listings" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">
-                  Vehicle Inventory
+                  Vehicles
                 </Link>
               </li>
               <li>
                 <Link href="/automotive/financing" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">
-                  Asset Financing & Leasing
+                  Financing
                 </Link>
               </li>
               <li>
                 <Link href="/automotive/contact" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">
-                  Contact Showroom
+                  Contact
                 </Link>
               </li>
               <li>
-                <Link href="/automotive/privacy" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">
+                <Link href="/automotive/privacypolicy" className="hover:text-amber-600 dark:hover:text-amber-400 transition-colors">
                   Privacy Policy
                 </Link>
               </li>
@@ -248,7 +250,7 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
                 <div className="flex items-start gap-2 text-slate-800 dark:text-slate-200">
                   <MapPinIcon className="w-4 h-4 text-amber-500 flex-shrink-0 mt-0.5" />
                   <span className="leading-snug">
-                    {selectedBranch?.address || selectedBranch?.location || legacyAddress}
+                    {selectedBranch?.address || legacyAddress}
                   </span>
                 </div>
 
@@ -278,10 +280,10 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
           {/* Col 4: Newsletter Inquiry */}
           <div>
             <h3 className="text-xs font-black uppercase tracking-wider text-amber-600 dark:text-amber-500 mb-4">
-              Fleet Arrivals
+              News
             </h3>
             <p className="text-[11px] text-slate-600 dark:text-slate-400 mb-3 leading-normal">
-              Subscribe to get instant alerts on newly listed commercial stock and clearance deals.
+              Get our news and new arrivals by email.
             </p>
 
             {isSubscribed ? (
@@ -291,12 +293,14 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
                 className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center gap-2 text-emerald-700 dark:text-emerald-400 text-xs font-medium"
               >
                 <CheckCircleIcon className="w-5 h-5 flex-shrink-0" />
-                <span>You are subscribed to stock alerts!</span>
+                <span>Thank you. We will write to you when we have news.</span>
               </motion.div>
             ) : (
               <form onSubmit={handleSubscribe} className="space-y-2">
+                {subscribeError && <p role="alert" className="text-xs font-semibold text-rose-700 dark:text-rose-300">{subscribeError}</p>}
                 <input
                   type="email"
+                  aria-label="Email address"
                   required
                   value={emailInput}
                   onChange={(e) => setEmailInput(e.target.value)}
@@ -321,7 +325,7 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
         {/* Bottom Copyright & Branding */}
         <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
           <p className="text-center sm:text-left">
-            &copy; {currentYear} <span className="font-bold text-slate-800 dark:text-slate-200">{storeFormData?.name || "Commercial Fleets"}</span>. All rights reserved.
+            &copy; {currentYear} <span className="font-bold text-slate-800 dark:text-slate-200">{storeFormData?.name || "Our dealership"}</span>. All rights reserved.
           </p>
 
           <div className="flex items-center gap-1.5">

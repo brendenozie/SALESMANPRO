@@ -13,7 +13,7 @@ import {
   SparklesIcon,
 } from '@heroicons/react/24/outline';
 
-import { Showing, SHOWING_LABELS } from './ShowingsClientPage';
+import { Showing, SHOWING_LABELS, type ShowingWords } from './ShowingsClientPage';
 import LeadHistory from '@/components/admin/property/LeadHistory';
 
 
@@ -21,9 +21,12 @@ type ShowingDetailsModalProps = {
   isOpen: boolean;
   onClose: () => void;
   showing: Showing | null; // The showing to display
+  words: ShowingWords;
+  onNote: (id: string, note: string) => Promise<boolean>;
 };
 
-export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen, onClose, showing }) => {
+export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen, onClose, showing, words, onNote }) => {
+  const [note, setNote] = React.useState('');
   if (!isOpen || !showing) return null;
 
   // Helper to get status badge class
@@ -42,7 +45,7 @@ export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
             <CalendarDaysIcon className="h-7 w-7 text-green-600 mr-3" />
-            Showing Details
+            {words.visit}
           </h2>
           <button
             onClick={onClose}
@@ -64,7 +67,7 @@ export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen
           {/* Property */}
           <div className="flex items-center">
             <HomeIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
-            <p><strong className="font-semibold">Property:</strong> {showing.propertyName}</p>
+            <p><strong className="font-semibold">{words.listing}:</strong> {showing.propertyName}</p>
           </div>
 
           {/* Client */}
@@ -94,6 +97,10 @@ export const ShowingDetailsModal: React.FC<ShowingDetailsModalProps> = ({ isOpen
           </div>
 
           <div>
+            <form onSubmit={async (e) => { e.preventDefault(); if (note.trim() && (await onNote(showing.id, note.trim()))) setNote(''); }} className="mb-4 flex gap-2">
+              <input value={note} onChange={(e) => setNote(e.target.value)} aria-label="Add a note" placeholder="How did it go? Only your team sees this" className="flex-1 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
+              <button type="submit" disabled={!note.trim()} className="rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-50">Add</button>
+            </form>
             <h4 className="mb-2 font-semibold">History</h4>
             <LeadHistory activity={showing.activity} />
           </div>

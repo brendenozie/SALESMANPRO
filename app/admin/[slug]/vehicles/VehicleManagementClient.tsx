@@ -23,6 +23,7 @@ import {
 } from "@heroicons/react/24/outline";
 
 import AddToProductMarketModal from "@/components/AddToProductMarketModal";
+import { getVehicleStage, readMileage } from "@/lib/automotive/vehicleStatus";
 import { IStoreCategory, ILocation, MarketListingForm } from "@/types/typings";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -44,10 +45,13 @@ type VehicleListing = MarketListingForm & {
   inspectionVerified?: boolean | null;
   inspectionSummary?: string | null;
   createdAt?: string | null;
+  stage?: string;
+  isFeatured?: boolean;
 };
 
 const STATUS_OPTIONS = [
-  { value: "ACTIVE", label: "Available (Active)" },
+  { value: "DRAFT", label: "Draft (hidden)" },
+  { value: "AVAILABLE", label: "On sale" },
   { value: "RESERVED", label: "Reserved" },
   { value: "UNDER_INSPECTION", label: "Under Inspection" },
   { value: "SOLD", label: "Sold" },
@@ -77,6 +81,11 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
   const [actionMessage, setActionMessage] = useState<string | null>(null);
   const [specSheetVehicle, setSpecSheetVehicle] = useState<VehicleListing | null>(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const [query, setQuery] = useState("");
+  useEffect(() => {
+    const wait = setTimeout(() => { setQuery(searchTerm.trim()); setPage(1); }, 300);
+    return () => clearTimeout(wait);
+  }, [searchTerm]);
   const [filterStatus, setFilterStatus] = useState("All");
   const [filterType, setFilterType] = useState("All");
   const [specialFilter, setSpecialFilter] = useState(initialSpecialFilter);
@@ -152,7 +161,7 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
     setError(null);
     try {
       const response = await fetch(
-        `${apiBaseUrl}/admin/my-market-place?companyId=${encodeURIComponent(companyId)}&page=${page}&limit=20`,
+        `${apiBaseUrl}/admin/my-market-place?companyId=${encodeURIComponent(companyId)}&page=${page}&limit=100&search=${encodeURIComponent(query)}&stage=${filterStatus === "All" ? "" : filterStatus}`,
         { credentials: "include" },
       );
       if (!response.ok) {
@@ -179,7 +188,7 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
     } finally {
       setIsLoading(false);
     }
-  }, [companyId, page]);
+  }, [companyId, page, query, filterStatus]);
 
   useEffect(() => {
     fetchCategories();
@@ -190,7 +199,12 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
     fetchVehicles();
   }, [fetchVehicles]);
 
-  const handleStatusChange = async (vehicleId: string, targetStatus: string) => {
+  const handleStatusChange = (vehicleId: string, targetStatus: string) => {
+    if (targetStatus === "SOLD" && !window.confirm("Mark this vehicle as sold? Open offers and test drives for it will end, and those customers are told. If you know the buyer, complete the sale under Deals instead.")) return;
+    return changeVehicle(vehicleId, { targetStatus });
+  };
+
+  const changeVehicle = async (vehicleId: string, change: { targetStatus?: string; isFeatured?: boolean; showOnGhuba?: boolean }) => {
     setStatusUpdatingId(vehicleId);
     setError(null);
     try {
@@ -198,7 +212,7 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
-        body: JSON.stringify({ listingId: vehicleId, targetStatus }),
+        body: JSON.stringify({ listingId: vehicleId, ...change }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
@@ -253,8 +267,6 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
         credentials: "include",
         body: JSON.stringify({
           listingId: vehicle.id,
-          customerName: vehicle.contactName || undefined,
-          customerPhone: vehicle.contact || undefined,
           dueDays: 90,
         }),
       });
@@ -279,20 +291,18 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
         const errData = await res.json().catch(() => ({}));
         throw new Error(errData.message || errData.error || "Failed to delete vehicle.");
       }
-      setVehicles((prev) => prev.filter((p) => p.id !== vehicleId));
+      const done = await res.json().catch(() => ({}));
+      if (done?.message) setActionMessage(done.message);
+      fetchVehicles();
       setIsDeleteModalOpen(false);
       setSelectedVehicle(null);
     } catch (err: any) {
       setError(err.message || "Error deleting vehicle.");
+      setIsDeleteModalOpen(false);
     }
-  }, []);
+  }, [fetchVehicles]);
 
-  const getEffectiveStatus = (v: VehicleListing): string => {
-    const rawStatus = String(v.status || "ACTIVE").toUpperCase();
-    if (rawStatus === "ARCHIVED") return "ARCHIVED";
-    if (v.fulfillmentStatus) return String(v.fulfillmentStatus).toUpperCase();
-    return rawStatus;
-  };
+  const getEffectiveStatus = (v: VehicleListing): string => v.stage || getVehicleStage(v as any);
 
   const getDaysInStock = (v: VehicleListing): number => {
     if (!v.createdAt) return 0;
@@ -308,27 +318,17 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
 
   const filteredVehicles = useMemo(() => {
     return vehicles.filter((v) => {
-      const q = searchTerm.toLowerCase();
-      const matchesSearch =
-        !q ||
-        v.name.toLowerCase().includes(q) ||
-        (v.make?.toLowerCase().includes(q) ?? false) ||
-        (v.model?.toLowerCase().includes(q) ?? false) ||
-        (v.locationName?.toLowerCase().includes(q) ?? false) ||
-        (v.category?.toLowerCase().includes(q) ?? false);
-
       const effStatus = getEffectiveStatus(v);
-      const matchesStatus = filterStatus === "All" || effStatus === filterStatus;
       const matchesType = filterType === "All" || v.type === filterType;
 
       const matchesSpecial =
         specialFilter === "all" ||
-        (specialFilter === "ageing" && effStatus === "ACTIVE" && getDaysInStock(v) > 30) ||
+        (specialFilter === "ageing" && effStatus === "AVAILABLE" && getDaysInStock(v) > 30) ||
         (specialFilter === "incomplete" && isListingIncomplete(v));
 
-      return matchesSearch && matchesStatus && matchesType && matchesSpecial;
+      return matchesType && matchesSpecial;
     });
-  }, [vehicles, searchTerm, filterStatus, filterType, specialFilter]);
+  }, [vehicles, filterType, specialFilter]);
 
   const uniqueTypes = useMemo(
     () => Array.from(new Set(vehicles.map((p) => p.type))).filter(Boolean) as string[],
@@ -345,7 +345,7 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
 
   const getStatusBadgeClass = (status: string) => {
     switch (status) {
-      case "ACTIVE":
+      case "AVAILABLE":
         return "bg-emerald-100 text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300";
       case "RESERVED":
         return "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300";
@@ -469,7 +469,7 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
 
             <select
               value={filterStatus}
-              onChange={(e) => setFilterStatus(e.target.value)}
+              onChange={(e) => { setFilterStatus(e.target.value); setPage(1); }}
               className="py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-orange-500"
             >
               <option value="All">All Statuses</option>
@@ -536,7 +536,7 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
                       Availability
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                      Ghuba Sync
+                      Shown on
                     </th>
                     <th className="px-4 py-3 text-right text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                       Actions
@@ -582,7 +582,7 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
                                 )}
                                 {days > 0 && <span>• {days}d in stock</span>}
                               </div>
-                              {days > 45 && effStatus === "ACTIVE" && (
+                              {days > 45 && effStatus === "AVAILABLE" && (
                                 <span className="inline-flex items-center gap-1 mt-1 mr-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-rose-100 text-rose-800 dark:bg-rose-500/15 dark:text-rose-300">
                                   Price-drop review ({days}d)
                                 </span>
@@ -606,7 +606,7 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
                           </div>
                           <div>
                             {vehicle.type || vehicle.category || "Vehicle"}
-                            {vehicle.mileage ? ` • ${vehicle.mileage} km` : ""}
+                            {readMileage(vehicle.mileage) !== null ? ` • ${readMileage(vehicle.mileage)!.toLocaleString("en-US")} km` : ""}
                           </div>
                           {(vehicle.fuelType || vehicle.transmission) && (
                             <div className="text-slate-400 dark:text-slate-500">
@@ -649,16 +649,24 @@ export default function VehicleManagementClient({ companyId }: VehicleManagement
                           </select>
                         </td>
                         <td className="px-4 py-3.5 text-xs">
-                          {vehicle.showOnGhuba !== false ? (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">
-                              <GlobeAltIcon className="h-3.5 w-3.5" />
-                              {vehicle.ghubaStatus || "LIVE"}
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400">
-                              Hidden
-                            </span>
-                          )}
+                          <div className="flex flex-col items-start gap-1.5">
+                            {([["isFeatured", "Home page", Boolean(vehicle.isFeatured)], ["showOnGhuba", "Ghuba", vehicle.showOnGhuba !== false]] as const).map(([field, label, on]) => (
+                              <button
+                                key={field}
+                                type="button"
+                                aria-pressed={on}
+                                disabled={statusUpdatingId === vehicle.id}
+                                onClick={() => changeVehicle(vehicle.id, { [field]: !on })}
+                                title={field === "isFeatured" ? "Feature this vehicle on your home page" : "List this vehicle on the Ghuba marketplace"}
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold ${on ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400"}`}
+                              >
+                                <GlobeAltIcon className="h-3.5 w-3.5" /> {label}: {on ? "yes" : "no"}
+                              </button>
+                            ))}
+                            {vehicle.showOnGhuba !== false && vehicle.ghubaStatus && vehicle.ghubaStatus !== "APPROVED" && (
+                              <span className="text-amber-700 dark:text-amber-300">Ghuba review: {vehicle.ghubaStatus.toLowerCase()}</span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1">

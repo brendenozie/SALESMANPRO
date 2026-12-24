@@ -50,7 +50,8 @@
 | KRA eTIMS | Unverified | `lib/etims/` | | Needs live credentials to confirm |
 | Healthcare and clinics | Implemented | `lib/healthcare/`, `app/admin/[slug]/health-*`, `app/site/[slug]/healthcare/` | `npm run test:healthcare` | No online payment of patient bills, telemedicine or insurance claims. Departments are a text field on staff. See `docs/healthcare-certification.md` |
 | Travel and tours | Implemented | `lib/travel/`, `app/admin/[slug]/travel-*`, `app/site/[slug]/travel/` | `npm run test:travel-business` | Refunds are recorded, not sent to the gateway. No supplier or room allocation. See `docs/travel-certification.md` |
-| Nonprofit, automotive | Unverified | `lib/nonprofit/`, `lib/automotive/` | | |
+| Car dealerships | Implemented | `lib/automotive/`, `app/site/[slug]/automotive/`, `components/admin/automotive/` | `npm run test:automotive-business` | Deposits are recorded, not taken online. See `docs/automotive-certification.md` |
+| Nonprofit | Unverified | `lib/nonprofit/` | | |
 
 ## Platform services
 

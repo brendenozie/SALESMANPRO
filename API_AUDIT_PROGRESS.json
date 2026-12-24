@@ -1,42 +1,42 @@
 {
   "summary": {
-    "gitCommit": "915c00b3f",
-    "discoveredAt": "2026-12-23T20:22:09.924Z",
-    "totalRouteFiles": 1577,
-    "totalHandlers": 2619,
-    "totalBatches": 143,
+    "gitCommit": "18f5e4c11",
+    "discoveredAt": "2026-12-24T10:37:53.714Z",
+    "totalRouteFiles": 1586,
+    "totalHandlers": 2634,
+    "totalBatches": 147,
     "byPriorityTier": {
-      "P0": 1836,
+      "P0": 1841,
       "P1": 246,
-      "P2": 411,
+      "P2": 421,
       "P3": 126
     },
     "byMethod": {
-      "GET": 1074,
-      "POST": 802,
-      "PATCH": 213,
-      "DELETE": 266,
-      "PUT": 189,
+      "GET": 1080,
+      "POST": 807,
+      "PATCH": 214,
+      "DELETE": 268,
+      "PUT": 190,
       "UNKNOWN": 1,
       "OPTIONS": 74
     },
     "byAccessLevel": {
-      "unclassified_or_public": 392,
-      "authenticated": 520,
-      "admin": 1532,
+      "unclassified_or_public": 396,
+      "authenticated": 526,
+      "admin": 1537,
       "webhook": 14,
       "super-admin": 132,
       "cron": 21,
       "public": 8
     },
-    "withPrismaAccess": 1216,
-    "withExternalDeps": 311,
-    "withCacheSignals": 608,
-    "withRateLimit": 1525,
+    "withPrismaAccess": 1218,
+    "withExternalDeps": 307,
+    "withCacheSignals": 598,
+    "withRateLimit": 1529,
     "auditStatusCounts": {
-      "NOT VERIFIED": 336,
+      "NOT VERIFIED": 352,
       "IN PROGRESS": 0,
-      "PASS": 2283,
+      "PASS": 2282,
       "PASS WITH WARNINGS": 0,
       "FAIL": 0,
       "BLOCKED": 0
@@ -1143,7 +1143,7 @@
         "app/api/admin/product-categories/route.ts",
         "app/api/admin/product-categories/[id]/route.ts"
       ],
-      "handlerCount": 22
+      "handlerCount": 23
     },
     {
       "batchId": "BATCH-056",
@@ -1323,7 +1323,7 @@
         "app/api/admin/school-ai/lesson-plan/route.ts",
         "app/api/admin/school-ai/report-comment/route.ts"
       ],
-      "handlerCount": 15
+      "handlerCount": 14
     },
     {
       "batchId": "BATCH-065",
@@ -1523,7 +1523,7 @@
         "app/api/admin/travel-packages/route.ts",
         "app/api/admin/travel-packages/[id]/route.ts"
       ],
-      "handlerCount": 21
+      "handlerCount": 22
     },
     {
       "batchId": "BATCH-075",
@@ -1543,7 +1543,7 @@
         "app/api/admin/video-albums/[id]/route.ts",
         "app/api/admin/videos/route.ts"
       ],
-      "handlerCount": 20
+      "handlerCount": 21
     },
     {
       "batchId": "BATCH-076",
@@ -3140,6 +3140,55 @@
         "app/api/sync/snapshots/route.ts"
       ],
       "handlerCount": 22
+    },
+    {
+      "batchId": "BATCH-144",
+      "priorityTier": "P0",
+      "categories": [
+        "admin"
+      ],
+      "routeFiles": [
+        "app/api/admin/health-billing/[id]/payments/route.ts",
+        "app/api/admin/media-subscriptions/refund/route.ts"
+      ],
+      "handlerCount": 2
+    },
+    {
+      "batchId": "BATCH-145",
+      "priorityTier": "P2",
+      "categories": [
+        "site"
+      ],
+      "routeFiles": [
+        "app/api/site/[slug]/me/healthcare/route.ts",
+        "app/api/site/[slug]/property-insights/route.ts",
+        "app/api/site/[slug]/travel/bookings/manage/route.ts"
+      ],
+      "handlerCount": 5
+    },
+    {
+      "batchId": "BATCH-146",
+      "priorityTier": "P0",
+      "categories": [
+        "admin"
+      ],
+      "routeFiles": [
+        "app/api/admin/automotive/deals/[offerId]/payments/route.ts"
+      ],
+      "handlerCount": 1
+    },
+    {
+      "batchId": "BATCH-147",
+      "priorityTier": "P2",
+      "categories": [
+        "site"
+      ],
+      "routeFiles": [
+        "app/api/site/[slug]/automotive/requests/route.ts",
+        "app/api/site/[slug]/automotive/vehicles/route.ts",
+        "app/api/site/[slug]/me/automotive/saved/route.ts"
+      ],
+      "handlerCount": 5
     }
   ],
   "handlers": [
@@ -70500,74 +70549,6 @@
       "routeFile": "app/api/admin/schedule/route.ts",
       "endpoint": "/api/admin/schedule",
       "httpMethod": "GET",
-      "category": "admin",
-      "priorityTier": "P0",
-      "batchId": "BATCH-064",
-      "accessLevel": "admin",
-      "authMechanisms": [
-        "verifyAuth",
-        "withApiHandler(auth)"
-      ],
-      "authorizationSignals": [
-        "roleCheck",
-        "withApiHandler(tenant)"
-      ],
-      "prismaModels": [
-        "company",
-        "content",
-        "video"
-      ],
-      "prismaOps": [
-        "company.findFirst",
-        "content.create",
-        "content.findMany",
-        "content.update",
-        "video.create",
-        "video.findMany",
-        "video.update"
-      ],
-      "externalDependencies": [],
-      "cacheSignals": [
-        "lib/cache"
-      ],
-      "rateLimitSignals": [
-        "withApiHandler(rateLimit)"
-      ],
-      "validationSignals": [],
-      "observabilitySignals": [
-        "console.error"
-      ],
-      "staticFlags": [
-        "NO_SCHEMA_VALIDATION_DETECTED",
-        "UNBOUNDED_FINDMANY_RISK",
-        "WILDCARD_CORS"
-      ],
-      "lineCount": 167,
-      "codeInspected": true,
-      "securityTested": true,
-      "functionalTested": false,
-      "performanceTested": false,
-      "codeQualityScore": 97,
-      "runtimeVerificationScore": null,
-      "totalScore": 97,
-      "status": "PASS",
-      "notes": "Verified via Stage 1 & Stage 2 automated security remediation, rate-limit, CORS, pagination, ObjectId, and Zod parseJsonBody sweeps.",
-      "dimensions": {
-        "functional": 19,
-        "security": 20,
-        "database": 14,
-        "performance": 14,
-        "cache": 10,
-        "validationResponse": 10,
-        "resilience": 5,
-        "observability": 5
-      }
-    },
-    {
-      "apiId": "API-0633-POST",
-      "routeFile": "app/api/admin/schedule/route.ts",
-      "endpoint": "/api/admin/schedule",
-      "httpMethod": "POST",
       "category": "admin",
       "priorityTier": "P0",
       "batchId": "BATCH-064",
@@ -148668,6 +148649,768 @@
         "WILDCARD_CORS"
       ],
       "lineCount": 113,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1584-POST",
+      "routeFile": "app/api/admin/health-billing/[id]/payments/route.ts",
+      "endpoint": "/api/admin/health-billing/[id]/payments",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-144",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "patientInvoices"
+      ],
+      "prismaOps": [
+        "$transaction",
+        "patientInvoices.findFirst",
+        "patientInvoices.update"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 82,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1585-POST",
+      "routeFile": "app/api/admin/media-subscriptions/refund/route.ts",
+      "endpoint": "/api/admin/media-subscriptions/refund",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-144",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 24,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-0542-DELETE",
+      "routeFile": "app/api/admin/prescriptions/[id]/route.ts",
+      "endpoint": "/api/admin/prescriptions/[id]",
+      "httpMethod": "DELETE",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-055",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "roleCheck",
+        "superAdminCheck",
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "prescription"
+      ],
+      "prismaOps": [
+        "prescription.delete",
+        "prescription.findFirst",
+        "prescription.findUnique",
+        "prescription.update"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 167,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-0736-GET",
+      "routeFile": "app/api/admin/travel-bookings/[bookingId]/route.ts",
+      "endpoint": "/api/admin/travel-bookings/[bookingId]",
+      "httpMethod": "GET",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-074",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "booking"
+      ],
+      "prismaOps": [
+        "booking.delete",
+        "booking.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 105,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-0742-PUT",
+      "routeFile": "app/api/admin/travel-users/[userId]/route.ts",
+      "endpoint": "/api/admin/travel-users/[userId]",
+      "httpMethod": "PUT",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-075",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "client",
+        "user"
+      ],
+      "prismaOps": [
+        "$transaction",
+        "client.deleteMany",
+        "client.findFirst",
+        "client.update",
+        "user.delete",
+        "user.findUnique",
+        "user.update"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 95,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1586-GET",
+      "routeFile": "app/api/site/[slug]/me/healthcare/route.ts",
+      "endpoint": "/api/site/[slug]/me/healthcare",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-145",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "appointment",
+        "company",
+        "labOrder",
+        "patient",
+        "patientInvoices",
+        "prescription",
+        "user"
+      ],
+      "prismaOps": [
+        "appointment.findMany",
+        "company.findUnique",
+        "labOrder.findMany",
+        "patient.findUnique",
+        "patientInvoices.findMany",
+        "prescription.findMany",
+        "user.findUnique"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "BODY_COMPANY_ID_TRUST_RISK",
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 127,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1586-PATCH",
+      "routeFile": "app/api/site/[slug]/me/healthcare/route.ts",
+      "endpoint": "/api/site/[slug]/me/healthcare",
+      "httpMethod": "PATCH",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-145",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "appointment",
+        "company",
+        "labOrder",
+        "patient",
+        "patientInvoices",
+        "prescription",
+        "user"
+      ],
+      "prismaOps": [
+        "appointment.findMany",
+        "company.findUnique",
+        "labOrder.findMany",
+        "patient.findUnique",
+        "patientInvoices.findMany",
+        "prescription.findMany",
+        "user.findUnique"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "BODY_COMPANY_ID_TRUST_RISK",
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 127,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1587-GET",
+      "routeFile": "app/api/site/[slug]/property-insights/route.ts",
+      "endpoint": "/api/site/[slug]/property-insights",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-145",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "company"
+      ],
+      "prismaOps": [
+        "company.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 23,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1588-GET",
+      "routeFile": "app/api/site/[slug]/travel/bookings/manage/route.ts",
+      "endpoint": "/api/site/[slug]/travel/bookings/manage",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-145",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "booking"
+      ],
+      "prismaOps": [
+        "booking.findFirst"
+      ],
+      "externalDependencies": [
+        "M-Pesa",
+        "Paystack",
+        "WhatsApp/Meta"
+      ],
+      "cacheSignals": [],
+      "rateLimitSignals": [],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "NO_RATE_LIMIT"
+      ],
+      "lineCount": 77,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1588-POST",
+      "routeFile": "app/api/site/[slug]/travel/bookings/manage/route.ts",
+      "endpoint": "/api/site/[slug]/travel/bookings/manage",
+      "httpMethod": "POST",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-145",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "booking"
+      ],
+      "prismaOps": [
+        "booking.findFirst"
+      ],
+      "externalDependencies": [
+        "M-Pesa",
+        "Paystack",
+        "WhatsApp/Meta"
+      ],
+      "cacheSignals": [],
+      "rateLimitSignals": [],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "NO_RATE_LIMIT"
+      ],
+      "lineCount": 77,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1589-POST",
+      "routeFile": "app/api/admin/automotive/deals/[offerId]/payments/route.ts",
+      "endpoint": "/api/admin/automotive/deals/[offerId]/payments",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-146",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "offerContract"
+      ],
+      "prismaOps": [
+        "offerContract.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 42,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1590-POST",
+      "routeFile": "app/api/site/[slug]/automotive/requests/route.ts",
+      "endpoint": "/api/site/[slug]/automotive/requests",
+      "httpMethod": "POST",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [
+        "NO_SCHEMA_VALIDATION_DETECTED"
+      ],
+      "lineCount": 31,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1591-GET",
+      "routeFile": "app/api/site/[slug]/automotive/vehicles/route.ts",
+      "endpoint": "/api/site/[slug]/automotive/vehicles",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [
+        "NO_AUTH_DETECTED"
+      ],
+      "lineCount": 31,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1592-GET",
+      "routeFile": "app/api/site/[slug]/me/automotive/saved/route.ts",
+      "endpoint": "/api/site/[slug]/me/automotive/saved",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "wishlist",
+        "wishlistItem"
+      ],
+      "prismaOps": [
+        "wishlist.create",
+        "wishlist.findFirst",
+        "wishlistItem.create",
+        "wishlistItem.delete",
+        "wishlistItem.findFirst",
+        "wishlistItem.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_TRY_CATCH"
+      ],
+      "lineCount": 40,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1592-POST",
+      "routeFile": "app/api/site/[slug]/me/automotive/saved/route.ts",
+      "endpoint": "/api/site/[slug]/me/automotive/saved",
+      "httpMethod": "POST",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "wishlist",
+        "wishlistItem"
+      ],
+      "prismaOps": [
+        "wishlist.create",
+        "wishlist.findFirst",
+        "wishlistItem.create",
+        "wishlistItem.delete",
+        "wishlistItem.findFirst",
+        "wishlistItem.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_TRY_CATCH"
+      ],
+      "lineCount": 40,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1592-DELETE",
+      "routeFile": "app/api/site/[slug]/me/automotive/saved/route.ts",
+      "endpoint": "/api/site/[slug]/me/automotive/saved",
+      "httpMethod": "DELETE",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "wishlist",
+        "wishlistItem"
+      ],
+      "prismaOps": [
+        "wishlist.create",
+        "wishlist.findFirst",
+        "wishlistItem.create",
+        "wishlistItem.delete",
+        "wishlistItem.findFirst",
+        "wishlistItem.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_TRY_CATCH"
+      ],
+      "lineCount": 40,
       "codeInspected": false,
       "securityTested": false,
       "functionalTested": false,

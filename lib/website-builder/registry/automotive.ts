@@ -27,8 +27,8 @@ export const AUTOMOTIVE_SECTIONS: AuthenticSectionDefinition[] = [
     category: "hero",
     editableProps: ["headline", "subline"],
     defaultContent: {
-      headline: "Drive the Exceptional",
-      subline: "Certified pre-owned and brand-new premium vehicles.",
+      headline: "Find your next vehicle",
+      subline: "See what we have, book a test drive, or ask us a question.",
     },
   },
   {
@@ -38,7 +38,7 @@ export const AUTOMOTIVE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "productGrid",
     category: "commerce",
     editableProps: ["title", "limit"],
-    defaultContent: { title: "Featured Vehicles", limit: 6 },
+    defaultContent: { title: "Featured vehicles", limit: 6 },
     dataSource: { type: "products", filter: "featured", limit: 6 },
   },
   {
@@ -48,7 +48,7 @@ export const AUTOMOTIVE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "imageWithText",
     category: "content",
     editableProps: ["title", "subtitle"],
-    defaultContent: { title: "How Buying Works", subtitle: "Simple 3-step financing, inspection & delivery." },
+    defaultContent: { title: "How buying works", subtitle: "Three steps, and you can ask us anything on the way." },
   },
   {
     id: "browse-by-category",
@@ -57,7 +57,7 @@ export const AUTOMOTIVE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "categoryGrid",
     category: "commerce",
     editableProps: ["title"],
-    defaultContent: { title: "Browse by Body Style" },
+    defaultContent: { title: "Browse by type" },
     dataSource: { type: "categories" },
   },
   {
@@ -67,17 +67,17 @@ export const AUTOMOTIVE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "categoryGrid",
     category: "content",
     editableProps: ["title"],
-    defaultContent: { title: "Visit Our Showrooms" },
+    defaultContent: { title: "Our locations" },
   },
   {
     id: "popular-vehicles",
-    name: "Popular Vehicles & Deals",
+    name: "Latest Arrivals",
     component: "PopularVehiclesWrapper",
     type: "productGrid",
     category: "commerce",
     editableProps: ["title", "limit"],
-    defaultContent: { title: "Trending Vehicles This Week", limit: 8 },
-    dataSource: { type: "products", limit: 8 },
+    defaultContent: { title: "Latest arrivals", limit: 6 },
+    dataSource: { type: "products", limit: 6 },
   },
   {
     id: "video-showcase",
@@ -86,16 +86,16 @@ export const AUTOMOTIVE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "imageWithText",
     category: "media",
     editableProps: ["title", "subtitle"],
-    defaultContent: { title: "Virtual Video Walkthroughs", subtitle: "Detailed 4K tours of our top inventory." },
+    defaultContent: { title: "Our videos", subtitle: "" },
   },
   {
     id: "market-insights",
-    name: "Automotive Insights & Valuation",
+    name: "Payment Calculator & Prices",
     component: "MarketInsightsSection",
     type: "imageWithText",
     category: "content",
     editableProps: ["title", "subtitle"],
-    defaultContent: { title: "Automotive Market Intelligence", subtitle: "Trade-in value guides and maintenance tips." },
+    defaultContent: { title: "What will it cost?", subtitle: "" },
   },
   {
     id: "automotive-testimonials",
@@ -104,7 +104,7 @@ export const AUTOMOTIVE_SECTIONS: AuthenticSectionDefinition[] = [
     type: "testimonials",
     category: "social",
     editableProps: ["title"],
-    defaultContent: { title: "What Car Buyers Say" },
+    defaultContent: { title: "What our customers say" },
     dataSource: { type: "testimonials" },
   },
 ];
@@ -142,10 +142,10 @@ export const AUTOMOTIVE_TEMPLATES: Record<string, TemplateDefinition> = {
     ],
     authenticSections: AUTOMOTIVE_SECTIONS,
     shell: makeShell("Header", "Footer", [
-      { id: "nav-inventory", label: "Showroom", url: "/inventory" },
-      { id: "nav-financing", label: "How It Works", url: "/#how-it-works" },
-      { id: "nav-locations", label: "Dealerships", url: "/locations" },
-      { id: "nav-contact", label: "Contact", url: "/contact" },
+      { id: "nav-inventory", label: "Vehicles", url: "/automotive/listings" },
+      { id: "nav-financing", label: "Financing", url: "/automotive/financing" },
+      { id: "nav-trade-in", label: "Trade in", url: "/automotive/trade-in" },
+      { id: "nav-contact", label: "Contact", url: "/automotive/contact" },
     ]),
   },
   // 27. AUTOMOTIVE - DEALERSHIP 2
@@ -176,10 +176,10 @@ export const AUTOMOTIVE_TEMPLATES: Record<string, TemplateDefinition> = {
     ],
     authenticSections: AUTOMOTIVE_SECTIONS,
     shell: makeShell("Header", "Footer", [
-      { id: "nav-inventory", label: "Showroom", url: "/inventory" },
-      { id: "nav-financing", label: "How It Works", url: "/#how-it-works" },
-      { id: "nav-locations", label: "Dealerships", url: "/locations" },
-      { id: "nav-contact", label: "Contact", url: "/contact" },
+      { id: "nav-inventory", label: "Vehicles", url: "/automotive/listings" },
+      { id: "nav-financing", label: "Financing", url: "/automotive/financing" },
+      { id: "nav-trade-in", label: "Trade in", url: "/automotive/trade-in" },
+      { id: "nav-contact", label: "Contact", url: "/automotive/contact" },
     ]),
   },
 };

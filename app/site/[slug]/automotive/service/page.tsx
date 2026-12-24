@@ -1,166 +1,57 @@
 'use client';
 
 import React, { useState } from 'react';
-import { useParams } from 'next/navigation';
-import Link from 'next/link';
-import { WrenchScrewdriverIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import { CheckCircleIcon } from '@heroicons/react/24/outline';
+import { useDealership } from '@/components/site/automotive/hooks';
+import { CARD, ERROR, FIELD, LABEL, PAGE, PRIMARY, send, WIDTH } from '@/components/site/automotive/ui';
 
-export default function AutomotiveServiceBookingPage() {
-  const { slug } = useParams() as { slug: string };
-  const [form, setForm] = useState({
-    customerName: '',
-    customerPhone: '',
-    customerEmail: '',
-    bookingDate: '',
-    startTime: '09:00',
-    serviceType: 'Routine Service & Oil Change',
-    vehicleMake: '',
-    vehicleModel: '',
-    vehicleYear: '',
-    vehiclePlate: '',
-    mileage: '',
-    notes: '',
-  });
-  const [submitting, setSubmitting] = useState(false);
+const blank = { customerName: '', customerPhone: '', customerEmail: '', bookingDate: '', startTime: '09:00', serviceType: 'Routine service', vehicleMake: '', vehicleModel: '', vehicleYear: '', vehiclePlate: '', mileage: '', notes: '', website: '' };
+const KINDS = ['Routine service', 'Brakes and suspension', 'Engine diagnosis', 'Inspection before buying', 'Bodywork and cleaning', 'Something else'];
+
+/** Books a visit to the workshop. */
+export default function WorkshopPage() {
+  const { slug } = useDealership();
+  const [form, setForm] = useState(blank);
+  const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState('');
   const [result, setResult] = useState<any>(null);
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError('');
-    setSubmitting(true);
-    try {
-      const res = await fetch(`/api/site/${slug}/automotive/service-booking`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        throw new Error(json.message || 'Could not schedule service');
-      }
-      setResult(json.data);
-    } catch (err: any) {
-      setError(err?.message || 'Booking failed');
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
+  const bind = (key: keyof typeof blank) => ({ value: form[key], onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setForm({ ...form, [key]: e.target.value }) });
   return (
-    <div className="min-h-screen bg-slate-50 py-12 px-4 text-slate-900">
-      <div className="max-w-2xl mx-auto bg-white rounded-2xl shadow-sm border border-slate-200 p-8">
-        <div className="flex items-center gap-3 mb-6">
-          <div className="p-3 bg-blue-50 text-blue-600 rounded-xl">
-            <WrenchScrewdriverIcon className="w-6 h-6" />
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold">Book Vehicle Service & Maintenance</h1>
-            <p className="text-sm text-slate-500">Schedule workshop inspection, diagnostics, or routine servicing.</p>
-          </div>
+    <div className={PAGE}>
+      <div className={`${WIDTH} max-w-3xl py-10`}>
+        <h1 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Book a service</h1>
+        <div className={`${CARD} mt-8 p-5 sm:p-8`}>
+          {state === 'sent' ? (
+            <div role="status" className="py-6 text-center">
+              <CheckCircleIcon className="mx-auto h-14 w-14 text-emerald-600 dark:text-emerald-400" />
+              <h2 className="mt-3 text-xl font-bold">{result?.status === 'CONFIRMED' ? 'Your visit is booked' : 'We have your request'}</h2>
+              <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{form.bookingDate} at {form.startTime}.{result?.status === 'CONFIRMED' ? '' : ' We will confirm it with you.'}</p>
+              {result?.bookingReference && <p className="mt-3 text-sm">Your reference: <strong className="font-mono">{result.bookingReference}</strong></p>}
+            </div>
+          ) : (
+            <form className="grid gap-4 sm:grid-cols-2" onSubmit={async (e) => {
+              e.preventDefault();
+              setState('sending'); setError('');
+              try { setResult((await send(`/api/site/${slug}/automotive/service-booking`, form)).data); setState('sent'); }
+              catch (err: any) { setError(err.message); setState('idle'); }
+            }}>
+              <label className={`${LABEL} sm:col-span-2`}>What do you need?<select className={FIELD} {...bind('serviceType')}>{KINDS.map((k) => <option key={k}>{k}</option>)}</select></label>
+              <label className={LABEL}>Date<input required type="date" min={new Date().toISOString().slice(0, 10)} className={FIELD} {...bind('bookingDate')} /></label>
+              <label className={LABEL}>Time<input required type="time" className={FIELD} {...bind('startTime')} /></label>
+              <label className={LABEL}>Make<input className={FIELD} {...bind('vehicleMake')} /></label>
+              <label className={LABEL}>Model<input className={FIELD} {...bind('vehicleModel')} /></label>
+              <label className={LABEL}>Registration number<input className={FIELD} {...bind('vehiclePlate')} /></label>
+              <label className={LABEL}>Mileage (km)<input type="number" min={0} inputMode="numeric" className={FIELD} {...bind('mileage')} /></label>
+              <label className={LABEL}>Your name<input required autoComplete="name" className={FIELD} {...bind('customerName')} /></label>
+              <label className={LABEL}>Phone<input required type="tel" minLength={7} autoComplete="tel" className={FIELD} {...bind('customerPhone')} /></label>
+              <label className={`${LABEL} sm:col-span-2`}>Email (optional)<input type="email" autoComplete="email" className={FIELD} {...bind('customerEmail')} /></label>
+              <label className={`${LABEL} sm:col-span-2`}>What should we know? (optional)<textarea rows={3} className={FIELD} {...bind('notes')} /></label>
+              <input tabIndex={-1} aria-hidden="true" autoComplete="off" className="hidden" {...bind('website')} />
+              {error && <p role="alert" className={`${ERROR} sm:col-span-2`}>{error}</p>}
+              <button type="submit" disabled={state === 'sending'} className={`${PRIMARY} sm:col-span-2`}>{state === 'sending' ? 'Sending…' : 'Book'}</button>
+            </form>
+          )}
         </div>
-
-        {result ? (
-          <div className="text-center py-8 space-y-4">
-            <CheckCircleIcon className="w-14 h-14 text-emerald-600 mx-auto" />
-            <h2 className="text-xl font-bold">Service Appointment Confirmed</h2>
-            <p className="text-sm text-slate-600">
-              Booking Ref: <span className="font-mono font-bold">{result.bookingReference}</span> • Job Card:{' '}
-              <span className="font-mono font-bold">{result.jobNumber}</span>
-            </p>
-            <Link
-              href="/automotive/profile"
-              className="inline-block px-6 py-2.5 bg-slate-900 text-white rounded-xl text-sm font-semibold"
-            >
-              View in Customer Portal
-            </Link>
-          </div>
-        ) : (
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {error && <div className="p-3 rounded-lg bg-rose-50 text-rose-700 text-sm">{error}</div>}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <input
-                required
-                placeholder="Your Full Name *"
-                value={form.customerName}
-                onChange={(e) => setForm({ ...form, customerName: e.target.value })}
-                className="border border-slate-300 rounded-lg px-4 py-2.5 text-sm"
-              />
-              <input
-                required
-                placeholder="Phone Number *"
-                value={form.customerPhone}
-                onChange={(e) => setForm({ ...form, customerPhone: e.target.value })}
-                className="border border-slate-300 rounded-lg px-4 py-2.5 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <input
-                placeholder="Vehicle Make (e.g. Toyota)"
-                value={form.vehicleMake}
-                onChange={(e) => setForm({ ...form, vehicleMake: e.target.value })}
-                className="border border-slate-300 rounded-lg px-4 py-2.5 text-sm"
-              />
-              <input
-                placeholder="Model (e.g. Prado)"
-                value={form.vehicleModel}
-                onChange={(e) => setForm({ ...form, vehicleModel: e.target.value })}
-                className="border border-slate-300 rounded-lg px-4 py-2.5 text-sm"
-              />
-              <input
-                placeholder="Registration Plate"
-                value={form.vehiclePlate}
-                onChange={(e) => setForm({ ...form, vehiclePlate: e.target.value })}
-                className="border border-slate-300 rounded-lg px-4 py-2.5 text-sm"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <select
-                value={form.serviceType}
-                onChange={(e) => setForm({ ...form, serviceType: e.target.value })}
-                className="border border-slate-300 rounded-lg px-3 py-2.5 text-sm bg-white"
-              >
-                <option>Routine Service & Oil Change</option>
-                <option>Brake & Suspension Inspection</option>
-                <option>Engine Diagnostics</option>
-                <option>Pre-Purchase Inspection</option>
-                <option>Bodywork & Detailing</option>
-              </select>
-              <input
-                type="date"
-                required
-                value={form.bookingDate}
-                onChange={(e) => setForm({ ...form, bookingDate: e.target.value })}
-                className="border border-slate-300 rounded-lg px-4 py-2.5 text-sm"
-              />
-              <input
-                type="time"
-                value={form.startTime}
-                onChange={(e) => setForm({ ...form, startTime: e.target.value })}
-                className="border border-slate-300 rounded-lg px-4 py-2.5 text-sm"
-              />
-            </div>
-
-            <textarea
-              rows={3}
-              placeholder="Describe any symptoms, warning lights, or special requests..."
-              value={form.notes}
-              onChange={(e) => setForm({ ...form, notes: e.target.value })}
-              className="w-full border border-slate-300 rounded-lg px-4 py-2.5 text-sm"
-            />
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="w-full py-3 bg-slate-900 hover:bg-blue-600 text-white font-bold rounded-xl text-sm transition"
-            >
-              {submitting ? 'Scheduling...' : 'Confirm Service Appointment'}
-            </button>
-          </form>
-        )}
       </div>
     </div>
   );

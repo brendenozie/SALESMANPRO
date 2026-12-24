@@ -25,12 +25,14 @@ async function handleTrigger(req: Request) {
   try {
     const { searchParams } = new URL(req.url);
     const cronSecret = req.headers.get("x-cron-secret") || searchParams.get("secret");
-    const configuredSecret = process.env.CRON_SECRET || "salesmanpro-cron-secret-key-2026";
+    const configuredSecret = process.env.CRON_SECRET;
 
     const session = await getAuthSession();
-    const isAdmin = session?.user?.role === "SUPER_ADMIN" || session?.user?.role === "ADMIN";
+    // It messages every dealership's customers, so a store's own administrator may not run it.
+    const isPlatformAdmin = session?.user?.role === "SUPER_ADMIN";
+    const hasSecret = Boolean(configuredSecret) && cronSecret === configuredSecret;
 
-    if (cronSecret !== configuredSecret && !isAdmin) {
+    if (!hasSecret && !isPlatformAdmin) {
       return NextResponse.json(
         { success: false, error: "Unauthorized: Invalid cron secret or session" },
         { status: 401 },
@@ -42,13 +44,13 @@ async function handleTrigger(req: Request) {
 
     return NextResponse.json({
       success: true,
-      message: `Scanned ${report.scanned} due automotive service reminders. Dispatched ${report.sent} WhatsApp reminders.`,
+      message: `Scanned ${report.scanned} due automotive service reminders. Sent ${report.sent}.`,
       report,
     });
   } catch (err: any) {
     console.error("[CRON_AUTOMOTIVE_SERVICE_REMINDERS_ERROR]", err);
     return NextResponse.json(
-      { success: false, error: err?.message || "Failed to process automotive service reminders" },
+      { success: false, error: "Failed to process automotive service reminders" },
       { status: 500 },
     );
   }

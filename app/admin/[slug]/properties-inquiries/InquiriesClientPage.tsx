@@ -17,6 +17,7 @@ import {
   PaperAirplaneIcon,
   EnvelopeIcon,
 } from '@heroicons/react/24/outline';
+import Link from 'next/link';
 import LeadHistory, { type LeadActivity } from '@/components/admin/property/LeadHistory';
 import toast, { Toaster } from 'react-hot-toast';
 
@@ -34,7 +35,11 @@ export type Inquiry = {
   assignedToAgentId?: string;
   assignedToAgentName?: string;
   activity?: LeadActivity[];
+  kind?: string | null;
+  followUpAt?: string | null;
 };
+
+const KIND_LABELS: Record<string, string> = { ENQUIRY: 'Question', QUOTE: 'Quote request', TRADE_IN: 'Trade-in', FINANCING: 'Financing' };
 
 // --- Props for the Client Component ---
 interface InquiriesClientPageProps {
@@ -45,9 +50,16 @@ interface InquiriesClientPageProps {
   initialInquiries: Inquiry[];
   isInitialLoadSuccessful: boolean;
   serverLoadError: string | null;
+  /** A dealership: vehicles, kinds of request, follow-ups and steps to a test drive or deal. */
+  vehicles?: boolean;
 }
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;
+
+/** What the test drive, deal and quotation screens start from. */
+const nextStep = (inq: Inquiry) => new URLSearchParams({
+  new: '1', vehicleId: inq.propertyId || '', vehicleName: inq.propertyName || '', clientName: inq.clientName, clientEmail: inq.clientEmail, clientPhone: inq.clientPhone || '',
+}).toString();
 
 function fetchInquiries(slug: string): Promise<Inquiry[]> {
   return fetch(`${apiBaseUrl}/admin/inquiries?companyId=${encodeURIComponent(slug)}`)
@@ -58,7 +70,7 @@ function fetchInquiries(slug: string): Promise<Inquiry[]> {
     .then(data => data.data.results);
 }
 
-export default function InquiriesClientPage({ slug, companyId, agents, canAssign, initialInquiries, isInitialLoadSuccessful, serverLoadError }: InquiriesClientPageProps) {
+export default function InquiriesClientPage({ slug, companyId, agents, canAssign, initialInquiries, isInitialLoadSuccessful, serverLoadError, vehicles = false }: InquiriesClientPageProps) {
 
   // State is initialized with data passed from the Server Component
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
@@ -173,6 +185,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
 
       const matchesSearch = name.includes(searchTerm.toLowerCase()) ||
         email.includes(searchTerm.toLowerCase()) ||
+        (inq.propertyName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
         msg.includes(searchTerm.toLowerCase());
 
       const matchesStatus = filterStatus === 'All' || inq.status === filterStatus;
@@ -252,7 +265,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
             </div>
             <input
               type="text"
-              placeholder="Search by client name, email, property, or message..."
+              placeholder={`Search by client name, email, ${vehicles ? 'vehicle' : 'property'}, or message...`}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="block w-full pl-12 pr-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl leading-6 bg-gray-50 dark:bg-slate-950 placeholder-gray-500
@@ -297,7 +310,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
                     Message Summary
                   </th>
                   <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">
-                    Property
+                    {vehicles ? 'Vehicle' : 'Property'}
                   </th>
                   <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">
                     Status
@@ -330,6 +343,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
                       <div className="flex items-center">
                         {inquiry.propertyName && <BuildingOfficeIcon className="h-4 w-4 mr-1 text-gray-400" />}
                         {inquiry.propertyName || 'General Inquiry'}
+                        {vehicles && inquiry.kind && inquiry.kind !== 'ENQUIRY' && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">{KIND_LABELS[inquiry.kind]}</span>}
                       </div>
                       <div className="mt-1 text-xs text-gray-400">{inquiry.assignedToAgentName || 'Not assigned'}</div>
                     </td>
@@ -409,11 +423,30 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
                   <a className="underline" href={`mailto:${openInquiry.clientEmail}`}>{openInquiry.clientEmail}</a>
                   {openInquiry.clientPhone && <> · <a className="underline" href={`tel:${openInquiry.clientPhone}`}>{openInquiry.clientPhone}</a></>}
                 </p>
-                <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">{openInquiry.propertyName || 'General inquiry'}</p>
+                <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">{openInquiry.propertyName || 'General inquiry'}{vehicles && openInquiry.kind ? ` · ${KIND_LABELS[openInquiry.kind] || openInquiry.kind}` : ''}</p>
               </div>
               <button type="button" onClick={() => setOpenId(null)} aria-label="Close" className="p-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800"><XMarkIcon className="w-5 h-5" /></button>
             </div>
             <p className="whitespace-pre-wrap rounded-xl bg-gray-50 dark:bg-slate-950 p-4 text-sm text-gray-800 dark:text-slate-100">{openInquiry.message}</p>
+            {vehicles && (
+              <div className="flex flex-wrap gap-2 text-sm font-semibold">
+                {[
+                  ...(openInquiry.kind === 'TRADE_IN' ? [['Value the trade-in', 'offers?tab=trade-ins']] : []),
+                  ...(openInquiry.kind === 'FINANCING' ? [['Open the financing request', 'offers?tab=financing']] : []),
+                  ['Book a test drive', `showings?${nextStep(openInquiry)}`], ['Start a deal', `offers?${nextStep(openInquiry)}`], ['Write a quotation', `quotations?${nextStep(openInquiry)}`],
+                ].map(([label, path]) => (
+                  <Link key={label} href={`/admin/${slug}/${path}`} className="rounded-xl border border-gray-300 dark:border-slate-700 px-3 py-2 hover:bg-gray-100 dark:hover:bg-slate-800">{label}</Link>
+                ))}
+              </div>
+            )}
+            {vehicles && (
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300">
+                Follow up on
+                <input type="date" min={new Date().toISOString().slice(0, 10)} value={openInquiry.followUpAt ? String(openInquiry.followUpAt).slice(0, 10) : ''}
+                  onChange={(e) => saveInquiry(openInquiry.id, { followUpAt: e.target.value || null }, e.target.value ? 'Added to tasks' : 'Follow-up removed')}
+                  className="mt-1 block w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm" />
+              </label>
+            )}
             <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300">
               Assigned to
               <select

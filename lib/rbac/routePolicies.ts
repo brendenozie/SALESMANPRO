@@ -557,6 +557,29 @@ export const STAFF_API_POLICIES: Array<{ label: string; anyOf: PermissionId[]; p
       "marketplace/bulk-import",
       "marketplace/link",
       "automotive/vin-decode",
+      "automotive/status",
+      "automotive/recon",
+    ],
+  },
+  {
+    label: "Vehicle payments",
+    anyOf: ["orders.process", "finance.transactions"],
+    paths: [
+      "automotive/deals/[offerId]/payments",
+    ],
+  },
+  {
+    label: "Vehicle margins",
+    anyOf: ["finance.view", "reports.finance"],
+    paths: [
+      "automotive/margins",
+    ],
+  },
+  {
+    label: "Vehicle service reminders",
+    anyOf: ["customers.edit", "services.manage"],
+    paths: [
+      "automotive/service-reminder",
     ],
   },
   {
@@ -948,7 +971,6 @@ export const STAFF_API_POLICIES: Array<{ label: string; anyOf: PermissionId[]; p
     anyOf: ["customers.view", "customers.edit", "customers.delete", "orders.view", "orders.process", "orders.cancel"],
     paths: [
       "automotive/financing",
-      "automotive/status",
       "automotive/trade-ins",
       "offers",
       "offers/[offerId]",
