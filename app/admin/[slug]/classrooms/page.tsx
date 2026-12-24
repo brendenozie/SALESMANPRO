@@ -2,6 +2,7 @@ import React from "react";
 import ClassroomsClient, { ClassroomType, AcademicLevelType } from "./ClassroomsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 
 interface PageProps {
@@ -25,6 +26,7 @@ export default async function ClassroomsManagementPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "classrooms");
 
   // Use the actual database ID for your API calls, ensuring consistency
   const companyId = company.id;

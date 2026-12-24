@@ -6,6 +6,7 @@ import MessagesPageClient, {
   UserData,
 } from "./MessagesPageClient";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -27,6 +28,7 @@ export default async function MessagesManagerPage({ params }: Props) {
   if (!company) {
     return <div className="p-8 text-center text-gray-500">Company not found</div>;
   }
+  await requireAdminPage(company, "messages");
 
   const companyId = company.id;
 

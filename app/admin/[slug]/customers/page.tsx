@@ -5,6 +5,7 @@ import ClientsClient from "./ClientsClient";
 import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -45,6 +46,7 @@ export default async function ClientsPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "customers");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

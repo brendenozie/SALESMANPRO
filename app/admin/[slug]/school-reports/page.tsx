@@ -9,6 +9,7 @@ import AdminReportsPageClient, {
 } from "./AdminReportsPageClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { scoreToLetterGrade, getAttendanceSummary } from "@/lib/school/schoolService";
 
@@ -29,6 +30,7 @@ export default async function AdminReportsPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "school-reports");
 
   const companyId = company.id;
 

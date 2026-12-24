@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import MarketplaceManagementClient from "./CompaniesClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -29,6 +30,7 @@ export default async function CompanyManagementPage({ params }: PageProps ) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "marketplace-gh");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

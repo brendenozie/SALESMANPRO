@@ -2,6 +2,7 @@ import React from "react";
 import AdminAttendanceViewPage from "./AdminAttendanceViewPage";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 interface Props {
@@ -22,6 +23,7 @@ export default async function AdminAttendancePage({ params }: Props) {
       </div>
     );
   }
+  await requireAdminPage(company, "attendance");
 
   const companyId = company.id;
 

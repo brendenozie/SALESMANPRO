@@ -1,6 +1,7 @@
 import React, { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import {
   getStoreInventoryProducts,
   getStoreCategoriesByCompanyId,
@@ -21,6 +22,7 @@ export default async function InventoryPage({
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "inventory");
 
   let productsData: any[] = [];
   let categoriesData: any[] = [];

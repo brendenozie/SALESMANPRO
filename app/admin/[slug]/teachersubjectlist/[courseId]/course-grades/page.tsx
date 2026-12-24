@@ -3,6 +3,7 @@ import ConsolidatedGradesPageClient from "./ConsolidatedGradesPageClient";
 import Link from "next/link";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 
 const MOCK_CURRENT_EDUCATOR_ID = "clx023j0d00003b6033877d9c"; // Example: Educator ID
@@ -69,6 +70,7 @@ export default async function ConsolidatedGradesServerPage({ params, searchParam
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "teachersubjectlist/[courseId]/course-grades");
 
   const companyId = company.id;
 

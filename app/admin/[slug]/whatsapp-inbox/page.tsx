@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import WhatsAppInboxClient, { Conversation } from "./WhatsAppInboxClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -20,6 +21,7 @@ export default async function WhatsAppInboxPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Company configuration not found.</div>;
   }
+  await requireAdminPage(company, "whatsapp-inbox");
 
   const companyId = company.id;
   let initialConversations: Conversation[] = [];

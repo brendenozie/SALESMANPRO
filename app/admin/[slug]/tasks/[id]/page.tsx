@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import TaskDetailsClient from "./TaskDetailsClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 type Task = {
   id: string;
@@ -47,6 +48,7 @@ export default async function TaskPage({ params }: TaskPageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "tasks/[id]");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

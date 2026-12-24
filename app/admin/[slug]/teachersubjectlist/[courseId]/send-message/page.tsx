@@ -4,6 +4,7 @@ import SendMessagePageClient from "./SendMessagePageClient";
 import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 
 export interface CourseInfo {
@@ -47,6 +48,7 @@ export default async function SendMessagePage({ params, searchParams }: PageProp
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "teachersubjectlist/[courseId]/send-message");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

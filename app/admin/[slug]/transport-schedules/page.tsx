@@ -1,6 +1,7 @@
 import TransportScheduleClient from "./TransportScheduleClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
@@ -18,6 +19,7 @@ export default async function TransportSchedulePage({ params }: { params: Promis
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "transport-schedules");
 
   const companyId = company.id;
 

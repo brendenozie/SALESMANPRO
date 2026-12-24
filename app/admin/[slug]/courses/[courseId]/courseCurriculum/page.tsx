@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface PageProps {
@@ -72,6 +73,7 @@ export default async function CourseCurriculumManagementPage({ params }: PagePro
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "courses/[courseId]/courseCurriculum");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

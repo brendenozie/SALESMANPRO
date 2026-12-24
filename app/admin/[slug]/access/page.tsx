@@ -2,6 +2,7 @@ import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import AccessControlClient from "./AccessControlClient";
 
@@ -29,6 +30,7 @@ export default async function AccessControlAdminPage({ params }: PageProps) {
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "access");
 
   const companyId = company.id;
 

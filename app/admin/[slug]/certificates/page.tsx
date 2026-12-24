@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import CertificatesClient from "./CertificatesClient";
 import { isUnset } from "@/lib/isUnset";
 
@@ -21,6 +22,7 @@ export default async function CertificatesPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Academy not found.</div>;
   }
+  await requireAdminPage(company, "certificates");
 
   const userRole = (session.user as any)?.role?.toUpperCase() || "STUDENT";
   const isAdminOrInstructor = [

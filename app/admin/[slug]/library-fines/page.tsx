@@ -2,6 +2,7 @@ import LibraryFinesClient from "./LibraryFinesClient";
 import { differenceInDays } from "date-fns";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +25,7 @@ export default async function LibraryFinesPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "library-fines");
 
   const companyId = company.id;
 

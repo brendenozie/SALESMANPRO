@@ -2,6 +2,7 @@ import React from "react";
 import TrackingClient from "./TrackingClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export type TrackedStop = {
@@ -41,6 +42,7 @@ export default async function TrackingPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "logistics-tracking");
 
   const companyId = company.id;
   const assets: TrackedAsset[] = [];

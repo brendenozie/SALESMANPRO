@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 import SalesSummaryClient from "./SalesSummaryClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -53,6 +54,7 @@ export default async function SalesSummaryPage({ params, searchParams }: PagePro
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "sales");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

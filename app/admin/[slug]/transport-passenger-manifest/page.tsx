@@ -1,3 +1,5 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import PassengerManifestClient from "./PassengerManifestClient";
 import { getAuthSession } from '@/lib/auth';
@@ -7,6 +9,9 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export default async function DriversPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug: shiftId } = await params;
+  const company = await findCompanyCached(shiftId, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "transport-passenger-manifest");
   const cookieHeader = (await cookies()).toString();
 
   // const session = await getAuthSession();

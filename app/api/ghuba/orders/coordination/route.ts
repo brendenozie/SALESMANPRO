@@ -12,7 +12,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
-import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { storeHasOrder } from "@/lib/orders/storeHasOrder";
 import { requireStaffOf } from "@/lib/rbac/requireStaffOf";
 import {
   getGhubaOrderPackages,
@@ -32,7 +32,6 @@ import { clampLimit } from "@/lib/api/pagination";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { PayoutBlockedError } from "@/lib/orders/payoutEligibility";
-import prisma from "@/server/db/prismadb";
 
 const storefrontPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
@@ -128,18 +127,7 @@ export async function POST(req: NextRequest) {
       if (!scope.ok) return NextResponse.json({ success: false, error: scope.error }, { status: scope.status });
       scopedCompanyId = scope.companyId;
 
-      // A shared order holds several stores' items. The store must have some of them.
-      const ours = isValidObjectId(String(orderId))
-        ? await prisma.customerOrder.count({
-            where: {
-              id: String(orderId),
-              OR: [
-                { companyId: scopedCompanyId },
-                { items: { some: { OR: [{ marketplaceListing: { companyId: scopedCompanyId } }, { product: { companyId: scopedCompanyId } }] } } },
-              ],
-            },
-          })
-        : 0;
+      const ours = await storeHasOrder(orderId, scopedCompanyId);
       if (!ours) return NextResponse.json({ success: false, error: "Order not found in your store" }, { status: 404 });
     }
 

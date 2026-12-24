@@ -3,6 +3,7 @@ import OffersClient from "./OffersClient";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { isVehicleBusiness } from "@/lib/automotive/business";
 import { loadTeam, loadVehicleOptions } from "@/lib/automotive/adminPages";
 import { leadPageScope } from "@/lib/properties/pageAccess";
@@ -28,6 +29,7 @@ export default async function Page({ params, searchParams }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "offers");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

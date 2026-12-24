@@ -1,6 +1,7 @@
 import TransportRoutesClient from "./TransportRoutesClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export default async function TransportRoutesPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -16,6 +17,7 @@ export default async function TransportRoutesPage({ params }: { params: Promise<
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "transport-routes");
 
   const companyId = company.id;
 

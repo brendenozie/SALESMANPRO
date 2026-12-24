@@ -2,6 +2,7 @@ import React from "react";
 import BlogsClient from "./BlogsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { resolveEditorialAccess } from "@/lib/blog/access";
 import { listAdminBlogs } from "@/lib/blog/contentService";
@@ -70,6 +71,7 @@ export default async function BlogsPage({ params, searchParams }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-gray-500">Company not found</div>;
   }
+  await requireAdminPage(company, "blogs");
 
   const companyId = company.id;
 

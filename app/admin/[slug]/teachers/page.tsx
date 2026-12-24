@@ -2,6 +2,7 @@ import React from "react";
 import TeachersClient, { EducatorType, DepartmentOption, AcademicLevelOption } from "./TeachersClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
@@ -31,6 +32,7 @@ export default async function TeachersManagementPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "teachers");
 
   const companyId = company.id;
   const taxonomy = resolveVerticalTaxonomy(company, slug, (session?.user as any)?.role || "");

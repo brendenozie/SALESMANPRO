@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import React from "react";
 import AdminActivitiesClient, { ActivityTypeItem, ActivityItem } from "./AdminActivitiesClient";
 import { getAuthSession } from "@/lib/auth";
@@ -49,6 +50,7 @@ export default async function AdminActivitiesPage({ params, searchParams }: Page
     );
   }
 
+  await requireAdminPage(company, "activities");
   const companyId = company.id;
   let initialActivities: ActivityItem[] = [];
   let initialTypes: ActivityTypeItem[] = [];

@@ -3,6 +3,7 @@ import SiteCategoriesClient from "./SiteCategoriesClient";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -24,6 +25,7 @@ export default async function SiteCategoriesPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "site-categories");
 
   let categories: any[] = [];
   try {

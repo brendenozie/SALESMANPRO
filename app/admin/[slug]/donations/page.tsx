@@ -2,6 +2,7 @@ import React from "react";
 import DonationsClient from "./DonationsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export type Donation = {
@@ -42,6 +43,7 @@ export default async function DonationsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-red-600">Company not found</div>;
   }
+  await requireAdminPage(company, "donations");
 
   const companyId = company.id;
 

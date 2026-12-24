@@ -1,3 +1,5 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import React from "react";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
@@ -15,7 +17,9 @@ export default async function RecipesPage({
 }) {
   const { slug } = await params;
   const company = await findCompanyCached(slug, "page");
-  const companyId = company?.id || slug;
+  if (!company) notFound();
+  await requireAdminPage(company, "recipes");
+  const companyId = company.id;
 
   const [products, standaloneListings] = await Promise.all([
     prisma.product

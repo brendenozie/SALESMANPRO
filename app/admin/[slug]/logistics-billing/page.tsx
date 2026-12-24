@@ -2,6 +2,7 @@ import React from "react";
 import BillingClient from "./BillingClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export type Invoice = {
@@ -42,6 +43,7 @@ export default async function BillingPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "logistics-billing");
 
   const companyId = company.id;
   let billingData: Invoice[] = [];

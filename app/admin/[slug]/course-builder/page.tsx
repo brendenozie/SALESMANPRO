@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import CourseBuilderClient from "./CourseBuilderClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import { getBatchLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 
@@ -20,6 +21,7 @@ export default async function CourseBuilderPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Company not found</div>;
   }
+  await requireAdminPage(company, "course-builder");
 
   const userRole = (session?.user as any)?.role || "";
   const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);

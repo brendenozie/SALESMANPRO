@@ -1,6 +1,7 @@
 import React from "react";
 import { redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
+import { requirePlatformStaff } from "@/lib/auth/platformStaff";
 import GhubaCapacityAdminClient from "./GhubaCapacityAdminClient";
 
 interface PageProps {
@@ -18,12 +19,7 @@ export default async function GhubaCapacityAdminPage({ params }: PageProps) {
     );
   }
 
-  const user = session.user as any;
-  const role = (user.role || "").toUpperCase();
-
-  if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
-    redirect("/unauthorized?reason=forbidden");
-  }
+  await requirePlatformStaff(session.user as any);
 
   return <GhubaCapacityAdminClient slug={slug} />;
 }

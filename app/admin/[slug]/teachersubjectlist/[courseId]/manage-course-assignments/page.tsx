@@ -3,6 +3,7 @@ import ManageAssignmentsPageClient from "./ManageAssignmentsPageClient";
 import Link from "next/link";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 
 // IMPORTANT: In a real application, the currentEducatorId would come from an authentication context (e.g., NextAuth.js session).
@@ -79,6 +80,7 @@ export default async function ManageAssignmentsServerPage({ params, searchParams
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "teachersubjectlist/[courseId]/manage-course-assignments");
 
   const companyId = company.id;
 

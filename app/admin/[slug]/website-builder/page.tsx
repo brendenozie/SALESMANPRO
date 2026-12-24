@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
@@ -28,6 +29,7 @@ export default async function AdminWebsiteBuilderPage({ params }: Props) {
   if (!raw) {
     notFound();
   }
+  await requireAdminPage(raw, "website-builder");
 
   // Tenant authorization check: verify user owns this store or is SUPER_ADMIN
   const userId = session?.user?.id;

@@ -1,6 +1,7 @@
 import { cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { hasAnyPermission, type PermissionId } from "@/lib/rbac";
 import { formatResponse } from "@/lib/formatResponse";
 import { z } from "zod";
 
@@ -17,8 +18,8 @@ const updateSubscriptionSchema = z.object({
   amountPaid: z.number().optional().nullable(),
 });
 
-// Helper to verify subscription access: SUPER_ADMIN or user owning the subscription or matching companyId
-async function checkSubscriptionAccess(subscriptionId: string, context: any) {
+// Helper to verify subscription access: SUPER_ADMIN, the subscriber, or the company's people with a finance permission
+async function checkSubscriptionAccess(subscriptionId: string, context: any, permissions: PermissionId[] = ["finance.transactions"]) {
   const authUser = context?.user;
   const subscription = await prisma.subscriptionCompany.findUnique({
     where: { id: subscriptionId },
@@ -41,7 +42,7 @@ async function checkSubscriptionAccess(subscriptionId: string, context: any) {
 
   // Tenant or user matching
   const companyId = context.companyId || authUser?.companyId;
-  const hasCompanyMatch = companyId && subscription.companyId === companyId;
+  const hasCompanyMatch = companyId && subscription.companyId === companyId && hasAnyPermission(context.authContext, permissions);
   const hasUserMatch = authUser?.id && subscription.userId === authUser.id;
 
   if (hasCompanyMatch || hasUserMatch) {
@@ -64,7 +65,7 @@ async function handleGET(_: Request, context: any) {
       return formatResponse(false, null, "Missing subscription ID", 400);
     }
 
-    const { subscription, authorized, notFound } = await checkSubscriptionAccess(id, context);
+    const { subscription, authorized, notFound } = await checkSubscriptionAccess(id, context, ["finance.view", "finance.transactions"]);
     if (notFound) {
       return formatResponse(false, null, "Subscription not found.", 404);
     }

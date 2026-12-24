@@ -4,6 +4,7 @@ import StudentSchedulePageClient from "./StudentSchedulePageClient";
 import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from '@/lib/api/serverFetch';
 
 // IMPORTANT: In a real application, the currentStudentId would come from an authentication context (e.g., NextAuth.js session).
@@ -67,6 +68,7 @@ export default async function StudentScheduleServerPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "studentschedule");
 
   const companyId = company.id;
 

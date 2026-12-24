@@ -2,6 +2,7 @@ import React from "react";
 import { StaffManagerClient } from "./StaffManagerClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { getClinicStaff } from "@/lib/healthcare/server-loaders";
 
 interface Props {
@@ -17,6 +18,7 @@ export default async function AdminStaffPage({ params }: Props) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "health-staff");
 
   const initialStaff = await getClinicStaff(company.id).catch(() => []);
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import PropertiesSettingsClient from './PropertiesSettingsClient';
 
 interface PageProps {
@@ -19,6 +20,7 @@ export default async function PropertiesSettingsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+  await requireAdminPage(company, "properties-settings");
 
       const stored = ((company as any).serviceBookingPolicies?.propertySettings || { }) as Record<string, any>;
       const initialSettings = {

@@ -2,6 +2,7 @@ import React from "react";
 import ExamGradesClient from "./ExamGradesClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
@@ -36,6 +37,7 @@ export default async function ExamGradesPage({ params, searchParams }: PageProps
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "exams/[examId]/grades");
 
   const companyId = company.id;
 

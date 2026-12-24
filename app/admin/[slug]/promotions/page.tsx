@@ -1,6 +1,7 @@
 import PromotionsClient, { Promotion } from "./PromotionsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 interface PageProps {
@@ -19,6 +20,7 @@ export default async function PromotionsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-sm text-gray-500">Company not found</div>;
   }
+  await requireAdminPage(company, "promotions");
 
   const companyId = company.id;
   const now = new Date();

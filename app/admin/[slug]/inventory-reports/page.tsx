@@ -1,6 +1,7 @@
 import InventoryReportsClient from "./InventoryReportsClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function InventoryReportsPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "inventory-reports");
 
   const companyId = company.id;
   const currency = company.currency || "KES";

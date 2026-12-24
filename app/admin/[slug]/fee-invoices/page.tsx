@@ -1,6 +1,7 @@
 import React from "react";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import StudentInvoicingClient from "./StudentInvoicingClient";
 import prisma from "@/server/db/prismadb";
 
@@ -21,6 +22,7 @@ export default async function AdminFeeInvoicesPage({ params }: Props) {
       </div>
     );
   }
+  await requireAdminPage(company, "fee-invoices");
 
   const companyId = company.id;
 

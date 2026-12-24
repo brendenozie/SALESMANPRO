@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import CohortsClient from "./CohortsClient";
 
@@ -22,6 +23,7 @@ export default async function TrainingCohortsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Institution not found.</div>;
   }
+  await requireAdminPage(company, "cohorts");
 
   const userRole = (session.user as any)?.role?.toUpperCase() || "";
   const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);

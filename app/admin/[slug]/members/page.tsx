@@ -2,6 +2,7 @@ import React from "react";
 import MembersClient from "./MembersClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export type NonprofitMemberRow = {
@@ -33,6 +34,7 @@ export default async function MembersPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-red-600">Company not found</div>;
   }
+  await requireAdminPage(company, "members");
 
   const members = await prisma.nonprofitMember.findMany({
     where: { companyId: company.id },

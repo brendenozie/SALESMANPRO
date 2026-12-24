@@ -1,6 +1,7 @@
 import LibraryMembersClient from "./LibraryMembersClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
@@ -30,6 +31,7 @@ export default async function LibraryMembersPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "library-members");
 
   const companyId = company.id;
 

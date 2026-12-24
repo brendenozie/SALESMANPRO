@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import AiStudioPageClient from "./AiStudioPageClient";
 
@@ -21,6 +22,7 @@ export default async function AiStudioPage({ params, searchParams }: PageProps) 
   if (!company) {
     return <div className="p-8 text-slate-500">Company configuration not found.</div>;
   }
+  await requireAdminPage(company, "ai-studio");
 
   const userRole = String((session?.user as any)?.role || "").toUpperCase();
   if (["STUDENT", "JUNIOR", "SENIOR"].includes(userRole)) {

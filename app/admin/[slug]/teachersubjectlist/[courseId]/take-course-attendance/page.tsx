@@ -1,3 +1,5 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import React from "react";
 import TakeAttendancePageClient from "./TakeAttendancePageClient";
 import { cookies } from "next/headers";
@@ -22,6 +24,9 @@ export default async function TakeAttendanceServerPage({ params, searchParams }:
   
     // 1. Safely resolve the exact same identifier used in AdminStoreLayout
     const identifier = slug || session?.user?.id || '';
+  const company = await findCompanyCached(identifier, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "teachersubjectlist/[courseId]/take-course-attendance");
   
     // 2. Retrieve the memoized company data (no extra DB cost)
     // const company = await findCompanyCached(identifier, "page");

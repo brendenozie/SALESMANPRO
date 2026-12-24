@@ -2,6 +2,7 @@ import React from "react";
 import ExamSubmissionsManagerPage, { ExamDetailsForSubmissions, ExamSubmissionData } from "./ExamSubmissionsManagerPage";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 
 interface PageProps {
@@ -21,6 +22,7 @@ export default async function ExamSubmissionsPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "exams/[examId]/submissions");
 
   const companyId = company.id;
 

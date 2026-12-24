@@ -2,6 +2,7 @@ import React from "react";
 import AssignmentsGradesClient from "./AssignmentsGradesClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 
 interface PageProps {
@@ -26,6 +27,7 @@ export default async function AssignmentsGradesPage({ params, searchParams }: Pa
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "assignments/[assignmentId]/grades");
 
   const companyId = company.id;
   let initialData: any = null;

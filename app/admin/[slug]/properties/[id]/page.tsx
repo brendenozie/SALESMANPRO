@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import PropertyWorkspaceClient from "./PropertyWorkspaceClient";
 
@@ -21,6 +22,7 @@ export default async function PropertyWorkspacePage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+  await requireAdminPage(company, "properties/[id]");
 
   const property = await prisma.marketplaceListings.findFirst({
     where: { id, companyId: company.id },

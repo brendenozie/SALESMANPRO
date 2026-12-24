@@ -1,3 +1,6 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import { notFound } from "next/navigation";
 import React from "react";
 import { redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
@@ -19,6 +22,10 @@ export default async function GhubaAdminCloudStoragePage({ params }: PageProps) 
   if (!user?.id) {
     redirect(`/signin?callbackUrl=/admin/${slug}/marketplace-gh/cloud-storage`);
   }
+
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "marketplace-gh/cloud-storage");
 
   const dbUser = await prisma.user.findUnique({
     where: { id: user.id },

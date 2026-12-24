@@ -2,6 +2,7 @@ import React from "react";
 import ShipmentsClient from "./ShipmentsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export type Shipment = {
@@ -53,6 +54,7 @@ export default async function ShipmentsPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "logistics-shipments");
 
   const companyId = company.id;
   let shipmentsData: Shipment[] = [];

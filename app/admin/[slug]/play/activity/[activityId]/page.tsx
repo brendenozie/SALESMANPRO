@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import React from "react";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
@@ -34,6 +35,8 @@ export default async function UniversalActivityPlayerPage({ params }: PageProps)
       </div>
     );
   }
+
+  await requireAdminPage(company, "play/activity/[activityId]");
 
   let activityDef: LearningActivityDefinition | null = null;
   let isPersistedRecord = false;

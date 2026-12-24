@@ -70,6 +70,7 @@ Tests are ts-node scripts run one at a time by `npm run test:<name>`; there is n
 | --- | --- |
 | Roles, permissions | `npm run test:staff-rbac` |
 | Route access | `npm run test:route-access` |
+| Admin pages | `npm run check:admin-pages`; `npm run test:admin-pages` needs a disposable local MongoDB |
 | API routes | `npm run audit:api` |
 | Payment confirmation, escrow | `npm run test:payment-bypass` |
 | Seller payouts | `npm run test:payout-eligibility` |

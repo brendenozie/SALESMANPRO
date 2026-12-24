@@ -1,3 +1,5 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import React from "react";
 import { cookies } from "next/headers";
 import QuestionBuilder from "./QuestionBuilder";
@@ -7,7 +9,10 @@ import { findCompanyCached } from '@/lib/company-fetcher';
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export default async function TeacherAssignmentQuestionsPage({ params }: any) {
-  const { courseId, assignmentId } = await params;
+  const { slug, courseId, assignmentId } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "teachersubjectlist/[courseId]/manage-course-assignments/[assignmentId]/questions");
   const cookieHeader = (await cookies()).toString();
 
     // const { slug } = await params;

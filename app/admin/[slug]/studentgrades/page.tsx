@@ -4,6 +4,7 @@ import StudentGradesPageClient from "./StudentGradesPageClient";
 import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 // IMPORTANT: In a real application, the currentStudentId would come from an authentication context (e.g., NextAuth.js session).
@@ -74,6 +75,7 @@ export default async function StudentGradesServerPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "studentgrades");
 
   const companyId = company.id;
 

@@ -4,6 +4,7 @@ import { IStoreCategory, MarketListingForm } from "@/types/typings";
 
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from '@/server/db/prismadb';
 
 interface PageProps {
@@ -27,6 +28,7 @@ export default async function ServicesPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "services");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

@@ -48,6 +48,11 @@ jobs:
       - name: Generate Prisma Client
         run: npx prisma generate
 
+      - name: Check that admin pages ask who is there before they load data
+        env:
+          TEST_DATABASE_URL: mongodb://127.0.0.1:27017/admin_pages_test?replicaSet=rs0
+        run: npm run check:admin-pages && npm run test:admin-pages
+
       - name: Run Continuous API Quality Gate (npm run audit:api)
         env:
           DATABASE_URL: mongodb://127.0.0.1:27017/salesmanpro_ci?replicaSet=rs0

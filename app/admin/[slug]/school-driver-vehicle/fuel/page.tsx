@@ -3,6 +3,7 @@ import RidersClient, { RiderProfile } from "./RidersClient";
 
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { cookies } from "next/headers";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -53,6 +54,7 @@ export default async function RidersPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "school-driver-vehicle/fuel");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

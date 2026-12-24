@@ -1,4 +1,6 @@
 // app/admin/[adminSlug]/trips/today/page.tsx
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import React from "react";
 import TodayTripsClient from "./TodayTripsClient";
 import { cookies } from "next/headers";
@@ -9,6 +11,9 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export default async function TodayTripsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug: adminSlug } = await params;
+  const company = await findCompanyCached(adminSlug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "school-driver-trips");
   let tripsData = [];
   const cookieHeader = (await cookies()).toString();
 

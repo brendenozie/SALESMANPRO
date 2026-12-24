@@ -1,6 +1,7 @@
 import { PlansClient } from "./PlansClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { AUTHORITATIVE_PLANS } from "@/lib/subscriptions/subscription-plans";
 import { PlanStatus } from "@prisma/client";
@@ -58,6 +59,7 @@ export default async function DashboardPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500 font-semibold">Store not found</div>;
   }
+  await requireAdminPage(company, "saas-plans");
 
   const companyId = company.id;
 

@@ -1,3 +1,5 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import React from "react";
 import { cookies } from "next/headers";
 import QuestionBuilder from "./QuestionBuilder";
@@ -11,6 +13,9 @@ export default async function TeacherAssignmentQuestionsPage({ params }: any) {
   const cookieHeader = (await cookies()).toString();
 
     const { slug } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "teachersubjectlist/[courseId]/manage-course-exams/[examId]/questions");
   
     // const session = await getAuthSession();
   

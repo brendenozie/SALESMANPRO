@@ -3,6 +3,7 @@ import CoursesClient, { CourseType, EducatorOption, DepartmentOption, AcademicLe
 import ComplimentaryAccessPanel from "@/components/admin/ComplimentaryAccessPanel";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
@@ -25,6 +26,7 @@ export default async function AdminCoursesPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "courses");
 
   const companyId = company.id;
   const taxonomy = resolveVerticalTaxonomy(company, slug, (session?.user as any)?.role || "");

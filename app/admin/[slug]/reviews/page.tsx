@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import ReviewsClient, { ReviewItem } from "./ReviewsClient";
 
 interface PageProps {
@@ -18,6 +19,7 @@ export default async function ReviewsPage({ params }: PageProps) {
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "reviews");
 
   const rawReviews = await prisma.testimonial
     .findMany({

@@ -1,6 +1,7 @@
 import AdminPatientsPageClient from "./AdminPatientsPageClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { getClinicPatients } from "@/lib/healthcare/server-loaders";
 
 interface AdminPatientsPageProps {
@@ -16,6 +17,7 @@ export default async function AdminPatientsPage({ params }: AdminPatientsPagePro
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "health-patients");
 
   const patients = await getClinicPatients(company.id).catch(() => []);
 

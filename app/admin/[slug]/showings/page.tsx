@@ -4,6 +4,7 @@ import { CalendarDaysIcon } from '@heroicons/react/24/outline';
 import prisma from '@/server/db/prismadb';
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from '@/lib/rbac/adminPageGuard';
 import { isVehicleBusiness } from '@/lib/automotive/business';
 import { loadCustomers, loadTeam, loadVehicleOptions } from '@/lib/automotive/adminPages';
 import { leadPageScope } from '@/lib/properties/pageAccess';
@@ -28,6 +29,7 @@ export default async function ShowingsPage({ params, searchParams }: ShowingsPag
   if (!company) {
     return <div className="p-8 text-center text-red-500 font-sans">Company not found</div>;
   }
+  await requireAdminPage(company, 'showings');
   if (!isVehicleBusiness(company)) return <ShowingsClient companyId={company.id} slug={slug} />;
 
   const query = await searchParams;

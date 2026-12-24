@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { notFound, redirect } from "next/navigation";
 import TaskDetailsClient from "./TaskDetailsClient";
 import { getAuthSession } from '@/lib/auth';
@@ -36,9 +37,6 @@ export default async function TaskPage({ params }: TaskPageProps) {
 
   const { id } = await params;
 
-  const task = await fetchTask((await params).id);
- 
-  if (!task) return notFound();
   
     const session = await getAuthSession();
   
@@ -54,6 +52,11 @@ export default async function TaskPage({ params }: TaskPageProps) {
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;
+
+  await requireAdminPage(company, "promotions/[id]");
+
+  const task = await fetchTask(id);
+  if (!task) return notFound();
 
   return <TaskDetailsClient task={task} />;
 }

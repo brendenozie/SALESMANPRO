@@ -1,6 +1,7 @@
 import React from "react";
 import { notFound } from "next/navigation";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import PropertyLeasesClient from "./PropertyLeasesClient";
 
@@ -14,6 +15,7 @@ export default async function PropertyLeasesPage({ params }: PageProps) {
 
   const company = await findCompanyCached(slug, "page");
   if (!company) return <div className="p-8 text-center text-slate-500">Company not found</div>;
+  await requireAdminPage(company, "property-leases");
 
   const [leases, owners, rooms, members, deposits, expenses, inspections] = await Promise.all([
     prisma.propertyLease.findMany({

@@ -4,6 +4,7 @@ import MessagesClient from "./MessagesClient";
 import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -28,6 +29,7 @@ export default async function DriverMessagesPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "school-driver-messages");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

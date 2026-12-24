@@ -3,6 +3,7 @@ import SubscriptionPaymentsClient from "./SubscriptionPaymentsClient";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { mayDecideSubscription } from "@/lib/subscriptions/approval";
 
 interface PageProps {
@@ -21,6 +22,7 @@ export default async function SubscriptionPaymentsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500 font-semibold">Store not found</div>;
   }
+  await requireAdminPage(company, "subscriptionpayments");
 
   let paymentsData: any[] = [];
   try {

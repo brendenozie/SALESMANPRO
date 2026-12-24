@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import React from "react";
 import { Metadata } from "next";
 import Link from "next/link";
@@ -52,6 +53,7 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
     );
   }
   const company = auth.company;
+  await requireAdminPage(company, "report-card/class/[className]");
 
   // Fetch all students in this class
   const students = await prisma.student.findMany({

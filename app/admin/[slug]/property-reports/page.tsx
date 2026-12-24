@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { startOfDay, subDays } from "date-fns";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import HostelReportsClient from "./HostelReportsClient";
 
 interface PageProps {
@@ -21,6 +22,7 @@ export default async function PropertyReportsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+  await requireAdminPage(company, "property-reports");
 
   const companyId = company.id;
   const currency = company.currency || "KES";

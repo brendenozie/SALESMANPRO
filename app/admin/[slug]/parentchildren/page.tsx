@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { notFound } from 'next/navigation';
 import {
   UsersIcon,
@@ -43,6 +44,9 @@ import { serverFetchJson } from "@/lib/api/serverFetch";
 
 export default async function ParentChildrenPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "parentchildren");
   const session = await getAuthSession();
   const parentId = session?.user?.id;
 

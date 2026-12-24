@@ -1,6 +1,8 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
+import { requirePlatformStaff } from "@/lib/auth/platformStaff";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
 import { getGhubaAdminMetrics } from "@/lib/payments/reportingService";
@@ -21,13 +23,11 @@ export default async function GhubaPaymentsPage({ params }: PageProps) {
     );
   }
 
-  const user = session.user as any;
-  const role = (user.role || "").toUpperCase();
-
-  // Ghuba marketplace admin verification
-  if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
-    redirect("/unauthorized?reason=forbidden");
-  }
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "marketplace-gh/payments");
+  // Figures of the whole marketplace. A store sees its own under Payments.
+  await requirePlatformStaff(session.user as any);
 
   const initialMetrics = await getGhubaAdminMetrics({ period: "30days" });
 

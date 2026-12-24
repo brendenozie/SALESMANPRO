@@ -1,6 +1,7 @@
 import AdminAppointmentsClient from "./AdminAppointmentsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import {
   getClinicAppointments,
   getClinicDoctors,
@@ -20,6 +21,7 @@ export default async function AdminAppointmentsPage({ params }: Props) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "health-appointments");
 
   const companyId = company.id;
 

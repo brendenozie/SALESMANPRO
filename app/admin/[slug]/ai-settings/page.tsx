@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import AiSettingsClient from "./AiSettingsClient";
 
 interface PageProps {
@@ -21,6 +22,7 @@ export default async function StoreAiSettingsPage({ params }: PageProps) {
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "ai-settings");
 
   return (
     <AiSettingsClient

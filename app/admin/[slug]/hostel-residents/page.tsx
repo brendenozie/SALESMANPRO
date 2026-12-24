@@ -1,6 +1,7 @@
 import ResidentsPageClient from './ResidentsPageClient';
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 interface PageProps {
@@ -16,6 +17,7 @@ export default async function HostelResidentsSSRPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "hostel-residents");
 
   const companyId = company.id;
 

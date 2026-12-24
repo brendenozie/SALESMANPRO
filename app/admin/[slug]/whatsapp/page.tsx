@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import WhatsAppDashboardClient from "./WhatsAppDashboardClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { WhatsAppOverviewResponse } from "@/lib/api/whatsAppClient";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -21,6 +22,7 @@ export default async function WhatsAppOverviewPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Company configuration not found.</div>;
   }
+  await requireAdminPage(company, "whatsapp", ["whatsapp-dashboard"]);
 
   const companyId = company.id;
   let initialOverview: WhatsAppOverviewResponse | undefined = undefined;

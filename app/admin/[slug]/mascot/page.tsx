@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
 import prisma from "@/server/db/prismadb";
 import StoreMascotDashboardClient from "./StoreMascotDashboardClient";
@@ -35,6 +36,7 @@ export default async function StoreMascotOperationsPage({ params, searchParams }
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "mascot", ["mascot/activity", "mascot/approvals", "mascot/integrations", "mascot/tasks"]);
 
   const staff = await prisma.staffProfile.findUnique({
     where: { userId: user.id },

@@ -7,6 +7,7 @@ import {
 } from "@heroicons/react/24/outline";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import AgentsClientPage, { AgentProfile } from "./AgentsClientPage";
 
@@ -47,6 +48,7 @@ export default async function AgentsPage({ params }: AgentsPageProps) {
   if (!company) {
     return <div className="p-8 text-center text-rose-500 font-sans">Company not found</div>;
   }
+  await requireAdminPage(company, "properties-agents");
 
   const companyId = company.id;
 

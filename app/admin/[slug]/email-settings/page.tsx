@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import EmailSettingsClient from "./EmailSettingsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { EmailConfigDTO } from "@/lib/email/types";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -51,6 +52,7 @@ export default async function EmailSettingsPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "email-settings");
 
   const companyId = company.id;
   let initialSettings: EmailConfigDTO = {

@@ -1,6 +1,7 @@
 import LibraryReturnsPageClient from "./LibraryReturnsPageClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function LibraryReturnsPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "library-returns");
 
   const companyId = company.id;
 

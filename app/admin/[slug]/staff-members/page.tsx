@@ -1,6 +1,7 @@
 import StaffMembersClient from "./StaffMembersClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { normalizePermissions } from "@/lib/rbac";
 
@@ -17,6 +18,7 @@ export default async function StaffMembersSSRPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+  await requireAdminPage(company, "staff-members");
 
   const companyId = company.id;
 
