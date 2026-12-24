@@ -38,7 +38,6 @@
     "../app/api/cron/automotive/service-reminders/route.ts",
     "../app/api/admin/showings/route.ts",
     "../app/api/admin/offers/route.ts",
-    "../app/api/admin/offers/[offerId]/route.ts",
-    "../tests/automotive-system.test.ts"
+    "../app/api/admin/offers/[offerId]/route.ts"
   ]
 }

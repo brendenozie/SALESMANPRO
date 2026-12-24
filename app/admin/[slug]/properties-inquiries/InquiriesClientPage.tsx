@@ -73,6 +73,9 @@ function fetchInquiries(slug: string): Promise<Inquiry[]> {
 export default function InquiriesClientPage({ slug, companyId, agents, canAssign, initialInquiries, isInitialLoadSuccessful, serverLoadError, vehicles = false }: InquiriesClientPageProps) {
 
   // State is initialized with data passed from the Server Component
+  // Dates are shown in the reader's own time zone, which only the browser knows.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -293,7 +296,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
           {filteredInquiries && filteredInquiries.length === 0 ? (
             <div className="text-center text-gray-500 dark:text-slate-400 py-20 bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800">
               <ChatBubbleLeftRightIcon className="mx-auto h-16 w-16 text-gray-300 mb-4 animate-bounce-slight" />
-              <h3 className="mt-3 text-2xl font-semibold text-gray-900 dark:text-white">No inquiries found</h3>
+              <h3 className="mt-3 text-2xl font-semibold text-gray-900 dark:text-white">No enquiries found</h3>
               <p className="mt-2 text-md text-gray-600 dark:text-slate-400">
                 Adjust your search filters or check back later for new client messages.
               </p>
@@ -355,7 +358,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       <div className="flex items-center">
                         <CalendarDaysIcon className="h-4 w-4 mr-1.5 text-gray-400" />
-                        {new Date(inquiry.receivedAt).toLocaleString()}
+                        {ready && new Date(inquiry.receivedAt).toLocaleString()}
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">

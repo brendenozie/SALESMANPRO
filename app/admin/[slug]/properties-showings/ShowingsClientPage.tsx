@@ -89,6 +89,9 @@ export default function ShowingsClientPage({
 }: ShowingsClientPageProps) {
 
   // Initialize state with data passed from the Server Component
+  // Dates are shown in the reader's own time zone, which only the browser knows.
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
   const [showings, setShowings] = useState<Showing[]>(initialShowings);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('All');
@@ -372,9 +375,9 @@ return (
           {filteredShowings.length === 0 ? (
             <div className="text-center text-gray-500 dark:text-slate-400 py-20 bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800">
               <CalendarDaysIcon className="mx-auto h-16 w-16 text-gray-300 mb-4 animate-bounce-slight" />
-              <h3 className="mt-3 text-2xl font-semibold text-gray-900 dark:text-white">No showings found</h3>
+              <h3 className="mt-3 text-2xl font-semibold text-gray-900 dark:text-white">No {words.visit.toLowerCase()}s found</h3>
               <p className="mt-2 text-md text-gray-600 dark:text-slate-400">
-                Adjust your search filters or schedule a new showing.
+                Adjust your search filters or schedule a new {words.visit.toLowerCase()}.
               </p>
               <SparklesIcon className="mx-auto h-12 w-12 text-yellow-400 mt-6 animate-pulse" />
             </div>
@@ -403,7 +406,7 @@ return (
                       <div className="flex items-center gap-2"><BriefcaseIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 flex-shrink-0" /> {showing.agentName || 'Unassigned'}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
-                      <div className="flex items-center gap-2"><ClockIcon className="h-4 w-4 text-gray-400 flex-shrink-0" />{new Date(showing.dateTime).toLocaleString()}</div>
+                      <div className="flex items-center gap-2"><ClockIcon className="h-4 w-4 text-gray-400 flex-shrink-0" />{ready && new Date(showing.dateTime).toLocaleString()}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-3.5 py-1.5 inline-flex text-xs leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${getStatusBadgeClass(showing.status)}`}>

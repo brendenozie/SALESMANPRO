@@ -187,8 +187,8 @@ function runUniversalTests() {
     website: { templateKey: "automotive@v1" },
   };
   const autoNav = compileNavigation(autoCompany);
-  assert(autoNav.headerItems.some(i => i.label === "Showroom" || i.label === "Inventory"), "Automotive navigation includes 'Showroom' or 'Inventory'");
-  assert(autoNav.headerItems.some(i => i.label === "How It Works"), "Automotive navigation includes 'How It Works'");
+  assert(autoNav.headerItems.some(i => i.label === "Vehicles" && i.url?.endsWith("/automotive/listings")), "Automotive navigation opens the vehicles");
+  assert(autoNav.headerItems.some(i => i.label === "Trade in" && i.url?.endsWith("/automotive/trade-in")), "Automotive navigation opens trade-in");
 
   const courseCompany = {
     name: "Tech Academy",

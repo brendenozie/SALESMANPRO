@@ -73,7 +73,7 @@ export default function MyDealership() {
         <section><h2 className="mb-4 text-xl font-bold">Saved vehicles</h2>
           {saved.vehicles.length && ids.length ? <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{saved.vehicles.filter((v) => ids.includes(v.id)).map((v) => <VehicleCard key={v.id} vehicle={v} />)}</div> : <p className="text-sm text-slate-600 dark:text-slate-400">Choose the heart on a vehicle to keep it here.</p>}
         </section>
-        {session?.user && slug && <CustomerDownloadsPanel slug={slug} />}
+        {session?.user && slug && <CustomerDownloadsPanel slug={slug} hideWhenEmpty className="rounded-2xl bg-slate-50 p-6" />}
       </div>
     </div>
   );

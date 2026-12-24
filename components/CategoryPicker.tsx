@@ -366,7 +366,7 @@ const CategoryStep: React.FC<{
           {visibleCategories.length === 0 && (
             <div className="px-4 py-8 text-center text-sm text-gray-500 w-full flex flex-col items-center justify-center">
               <MagnifyingGlassIcon className="w-8 h-8 text-gray-300 mb-2" />
-              <p>No categories found for "{searchTerm}"</p>
+              <p>{searchTerm ? `No categories found for "${searchTerm}"` : "Your store has no categories yet. Choose them under Categories in the menu, then come back."}</p>
             </div>
           )}
 

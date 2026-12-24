@@ -22,7 +22,7 @@ import { useEditableContent, EditableElement } from "@/contexts/EditableContentC
 
 const DROPDOWN_ITEM = "w-full rounded-xl px-4 py-2.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 dark:text-white dark:hover:bg-white/10";
 
-const defaultSlides: HeroSlide[] = [
+const defaultSlides = [
   {
     id: "1",
     imageUrl: "https://images.unsplash.com/photo-1492144534655-ae79c964c9d7?q=80&w=2560",
@@ -43,7 +43,7 @@ const defaultSlides: HeroSlide[] = [
     textColor: null,
     stats: null,
   },
-];
+] as HeroSlide[];
 
 export default function LuxuryCommandHero({
   store,

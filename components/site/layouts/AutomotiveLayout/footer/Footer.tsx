@@ -171,7 +171,7 @@ const Footer: React.FC<FooterProps> = ({ storeFormData }) => {
               <div className={`items-start gap-2 text-gray-200 ${selectedBranch?.address || legacyAddress ? "flex" : "hidden"}`}>
                 <MapPinIcon className="w-4 h-4 text-orange-500 flex-shrink-0 mt-0.5" />
                 <span className="leading-snug">
-                  {selectedBranch?.address || selectedBranch?.location || legacyAddress}
+                  {selectedBranch?.address || legacyAddress}
                 </span>
               </div>
 
