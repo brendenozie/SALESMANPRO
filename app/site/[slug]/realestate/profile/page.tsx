@@ -92,6 +92,8 @@ const StatCard = ({
   </div>
 );
 
+const VIEWING_LABELS: Record<string, string> = { Requested: 'Waiting for confirmation', Scheduled: 'Confirmed', Completed: 'Completed', Canceled: 'Canceled', No_Show: 'Missed' };
+
 function RealEstateDashboard() {
   const { data: session, status } = useSession();
   const { slug } = useParams() as { slug: string };
@@ -100,6 +102,8 @@ function RealEstateDashboard() {
   const [dashboardData, setDashboardData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [activeNav, setActiveNav] = useState('overview');
+
+  const money = (amount: unknown) => `${dashboardData?.currency || "KES"} ${Number(amount || 0).toLocaleString()}`;
 
   const loadData = useCallback(async () => {
     try {
@@ -125,6 +129,25 @@ function RealEstateDashboard() {
       loadData();
     }
   }, [status, loadData]);
+
+  const [viewingMsg, setViewingMsg] = useState('');
+  const [newTimes, setNewTimes] = useState<Record<string, string>>({});
+  const changeViewing = async (showingId: string, action: 'CANCEL_VIEWING' | 'RESCHEDULE_VIEWING') => {
+    setViewingMsg('');
+    try {
+      const picked = newTimes[showingId];
+      const res = await fetch(`/api/site/${slug}/me/tenancy-actions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, showingId, ...(action === 'RESCHEDULE_VIEWING' ? { dateTime: new Date(picked).toISOString() } : {}) }),
+      });
+      const json = await res.json().catch(() => ({}));
+      setViewingMsg(json?.message || (res.ok ? 'Saved' : 'Could not change the viewing'));
+      if (res.ok) await loadData();
+    } catch {
+      setViewingMsg('Could not change the viewing. Please try again.');
+    }
+  };
 
   const handleRemoveBookmark = async (listingId: string) => {
     try {
@@ -156,7 +179,7 @@ function RealEstateDashboard() {
             Sign in to view your saved properties, scheduled showing appointments, offers, bookings, and tenancy requests.
           </p>
           <Link
-            href={`/auth/signin?callbackUrl=/site/${slug}/realestate/profile`}
+            href={`/signin?callbackUrl=${encodeURIComponent(`/site/${slug}/realestate/profile`)}`}
             className="block w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl shadow-lg shadow-indigo-200 dark:shadow-none transition-all"
           >
             Sign In to Property Account
@@ -219,7 +242,7 @@ function RealEstateDashboard() {
         {/* Footer Actions */}
         <div className="pt-6 border-t border-slate-800 space-y-2">
           <Link
-            href={`/site/${slug}/realestate`}
+            href={`/site/${slug}/realestate/listings`}
             className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800 text-xs font-bold transition-colors"
           >
             <ArrowRightIcon className="w-4 h-4" /> Browse Real Estate
@@ -254,7 +277,7 @@ function RealEstateDashboard() {
             </p>
           </div>
           <Link
-            href={`/site/${slug}/realestate`}
+            href={`/site/${slug}/realestate/listings`}
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm shadow-md transition-colors"
           >
             <HomeIcon className="w-4 h-4" /> Explore Properties
@@ -310,7 +333,7 @@ function RealEstateDashboard() {
                         </div>
                         <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
                           <span className="font-black text-indigo-600 dark:text-indigo-400 text-lg">
-                            ${Number(prop.price).toLocaleString()}
+                            {money(prop.price)}
                           </span>
                           <Link
                             href={`/site/${slug}/realestate/listings/${prop.id}`}
@@ -327,7 +350,7 @@ function RealEstateDashboard() {
                 <div className="p-8 text-center bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-200 dark:border-slate-800">
                   <HeartIcon className="w-8 h-8 text-slate-300 mx-auto mb-2" />
                   <p className="text-sm font-bold text-slate-500">No properties saved yet.</p>
-                  <Link href={`/site/${slug}/realestate`} className="mt-3 inline-block text-xs font-bold text-indigo-600 hover:underline">
+                  <Link href={`/site/${slug}/realestate/listings`} className="mt-3 inline-block text-xs font-bold text-indigo-600 hover:underline">
                     Browse and save properties
                   </Link>
                 </div>
@@ -353,7 +376,7 @@ function RealEstateDashboard() {
                         </div>
                       </div>
                       <span className="px-3 py-1 bg-blue-100 dark:bg-blue-950 text-blue-700 dark:text-blue-300 text-xs font-bold rounded-full">
-                        {shw.status}
+                        {VIEWING_LABELS[shw.status] || shw.status}
                       </span>
                     </div>
                   ))}
@@ -386,7 +409,7 @@ function RealEstateDashboard() {
                       <p className="text-xs text-slate-400 mt-0.5">{prop.address}</p>
                     </div>
                     <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-between items-center">
-                      <span className="font-black text-indigo-600 text-lg">${Number(prop.price).toLocaleString()}</span>
+                      <span className="font-black text-indigo-600 text-lg">{money(prop.price)}</span>
                       <Link
                         href={`/site/${slug}/realestate/listings/${prop.id}`}
                         className="px-4 py-1.5 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-600 font-bold text-xs rounded-lg hover:bg-indigo-100"
@@ -408,6 +431,8 @@ function RealEstateDashboard() {
         {/* --- TAB: TOURS & SHOWINGS --- */}
         {activeNav === 'tours' && (
           <div className="space-y-4">
+            {viewingMsg && <p role="status" className="text-sm font-semibold text-indigo-700 dark:text-indigo-300">{viewingMsg}</p>}
+            {!dashboardData?.showings?.length && <p className="text-sm text-slate-500">No viewings yet. Open a property to request one.</p>}
             {dashboardData?.showings?.map((shw: any) => (
               <div key={shw.id} className="p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row justify-between sm:items-center gap-4">
                 <div>
@@ -422,8 +447,16 @@ function RealEstateDashboard() {
                 </div>
                 <div className="flex items-center gap-3">
                   <span className="px-3 py-1 bg-indigo-50 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 text-xs font-bold rounded-full">
-                    {shw.status}
+                    {VIEWING_LABELS[shw.status] || shw.status}
                   </span>
+                  {['Requested', 'Scheduled'].includes(shw.status) && shw.clientId && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <input type="datetime-local" aria-label="New date and time" value={newTimes[shw.id] || ''} onChange={(e) => setNewTimes((t) => ({ ...t, [shw.id]: e.target.value }))}
+                        className="rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 py-1.5 text-xs" />
+                      <button disabled={!newTimes[shw.id]} onClick={() => changeViewing(shw.id, 'RESCHEDULE_VIEWING')} className="px-3 py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-bold disabled:opacity-40">Ask for this time</button>
+                      <button onClick={() => changeViewing(shw.id, 'CANCEL_VIEWING')} className="px-3 py-1.5 rounded-lg border border-rose-300 text-rose-600 dark:text-rose-400 text-xs font-bold">Cancel</button>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
@@ -443,7 +476,7 @@ function RealEstateDashboard() {
                 </div>
                 <div className="text-right">
                   <div className="text-2xl font-black text-slate-900 dark:text-white">
-                    ${Number(ofr.offerAmount).toLocaleString()}
+                    {money(ofr.offerAmount)}
                   </div>
                   <span className="inline-block mt-2 px-3 py-1 bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-xs font-bold rounded-full">
                     {ofr.status}
@@ -467,7 +500,7 @@ function RealEstateDashboard() {
                   </p>
                 </div>
                 <div className="text-right">
-                  <span className="text-xl font-black text-emerald-600">${Number(bkg.totalPrice || bkg.price).toLocaleString()}</span>
+                  <span className="text-xl font-black text-emerald-600">{money(bkg.totalPrice || bkg.price)}</span>
                   <div className="mt-1">
                     <span className="px-3 py-1 bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 text-xs font-bold rounded-full">
                       {bkg.status}

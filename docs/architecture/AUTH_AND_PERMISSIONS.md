@@ -63,9 +63,9 @@ A request passes each in order.
 | Admitting a ticket holder, or undoing it (managers only) | `setCheckIn` in `lib/events/checkIn.ts` |
 | Showing a ticket order to its buyer | Signed token checked in `app/api/events/orders/route.ts` |
 | Deliveries shown to a rider | `visibleDeliveries` in `lib/logistics/staffAccess.ts`, for the OWN_RECORDS scope |
-| A patient's file or clinical record | `findClinicPatient` in `lib/healthcare/patients.ts`. Do not compare `user.companyId`: a patient may be registered elsewhere (ADR-032) |
+| A patient's file or clinical record | `findClinicPatient` in `lib/healthcare/patients.ts`. Do not compare `user.companyId`: a patient may be registered elsewhere (ADR-033) |
 | A patient or doctor portal request | `authenticatePatientRequest` (own records only) or `authenticateDoctorRequest` in `lib/healthcare/auth.ts` |
-| Clinical work short of full access | `healthcare.triage` (vitals), `healthcare.lab`, `healthcare.pharmacy` (ADR-031) |
+| Clinical work short of full access | `healthcare.triage` (vitals), `healthcare.lab`, `healthcare.pharmacy` (ADR-032) |
 | One staff member changing another's role, access, pay, email or PIN | `lib/rbac/delegation.ts` (ADR-023) |
 | A form that can change someone's sign-in email | `mayEditLogin` in the same file |
 | Public endpoint | `withApiHandler` with `requireAuth: false` and rate limiting; validate everything |

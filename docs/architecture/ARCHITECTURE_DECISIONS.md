@@ -276,7 +276,16 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Affects**: `lib/events/ticketSettlement.ts`, `lib/events/paymentReconciliation.ts`, the store and platform withdrawal screens.
 - **Migration**: None. Ticket orders from before `collectedBy` existed are not credited. Money in another currency than the balance is recorded as a `PaymentException` for the platform to settle.
 
-## ADR-031: Clinical work has a permission per job
+## ADR-031: A property viewing is requested, then confirmed
+
+- **Date**: 2026-12-24
+- **Decision**: Inquiries, viewings and offers stay on `Inquiry`, `Showing` and `OfferContract`, with their history in `activity`. On Real Estate and Property Management websites a visitor's viewing starts as `Requested`; staff confirm it to `Scheduled`. An offer on a rental is the rental application. Accepting an offer holds the property, closing it marks it sold or rented. Agents added on the Agents page get the `real_estate_agent` permissions and the OWN_RECORDS scope.
+- **Reason**: Visitors were told a viewing was confirmed before anyone had seen it, nobody was notified, and a sold property stayed open to inquiries.
+- **Alternatives**: A separate rental application model. It would need private storage for identity documents, which does not exist yet.
+- **Affects**: `lib/properties/`, the inquiry, viewing and offer APIs. Other verticals that use those APIs still book directly, and their listings do not follow offers.
+- **Migration**: `npx prisma generate`. New fields are optional. Agents created earlier keep their sales permissions until their job title is set to "Real Estate Agent" or they are given a role.
+
+## ADR-032: Clinical work has a permission per job
 
 - **Date**: 2026-12-24
 - **Decision**: `healthcare.manage` still covers all clinical work. Three narrower permissions open one job each: `healthcare.triage` records and reads vitals, `healthcare.lab` processes and verifies lab orders, `healthcare.pharmacy` reads prescriptions and dispenses. `healthcare.view` is the front desk: queue, appointments and patient details, no clinical record.
@@ -285,7 +294,7 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Affects**: `lib/rbac/`, the clinic pages and `/api/admin` clinic routes. Notes sent by someone who may only triage are refused, not dropped.
 - **Migration**: Give existing nurse, lab and pharmacy staff the new role templates. Desktop sync still asks for `healthcare.manage` for clinical records.
 
-## ADR-032: A clinic's patient is registered there or has an appointment there
+## ADR-033: A clinic's patient is registered there or has an appointment there
 
 - **Date**: 2026-12-24
 - **Decision**: `clinicPatientWhere` in `lib/healthcare/patients.ts` is the ownership rule for patients. A booking joins an account only when its owner is signed in, or when the account already belongs to that clinic as a customer. Any other email gets a new file holding just what was typed, with a placeholder sign-in address (`@guest.invalid`). The person finds those visits later by signing in with the same, verified email.

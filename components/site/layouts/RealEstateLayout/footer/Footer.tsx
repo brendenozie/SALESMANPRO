@@ -53,7 +53,7 @@ export default function Footer() {
         {
           id: "primary-fallback",
           label: "Global Headquarters",
-          address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+          address: legacyAddress || "",
           contactPhone: contactPhone,
           contactEmail: contactEmail,
         },
@@ -323,13 +323,13 @@ export default function Footer() {
           </EditableElement>
           <div className="flex items-center space-x-6">
             <Link
-              href={`/${baseSlug}/privacy`}
+              href={`/site/${baseSlug}/realestate/privacypolicy`}
               className="hover:text-white transition-colors"
             >
               Privacy Policy
             </Link>
             <Link
-              href={`/${baseSlug}/terms`}
+              href={`/site/${baseSlug}/realestate/termsofservice`}
               className="hover:text-white transition-colors"
             >
               Terms of Service

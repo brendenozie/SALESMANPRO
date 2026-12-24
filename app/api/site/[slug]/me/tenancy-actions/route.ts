@@ -7,6 +7,26 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { findLeadCompany, formatViewingTime, leadEvent, notifyTeam } from "@/lib/properties/leads";
+import { NotificationService } from "@/lib/notifications/notificationService";
+
+/** Tells the people who run the business about something a tenant did. */
+function tellBusiness(company: { id: string; slug: string | null }, page: string, id: string, key: string, title: string, message: string) {
+  void NotificationService.publishEvent({
+    eventType: "CUSTOMER_MESSAGE",
+    severity: "INFO",
+    scope: "STORE",
+    companyId: company.id,
+    title,
+    message: message.slice(0, 300),
+    actionUrl: `/admin/${company.slug || company.id}/${page}`,
+    resourceType: "message",
+    resourceId: id,
+    recipientPolicy: { type: "COMPANY_ADMINS" },
+    channels: ["IN_APP", "EMAIL"],
+    idempotencyKey: `tenant:${id}:${key}`,
+  } as any).catch((error: any) => console.warn("[TENANT_ACTION_NOTIFY]", error?.message || error));
+}
 
 const storefrontPayloadSchema = z.object({}).passthrough();
 export async function POST(
@@ -28,7 +48,7 @@ export async function POST(
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(slug);
     const company = await prisma.company.findFirst({
       where: isObjectId ? { id: slug } : { slug },
-      select: { id: true },
+      select: { id: true, slug: true },
     });
 
     if (!company) {
@@ -39,6 +59,42 @@ export async function POST(
     if (!parsedBody.success) return parsedBody.response;
     const body = parsedBody.data as any;
     const { action, leaseId, moveOutDate, reason } = body;
+
+    if (action === "CANCEL_VIEWING" || action === "RESCHEDULE_VIEWING") {
+      const { showingId, dateTime } = body;
+      const viewing = isValidObjectId(showingId)
+        ? await prisma.showing.findFirst({ where: { id: showingId, companyId: company.id, clientId: session.user.id } })
+        : null;
+      if (!viewing) return NextResponse.json({ success: false, message: "Viewing not found" }, { status: 404 });
+      if (!["Requested", "Scheduled"].includes(viewing.status)) {
+        return NextResponse.json({ success: false, message: "This viewing can no longer be changed" }, { status: 409 });
+      }
+      const canceled = action === "CANCEL_VIEWING";
+      const when = canceled ? viewing.dateTime : new Date(dateTime);
+      if (!canceled && !(when.getTime() > Date.now())) {
+        return NextResponse.json({ success: false, message: "Choose a date and time in the future" }, { status: 400 });
+      }
+      const text = canceled ? "Canceled by the customer" : `The customer asked to move it to ${formatViewingTime(when)}`;
+      const changed = await prisma.showing.update({
+        where: { id: viewing.id },
+        data: {
+          status: canceled ? "Canceled" : "Requested",
+          dateTime: when,
+          reminderSentAt: null,
+          activity: { push: leadEvent("STATUS", text, { by: session.user.name || "Customer" }) as any },
+        },
+        select: { id: true, status: true, dateTime: true },
+      });
+      const leadCompany = await findLeadCompany(company.id);
+      if (leadCompany) {
+        notifyTeam({
+          company: leadCompany, model: "showing", id: viewing.id, key: `customer-${action}-${Date.now()}`, agentId: viewing.agentId,
+          title: canceled ? `${viewing.clientName} canceled a viewing` : `${viewing.clientName} asked for a new viewing time`,
+          message: `${viewing.propertyName}, ${formatViewingTime(when)}`,
+        });
+      }
+      return NextResponse.json({ success: true, data: changed, message: canceled ? "Viewing canceled" : "New time requested. We will confirm it shortly." });
+    }
 
     if (action === "SUBMIT_NOTICE_TO_VACATE") {
       if (!isValidObjectId(leaseId) || !moveOutDate) {
@@ -75,6 +131,8 @@ export async function POST(
           ...(reason ? { terminationReason: String(reason) } : {}),
         },
       });
+
+      tellBusiness(company, "property-leases", lease.id, `notice-${updated.noticeSubmittedAt?.getTime()}`, "Notice to vacate received", `Lease ${lease.leaseNumber}, moving out ${new Date(moveOutDate).toLocaleDateString("en-GB")}`);
 
       return NextResponse.json(
         { success: true, data: updated, message: "Notice to vacate submitted successfully" },
@@ -117,13 +175,16 @@ export async function POST(
       const ticket = await prisma.hostelMaintenanceRequest.create({
         data: {
           roomId: activeLease.roomId,
-          reportedById: session.user.id,
+          reportedBy: session.user.id,
           category: String(category),
-          priority: String(priority),
+          // The form calls the middle one "normal".
+          priority: (["LOW", "MEDIUM", "HIGH", "URGENT"].includes(String(priority)) ? priority : "MEDIUM") as any,
           description: descWithPhoto,
           status: "PENDING",
         },
       });
+
+      tellBusiness(company, "property-maintenance-requests", ticket.id, "new", `Maintenance request: ${ticket.category}`, ticket.description);
 
       return NextResponse.json(
         { success: true, data: ticket, message: "Maintenance request submitted successfully" },

@@ -7,10 +7,12 @@ Format: **Change** → architectural impact. Affected docs.
 ## 2026-12-24
 
 - **Clinic appointments have one lifecycle** → `lib/healthcare/appointments.ts`. The website, reception, queue, doctor and patient portals share opening hours, conflict checks, status rules and messages. New optional fields on `Appointment` and `PatientInvoices`: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE.
-- **Clinical roles have their own permissions** → `healthcare.triage`, `healthcare.lab` and `healthcare.pharmacy`, with Nurse, Laboratory Technician and Pharmacist role templates. Prescription, lab, referral, billing, staff, settings and report pages now ask for the permission of that work, where `healthcare.view` opened them all. A doctor without a staff role gets clinical access instead of a cashier's. AUTH, ADR-031.
-- **A clinic's patients include people who booked while signed in** → `clinicPatientWhere`. A website booking never joins an account the clinic does not already hold. AUTH, ADR-032.
+- **Clinical roles have their own permissions** → `healthcare.triage`, `healthcare.lab` and `healthcare.pharmacy`, with Nurse, Laboratory Technician and Pharmacist role templates. Prescription, lab, referral, billing, staff, settings and report pages now ask for the permission of that work, where `healthcare.view` opened them all. A doctor without a staff role gets clinical access instead of a cashier's. AUTH, ADR-032.
+- **A clinic's patients include people who booked while signed in** → `clinicPatientWhere`. A website booking never joins an account the clinic does not already hold. AUTH, ADR-033.
 - **Patient bills are paid through recorded payments** → `/api/admin/health-billing/[id]/payments`. BUSINESS_LOGIC.
 - **The clinic website shows only the clinic's own facts** → sample doctors, ratings, certificates and contact details are gone from the theme and the starter data. The account page uses the new `/api/site/[slug]/me/healthcare`. ROUTES.
+- **Property leads run from website to agent and back** → `lib/properties/leads.ts` decides ownership, assignment, notices and history for inquiries, viewings and offers. `ShowingStatus` gains `Requested` and `No_Show`; `Showing.clientId` is optional. New role template `real_estate_agent`. New: `/api/site/[slug]/property-insights`. BUSINESS_LOGIC, DATABASE, ADR-031. `npm run test:real-estate`.
+- **One property stage** → `lib/properties/propertyStatus.ts` replaces separate readings of three status fields.
 
 ## 2026-12-23
 

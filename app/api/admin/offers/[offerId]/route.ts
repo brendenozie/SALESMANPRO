@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { afterwards, findCustomerContact, findLeadCompany, findTeamMember, followOffer, isPropertyBusiness, leadEvent, notifyTeam, seesOwnLeadsOnly, tellCustomer, visibleLeads } from "@/lib/properties/leads";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -21,14 +22,14 @@ async function handleGetOffer(_request: Request, context: HandlerContext) {
     return formatResponse(false, null, "Invalid offer ID.", 400);
   }
 
-    const cacheKey = buildTenantCacheKey(companyId, "offers", { offerId });
+    const cacheKey = buildTenantCacheKey(companyId, "offers", { offerId, ...visibleLeads(context, "offerContract") });
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
     } catch (e) { }
 
       const offer = await prisma.offerContract.findFirst({
-        where: { id: offerId, companyId },
+        where: { id: offerId, companyId, ...visibleLeads(context, "offerContract") },
         include: {
           property: { select: { name: true, id: true, images: true } },
           client: { select: { name: true, id: true, email: true } },
@@ -86,8 +87,8 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
           }
 
           const existing = await prisma.offerContract.findFirst({
-            where: { id: offerId, companyId },
-            select: { id: true },
+            where: { id: offerId, companyId, ...visibleLeads(context, "offerContract") },
+            select: { id: true, status: true, agentId: true, propertyId: true },
           });
           if (!existing) {
             return formatResponse(false, null, "Offer not found.", 404);
@@ -135,8 +136,13 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
           if (propertyName !== undefined) updateData.propertyName = propertyName;
           if (clientId !== undefined) updateData.clientId = clientId;
           if (clientName !== undefined) updateData.clientName = clientName;
-          if (agentId !== undefined) updateData.agentId = agentId;
-          if (agentName !== undefined) updateData.agentName = agentName;
+          const agent = agentId && agentId !== existing.agentId ? await findTeamMember(companyId, agentId) : null;
+          if (agentId && agentId !== existing.agentId) {
+            if (seesOwnLeadsOnly(context.authContext)) return formatResponse(false, null, "Only a manager can reassign an offer", 403);
+            if (!agent) return formatResponse(false, null, "Agent not found", 404);
+            updateData.agentId = agent.id;
+            updateData.agentName = agent.name;
+          }
 
           if (offerAmount !== undefined) {
             const amount = parseFloat(offerAmount);
@@ -172,6 +178,13 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
               return formatResponse(false, null, "No fields provided for update.", 400);
             }
 
+            const decided = Boolean(status && status !== existing.status);
+            const by = context.user?.name || context.user?.email;
+            const events = [
+              ...(decided ? [leadEvent("STATUS", `Marked ${status}`, { by })] : []),
+              ...(agent ? [leadEvent("ASSIGNED", `Assigned to ${agent.name}`, { by })] : []),
+            ];
+            if (events.length) updateData.activity = { push: events };
             const updatedOffer = await prisma.offerContract.update({
               where: { id: offerId },
               data: updateData,
@@ -181,6 +194,34 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
               await cacheDel(`tenant:${companyId}:offers:*`);
               await cacheDel(`admin:offers:*`);
             } catch (e) { }
+
+            const company = decided || agent ? await findLeadCompany(companyId) : null;
+            if (company && agent) {
+              notifyTeam({
+                company, model: "offerContract", id: updatedOffer.id, key: `assigned-${agent.id}`, agentId: agent.id, onlyAgent: true,
+                title: "An offer was assigned to you", message: `${updatedOffer.propertyName}, from ${updatedOffer.clientName}`,
+              });
+            }
+            if (company && decided && isPropertyBusiness(company)) {
+              await followOffer(company, updatedOffer, status);
+              const text: Record<string, string> = {
+                Accepted: `Good news: your offer for ${updatedOffer.propertyName} has been accepted. We will contact you about the next steps.`,
+                Rejected: `Thank you for your interest in ${updatedOffer.propertyName}. We are unable to accept your offer this time.`,
+                Closed: `Congratulations! The agreement for ${updatedOffer.propertyName} is complete.`,
+              };
+              if (text[status]) {
+                afterwards((async () => {
+                  const contact = updatedOffer.clientEmail || updatedOffer.clientPhone
+                    ? { email: updatedOffer.clientEmail, phone: updatedOffer.clientPhone }
+                    : await findCustomerContact(companyId, updatedOffer.clientId);
+                  if (!contact.email && !contact.phone) return;
+                  await tellCustomer({
+                    company, model: "offerContract", id: updatedOffer.id, key: `${status}-${Date.now()}`, name: updatedOffer.clientName, ...contact,
+                    subject: `Your offer for ${updatedOffer.propertyName}: ${status.toLowerCase()}`, text: text[status],
+                  });
+                })());
+              }
+            }
 
             return formatResponse(true, updatedOffer, "Offer updated successfully", 200);
           }
@@ -197,7 +238,7 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
           }
 
             const existing = await prisma.offerContract.findFirst({
-              where: { id: offerId, companyId },
+              where: { id: offerId, companyId, ...visibleLeads(context, "offerContract") },
               select: { id: true },
             });
             if (!existing) {

@@ -12,7 +12,9 @@ import {
   HomeModernIcon,
   SparklesIcon,
 } from "@heroicons/react/24/solid";
-import { EditableElement } from "@/contexts/EditableContentContext";
+import { EditableElement, useEditableContent } from "@/contexts/EditableContentContext";
+import type { SectionText } from "../../../sectionText";
+import { usePropertyInsights } from "../../../usePropertyInsights";
 
 /* -------------------------------------------------------------------------- */
 /* Constants & Helpers */
@@ -82,20 +84,19 @@ const DotPattern = () => (
  * Features: Portrait aspect ratio, zoom hover, glass data capsules
  */
 const LocationCard = ({ loc, slug }: { loc: ILocation; slug: string }) => {
-  // Mock data handling for display purposes
-  const anyLoc = loc as any;
-  const seed = String(loc.id || loc.slug || loc.name || "loc")
-    .split("")
-    .reduce((acc, ch) => acc + ch.charCodeAt(0), 0);
-  const listingsCount = anyLoc.listings || ((seed * 17) % 140) + 12;
-  const avgPrice =
-    anyLoc.avgPrice || ((seed * 73) % 45 + 10) * 100000;
+  // Counted from the open listings. Nothing is shown until it is known.
+  const insights = usePropertyInsights();
+  const figures = insights?.locations[String(loc.name || "").trim().toLowerCase()];
+  const listingsCount = figures?.listings ?? 0;
+  const avgPrice = figures?.avgPrice ?? 0;
+  const currency = insights?.currency || "KES";
+  const priceText = avgPrice ? `${currency} ${avgPrice.toLocaleString()}${figures?.perMonth ? " / month" : ""}` : "On request";
   const locId = loc.slug || String(loc.id);
 
   return (
     <motion.div variants={cardVariants} className="group relative h-full">
       <Link
-        href={`/realestate/listings?location=${loc.slug}`}
+        href={`/realestate/listings?location=${encodeURIComponent(loc.name || loc.slug || "")}`}
         className="block relative h-[450px] w-full overflow-hidden rounded-[2rem] shadow-xl transition-all duration-500 hover:shadow-2xl hover:-translate-y-2"
       >
         {/* 1. Image Layer */}
@@ -131,15 +132,14 @@ const LocationCard = ({ loc, slug }: { loc: ILocation; slug: string }) => {
               componentKey="TrendingLocations"
               elementKey="listings"
               label={`${loc.name} Listings Count`}
-              defaultValue={`${listingsCount} Listings`}
+              defaultValue={`${listingsCount} ${listingsCount === 1 ? "Listing" : "Listings"}`}
               type="text"
             >
-              {(val) => <span>{val || `${listingsCount} Listings`}</span>}
+              {(val) => <span>{val || `${listingsCount} ${listingsCount === 1 ? "Listing" : "Listings"}`}</span>}
             </EditableElement>
           </span>
           
-          {/* "Trending" Badge - Only show for some logic (mocked here) */}
-          {listingsCount > 50 && (
+          {listingsCount >= 5 && (
             <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-500/90 text-white shadow-lg animate-pulse">
               <FireIcon className="w-4 h-4" />
             </span>
@@ -183,12 +183,12 @@ const LocationCard = ({ loc, slug }: { loc: ILocation; slug: string }) => {
                   componentKey="TrendingLocations"
                   elementKey="avgPrice"
                   label={`${loc.name} Avg Price`}
-                  defaultValue={`KES ${avgPrice.toLocaleString()}`}
+                  defaultValue={priceText}
                   type="text"
                 >
                   {(val) => (
                     <p className="text-lg font-bold text-white">
-                      {val || `KES ${avgPrice.toLocaleString()}`}
+                      {val || priceText}
                     </p>
                   )}
                 </EditableElement>
@@ -212,15 +212,19 @@ const LocationCard = ({ loc, slug }: { loc: ILocation; slug: string }) => {
 interface TrendingLocationsProps {
   locations: ILocation[];
   slug: string;
+  sectionContent?: SectionText;
 }
 
 export default function TrendingLocations({
   locations,
   slug,
+  sectionContent,
 }: TrendingLocationsProps) {
+  const { isEditorMode } = useEditableContent();
   
   // Handle empty state
   if (!locations || locations.length === 0) {
+    if (!isEditorMode) return null;
     return (
       <section className="py-24 bg-gray-50 dark:bg-gray-950 text-center">
          <div className="inline-block p-4 rounded-full bg-gray-100 dark:bg-gray-800 mb-4">
@@ -251,10 +255,10 @@ export default function TrendingLocations({
               componentKey="TrendingLocations"
               elementKey="badge"
               label="Badge Text"
-              defaultValue="Hotspots"
+              defaultValue={sectionContent?.badgeText || "Hotspots"}
               type="text"
             >
-              {(val) => <span>{val || "Hotspots"}</span>}
+              {(inline) => { const val = inline || sectionContent?.badgeText; return <span>{val || "Hotspots"}</span>; }}
             </EditableElement>
           </motion.div>
 
@@ -263,10 +267,10 @@ export default function TrendingLocations({
             componentKey="TrendingLocations"
             elementKey="title"
             label="Section Title"
-            defaultValue="Trending Destinations"
+            defaultValue={sectionContent?.title || "Trending Destinations"}
             type="text"
           >
-            {(val) => (
+            {(inline) => { const val = inline || sectionContent?.title; return (
               <motion.h2
                 className="text-4xl sm:text-5xl font-extrabold tracking-tight mb-6"
                 initial={{ opacity: 0, y: 20 }}
@@ -280,7 +284,7 @@ export default function TrendingLocations({
                   <>Trending <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-500">Destinations</span></>
                 )}
               </motion.h2>
-            )}
+            ); }}
           </EditableElement>
 
           <EditableElement
@@ -288,10 +292,10 @@ export default function TrendingLocations({
             componentKey="TrendingLocations"
             elementKey="description"
             label="Narrative Description"
-            defaultValue="Discover the most sought-after neighborhoods and cities. High demand, excellent amenities, and prime investment opportunities."
+            defaultValue={sectionContent?.subtitle || "Discover the most sought-after neighborhoods and cities. High demand, excellent amenities, and prime investment opportunities."}
             type="textarea"
           >
-            {(val) => (
+            {(inline) => { const val = inline || sectionContent?.subtitle; return (
               <motion.p
                 className="text-lg text-gray-600 dark:text-gray-400"
                 initial={{ opacity: 0 }}
@@ -301,7 +305,7 @@ export default function TrendingLocations({
               >
                 {val || "Discover the most sought-after neighborhoods and cities. High demand, excellent amenities, and prime investment opportunities."}
               </motion.p>
-            )}
+            ); }}
           </EditableElement>
         </div>
 

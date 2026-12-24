@@ -126,6 +126,19 @@ Parents may see only their own children, and teachers their assigned classes; th
 
 Leases and rent automation: `lib/properties/rentAutomationWorker.ts`. Room and unit booking: `lib/properties/variantBooking.ts`. Restaurants have their own section below. Travel: `lib/travel/`.
 
+### Property listings and leads
+
+| Question | Answer |
+| --- | --- |
+| What stage is a property at | `getPropertyStage` in `lib/properties/propertyStatus.ts`. Always write `status`, `listingMarketStatus` and `isAvailable` together with `propertyStatusFields` |
+| What does the website show | `lib/properties/publicSearch.ts`: open properties in search, sold and rented ones only by link, drafts and archived ones never. It selects public columns only |
+| May a visitor act on it | `resolveLeadListing` in `lib/properties/leads.ts`, used by the inquiry, viewing and offer APIs. It never trusts a company, customer or agent id sent by a visitor |
+| Who gets the lead | The active agent whose email is on the listing, and the company's admins. Assigned staff are told by `notifyTeam` |
+| Telling the customer | `tellCustomer`: WhatsApp, then email, then SMS through `deliverToCustomer`. The real outcome is saved in the record's `activity` |
+| Which leads staff see | `visibleLeads`: staff with the OWN_RECORDS scope get those assigned to them |
+| Viewings | `Requested`, then `Scheduled` (confirmed), then `Completed`, `Canceled` or `No_Show` (ADR-031). Reminders: `lib/properties/viewingReminders.ts`, run by the cron worker |
+| Tenant names | On the user, not on `Consumer`: `lib/properties/tenants.ts` |
+
 ### Restaurants
 
 Every change to a restaurant order goes through `transitionRestaurantOrder` in `lib/restaurant/orderLifecycle.ts`. It checks the step is allowed, writes the audit entry and queues the customer's message in one transaction.
@@ -181,7 +194,7 @@ AI may propose content or actions. It is never the source of prices, stock or ba
 | CRM and outreach | `lib/crm/`, `lib/outreach/` | |
 | Clinic appointments | `lib/healthcare/appointments.ts` | The only place an `Appointment` is offered, booked, moved or changed, for the website, reception, queue, doctors and patients. `date` is the clinic's wall-clock time written as UTC |
 | Clinic messages | `lib/healthcare/appointmentNotifier.ts` | Saved with the change, sent, then retried by the cron worker. Never name the service or any clinical detail |
-| Clinic patients | `lib/healthcare/patients.ts` | Who is a clinic's patient, and which file a website booking joins (ADR-032) |
+| Clinic patients | `lib/healthcare/patients.ts` | Who is a clinic's patient, and which file a website booking joins (ADR-033) |
 | Clinic billing | `lib/healthcare/billing.ts`, `/api/admin/health-billing/[id]/payments` | An invoice becomes paid only through recorded payments. Nothing is charged |
 | Clinic website | `lib/healthcare/publicClinic.ts`, `components/site/healthcare/clinic.tsx` | Services, doctors, hours and contact details come from records; only the wording is edited in the builder |
 | Nonprofit, automotive | `lib/nonprofit/`, `lib/automotive/` | |

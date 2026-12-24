@@ -4,6 +4,8 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { EditableElement } from "@/contexts/EditableContentContext";
+import type { SectionText } from "../../../sectionText";
+import { contactPayload } from "../../../contactPayload";
 
 // Animation variants for text elements
 const textVariants = {
@@ -32,12 +34,12 @@ const formVariants = {
   },
 };
 
-export default function ContactSection() {
+export default function ContactSection({ sectionContent }: { sectionContent?: SectionText }) {
   const { storeFormData } = useStoreContext() || {};
   const { themeSettings = {} } = storeFormData || {};
   const primaryColor = themeSettings?.primaryColor || '#000000';
   
-  const [formData, setFormData] = React.useState({ name: '', email: '', message: '' });
+  const [formData, setFormData] = React.useState({ name: '', email: '', phone: '', message: '', website: '' });
   const [status, setStatus] = React.useState<'idle' | 'loading' | 'error' | 'success'>('idle');
   const [errorMessage, setErrorMessage] = React.useState('');
 
@@ -54,24 +56,18 @@ export default function ContactSection() {
     setErrorMessage('');
 
     try {
-      const response = await fetch('/api/conversations/send-to-admin', {
+      const response = await fetch('/api/admin/inquiries', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          storeId: storeFormData?._id || storeFormData?.id,
-          ...formData,
-        }),
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(contactPayload(storeFormData, formData)),
       });
-
-      if (!response.ok) {
-        const errData = await response.json().catch(() => ({}));
-        throw new Error(errData?.message || 'Failed to dispatch message. Please try again.');
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result?.success === false) {
+        throw new Error(result?.message || 'Your message was not sent. Please try again.');
       }
 
       setStatus('success');
-      setFormData({ name: '', email: '', message: '' });
+      setFormData({ name: '', email: '', phone: '', message: '', website: '' });
     } catch (err: any) {
       console.error('Contact Submission Error:', err);
       setStatus('error');
@@ -99,10 +95,10 @@ export default function ContactSection() {
             componentKey="NewsletterSection"
             elementKey="title"
             label="Section Title"
-            defaultValue="Get in Touch!"
+            defaultValue={sectionContent?.title || "Get in Touch!"}
             type="text"
           >
-            {(val) => (
+            {(inline) => { const val = inline || sectionContent?.title; return (
               <motion.h2
                 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white mb-6 drop-shadow-lg"
                 variants={textVariants}
@@ -115,7 +111,7 @@ export default function ContactSection() {
                   </>
                 )}
               </motion.h2>
-            )}
+            ); }}
           </EditableElement>
 
           {/* Description */}
@@ -124,10 +120,10 @@ export default function ContactSection() {
             componentKey="NewsletterSection"
             elementKey="description"
             label="Narrative Description"
-            defaultValue="Have questions about a listing, market trends, or looking to partner up? Drop us a message below and we will get right back to you."
+            defaultValue={sectionContent?.subtitle || sectionContent?.description || "Have questions about a listing, market trends, or looking to partner up? Drop us a message below and we will get right back to you."}
             type="textarea"
           >
-            {(val) => (
+            {(inline) => { const val = inline || sectionContent?.subtitle || sectionContent?.description; return (
               <motion.p
                 className="text-lg sm:text-xl text-indigo-100 dark:text-gray-300 max-w-2xl mx-auto leading-relaxed"
                 variants={textVariants}
@@ -135,7 +131,7 @@ export default function ContactSection() {
               >
                 {val || "Have questions about a listing, market trends, or looking to partner up? Drop us a message below and we will get right back to you."}
               </motion.p>
-            )}
+            ); }}
           </EditableElement>
         </div>
 
@@ -182,6 +178,23 @@ export default function ContactSection() {
               />
             </div>
           </div>
+
+          <div>
+            <label htmlFor="phone" className="block text-sm font-medium text-indigo-100 dark:text-gray-300 mb-2">Phone (optional)</label>
+            <input
+              type="tel"
+              id="phone"
+              name="phone"
+              value={formData.phone}
+              onChange={handleChange}
+              disabled={status === 'loading'}
+              className="w-full p-4 rounded-xl bg-white/90 dark:bg-gray-800/90 border-2 border-transparent
+                         text-gray-900 dark:text-white focus:outline-none focus:ring-4 focus:ring-amber-400
+                         transition duration-300 ease-in-out shadow-inner disabled:opacity-50"
+            />
+          </div>
+          {/* People never see this field. Bots fill it in. */}
+          <input type="text" name="website" value={formData.website} onChange={handleChange} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
 
           {/* Message Area */}
           <div>
@@ -233,7 +246,7 @@ export default function ContactSection() {
               defaultValue="Send Message"
               type="text"
             >
-              {(val) => <span>{status === 'loading' ? 'Sending Message...' : (val || 'Send Message')}</span>}
+              {(val) => <span>{status === 'loading' ? 'Sending Message...' : (val || sectionContent?.buttonText || 'Send Message')}</span>}
             </EditableElement>
           </motion.button>
         </motion.form>

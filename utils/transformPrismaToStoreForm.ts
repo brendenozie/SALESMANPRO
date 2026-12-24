@@ -279,6 +279,11 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       listingMarketStatus: m.listingMarketStatus,
       listingSystemStatus: m.listingSystemStatus,
       listingTransactionType: m.listingTransactionType,
+      status: m.status,
+      locationName: m.locationName,
+      bedrooms: m.bedrooms,
+      bathrooms: m.bathrooms,
+      area: m.area,
     })),
 
     currency: raw.currency ?? "KES",

@@ -17,7 +17,7 @@ import {
   PaperAirplaneIcon,
   EnvelopeIcon,
 } from '@heroicons/react/24/outline';
-import Link from 'next/link';
+import LeadHistory, { type LeadActivity } from '@/components/admin/property/LeadHistory';
 import toast, { Toaster } from 'react-hot-toast';
 
 // --- Type Definitions (Exported for Parent Component use) ---
@@ -33,11 +33,15 @@ export type Inquiry = {
   receivedAt: string; // ISO string
   assignedToAgentId?: string;
   assignedToAgentName?: string;
+  activity?: LeadActivity[];
 };
 
 // --- Props for the Client Component ---
 interface InquiriesClientPageProps {
   slug: string;
+  companyId: string;
+  agents: { id: string; name: string }[];
+  canAssign: boolean;
   initialInquiries: Inquiry[];
   isInitialLoadSuccessful: boolean;
   serverLoadError: string | null;
@@ -54,30 +58,7 @@ function fetchInquiries(slug: string): Promise<Inquiry[]> {
     .then(data => data.data.results);
 }
 
-// Only use this function for client-initiated refresh/re-sync
-// const fetchInquiries = useCallback(async () => {
-//   setIsLoading(true);
-//   setError(null);
-//   const refreshToastId = toast.loading("Refreshing inquiries...");
-//   try {
-//     // For demonstration, we'll use a mocked API call that returns the sample data
-//     // In a real app, this would be a full client-side fetch:
-//     const res = await fetch(`${apiBaseUrl}/admin/inquiries?companyId=${encodeURIComponent(slug)}`); 
-
-//     const data: Inquiry[] = initialInquiries; // Use the server's initial data as a mock refresh result
-//     setInquiries(data.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()));
-//     toast.success("Inquiries refreshed successfully!", { id: refreshToastId });
-
-//   } catch (err: any) {
-//     console.error("Error fetching inquiries:", err);
-//     setError(err.message || "Failed to load inquiries.");
-//     toast.error(err.message || "Failed to refresh inquiries.", { id: refreshToastId });
-//   } finally {
-//     setIsLoading(false);
-//   }
-// }, [slug, apiBaseUrl, initialInquiries]); // initialInquiries dependency keeps the mock data accurate for re-fetch
-
-export default function InquiriesClientPage({ slug, initialInquiries, isInitialLoadSuccessful, serverLoadError }: InquiriesClientPageProps) {
+export default function InquiriesClientPage({ slug, companyId, agents, canAssign, initialInquiries, isInitialLoadSuccessful, serverLoadError }: InquiriesClientPageProps) {
 
   // State is initialized with data passed from the Server Component
   const [inquiries, setInquiries] = useState<Inquiry[]>(initialInquiries);
@@ -121,7 +102,7 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
 
       toast.success(data.message || 'Reply sent successfully!', { id: toastId });
       setInquiries((prev) =>
-        prev.map((inq) => (inq.id === replyInquiry.id ? { ...inq, status: 'Responded' } : inq))
+        prev.map((inq) => (inq.id === replyInquiry.id ? { ...inq, ...(data.data?.inquiry || {}), status: 'Responded' } : inq))
       );
       setReplyInquiry(null);
       setReplyMessage('');
@@ -131,6 +112,30 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
       setIsSendingReply(false);
     }
   };
+
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [note, setNote] = useState('');
+  const openInquiry = inquiries.find((inq) => inq.id === openId) || null;
+
+  const saveInquiry = async (id: string, change: Record<string, unknown>, done: string) => {
+    const toastId = toast.loading('Saving...');
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/inquiries/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(change),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || json?.success === false) throw new Error(json?.message || 'Could not save');
+      setInquiries((prev) => prev.map((inq) => (inq.id === id ? { ...inq, ...json.data } : inq)));
+      toast.success(done, { id: toastId });
+      return true;
+    } catch (err: any) {
+      toast.error(err.message || 'Could not save', { id: toastId });
+      return false;
+    }
+  };
+
   const updateInquiryStatus = useCallback(async (id: string, newStatus: Inquiry['status']) => {
     setIsLoading(true);
     const toastId = toast.loading(`Updating status to ${newStatus}...`);
@@ -156,19 +161,6 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
     }
   }, []);
 
-  // --- Filtering Logic (Client-side) ---
-  // const filteredInquiries = useMemo(() => {
-  //   return inquiries && inquiries.length > 0 && inquiries.filter(inq => {
-  //     const matchesSearch = inq.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-  //       inq.clientEmail.toLowerCase().includes(searchTerm.toLowerCase()) ||
-  //       (inq.clientPhone?.toLowerCase().includes(searchTerm.toLowerCase()) || false) ||
-  //       inq.message.toLowerCase().includes(searchTerm.toLowerCase()) ||
-  //       (inq.propertyName?.toLowerCase().includes(searchTerm.toLowerCase()) || false) ||
-  //       (inq.assignedToAgentName?.toLowerCase().includes(searchTerm.toLowerCase()) || false);
-  //     const matchesStatus = filterStatus === 'All' || inq.status === filterStatus;
-  //     return matchesSearch && matchesStatus;
-  //   });
-  // }, [inquiries, searchTerm, filterStatus]);
   const filteredInquiries = useMemo(() => {
     // Ensure inquiries exists and is an array
     if (!Array.isArray(inquiries)) return [];
@@ -213,7 +205,7 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
             onClick={() => {
               setIsLoading(true);
               setError(null);
-              fetchInquiries(slug)
+              fetchInquiries(companyId)
                 .then(data => {
                   setInquiries(data.sort((a, b) => new Date(b.receivedAt).getTime() - new Date(a.receivedAt).getTime()));
                   setError(null);
@@ -296,7 +288,7 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
             </div>
           ) : (
             <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
-              <thead className="bg-gradient-to-r from-gray-100 to-gray-200">
+              <thead className="bg-gradient-to-r from-gray-100 to-gray-200 dark:from-slate-800 dark:to-slate-800">
                 <tr>
                   <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">
                     Client
@@ -320,7 +312,7 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
               </thead>
               <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                 {filteredInquiries && filteredInquiries.map((inquiry) => (
-                  <tr key={inquiry.id} className="hover:bg-purple-50 transition-colors duration-200 ease-in-out">
+                  <tr key={inquiry.id} className="hover:bg-purple-50 dark:hover:bg-slate-800/60 transition-colors duration-200 ease-in-out">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
                         <UserCircleIcon className="h-9 w-9 text-gray-400 mr-3 flex-shrink-0" />
@@ -339,6 +331,7 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
                         {inquiry.propertyName && <BuildingOfficeIcon className="h-4 w-4 mr-1 text-gray-400" />}
                         {inquiry.propertyName || 'General Inquiry'}
                       </div>
+                      <div className="mt-1 text-xs text-gray-400">{inquiry.assignedToAgentName || 'Not assigned'}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-3.5 py-1.5 inline-flex text-xs leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${getStatusBadgeClass(inquiry.status)}`}>
@@ -353,13 +346,18 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex items-center justify-end space-x-2">
-                        <Link
-                          href={`/admin/${slug}/inquiries/${inquiry.id}`}
-                          className="text-indigo-600 hover:text-indigo-800 p-2.5 rounded-full hover:bg-indigo-50 transition-all duration-200 transform hover:scale-110"
-                          title="View Details"
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setOpenId(inquiry.id);
+                            setNote('');
+                            if (inquiry.status === 'New') void updateInquiryStatus(inquiry.id, 'Read');
+                          }}
+                          className="text-indigo-600 hover:text-indigo-800 p-2.5 rounded-full hover:bg-indigo-50 dark:hover:bg-slate-800"
+                          title="View details"
                         >
                           <EyeIcon className="h-5 w-5" />
-                        </Link>
+                        </button>
                         {inquiry.status !== 'Responded' && inquiry.status !== 'Archived' && (
                           <button
                             onClick={() => updateInquiryStatus(inquiry.id, 'Responded')}
@@ -400,6 +398,48 @@ export default function InquiriesClientPage({ slug, initialInquiries, isInitialL
           )}
         </div>
       </div>
+
+      {openInquiry && (
+        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-label="Inquiry details">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-5">
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-lg font-bold text-gray-900 dark:text-white">{openInquiry.clientName}</h3>
+                <p className="text-sm text-gray-600 dark:text-slate-400">
+                  <a className="underline" href={`mailto:${openInquiry.clientEmail}`}>{openInquiry.clientEmail}</a>
+                  {openInquiry.clientPhone && <> · <a className="underline" href={`tel:${openInquiry.clientPhone}`}>{openInquiry.clientPhone}</a></>}
+                </p>
+                <p className="mt-1 text-sm text-gray-600 dark:text-slate-400">{openInquiry.propertyName || 'General inquiry'}</p>
+              </div>
+              <button type="button" onClick={() => setOpenId(null)} aria-label="Close" className="p-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800"><XMarkIcon className="w-5 h-5" /></button>
+            </div>
+            <p className="whitespace-pre-wrap rounded-xl bg-gray-50 dark:bg-slate-950 p-4 text-sm text-gray-800 dark:text-slate-100">{openInquiry.message}</p>
+            <label className="block text-sm font-semibold text-gray-700 dark:text-slate-300">
+              Assigned to
+              <select
+                disabled={!canAssign}
+                value={openInquiry.assignedToAgentId || ''}
+                onChange={(e) => saveInquiry(openInquiry.id, { assignedToAgentId: e.target.value || null }, e.target.value ? 'Assigned. The agent has been told.' : 'Unassigned')}
+                className="mt-1 block w-full rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm"
+              >
+                <option value="">Not assigned</option>
+                {openInquiry.assignedToAgentId && !agents.some((a) => a.id === openInquiry.assignedToAgentId) && (
+                  <option value={openInquiry.assignedToAgentId}>{openInquiry.assignedToAgentName || 'Team member'}</option>
+                )}
+                {agents.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+              </select>
+            </label>
+            <form onSubmit={async (e) => { e.preventDefault(); if (note.trim() && (await saveInquiry(openInquiry.id, { note: note.trim() }, 'Note added'))) setNote(''); }} className="flex gap-2">
+              <input value={note} onChange={(e) => setNote(e.target.value)} aria-label="Add a note" placeholder="Add a note for your team" className="flex-1 rounded-xl border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2.5 text-sm" />
+              <button type="submit" disabled={!note.trim()} className="rounded-xl bg-indigo-600 px-4 text-sm font-semibold text-white disabled:opacity-50">Add</button>
+            </form>
+            <div>
+              <h4 className="mb-2 text-sm font-bold text-gray-900 dark:text-white">History</h4>
+              <LeadHistory activity={openInquiry.activity} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Reply Modal */}
       {replyInquiry && (

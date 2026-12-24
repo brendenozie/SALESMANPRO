@@ -1,3 +1,4 @@
+import { CONSUMER_CONTACT, withTenantNames } from "@/lib/properties/tenants";
 import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
@@ -42,7 +43,7 @@ const portalPayloadSchema = z.object({}).passthrough();
       include: {
           student: { select: { firstName: true } },
           educator: { include: { user: { select: { name: true } } } },
-          hostelMember: { include: { consumer: { select: { name: true } } } },
+          hostelMember: { include: { consumer: CONSUMER_CONTACT } },
         },
       });
 
@@ -54,7 +55,7 @@ const portalPayloadSchema = z.object({}).passthrough();
       } catch (e) { }
 
 
-      return formatResponse(true, visitor, "Visitor checked in successfully", 201);
+      return formatResponse(true, withTenantNames(visitor), "Visitor checked in successfully", 201);
     } catch (err) {
       return formatResponse(false, null, "Check-in failed", 500);
     }

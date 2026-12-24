@@ -368,6 +368,14 @@ export function pageDataInclude() {
         category: true,
         productCategoryId: true,
         option: true,
+        // Shown on property cards.
+        status: true,
+        listingMarketStatus: true,
+        listingTransactionType: true,
+        locationName: true,
+        bedrooms: true,
+        bathrooms: true,
+        area: true,
       },
     },
     // No loginCode, phone or address: this reaches the browser.
@@ -384,10 +392,11 @@ export function pageDataInclude() {
       orderBy: { createdAt: "asc" as const },
       select: { id: true, specialty: true, bio: true, profilePicture: true, User: { select: { name: true, image: true, profilePicture: true } } },
     },
+    // Passed to the browser as it is, so never the sign-in code or phone number.
     salesAgents: {
       take: 20,
-      where: { user: { isNot: null } },
-      include: { user: userSelect },
+      where: { user: { isNot: null }, isActive: true },
+      select: { id: true, userId: true, specialties: true, regions: true, user: userSelect },
     },
     educators: {
       take: 20,

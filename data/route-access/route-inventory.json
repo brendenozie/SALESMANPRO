@@ -197116,6 +197116,59 @@
       ]
     },
     {
+      "routeId": "api:GET:/api/site/[slug]/property-insights",
+      "pathPattern": "/api/site/[slug]/property-insights",
+      "httpMethod": "GET",
+      "name": "GET /api/site/[slug]/property-insights",
+      "description": "API route handler (GET) for /api/site/[slug]/property-insights",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "property",
+      "vertical": "realestate",
+      "sourceFile": "app/api/site/[slug]/property-insights/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [
+        "withApiHandler(requireAuth:false)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "7994db5e999ac4a9",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "realestate",
+        "property",
+        "get"
+      ]
+    },
+    {
       "routeId": "api:POST:/api/site/[slug]/travel/bookings/[bookingId]/cancel",
       "pathPattern": "/api/site/[slug]/travel/bookings/[bookingId]/cancel",
       "httpMethod": "POST",

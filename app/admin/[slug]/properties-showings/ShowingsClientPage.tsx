@@ -20,7 +20,7 @@ import {
   ExclamationTriangleIcon,
   InformationCircleIcon, // Needed for SelectField helper in form modal
 } from '@heroicons/react/24/outline';
-import Link from 'next/link';
+import type { LeadActivity } from '@/components/admin/property/LeadHistory';
 import toast, { Toaster } from 'react-hot-toast';
 
 // --- IMPORTING THE NEW MODAL COMPONENTS ---
@@ -38,13 +38,20 @@ export type Showing = {
   agentId: string;
   agentName: string;
   dateTime: string; // ISO string for showing time
-  status: 'Scheduled' | 'Completed' | 'Canceled';
+  clientEmail?: string | null;
+  clientPhone?: string | null;
+  activity?: LeadActivity[];
+  status: 'Requested' | 'Scheduled' | 'Completed' | 'Canceled' | 'No_Show';
   notes?: string;
   createdAt: string;
   updatedAt: string;
 };
 
 // New type for properties, clients, and agents lists
+export const SHOWING_LABELS: Record<Showing['status'], string> = {
+  Requested: 'Requested', Scheduled: 'Confirmed', Completed: 'Completed', Canceled: 'Canceled', No_Show: 'No-show',
+};
+
 export type SelectOption = { id: string; name: string };
 
 
@@ -230,7 +237,7 @@ const updateShowingStatus = async (showingId: string, newStatus: Showing['status
         prev.map(s => (s.id === showingId ? { ...s, ...updatedShowing, status: newStatus } : s))
     );
 
-    toast.success(`Showing successfully marked as ${newStatus}!`, { id: toastId });
+    toast.success(newStatus === 'Scheduled' ? 'Confirmed. The customer is being told.' : `Marked as ${SHOWING_LABELS[newStatus]}`, { id: toastId });
   } catch (err: any) {
     toast.error(err.message || `Failed to update status to ${newStatus}.`, { id: toastId });
   } finally {
@@ -243,7 +250,7 @@ const filteredShowings = useMemo(() => {
   return showings.filter(showing => {
     const matchesSearch = showing.propertyName.toLowerCase().includes(searchTerm.toLowerCase()) ||
       showing.clientName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      showing.agentName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (showing.agentName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (showing.notes?.toLowerCase().includes(searchTerm.toLowerCase()) || false);
     const matchesStatus = filterStatus === 'All' || showing.status === filterStatus;
     return matchesSearch && matchesStatus;
@@ -251,12 +258,13 @@ const filteredShowings = useMemo(() => {
 }, [showings, searchTerm, filterStatus]);
 
 const uniqueStatuses: Showing['status'][] = useMemo(() => {
-  return ['Scheduled', 'Completed', 'Canceled'];
+  return ['Requested', 'Scheduled', 'Completed', 'Canceled', 'No_Show'];
 }, []);
 
 // Helper to get status badge class
 const getStatusBadgeClass = (status: Showing['status']) => {
   switch (status) {
+    case 'Requested': return 'bg-amber-100 text-amber-800 ring-amber-600/20';
     case 'Scheduled': return 'bg-blue-100 text-blue-800 ring-blue-600/20';
     case 'Completed': return 'bg-green-100 text-green-800 ring-green-600/20';
     case 'Canceled': return 'bg-red-100 text-red-800 ring-red-600/20';
@@ -331,7 +339,7 @@ return (
             >
               <option value="All">All Statuses</option>
               {uniqueStatuses.map(status => (
-                <option key={status} value={status}>{status}</option>
+                <option key={status} value={status}>{SHOWING_LABELS[status]}</option>
               ))}
             </select>
           </div>
@@ -362,7 +370,7 @@ return (
               </thead>
               <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                 {filteredShowings.map((showing) => (
-                  <tr key={showing.id} className="hover:bg-indigo-50 transition-colors duration-200 ease-in-out">
+                  <tr key={showing.id} className="hover:bg-indigo-50 dark:hover:bg-slate-800/60 transition-colors duration-200 ease-in-out">
                     <td className="px-6 py-4 whitespace-nowrap text-md font-medium text-gray-900 dark:text-white">
                       <div className="flex items-center gap-2"><HomeIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 flex-shrink-0" /><span className="truncate max-w-[150px]">{showing.propertyName}</span></div>
                     </td>
@@ -370,14 +378,14 @@ return (
                       <div className="flex items-center gap-2"><UserIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 flex-shrink-0" /> {showing.clientName}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
-                      <div className="flex items-center gap-2"><BriefcaseIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 flex-shrink-0" /> {showing.agentName}</div>
+                      <div className="flex items-center gap-2"><BriefcaseIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 flex-shrink-0" /> {showing.agentName || 'Unassigned'}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       <div className="flex items-center gap-2"><ClockIcon className="h-4 w-4 text-gray-400 flex-shrink-0" />{new Date(showing.dateTime).toLocaleString()}</div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-3.5 py-1.5 inline-flex text-xs leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${getStatusBadgeClass(showing.status)}`}>
-                        {showing.status}
+                        {SHOWING_LABELS[showing.status]}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -389,8 +397,23 @@ return (
                         >
                           <EyeIcon className="h-5 w-5" />
                         </button>
-                        {showing.status === 'Scheduled' && (
+                        {showing.status === 'Requested' && (
+                          <button
+                            onClick={() => updateShowingStatus(showing.id, 'Scheduled')}
+                            className="rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                            title="Confirm the time and tell the customer"
+                          >
+                            Confirm
+                          </button>
+                        )}
+                        {['Requested', 'Scheduled'].includes(showing.status) && (
                           <>
+                            {showing.status === 'Scheduled' && new Date(showing.dateTime) < new Date() && (
+                              <button onClick={() => updateShowingStatus(showing.id, 'No_Show')} className="p-2.5 text-xs font-semibold text-amber-700 dark:text-amber-400" title="The customer did not come">
+                                No-show
+                              </button>
+                            )}
+                            {showing.status === 'Scheduled' && (
                             <button
                               onClick={() => updateShowingStatus(showing.id, 'Completed')}
                               className="text-green-600 hover:text-green-800 p-2.5 rounded-full hover:bg-green-50 transition-all duration-200 transform hover:scale-110"
@@ -398,6 +421,7 @@ return (
                             >
                               <CheckCircleIcon className="h-5 w-5" />
                             </button>
+                            )}
                             <button
                               onClick={() => handleEditClick(showing)}
                               className="text-blue-600 hover:text-blue-800 p-2.5 rounded-full hover:bg-blue-50 transition-all duration-200 transform hover:scale-110"

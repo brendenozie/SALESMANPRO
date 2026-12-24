@@ -3,6 +3,7 @@ import { CalendarDaysIcon } from "@heroicons/react/24/outline";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import prisma from "@/server/db/prismadb";
+import { leadPageScope } from "@/lib/properties/pageAccess";
 import ShowingsClientPage, { Showing, SelectOption } from "./ShowingsClientPage";
 
 interface ShowingsPageProps {
@@ -22,6 +23,7 @@ export default async function ShowingsPage({ params }: ShowingsPageProps) {
   }
 
   const companyId = company.id;
+  const scope = await leadPageScope(session?.user, companyId, "showing");
 
   let initialShowings: Showing[] = [];
   let allProperties: SelectOption[] = [];
@@ -33,7 +35,7 @@ export default async function ShowingsPage({ params }: ShowingsPageProps) {
   try {
     const [showingsRaw, listingsRaw, clientsRaw, consumersRaw, agentsRaw] = await Promise.all([
       prisma.showing.findMany({
-        where: { companyId },
+        where: { companyId, ...scope.where },
         include: { agent: { select: { id: true, name: true } } },
         orderBy: { dateTime: "desc" },
         take: 200,
@@ -65,8 +67,11 @@ export default async function ShowingsPage({ params }: ShowingsPageProps) {
       id: s.id,
       propertyId: s.propertyId,
       propertyName: s.propertyName,
-      clientId: s.clientId,
+      clientId: s.clientId || "",
       clientName: s.clientName,
+      clientEmail: s.clientEmail || undefined,
+      clientPhone: s.clientPhone || undefined,
+      activity: s.activity as unknown as Showing["activity"],
       agentId: s.agentId || "",
       agentName: s.agent?.name || s.agentName || "Unassigned",
       dateTime: s.dateTime.toISOString(),

@@ -1,3 +1,4 @@
+import { CONSUMER_CONTACT, flattenConsumer } from "@/lib/properties/tenants";
 import { findForeignLink } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
@@ -26,15 +27,14 @@ async function getAllocateCandidates(req: Request, context: HandlerContext) {
           where: {
             companyId,
             OR: [
-              { name: { contains: query, mode: "insensitive" } },
-              { email: { contains: query, mode: "insensitive" } },
-              { phone: { contains: query, mode: "insensitive" } },
+              { user: { is: { name: { contains: query, mode: "insensitive" } } } },
+              { user: { is: { email: { contains: query, mode: "insensitive" } } } },
+              { user: { is: { phone: { contains: query, mode: "insensitive" } } } },
             ],
-            hostelMember: {
-              hostelAllocations: { none: { status: "ACTIVE" } },
-            },
+            // A new customer has no resident record yet.
+            AND: [{ OR: [{ hostelMember: { is: null } }, { hostelMember: { is: { hostelAllocations: { none: { status: "ACTIVE" } } } } }] }],
       },
-      select: { id: true, name: true, email: true, phone: true },
+      ...CONSUMER_CONTACT,
       take: 10,
     });
 
@@ -61,7 +61,7 @@ async function getAllocateCandidates(req: Request, context: HandlerContext) {
     });
 
     const candidates = [
-      ...consumers.map((c) => ({
+      ...consumers.map(flattenConsumer).filter((c): c is NonNullable<typeof c> => Boolean(c)).map((c) => ({
         id: c.id,
         consumerId: c.id,
         name: c.name || "Customer",

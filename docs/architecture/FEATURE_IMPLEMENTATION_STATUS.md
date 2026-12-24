@@ -42,7 +42,7 @@
 | School management | Implemented | `lib/school/`, `app/school/` | | |
 | Online courses | Implemented | `lib/lms/`, `lib/education/` | | |
 | Adaptive learning | Unverified | `lib/learning-engine/` | | |
-| Property and rent | Implemented | `lib/properties/` | | |
+| Property and rent | Partial | `lib/properties/` | `npm run test:real-estate` | Rental applications have no document upload. Property inventory and vendors do not work |
 | Restaurant, kitchen, tables and food delivery | Implemented | `lib/restaurant/`, `lib/pos/restaurantService.ts` | `npm run test:restaurant` (passed 2026-12-23) | Split bills are recorded but not paid share by share. Report: [restaurant-certification](../restaurant-certification.md) |
 | Fitness | Implemented | `server/services/fitnessService.ts` | | |
 | Events and ticketing | Implemented | `app/api/events/`, `lib/events/` | `tests/event-ticketing-workflows.test.ts` | Refunds are recorded, not sent to the gateway. No offline check-in. `EventTicket.requiresApproval` is stored but not used |

@@ -35,6 +35,7 @@ import { queueEventReminders, retryTicketUpdates } from "../lib/events/ticketNot
 import { processDuePackageRenewals } from "../lib/packages/packageRenewalWorker";
 import { runFinanceLegalReminderSweep } from "../lib/finance/reminderWorker";
 import { runPropertyRentAutomationSweep } from "../lib/properties/rentAutomationWorker";
+import { sendViewingReminders } from "../lib/properties/viewingReminders";
 import { runLmsInactivityNudgeJob } from "../lib/lms/inactivityNudgeService";
 import prisma from "../server/db/prismadb";
 import redisConnection, { isRedisAvailable } from "../lib/redis";
@@ -47,6 +48,7 @@ const EVENT_PENDING_EXPIRY_INTERVAL_MS = 15 * 60_000; // Every 15 minutes
 const BOOKING_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
 const BOOKING_UPKEEP_INTERVAL_MS = 2 * 60_000; // Unpaid holds and unsent customer updates
 const TRAVEL_REMINDER_INTERVAL_MS = 30 * 60_000; // Every 30 minutes
+const VIEWING_REMINDER_INTERVAL_MS = 30 * 60_000; // Property viewings in the next day
 const WEEKLY_DIGEST_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (ISO-week idempotent)
 const FITNESS_EXPIRY_INTERVAL_MS = 6 * 60 * 60_000; // Every 6 hours (3-day per-member idempotent)
 const AUTOMOTIVE_RETENTION_INTERVAL_MS = 24 * 60 * 60_000; // Daily 90-day service reminder sweep
@@ -69,6 +71,7 @@ let lastEventPendingExpiryAt = 0;
 let lastBookingReminderAt = 0;
 let lastBookingUpkeepAt = 0;
 let lastTravelReminderAt = 0;
+let lastViewingReminderAt = 0;
 let lastWeeklyDigestAt = 0;
 let lastFitnessExpiryAt = 0;
 let lastAutomotiveRetentionAt = 0;
@@ -212,6 +215,16 @@ async function runTick(): Promise<void> {
   }
 
   if (!isRunning) return;
+
+  if (now - lastViewingReminderAt >= VIEWING_REMINDER_INTERVAL_MS) {
+    lastViewingReminderAt = now;
+    await runWithLock("cron:viewing_reminders", 1500, "ViewingReminders", async () => {
+      const report = await sendViewingReminders();
+      if (report.sent > 0 || report.failed > 0) {
+        console.log(`[CronWorker] ViewingReminders: sent=${report.sent}, failed=${report.failed}`);
+      }
+    });
+  }
 
   if (now - lastTravelReminderAt >= TRAVEL_REMINDER_INTERVAL_MS) {
     lastTravelReminderAt = now;

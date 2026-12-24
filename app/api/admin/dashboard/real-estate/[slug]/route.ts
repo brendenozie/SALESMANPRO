@@ -6,7 +6,7 @@ import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { getRealEstateDashboardData } from "@/lib/multi-vertical-dashboard-service";
 
 export const GET = withApiHandler(
-  async (_request, { params, user }) => {
+  async (_request, { params, user, authContext }) => {
     const rawCompanyIdentifier = params?.slug as string;
 
     const isObjectId = /^[0-9a-fA-F]{24}$/.test(rawCompanyIdentifier);
@@ -36,13 +36,13 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "User not identified in session", 401);
     }
 
-    const cacheKey = buildTenantCacheKey(companyId, "real-estate-dashboard", {});
+    const cacheKey = buildTenantCacheKey(companyId, "real-estate-dashboard", { userId });
     try {
       const cached = await cacheGet(cacheKey);
       if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
     } catch (e) {}
 
-    const data = await getRealEstateDashboardData(companyId, userId);
+    const data = await getRealEstateDashboardData(companyId, userId, authContext);
 
     const responseData = {
       ...data,

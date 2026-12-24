@@ -364,6 +364,12 @@
       "api": "prisma: Product.trackStock, marketplaceListings.trackStock, Company.restaurantOrderPolicies, CustomerOrder.customerUpdates, CustomerOrder.customerUpdateDueAt",
       "change": "Optional fields. trackStock false means made to order: do not count or block on quantity.",
       "desktopAction": "Add track_stock to the products table in a forward-only migration and skip stock checks when it is false."
+    },
+    {
+      "date": "2026-12-24",
+      "api": "/api/admin/showings, /api/admin/inquiries, /api/admin/offers, prisma: Showing, Inquiry, OfferContract",
+      "change": "ShowingStatus adds Requested and No_Show. Showing.clientId can be null, with clientEmail and clientPhone beside it. All three records have an activity history. Staff with the OWN_RECORDS scope get only their own leads. A reply that was not delivered returns 502. Visitors on property websites get 409 for a sold or rented property and 404 for one that is not listed.",
+      "desktopAction": "Accept the two new statuses and a null client. Offer Confirm on Requested viewings. Handle 409 and 502."
     }
   ]
 }

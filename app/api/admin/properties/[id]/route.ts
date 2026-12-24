@@ -1,25 +1,19 @@
 import { ownsRecords } from "@/lib/auth/tenantRecords";
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { ListingStatus } from "@prisma/client";
+import { propertyStatusFields, toPropertyStage } from "@/lib/properties/propertyStatus";
+import { findTeamMember, refreshPropertyPages } from "@/lib/properties/leads";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 
-function mapToListingStatus(rawStatus?: string | null): ListingStatus | undefined {
-  if (!rawStatus) return undefined;
-  const upper = String(rawStatus).toUpperCase();
-  if (upper === "AVAILABLE" || upper === "ACTIVE" || upper === "PUBLISHED") return "ACTIVE";
-  if (upper === "UNDER_OFFER") return "Under_Offer";
-  if (upper === "SOLD") return "SOLD";
-  if (upper === "RENTED") return "RENTED";
-  if (upper === "DRAFT") return "DRAFT";
-  if (upper === "PENDING") return "PENDING";
-  return undefined;
+async function refresh(companyId: string) {
+  const company = await prisma.company.findUnique({ where: { id: companyId }, select: { id: true, slug: true } });
+  if (company) await refreshPropertyPages(company);
 }
 
 export const GET = withApiHandler(
@@ -89,7 +83,10 @@ export const PUT = withApiHandler(
       return formatResponse(false, null, "Location not found for this company", 404);
     }
 
-    const mappedStatus = mapToListingStatus(body.status);
+    const stage = toPropertyStage(body.status);
+    if (body.status !== undefined && !stage) {
+      return formatResponse(false, null, "Unknown property status", 400);
+    }
     const updateData: any = {};
 
     if (body.title !== undefined || body.name !== undefined) updateData.name = body.title ?? body.name;
@@ -102,9 +99,18 @@ export const PUT = withApiHandler(
       }
     }
     if (body.type !== undefined) updateData.type = body.type;
-    if (mappedStatus !== undefined) {
-      updateData.status = mappedStatus;
-      updateData.isAvailable = mappedStatus === "ACTIVE" || mappedStatus === "RENT" || mappedStatus === "BUY";
+    if (stage) Object.assign(updateData, propertyStatusFields(stage));
+    if (["SALE", "RENT"].includes(body.listingTransactionType)) {
+      updateData.listingTransactionType = body.listingTransactionType;
+      if (body.type === undefined) updateData.type = body.listingTransactionType === "RENT" ? "For Rent" : "For Sale";
+    }
+    if (typeof body.isFeatured === "boolean") updateData.isFeatured = body.isFeatured;
+    // The agent is the contact shown on the listing, and receives its leads.
+    if (body.agentId) {
+      const agent = await findTeamMember(companyId, body.agentId);
+      const user = agent && (await prisma.user.findUnique({ where: { id: agent.id }, select: { name: true, email: true, phone: true } }));
+      if (!user) return formatResponse(false, null, "Agent not found", 404);
+      Object.assign(updateData, { contactName: user.name, email: user.email, contact: user.phone });
     }
     if (body.productCategoryId !== undefined || body.categoryId !== undefined) {
       updateData.productCategoryId = body.productCategoryId ?? body.categoryId;
@@ -135,8 +141,7 @@ export const PUT = withApiHandler(
     });
 
     try {
-      await cacheDel(`tenant:${companyId}:properties:*`);
-      await cacheDel(`admin:my-market-place:${companyId}:*`);
+      await refresh(companyId);
     } catch (e) {}
 
     return formatResponse(true, updatedProperty, "Property updated successfully");
@@ -164,11 +169,23 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Property not found", 404);
     }
 
+    // Offers, viewings, inquiries and managed units refer to the property. Keep it, off the website.
+    const [offers, viewings, inquiries, blocks, orders] = await Promise.all([
+      prisma.offerContract.count({ where: { companyId, propertyId: id } }),
+      prisma.showing.count({ where: { companyId, propertyId: id } }),
+      prisma.inquiry.count({ where: { companyId, propertyId: id } }),
+      prisma.hostelBlock.count({ where: { companyId, propertyId: id } }),
+      prisma.orderItem.count({ where: { marketplaceListingId: id } }),
+    ]);
+    if (offers + viewings + inquiries + blocks + orders > 0) {
+      const archived = await prisma.marketplaceListings.update({ where: { id }, data: propertyStatusFields("ARCHIVED") });
+      await refresh(companyId);
+      return formatResponse(true, { id, archived: true, status: archived.status }, "This property has inquiries, viewings or offers, so it was archived instead of deleted");
+    }
     await prisma.marketplaceListings.delete({ where: { id } });
 
     try {
-      await cacheDel(`tenant:${companyId}:properties:*`);
-      await cacheDel(`admin:my-market-place:${companyId}:*`);
+      await refresh(companyId);
     } catch (e) {}
 
     return formatResponse(true, { id }, "Property deleted successfully");

@@ -7,6 +7,7 @@ import { EmailService } from "@/lib/email/emailService";
 import { MetaWhatsAppClient } from "@/lib/whatsapp/metaClient";
 import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
 import { cacheDel } from "@/lib/cache";
+import { leadEvent, visibleLeads } from "@/lib/properties/leads";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -40,6 +41,7 @@ interface RouteParams {
             where: {
               id: inquiryId,
               companyId,
+              ...visibleLeads(context, "inquiry"),
             },
           });
 
@@ -116,30 +118,42 @@ interface RouteParams {
             }
           }
 
-          // 5. Update inquiry status to Responded
+          // 5. Keep the reply and what happened to it. The inquiry is answered only if the customer was reached.
+          const delivered = Boolean(results.emailSent || results.whatsappSent);
+          const channels = [results.emailSent && "EMAIL", results.whatsappSent && "WHATSAPP"].filter(Boolean).join(", ");
           const updatedInquiry = await prisma.inquiry.update({
             where: { id: inquiry.id },
             data: {
-              status: "Responded",
+              ...(delivered ? { status: "Responded" as const } : {}),
               assignedToAgentName: assignedToAgentName || inquiry.assignedToAgentName,
+              activity: {
+                push: leadEvent("REPLY", replyMessage.trim(), {
+                  by: context.user?.name || context.user?.email,
+                  channel: channels || channel,
+                  status: delivered ? "SENT" : "FAILED",
+                }) as any,
+              },
             },
           });
 
-          // 6. Record durable communication history
           await prisma.communication.create({
             data: {
               companyId,
               subject: `Re: Inquiry from ${inquiry.clientName}`,
               content: replyMessage.trim(),
               communicationType: channel === "WHATSAPP" ? "SMS" : "EMAIL",
-              status: "SENT",
+              status: delivered ? "SENT" : "FAILED",
               recipients: [inquiry.clientEmail, inquiry.clientPhone].filter(Boolean) as string[],
-              sentDate: new Date(),
+              ...(delivered ? { sentDate: new Date() } : {}),
             },
           }).catch(() => { });
 
           // Invalidate inquiry caches
           await cacheDel(`tenant:${companyId}:inquiries:*`);
+
+          if (!delivered) {
+            return formatResponse(false, { inquiry: updatedInquiry, delivery: results }, `The reply was not delivered. ${results.errors.join(". ")}`.trim(), 502);
+          }
 
           return formatResponse(
             true,

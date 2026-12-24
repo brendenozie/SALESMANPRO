@@ -9,7 +9,7 @@
 | Problem | Fix |
 | --- | --- |
 | Editing a prescription **deleted** it: `PUT /api/admin/prescriptions/[id]` contained the delete code, and there was no `DELETE` | Real update and delete. Dispensed prescriptions are kept |
-| A website booking joined whatever account used the typed email, in any store | Joins only a signed-in person, or a patient the clinic already holds (ADR-032) |
+| A website booking joined whatever account used the typed email, in any store | Joins only a signed-in person, or a patient the clinic already holds (ADR-033) |
 | The prescriptions, lab, referral and billing pages opened for anyone with `healthcare.view`, including reception | Each page asks for the permission of its work |
 | Staff of any role could read a patient's prescriptions and lab results through the patient portal APIs, across clinics when their session held no company | The portal answers for the signed-in person only |
 | Staff could change the sign-in email of an owner or colleague who was also a patient or doctor | `mayEditLogin` guards both forms |
@@ -25,7 +25,7 @@
 | Contact and enquiry forms always failed: wrong field names | Fixed. Messages reach the dashboard inbox |
 | `/patient` and `/doctor`, where sign-in sends people, did not exist | Added |
 | **Every doctor added in the dashboard was treated as a cashier** and refused by all clinical screens | Doctors get clinical access (`lib/rbac/roleTemplates.ts`) |
-| Nurses, lab technicians and pharmacists could not open the screens their role lands on | `healthcare.triage`, `healthcare.lab`, `healthcare.pharmacy` and role templates (ADR-031) |
+| Nurses, lab technicians and pharmacists could not open the screens their role lands on | `healthcare.triage`, `healthcare.lab`, `healthcare.pharmacy` and role templates (ADR-032) |
 | Doctors saw no appointments in the admin list | Filter used the account id instead of the doctor id |
 | Patients and doctors could not cancel or add notes: the API wrote a column that did not exist | Columns added |
 | Times were a fixed list, whatever the opening hours, leave, shifts or service length | Real availability |
