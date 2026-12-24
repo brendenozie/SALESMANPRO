@@ -1,13 +1,11 @@
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { HIDDEN_LISTING_STATUSES, isHiddenListing } from "@/lib/marketplace/hiddenListings";
 import { fetchWithCache, buildTenantCacheKey } from "@/lib/cache";
 import { SEOService } from "@/lib/seo";
 import type { Metadata } from "next";
 import { MarketListingForm, ListingMarketStatus } from "@/types/typings";
 import { extractListingId } from "@/lib/ghuba-slug";
-
-/** Taken down, unfinished or refused. PENDING concerns Ghuba only: the store's own site still shows it. */
-export const HIDDEN_LISTING_STATUSES = ["INACTIVE", "DRAFT", "Draft", "REJECTED"] as any[];
 
 const normalizeImages = (images: any): string[] => {
   if (!images) return [];
@@ -94,7 +92,7 @@ export async function getTenantProductDetail(
     productKey,
     () =>
       prisma.marketplaceListings.findFirst({
-        where: { id: realId, companyId: company.id, status: { notIn: HIDDEN_LISTING_STATUSES } },
+        where: { id: realId, companyId: company.id },
         include: {
           productCategory: true,
         },
@@ -102,7 +100,7 @@ export async function getTenantProductDetail(
     300
   );
 
-  if (!rawProduct) return null;
+  if (!rawProduct || isHiddenListing(rawProduct)) return null;
 
   // 2. Fetch related products from the same category with singleflight caching
   const relatedKey = buildTenantCacheKey(company.id, "related_products", {

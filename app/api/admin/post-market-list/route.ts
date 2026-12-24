@@ -328,6 +328,8 @@ async function handlePost(req: Request, context: any) {
       console.warn("[POST_MARKET_PRODUCT_QUANTITY_SYNC_ERROR]", pErr);
     }
   }
+  // A service has no stock to run out of, so only the owner's own switch turns it off.
+  if (after.itemType === "SERVICE") effectiveIsAvailable = isAvailable !== false;
 
   const now = new Date();
   const data: any = {

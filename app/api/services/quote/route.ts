@@ -10,7 +10,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { calculateOrderPricing, getServiceAddons, PricingError, serviceListPrice } from "@/lib/pricing";
 import { parseDurationStringToMinutes } from "@/lib/services/availabilityEngine";
 import { normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
-import { HIDDEN_LISTING_STATUSES } from "@/lib/tenant-product-service";
+import { isHiddenListing } from "@/lib/marketplace/hiddenListings";
 
 const isId = (v: string | null): v is string => Boolean(v && /^[0-9a-fA-F]{24}$/.test(v));
 
@@ -24,8 +24,8 @@ export const GET = withApiHandler(
     }
     const [listing, company, addons] = await Promise.all([
       prisma.marketplaceListings.findFirst({
-        where: { id: serviceId, companyId, status: { notIn: HIDDEN_LISTING_STATUSES } },
-        select: { id: true, name: true, duration: true, isAvailable: true, sellingPrice: true, finalPrice: true, startDealDate: true, endDealDate: true, pricingTiers: true, images: true, deliveryMethod: true, requiredClientInfo: true },
+        where: { id: serviceId, companyId },
+        select: { id: true, status: true, name: true, duration: true, isAvailable: true, sellingPrice: true, finalPrice: true, startDealDate: true, endDealDate: true, pricingTiers: true, images: true, deliveryMethod: true, requiredClientInfo: true },
       }),
       prisma.company.findUnique({ where: { id: companyId }, select: { currency: true, serviceBookingPolicies: true } }),
       prisma.serviceAddon.findMany({
@@ -35,7 +35,7 @@ export const GET = withApiHandler(
         take: 30,
       }),
     ]);
-    if (!listing || !company) return NextResponse.json({ success: false, error: "This service is no longer offered." }, { status: 404 });
+    if (!listing || isHiddenListing(listing) || !company) return NextResponse.json({ success: false, error: "This service is no longer offered." }, { status: 404 });
 
     const tierId = searchParams.get("tierId") || undefined;
     const selectedAddons = (searchParams.get("addons") || "")
