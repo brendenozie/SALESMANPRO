@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { transitionServiceBookingStatus } from "@/lib/services/serviceLifecycle";
 import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
+import { AppointmentError, changeAppointment } from "@/lib/healthcare/appointments";
 
 const isClinicWideStaff = (role?: string | null) =>
   ["ADMIN", "SUPER_ADMIN", "STAFF", "STAFF_MEMBER"].includes(String(role || "").toUpperCase());
@@ -53,7 +54,9 @@ function formatAppointmentData(appointment: any) {
 
   return {
     id: appointment.id,
-    patientName: appointment.user?.name ?? "N/A",
+    userId: appointment.userId,
+    patientName: appointment.contactName || (appointment.user?.name ?? "N/A"),
+    notes: appointment.notes ?? "",
     doctorId: appointment.doctorId,
     doctorName: appointment.doctor?.User?.name ?? "N/A",
     date:
@@ -73,6 +76,9 @@ function formatAppointmentData(appointment: any) {
 
 const baseSelect = {
   id: true,
+  userId: true,
+  contactName: true,
+  notes: true,
   doctorId: true,
   date: true,
   status: true,
@@ -149,7 +155,7 @@ export const GET = withApiHandler(async (request, context) => {
       where: {
         id,
         companyId,
-        ...(isClinicWideStaff(user.role) ? {} : { doctorId: user.id }),
+        ...(isClinicWideStaff(user.role) ? {} : { doctor: { userId: user.id } }),
       },
       select: baseSelect,
     });
@@ -262,58 +268,33 @@ export const PUT = withApiHandler(async (request, context) => {
       );
     }
 
-    // Secure Verification Step: Confirm ownership within matching business boundary bounds
-    const existing = await prisma.appointment.findFirst({
-      where: {
-        id,
-        companyId,
-        ...(isClinicWideStaff(user.role) ? {} : { doctorId: user.id }),
-      },
-      select: { date: true },
-    });
-
-    if (!existing)
-      return formatResponse(
-        false,
-        null,
-        "Appointment entry missing or access out of bounds",
-        404,
-      );
-
-    const updateData: any = {};
-    if (service !== undefined) updateData.service = service;
-    if (status !== undefined) updateData.status = status;
-    if (userId) updateData.userId = userId;
-    if (doctorId && isClinicWideStaff(user.role)) updateData.doctorId = doctorId;
-
-    if (date || time) {
-      const baseDate = new Date(existing.date);
-      const targetDateStr = date ?? baseDate.toISOString().split("T")[0];
-      const targetTimeStr =
-        time ?? baseDate.toISOString().split("T")[1].slice(0, 5);
-      updateData.date = new Date(`${targetDateStr}T${targetTimeStr}:00.000Z`);
+    const doctor = doctorId && isClinicWideStaff(user.role)
+      ? await prisma.doctor.findFirst({ where: { companyId, OR: [{ id: doctorId }, { userId: doctorId }] }, select: { id: true } })
+      : null;
+    if (doctorId && isClinicWideStaff(user.role) && !doctor) {
+      return formatResponse(false, null, "Doctor not found in this clinic", 404);
     }
-
-    // Scoped update mutation to block cross-tenant parameter injections
-    const updated = await prisma.appointment.update({
-      where: { id, companyId },
-      data: updateData,
-      select: baseSelect,
+    const updated = await changeAppointment({
+      id,
+      scope: { companyId, ...(isClinicWideStaff(user.role) ? {} : { doctor: { userId: user.id } }) },
+      by: "STAFF",
+      status,
+      date,
+      time: time ? String(time).slice(0, 5) : undefined,
+      doctorId: isClinicWideStaff(user.role) && doctorId !== undefined ? doctor?.id ?? null : undefined,
+      service,
+      notes: body.notes,
+      reason: body.reason,
     });
-
-    try {
-      await cacheDel(`tenant:${companyId}:appointments:*`);
-      await cacheDel(`admin:appointments:*`);
-      await cacheDel(`admin:appointments:${companyId}:item:${id}`);
-    } catch (e) {}
 
     return formatResponse(
       true,
       formatAppointmentData(updated),
-      "Appointment profile updated safely",
+      "Appointment updated successfully",
       200,
     );
   } catch (error) {
+    if (error instanceof AppointmentError) return formatResponse(false, null, error.message, error.status);
     return formatResponse(
       false,
       null,
@@ -376,36 +357,17 @@ export const DELETE = withApiHandler(async (request, context) => {
       return formatResponse(true, { deletedId: id }, "Appointment cancelled successfully", 200);
     }
 
-    const deletedResult = await prisma.appointment.deleteMany({
-      where: {
-        id,
-        companyId,
-        ...(isClinicWideStaff(user.role) ? {} : { doctorId: user.id }),
-      },
+    // Cancelled, not erased: the visit is part of the patient's history, and they are told.
+    await changeAppointment({
+      id,
+      scope: { companyId, ...(isClinicWideStaff(user.role) ? {} : { doctor: { userId: user.id } }) },
+      by: "STAFF",
+      status: "CANCELED",
+      reason: "Cancelled by the clinic",
     });
-
-    if (!deletedResult.count) {
-      return formatResponse(
-        false,
-        null,
-        "Appointment record missing or delete execution blocked",
-        404,
-      );
-    }
-
-    try {
-      await cacheDel(`tenant:${companyId}:appointments:*`);
-      await cacheDel(`admin:appointments:*`);
-      await cacheDel(`admin:appointments:${companyId}:item:${id}`);
-    } catch (e) {}
-
-    return formatResponse(
-      true,
-      { deletedId: id },
-      "Appointment profile purged successfully",
-      200,
-    );
+    return formatResponse(true, { deletedId: id }, "Appointment cancelled successfully", 200);
   } catch (error) {
+    if (error instanceof AppointmentError) return formatResponse(false, null, error.message, error.status);
     return formatResponse(
       false,
       null,

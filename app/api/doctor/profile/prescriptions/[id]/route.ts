@@ -28,11 +28,17 @@ async function putHandler(request: Request, { params }: { params: { id: string }
     // Verify that this prescription was issued by the doctor making the request
     const existingPrescription = await prisma.prescription.findUnique({
       where: { id },
-      select: { doctorId: true },
+      select: { doctorId: true, status: true },
     });
 
     if (!existingPrescription || existingPrescription.doctorId !== doctorId) {
       return formatResponse(false, null, "Unauthorized or Prescription not found", 403);
+    }
+    if (existingPrescription.status === "DISPENSED") {
+      return formatResponse(false, null, "A dispensed prescription can no longer be changed", 409);
+    }
+    if (status && !["PENDING", "ACTIVE", "CANCELED", "EXPIRED"].includes(status)) {
+      return formatResponse(false, null, "Prescriptions are marked dispensed by the pharmacy", 400);
     }
 
     const updatedPrescription = await prisma.prescription.update({

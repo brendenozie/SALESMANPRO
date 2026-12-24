@@ -7,6 +7,8 @@ import {
   resolveAuthorizedHealthcareCompany,
 } from "@/lib/healthcare/auth";
 
+import { isAppointmentStatus } from "@/lib/healthcare/appointments";
+import { ownsRecords } from "@/lib/auth/tenantRecords";
 import { clampLimit } from "@/lib/api/pagination";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -165,10 +167,7 @@ async function getAppointments(
     patientName: appt.user?.name || "N/A",
     doctorName: appt.doctor?.User?.name || "N/A",
     date: new Date(appt.date).toISOString().split("T")[0],
-    time: new Date(appt.date).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
+    time: new Date(appt.date).toISOString().slice(11, 16),
     status: appt.status,
     service:
       appt.OrderItem[0]?.marketplaceListing?.name || appt.service || "N/A Service",
@@ -247,7 +246,11 @@ async function createAppointment(
     );
   }
 
-  const appointmentDateTime = new Date(`${date}T${time || "00:00:00"}`);
+  if (doctorId && !(await ownsRecords(company.id, "doctor", doctorId))) {
+    return formatResponse(false, null, "Doctor not found in this clinic", 404);
+  }
+  if (!isAppointmentStatus(status)) return formatResponse(false, null, "Invalid appointment status", 400);
+  const appointmentDateTime = new Date(`${date}T${String(time || "00:00").slice(0, 5)}:00.000Z`);
 
   const newAppointment = await prisma.appointment.create({
     data: {

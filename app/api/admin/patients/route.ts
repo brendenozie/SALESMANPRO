@@ -5,6 +5,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
 
+import { clinicPatientWhere, guestEmail, isGuestEmail } from "@/lib/healthcare/patients";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -18,7 +19,7 @@ const portalPayloadSchema = z.object({}).passthrough();
       id: patient.id,
       userId: user?.id || null,
       name: user?.name || "N/A",
-      email: user?.email || "N/A",
+      email: (isGuestEmail(user?.email) ? patient.contactInfo?.email : user?.email) || "N/A",
       phone: user?.phone || "",
       profilePicture:
         user?.profilePicture ||
@@ -53,7 +54,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 
                 let patients = await prisma.patient.findMany({
                   take: 500,
-                  where: { user: { companyId } },
+                  where: clinicPatientWhere(companyId),
                   include: {
                     user: {
                       select: {
@@ -132,29 +133,45 @@ const portalPayloadSchema = z.object({}).passthrough();
         if (!email || !name) {
           return formatResponse(false, null, "name and email are required", 400);
         }
+        if (!z.string().email().safeParse(String(email).trim()).success) {
+          return formatResponse(false, null, "Please enter a valid email address", 400);
+        }
+        const born = dob ? new Date(dob) : null;
+        if (born && (Number.isNaN(born.getTime()) || born.getTime() > Date.now())) {
+          return formatResponse(false, null, "Please enter a valid date of birth", 400);
+        }
+
+        // Someone with an account elsewhere still gets a file here, without touching or showing that account.
+        const typed = String(email).trim().toLowerCase();
+        const account = await prisma.user.findUnique({ where: { email: typed }, select: { companyId: true } });
+        if (account?.companyId === companyId) {
+          return formatResponse(false, null, "Someone at this clinic is already registered with this email", 409);
+        }
 
         try {
-          const user = await prisma.user.create({
+          const patient = await prisma.$transaction(async (tx) => {
+          const user = await tx.user.create({
             data: {
               name,
-              email,
+              email: account ? guestEmail() : typed,
               phone,
               profilePicture,
               role: "PATIENT",
-              dateOfBirth: dob ? new Date(dob) : null,
+              dateOfBirth: born,
               gender: gender || null,
               companyId,
             },
           });
 
-            const patient = await prisma.patient.create({
+            return tx.patient.create({
               data: {
                 userId: user.id,
                 address: address || null,
-                contactInfo: contactInfo || null,
+                contactInfo: { ...(contactInfo || {}), email: typed },
               },
               include: { user: true },
             });
+          });
 
             const newPatient = formatPatientData(patient);
 
@@ -165,11 +182,11 @@ const portalPayloadSchema = z.object({}).passthrough();
 
             return formatResponse(true, newPatient, null, 201);
           } catch (err: any) {
-            if (err.code === "P2002" && err.meta?.target?.includes("email")) {
+            if (err.code === "P2002") {
               return formatResponse(false, null, "Email already exists", 409);
             }
-            console.error("[GET /api/admin/patients] Error:", err);
-    return formatResponse(false, null, "Failed to fetch patients", 500);
+            console.error("[POST /api/admin/patients] Error:", err);
+    return formatResponse(false, null, "Failed to register the patient", 500);
           }
 },
   { requiredPermissions: ["healthcare.manage", "customers.create"] },

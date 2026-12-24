@@ -1,5 +1,6 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
@@ -28,6 +29,7 @@ async function formatDoctorData(doctor: any) {
       doctor.User?.profilePicture ||
       "https://placehold.co/100x100/A7F3D0/0D9488?text=DR",
     specialty: doctor.specialty || "N/A",
+    bio: doctor.bio || "",
     status: doctor.status,
     createdAt: doctor.createdAt
       ? new Date(doctor.createdAt).toLocaleDateString()
@@ -113,6 +115,7 @@ async function createDoctor(request: Request, context: { companyId?: string }) {
     profilePicture,
     specialty,
     status,
+    bio,
     companyId: bodyCompanyId,
   } = body;
 
@@ -180,6 +183,7 @@ async function createDoctor(request: Request, context: { companyId?: string }) {
       status: status || "ACTIVE",
       phone,
       profilePicture,
+      bio: String(bio || "").trim().slice(0, 600) || null,
       loginCode,
     },
     include: { User: true, StaffProfile: true },
@@ -202,6 +206,7 @@ async function createDoctor(request: Request, context: { companyId?: string }) {
 
   try {
     await cacheDel(`tenant:${companyId}:doctors:*`);
+    await revalidateCompanyCache(companyId);
     await cacheDel(`admin:doctors:*`);
   } catch (e) {}
 

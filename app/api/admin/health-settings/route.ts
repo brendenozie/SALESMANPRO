@@ -1,5 +1,6 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { SocialChannel } from "@prisma/client";
@@ -8,11 +9,16 @@ import {
   resolveAuthorizedHealthcareCompany,
 } from "@/lib/healthcare/auth";
 
+import { clinicPolicies } from "@/lib/healthcare/appointments";
+import { DayKey, readOpeningHours } from "@/lib/healthcare/openingHours";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-const SETTINGS_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
+const BOOKING_FIELDS = [
+  "confirmationMode", "slotIntervalMinutes", "minNoticeMinutes", "changeCutoffHours",
+  "allowCustomerCancel", "allowCustomerReschedule", "closedDates",
+];
 
 async function fetchCompanySettings(companyId: string) {
   return prisma.company.findUnique({
@@ -20,17 +26,14 @@ async function fetchCompanySettings(companyId: string) {
     select: {
       id: true,
       slug: true,
-      analyticsConfigId: true,
       paymentSettingsId: true,
       name: true,
       address: true,
       contactEmail: true,
       contactPhone: true,
       openingHours: true,
+      serviceBookingPolicies: true,
       themeSettings: true,
-      AnalyticsConfig: {
-        select: { isActive: true, googleAnalyticsId: true, facebookPixelId: true, hotjarSiteId: true },
-      },
       PaymentSettings: {
         select: { mpesaShortcode: true },
       },
@@ -50,7 +53,7 @@ function formatSettings(company: Awaited<ReturnType<typeof fetchCompanySettings>
     clinicEmail: company.contactEmail,
     contactPhone: company.contactPhone,
     openingHours: company.openingHours,
-    notificationsEnabled: company.AnalyticsConfig?.isActive || false,
+    booking: clinicPolicies(company.serviceBookingPolicies),
     themeSettings: company.themeSettings,
     paymentSettings: {
       mpesaShortcode: company.PaymentSettings?.mpesaShortcode || "",
@@ -109,7 +112,7 @@ async function handleUpdateSettings(
     clinicEmail,
     contactPhone,
     openingHours,
-    notificationsEnabled,
+    booking,
     themeSettings,
     paymentSettings,
     socialLinks,
@@ -126,16 +129,35 @@ async function handleUpdateSettings(
 
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: { id: true, analyticsConfigId: true, paymentSettingsId: true },
+    select: { id: true, paymentSettingsId: true, serviceBookingPolicies: true },
   });
 
   if (!company) {
     return formatResponse(false, null, "Company not found", 404);
   }
 
+  if (clinicName !== undefined && !String(clinicName).trim()) {
+    return formatResponse(false, null, "Clinic name cannot be empty", 400);
+  }
+  if (openingHours && typeof openingHours === "object") {
+    const hours = readOpeningHours(openingHours);
+    const bad = Object.entries(openingHours).find(([k, v]) => v && hours[k.toLowerCase().slice(0, 3) as DayKey] === null);
+    if (bad) return formatResponse(false, null, `Check the hours for ${bad[0]}: closing must be after opening`, 400);
+  }
+  // Rules kept by other parts of the platform live in the same field, so only the ones sent here change.
+  const stored = (company.serviceBookingPolicies && typeof company.serviceBookingPolicies === "object" ? company.serviceBookingPolicies : {}) as Record<string, any>;
+  let policies: Record<string, any> | undefined;
+  if (booking && typeof booking === "object") {
+    const sent = Object.fromEntries(BOOKING_FIELDS.filter((k) => booking[k] !== undefined).map((k) => [k, booking[k]]));
+    const clean = clinicPolicies({ ...stored, ...sent }) as Record<string, any>;
+    policies = { ...stored, ...Object.fromEntries(Object.keys(sent).map((k) => [k, clean[k]])) };
+    if (sent.minNoticeMinutes !== undefined) policies.minNoticeHours = clean.minNoticeHours;
+  }
+
   await prisma.company.update({
     where: { id: companyId },
     data: {
+      ...(policies ? { serviceBookingPolicies: policies } : {}),
       name: clinicName,
       address: clinicAddress,
       contactEmail: clinicEmail,
@@ -145,23 +167,6 @@ async function handleUpdateSettings(
       updatedAt: new Date(),
     },
   });
-
-  if (notificationsEnabled !== undefined) {
-    const analyticsData = { isActive: Boolean(notificationsEnabled) };
-    if (company.analyticsConfigId) {
-      await prisma.analyticsConfig.update({
-        where: { id: company.analyticsConfigId },
-        data: analyticsData,
-      });
-    } else {
-      await prisma.analyticsConfig.create({
-        data: {
-          ...analyticsData,
-          company: { connect: { id: companyId } },
-        },
-      });
-    }
-  }
 
   if (paymentSettings) {
     const paymentData = {
@@ -200,6 +205,7 @@ async function handleUpdateSettings(
 
   try {
     await cacheDel(`tenant:${companyId}:health-settings:*`);
+    await revalidateCompanyCache(companyId);
     await cacheDel(`admin:health-settings:*`);
   } catch (e) {}
 

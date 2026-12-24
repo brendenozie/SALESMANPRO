@@ -1,5 +1,6 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
@@ -92,6 +93,13 @@ async function handleUpdateService(
   const body = parsed_body.data as any;
   const { name, description, price, duration, status } = body;
 
+  if (price !== undefined && !(Number(price) >= 0)) {
+    return formatResponse(false, null, "Please enter a valid price", 400);
+  }
+  if (status !== undefined && !["ACTIVE", "INACTIVE", "ARCHIVED"].includes(status)) {
+    return formatResponse(false, null, "Invalid service status", 400);
+  }
+
   try {
     const updatedService = await prisma.service.update({
       where: { id },
@@ -109,6 +117,7 @@ async function handleUpdateService(
     try {
       const tenantId = existing.companyId || companyId || id;
       await cacheDel(`tenant:${tenantId}:health-services:*`);
+      await revalidateCompanyCache(tenantId);
       await cacheDel(`admin:health-services:*`);
     } catch (e) {}
 
@@ -153,6 +162,7 @@ async function handleDeleteService(
   try {
     const tenantId = existing.companyId || companyId || id;
     await cacheDel(`tenant:${tenantId}:health-services:*`);
+    await revalidateCompanyCache(tenantId);
     await cacheDel(`admin:health-services:*`);
   } catch (e) {}
 

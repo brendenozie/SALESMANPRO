@@ -30,7 +30,7 @@ export default async function AdminServicesPage({ params }: Props) {
           Manage the medical services offered by your clinic.
         </p>
 
-        <ServiceManagerClient initialServices={initialServices} companyId={company.id} />
+        <ServiceManagerClient initialServices={initialServices} companyId={company.id} currency={company.currency || "KES"} />
       </div>
     </div>
   );

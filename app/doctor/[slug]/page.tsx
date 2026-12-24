@@ -86,7 +86,7 @@ interface Appointment {
   service: string;
   date: string; // YYYY-MM-DD
   timeSlot: string;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELED' | 'COMPLETED';
+  status: string;
   notes?: string;
   createdAt: string;
 }
@@ -102,7 +102,7 @@ interface Prescription {
   instructions?: string;
   issuedDate: string; // YYYY-MM-DD
   expiryDate?: string; // YYYY-MM-DD
-  status: 'PENDING' | 'DISPENSED' | 'EXPIRED';
+  status: string;
   notes?: string;
   createdAt: string;
 }
@@ -121,6 +121,16 @@ interface ProductUsed {
 //     slug: string;
 //   }>;
 // }
+
+// Same order as APPOINTMENT_TRANSITIONS in lib/healthcare/appointments.ts, which has the final say.
+const NEXT_STATUS: Record<string, string[]> = {
+  PENDING: ['CONFIRMED', 'CANCELED'],
+  SCHEDULED: ['CONFIRMED', 'IN_CONSULTATION', 'COMPLETED', 'CANCELED', 'NO_SHOW'],
+  CONFIRMED: ['IN_CONSULTATION', 'COMPLETED', 'CANCELED', 'NO_SHOW'],
+  CHECKED_IN: ['IN_CONSULTATION', 'COMPLETED'],
+  WAITING: ['IN_CONSULTATION', 'COMPLETED'],
+  IN_CONSULTATION: ['COMPLETED'],
+};
 
 // --- Main DoctorDashboardPage Component ---
   export default function DoctorDashboardPage() {
@@ -180,7 +190,7 @@ interface ProductUsed {
         const response = await fetch(`${apiBaseUrl}/doctor/profile?doctorId=${currentDoctorId}`, { credentials: 'include' });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.message || errorData.error || 'Failed to fetch doctor profile');
+          throw new Error(errorData.message || errorData.message || 'Failed to fetch doctor profile');
         }
         const json = await response.json();
         const data: DoctorProfile = json?.data ?? json;
@@ -205,7 +215,7 @@ interface ProductUsed {
         });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to update profile');
+          throw new Error(errorData.message || 'Failed to update profile');
         }
         setIsEditProfileModalOpen(false);
         fetchDoctorProfile(); // Refresh profile data
@@ -228,7 +238,7 @@ interface ProductUsed {
         const response = await fetch(`${apiBaseUrl}/doctor/profile/patients?${query.toString()}`, { credentials: 'include' });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.message || errorData.error || 'Failed to fetch patients');
+          throw new Error(errorData.message || errorData.message || 'Failed to fetch patients');
         }
         const json = await response.json();
         const data: Patient[] = Array.isArray(json) ? json : (json?.data || []);
@@ -254,7 +264,7 @@ interface ProductUsed {
         const response = await fetch(`${apiBaseUrl}/doctor/profile/appointments?${query.toString()}`, { credentials: 'include' });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.message || errorData.error || 'Failed to fetch appointments');
+          throw new Error(errorData.message || errorData.message || 'Failed to fetch appointments');
         }
         const json = await response.json();
         const data: Appointment[] = Array.isArray(json) ? json : (json?.data || []);
@@ -281,7 +291,7 @@ interface ProductUsed {
           });
           if(!response.ok) {
             const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to update appointment');
+        throw new Error(errorData.message || 'Failed to update appointment');
       }
       setIsEditApptModalOpen(false);
       fetchAppointments(); // Refresh appointments
@@ -305,7 +315,7 @@ interface ProductUsed {
       const response = await fetch(`${apiBaseUrl}/doctor/profile/prescriptions?${query.toString()}`, { credentials: 'include' });
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || errorData.error || 'Failed to fetch prescriptions');
+        throw new Error(errorData.message || errorData.message || 'Failed to fetch prescriptions');
       }
       const json = await response.json();
       const data: Prescription[] = Array.isArray(json) ? json : (json?.data || []);
@@ -337,7 +347,7 @@ interface ProductUsed {
         });
         if(!response.ok) {
           const errorData = await response.json();
-      throw new Error(errorData.error || 'Failed to update prescription');
+      throw new Error(errorData.message || 'Failed to update prescription');
     }
       setIsEditPrescriptionModalOpen(false);
     fetchPrescriptions(); // Refresh prescriptions
@@ -362,7 +372,7 @@ const fetchProductsUsed = useCallback(async () => {
     const response = await fetch(`${apiBaseUrl}/doctor/profile/products-used?${query.toString()}`, { credentials: 'include' });
     if (!response.ok) {
       const errorData = await response.json();
-      throw new Error(errorData.message || errorData.error || 'Failed to fetch products used');
+      throw new Error(errorData.message || errorData.message || 'Failed to fetch products used');
     }
     const json = await response.json();
     const data: ProductUsed[] = Array.isArray(json) ? json : (json?.data || []);
@@ -469,7 +479,7 @@ const renderProfileSection = () => (
           </div>
           <div>
             <label htmlFor="editProfileEmail" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
-            <input type="email" id="editProfileEmail" value={editProfileData.email || ''} onChange={(e) => setEditProfileData({ ...editProfileData, email: e.target.value })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" required />
+            <input type="email" id="editProfileEmail" value={editProfileData.email || ''} readOnly className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" required />
           </div>
           <div>
             <label htmlFor="editProfilePhone" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Phone</label>
@@ -488,7 +498,6 @@ const renderProfileSection = () => (
             <select id="editProfileStatus" value={editProfileData.status || ''} onChange={(e) => setEditProfileData({ ...editProfileData, status: e.target.value as DoctorProfile['status'] })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" required>
               <option value="ACTIVE">Active</option>
               <option value="ON_LEAVE">On Leave</option>
-              <option value="INACTIVE">Inactive</option>
             </select>
           </div>
           <div className="flex justify-end space-x-3">
@@ -667,10 +676,9 @@ const renderAppointmentsSection = () => (
           <div>
             <label htmlFor="editApptStatus" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Status</label>
             <select id="editApptStatus" value={editApptData.status || ''} onChange={(e) => setEditApptData({ ...editApptData, status: e.target.value as Appointment['status'] })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" required>
-              <option value="PENDING">Pending</option>
-              <option value="CONFIRMED">Confirmed</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="CANCELED">Canceled</option>
+              {[selectedAppointment?.status, ...(NEXT_STATUS[selectedAppointment?.status || ''] || [])].filter(Boolean).map((st) => (
+                <option key={st} value={st}>{String(st).toLowerCase().replace(/_/g, ' ')}</option>
+              ))}
             </select>
           </div>
           <div>
@@ -806,7 +814,8 @@ const renderPrescriptionsSection = () => (
             <label htmlFor="editRxStatus" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Status</label>
             <select id="editRxStatus" value={editPrescriptionData.status || ''} onChange={(e) => setEditPrescriptionData({ ...editPrescriptionData, status: e.target.value as Prescription['status'] })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" required>
               <option value="PENDING">Pending</option>
-              <option value="DISPENSED">Dispensed</option>
+              <option value="ACTIVE">Active</option>
+              <option value="CANCELED">Canceled</option>
               <option value="EXPIRED">Expired</option>
             </select>
           </div>
@@ -873,7 +882,7 @@ const renderProductsUsedSection = () => (
                   <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">{product.name}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{product.category}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{product.totalQuantity}</td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${product.totalRevenue.toFixed(2)}</td>
+                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{product.totalRevenue.toFixed(2)}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{product.lastUsedDate}</td>
                   <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                     <button
@@ -1017,7 +1026,7 @@ return (
               } else if (typeof value === 'boolean') {
                 displayValue = value ? 'Yes' : 'No';
               } else if (typeof value === 'number') {
-                displayValue = key.includes('price') || key.includes('revenue') || key.includes('amount') ? `$${value.toFixed(2)}` : value;
+                displayValue = key.includes('price') || key.includes('revenue') || key.includes('amount') ? value.toFixed(2) : value;
               } else if (typeof value === 'object' && value !== null) {
                 displayValue = JSON.stringify(value, null, 2); // Pretty print objects
               } else if (key.includes('Date') && typeof value === 'string') {

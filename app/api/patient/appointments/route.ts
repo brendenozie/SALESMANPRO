@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { authenticatePatientRequest } from "@/lib/healthcare/auth";
+import { appointmentTime } from "@/lib/healthcare/appointments";
 
 async function getHandler(request: Request) {
   const authCtx = await authenticatePatientRequest(request);
@@ -31,7 +32,7 @@ async function getHandler(request: Request) {
       whereClause.date = { ...whereClause.date, gte: new Date(startDateParam) };
     }
     if (endDateParam) {
-      whereClause.date = { ...whereClause.date, lte: new Date(endDateParam) };
+      whereClause.date = { ...whereClause.date, lte: new Date(`${endDateParam.slice(0, 10)}T23:59:59.999Z`) };
     }
     if (status && status !== "All") {
       whereClause.status = status;
@@ -42,6 +43,7 @@ async function getHandler(request: Request) {
       take: 100,
       include: {
         user: { select: { name: true } },
+        company: { select: { name: true } },
         doctor: { include: { User: { select: { name: true } } } },
       },
       orderBy: { date: "desc" },
@@ -49,15 +51,15 @@ async function getHandler(request: Request) {
 
     const formattedAppointments = appointments.map((appt) => ({
       id: appt.id,
-      patientName: appt.user?.name || "N/A",
+      patientName: appt.contactName || appt.user?.name || "N/A",
       doctorName: appt.doctor?.User?.name || "N/A",
       service: appt.service || "N/A",
       date: appt.date
         ? new Date(appt.date).toISOString().split("T")[0]
         : "N/A",
-      timeSlot: (appt as any).timeSlot || "N/A",
+      timeSlot: appointmentTime(appt.date),
+      clinicName: appt.company?.name || "",
       status: appt.status,
-      notes: (appt as any).notes || "N/A",
       createdAt: appt.createdAt
         ? new Date(appt.createdAt).toLocaleDateString()
         : "N/A",

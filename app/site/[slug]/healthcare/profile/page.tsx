@@ -1,188 +1,165 @@
-// app/[slug]/profile/page.tsx
-'use client';
+"use client";
+
+import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useParams } from "next/navigation";
-import CustomerDownloadsPanel from "@/components/site/shared/CustomerDownloadsPanel";
+import { useSession } from "next-auth/react";
+import useSWR from "swr";
+import { clinicField, ClinicPage, BookLink, useClinic, useClinicUrl } from "@/components/site/healthcare/clinic";
+import { goToSignIn } from "@/components/site/healthcare/signIn";
+import { formatDay, formatMoney, localDate } from "@/components/site/services/useServiceBooking";
 
-import React, { useState, ChangeEvent } from 'react';
-import { motion } from 'framer-motion';
-import Section from '@/components/site/Section/Section';
-import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
-import { useStore } from '@/contexts/StoreContext';
-import { useStateContext } from '@/contexts/ContextProvider';
+interface Visit { id: string; date: string; time: string; status: string; service: string | null; patientName: string | null; doctorId: string | null; doctorName: string | null }
+interface Care {
+  currency: string;
+  appointments: Visit[];
+  prescriptions: Array<{ id: string; medication: string; dosage: string; instructions: string | null; status: string; issuedDate: string }>;
+  results: Array<{ id: string; testName: string; results: unknown; resultNotes: string | null; verifiedAt: string | null }>;
+  invoices: Array<{ id: string; amount: number; balance: number; status: string; invoiceDate: string }>;
+}
 
+const load = async (url: string): Promise<Care> => {
+  const res = await fetch(url, { cache: "no-store" });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.success) throw new Error(json?.message || "We could not load your records.");
+  return json.data;
+};
+const words = (s: string) => { const w = s.toLowerCase().replace(/_/g, " "); return w.charAt(0).toUpperCase() + w.slice(1); };
+const CHANGEABLE = ["PENDING", "SCHEDULED", "CONFIRMED"];
+const list = "divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900";
+const quiet = "text-sm text-slate-600 dark:text-slate-300";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;//process.env.NEXT_PUBLIC_API_URL || "/api";
+/** Results are stored as { name: value } or as text. */
+function resultRows(value: unknown): Array<[string, string]> {
+  if (!value) return [];
+  if (typeof value !== "object") return [["Result", String(value)]];
+  return Object.entries(value as Record<string, unknown>).map(([k, v]) => [Array.isArray(value) ? "Result" : k, v && typeof v === "object" ? Object.values(v as object).join(" ") : String(v ?? "")]);
+}
 
-export default function ProfilePage() {
-  const _routeParams = useParams();
-  const storeSlug = String((_routeParams as any)?.slug || "");
-  const store = useStore();
-  const { user, orders: initialOrders } = useStateContext();
-
-  const [activeTab, setActiveTab] = useState<'profile' | 'orders' | 'downloads'>('profile');
-  const [name, setName] = useState(user?.name || '');
-  const [email, setEmail] = useState(user?.email || '');
-  const [phone, setPhone] = useState(user?.phone || '');
-  const [avatarPreview, setAvatarPreview] = useState(user?.avatarUrl || '/default-avatar.png');
-  const [orders] = useState(initialOrders || []);
-  const [message, setMessage] = useState('');
-
-  const handleAvatarChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) setAvatarPreview(URL.createObjectURL(file));
-    // TODO: upload avatar
+function Mover({ slug, visit, onDone, onClose }: { slug: string; visit: Visit; onDone: () => void; onClose: () => void }) {
+  const { primary } = useClinic();
+  const [date, setDate] = useState(visit.date);
+  const [slots, setSlots] = useState<string[] | null>(null);
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const abort = new AbortController();
+    setSlots(null);
+    setNote("");
+    const q = new URLSearchParams({ date, ...(visit.doctorId ? { doctorId: visit.doctorId } : {}), ...(visit.service ? { service: visit.service } : {}) });
+    fetch(`/api/site/${encodeURIComponent(slug)}/healthcare/booking?${q}`, { signal: abort.signal, cache: "no-store" })
+      .then((r) => r.json())
+      .then((j) => { setSlots(j?.data?.availableSlots || []); setNote(j?.data?.closedReason || (j?.success ? "" : j?.message) || ""); })
+      .catch(() => { if (!abort.signal.aborted) { setSlots([]); setNote("We could not load the free times."); } });
+    return () => abort.abort();
+  }, [slug, date, visit.doctorId, visit.service]);
+  const move = async (time: string) => {
+    setBusy(true);
+    const res = await fetch(`/api/site/${encodeURIComponent(slug)}/me/healthcare`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: visit.id, action: "reschedule", date, time }) });
+    const json = await res.json().catch(() => null);
+    setBusy(false);
+    if (res.ok) onDone(); else setNote(json?.message || "Your appointment was not moved.");
   };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setMessage('');
-    try {
-      const res = await fetch(`${apiBaseUrl}/user/update`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, email, phone }),
-      });
-      setMessage(res.ok ? 'Profile updated!' : 'Update failed.');
-    } catch {
-      setMessage('Error updating profile');
-    }
-  };
-
-  if (!store) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <p className="text-xl">Store not found</p>
+  return (
+    <div className="mt-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+      <label className="block max-w-xs text-sm font-semibold">New date<input type="date" min={localDate(0)} value={date} onChange={(e) => setDate(e.target.value)} className={`mt-1 font-normal ${clinicField}`} /></label>
+      <div className="mt-3 flex flex-wrap gap-2" aria-live="polite">
+        {slots === null ? <p className={quiet}>Loading times...</p> : slots.map((t) => (
+          <button key={t} type="button" disabled={busy} onClick={() => move(t)} className="rounded-lg px-3 py-2 text-sm font-semibold tabular-nums text-white disabled:opacity-50" style={{ backgroundColor: primary }}>{t}</button>
+        ))}
+        {slots?.length === 0 && !note && <p className={quiet}>No free times on this day.</p>}
       </div>
+      {note && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{note}</p>}
+      <button type="button" onClick={onClose} className="mt-3 text-sm font-semibold underline">Keep the current time</button>
+    </div>
+  );
+}
+
+export default function MyCarePage() {
+  const slug = String(useParams()?.slug || "");
+  const { status } = useSession();
+  const { store, primary } = useClinic();
+  const url = useClinicUrl();
+  const { data, error, isLoading, mutate } = useSWR<Care>(status === "authenticated" && slug ? `/api/site/${encodeURIComponent(slug)}/me/healthcare` : null, load);
+  const [open, setOpen] = useState<{ id: string; mode: "move" | "cancel" } | null>(null);
+  const [problem, setProblem] = useState("");
+
+  const cancel = async (id: string) => {
+    setProblem("");
+    const res = await fetch(`/api/site/${encodeURIComponent(slug)}/me/healthcare`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action: "cancel" }) });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) return setProblem(json?.message || "Your appointment was not cancelled.");
+    setOpen(null);
+    mutate();
+  };
+
+  if (status === "unauthenticated") {
+    return (
+      <ClinicPage title="My care" intro={`Sign in to see your appointments, prescriptions, results and bills with ${store.name || "the clinic"}.`}>
+        <button type="button" onClick={() => goToSignIn("signin", url("/healthcare/profile"))} className="rounded-xl px-6 py-3 font-bold text-white" style={{ backgroundColor: primary }}>Sign in</button>
+        <p className={`mt-4 ${quiet}`}>Booked without an account? Sign in with the same email address to find your appointment.</p>
+      </ClinicPage>
     );
   }
+  if (status === "loading" || isLoading) {
+    return <ClinicPage title="My care"><div className="h-48 animate-pulse rounded-2xl bg-slate-200 dark:bg-slate-800" /></ClinicPage>;
+  }
+  if (error || !data) {
+    return <ClinicPage title="My care"><p role="alert">{error?.message || "We could not load your records."} <button type="button" className="font-semibold underline" onClick={() => mutate()}>Try again</button></p></ClinicPage>;
+  }
+
+  const today = localDate(0);
+  const upcoming = data.appointments.filter((a) => a.date >= today && !["COMPLETED", "CANCELED", "NO_SHOW"].includes(a.status)).reverse();
+  const past = data.appointments.filter((a) => !upcoming.includes(a));
+  const visit = (a: Visit, actions: boolean) => (
+    <li key={a.id} className="p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="font-bold">{formatDay(a.date)} at {a.time}</p>
+          <p className={quiet}>{[a.service, a.doctorName && `with ${a.doctorName}`, a.patientName && `for ${a.patientName}`].filter(Boolean).join(", ")}</p>
+          <p className={quiet}>{a.status === "PENDING" ? "Waiting for the clinic to confirm" : words(a.status)}</p>
+        </div>
+        {actions && CHANGEABLE.includes(a.status) && (
+          <div className="flex gap-4 text-sm font-semibold">
+            <button type="button" className="underline" onClick={() => setOpen({ id: a.id, mode: "move" })}>Change time</button>
+            <button type="button" className="underline" onClick={() => { setProblem(""); setOpen({ id: a.id, mode: "cancel" }); }}>Cancel</button>
+          </div>
+        )}
+      </div>
+      {open?.id === a.id && open.mode === "move" && <Mover slug={slug} visit={a} onClose={() => setOpen(null)} onDone={() => { setOpen(null); mutate(); }} />}
+      {open?.id === a.id && open.mode === "cancel" && (
+        <div className="mt-4 rounded-xl bg-slate-50 p-4 dark:bg-slate-800">
+          <p>Cancel this appointment?</p>
+          {problem && <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{problem}</p>}
+          <div className="mt-3 flex gap-4">
+            <button type="button" onClick={() => cancel(a.id)} className="rounded-lg bg-red-700 px-4 py-2 text-sm font-bold text-white">Cancel appointment</button>
+            <button type="button" onClick={() => setOpen(null)} className="text-sm font-semibold underline">Keep it</button>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+  const block = (title: string, rows: React.ReactNode[]) => rows.length > 0 && (
+    <section className="mt-10"><h2 className="mb-3 text-xl font-black">{title}</h2><ul className={list}>{rows}</ul></section>
+  );
 
   return (
-    <div className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 min-h-screen">
-      <Section title=''>
-        {/* Tabs */}
-        <div className="flex space-x-4 mb-6">
-          {['profile', 'orders', 'downloads'].map(tab => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab as any)}
-              className={`px-4 py-2 rounded-md font-medium ${
-                activeTab === tab
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-300'
-              }`}
-            >
-              {tab === 'profile' ? 'My Profile' : tab === 'orders' ? 'Order History' : 'My Downloads'}
-            </button>
-          ))}
-        </div>
-
-        {activeTab === 'downloads' && (
-          <CustomerDownloadsPanel slug={storeSlug || (store as any)?.slug || ''} />
-        )}
-
-        {activeTab === 'profile' && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-            {/* Avatar & Stats */}
-            <div className="flex items-center space-x-6 bg-white dark:bg-gray-800 p-6 rounded-xl shadow">
-              <div className="relative group">
-                <img
-                  src={avatarPreview}
-                  alt="Avatar"
-                  className="w-24 h-24 rounded-full object-cover border-4 border-blue-500"
-                />
-                <label className="absolute inset-0 bg-black/25 opacity-0 group-hover:opacity-100 flex items-center justify-center rounded-full transition-opacity cursor-pointer">
-                  <input type="file" className="hidden" onChange={handleAvatarChange} />
-                  <span className="text-white text-sm">Change</span>
-                </label>
-              </div>
-              <div>
-                <h2 className="text-2xl font-bold">{user?.name}</h2>
-                <div className="mt-2 flex space-x-4 text-gray-600 dark:text-gray-300">
-                  <div className="flex items-center space-x-1">
-                    <span className="font-semibold">{orders.length}</span>
-                    <span>Orders</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Profile Form */}
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-xl shadow">
-              {message && <p className="text-green-500 mb-4">{message}</p>}
-              <form onSubmit={handleSubmit} className="space-y-4">
-                {['Name', 'Email', 'Phone'].map((label, i) => {
-                  const state = [name, email, phone][i];
-                  const setter = [setName, setEmail, setPhone][i];
-                  const type = label === 'Email' ? 'email' : label === 'Phone' ? 'tel' : 'text';
-                  return (
-                    <div key={label}>
-                      <label className="block text-sm font-medium">{label}</label>
-                      <input
-                        type={type}
-                        value={state}
-                        onChange={e => setter(e.target.value)}
-                        className="mt-1 w-full border border-gray-300 rounded px-3 py-2 focus:ring-blue-500 focus:border-blue-500"
-                      />
-                    </div>
-                  );
-                })}
-                <button
-                  type="submit"
-                  className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-md"
-                >
-                  Save Changes
-                </button>
-              </form>
-            </div>
-          </motion.div>
-        )}
-
-        {activeTab === 'orders' && (
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-4">
-            {orders.map((o : any) => (
-              <motion.div
-                key={o.id}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="bg-white dark:bg-gray-800 p-4 rounded-xl shadow hover:shadow-lg transition"
-              >
-                <div className="flex justify-between items-center">
-                  <div className="flex items-center space-x-3">
-                    <img src={o.items[0]?.thumbnail} className="w-16 h-16 rounded" />
-                    <div>
-                      <h3 className="font-semibold">Order #{o.id}</h3>
-                      <p className="text-sm text-gray-500">{new Date(o.date).toLocaleDateString()}</p>
-                    </div>
-                  </div>
-                  <span
-                    className={`px-3 py-1 rounded-full text-xs ${
-                      o.status === 'Delivered'
-                        ? 'bg-green-100 text-green-800'
-                        : o.status === 'In Transit'
-                        ? 'bg-yellow-100 text-yellow-800'
-                        : 'bg-red-100 text-red-800'
-                    }`}
-                  >
-                    {o.status}
-                  </span>
-                </div>
-                <details className="mt-2">
-                  <summary className="cursor-pointer text-blue-600">View Items</summary>
-                  <ul className="mt-2 space-y-1">
-                    {o.items.map((item:any) => (
-                      <li key={item.id} className="flex justify-between">
-                        <span>{item.name}</span>
-                        <span>x{item.qty}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </details>
-              </motion.div>
-            ))}
-          </motion.div>
-        )}
-      </Section>
-      <NewsletterSection />
-    </div>
+    <ClinicPage title="My care" action={<BookLink />}>
+      {data.appointments.length === 0 && <p>You have no appointments here yet. <Link className="font-semibold underline" href={url("/healthcare/booking")}>Book one</Link>.</p>}
+      {block("Upcoming appointments", upcoming.map((a) => visit(a, true)))}
+      {block("Prescriptions", data.prescriptions.map((p) => (
+        <li key={p.id} className="p-5"><p className="font-bold">{p.medication}, {p.dosage}</p>{p.instructions && <p className={quiet}>{p.instructions}</p>}<p className={quiet}>{words(p.status)}, issued {formatDay(p.issuedDate.slice(0, 10))}</p></li>
+      )))}
+      {block("Test results", data.results.map((r) => (
+        <li key={r.id} className="p-5"><p className="font-bold">{r.testName}</p>
+          <dl className={`mt-1 ${quiet}`}>{resultRows(r.results).map(([k, v], i) => <div key={i} className="flex gap-3"><dt>{k}</dt><dd className="font-semibold">{v}</dd></div>)}</dl>
+          {r.resultNotes && <p className={quiet}>{r.resultNotes}</p>}{r.verifiedAt && <p className={quiet}>Checked {formatDay(r.verifiedAt.slice(0, 10))}</p>}</li>
+      )))}
+      {block("Bills", data.invoices.map((i) => (
+        <li key={i.id} className="flex flex-wrap items-center justify-between gap-3 p-5"><div><p className="font-bold">{formatMoney(i.amount, data.currency)}</p><p className={quiet}>{formatDay(i.invoiceDate.slice(0, 10))}</p></div>
+          <p className="text-sm font-semibold">{i.balance > 0 ? `${formatMoney(i.balance, data.currency)} to pay at the clinic` : words(i.status)}</p></li>
+      )))}
+      {block("Past appointments", past.map((a) => visit(a, false)))}
+    </ClinicPage>
   );
 }

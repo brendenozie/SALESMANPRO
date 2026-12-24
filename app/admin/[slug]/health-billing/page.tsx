@@ -15,7 +15,9 @@ export interface Invoice {
   lineItems: any;
   periodEnd: string;
   periodStart: string;
-  status: "PAID" | "UNPAID" | "OVERDUE" | "PENDING" | "CANCELED";
+  status: "DRAFT" | "PAID" | "UNPAID" | "OVERDUE" | "PENDING" | "PARTIALLY_PAID" | "CANCELED";
+  amountPaid: number;
+  balance: number;
   userEmail: string;
   userId: string;
   userName: string;
@@ -63,6 +65,7 @@ export default async function AdminBillingPage({ params }: AdminBillingPageProps
           initialInvoices={initialInvoices}
           initialPatients={initialPatients}
           companyId={companyId}
+          currency={currency}
         />
       </div>
     </div>

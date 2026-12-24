@@ -78,6 +78,9 @@ async function updateDoctorProfile(request: Request, context: any) {
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
   const { name, email, phone, profilePicture, specialty, status } = body;
+  if (status !== undefined && !["ACTIVE", "ON_LEAVE"].includes(status)) {
+    return formatResponse(false, null, "Ask an administrator to deactivate a doctor profile", 400);
+  }
 
   try {
     const existingDoctor = await prisma.doctor.findUnique({
@@ -98,12 +101,16 @@ async function updateDoctorProfile(request: Request, context: any) {
       return formatResponse(false, null, "Associated user not found", 400);
     }
 
+    // The address signs the doctor in, so it is not changed from a form that never verifies it.
+    if (email && email.trim().toLowerCase() !== String(existingDoctor.User.email || "").toLowerCase()) {
+      return formatResponse(false, null, "Your sign-in email cannot be changed here", 400);
+    }
+
     // Update User fields
     await prisma.user.update({
       where: { id: existingDoctor.userId },
       data: {
         name: name || existingDoctor.User.name,
-        email: email || existingDoctor.User.email,
         phone: phone || existingDoctor.User.phone,
         profilePicture:
           profilePicture || existingDoctor.User.profilePicture,

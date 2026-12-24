@@ -21,6 +21,7 @@ export interface Doctor {
   phone?: string;
   profilePicture?: string;
   specialty: string;
+  bio?: string;
   loginCode?: string;
   status: "ACTIVE" | "ON_LEAVE" | "INACTIVE";
   createdAt: string;
@@ -73,7 +74,7 @@ function DoctorsClient({ initialDoctors, companyId }: { initialDoctors: Doctor[]
       const response = await fetch(`${apiBaseUrl}/admin/doctors?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`);
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch doctors');
+        throw new Error(errorData.message || 'Failed to fetch doctors');
       }
       const json = await response.json();
       const data: Doctor[] = Array.isArray(json)
@@ -133,7 +134,7 @@ function DoctorsClient({ initialDoctors, companyId }: { initialDoctors: Doctor[]
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || errorData.message || 'Failed to add doctor');
+        throw new Error(errorData.message || 'Failed to add doctor');
       }
 
       setIsAddModalOpen(false);
@@ -165,7 +166,7 @@ function DoctorsClient({ initialDoctors, companyId }: { initialDoctors: Doctor[]
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || errorData.message || 'Failed to update doctor');
+        throw new Error(errorData.message || 'Failed to update doctor');
       }
 
       setIsEditModalOpen(false);
@@ -191,7 +192,7 @@ function DoctorsClient({ initialDoctors, companyId }: { initialDoctors: Doctor[]
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to delete doctor');
+        throw new Error(errorData.message || 'Failed to delete doctor');
       }
 
       setIsDeleteConfirmOpen(false);

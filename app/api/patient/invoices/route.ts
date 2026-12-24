@@ -4,6 +4,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheGet, cacheSet } from "@/lib/cache";
 import { authenticatePatientRequest } from "@/lib/healthcare/auth";
+import { balanceOf } from "@/lib/healthcare/billing";
 
 async function getHandler(request: Request) {
   const authCtx = await authenticatePatientRequest(request);
@@ -35,6 +36,7 @@ async function getHandler(request: Request) {
       take: 100,
       include: {
         patient: { select: { name: true } },
+        company: { select: { name: true, currency: true } },
       },
       orderBy: { invoiceDate: "desc" },
     });
@@ -60,6 +62,9 @@ async function getHandler(request: Request) {
       patientId: invoice.patientId,
       patientName: invoice.patient?.name || "N/A",
       amount: invoice.amount,
+      balance: balanceOf(invoice),
+      currency: invoice.company?.currency || "KES",
+      clinicName: invoice.company?.name || "",
       date: invoice.invoiceDate
         ? new Date(invoice.invoiceDate).toISOString().split("T")[0]
         : "N/A",

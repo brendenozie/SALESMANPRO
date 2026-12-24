@@ -19,7 +19,8 @@ interface Appointment {
   doctorName: string;
   date: string; // Format: YYYY-MM-DD
   time: string; // Format: HH:MM AM/PM
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELED' | 'COMPLETED'; // Matches Prisma enum
+  status: 'PENDING' | 'SCHEDULED' | 'CONFIRMED' | 'CHECKED_IN' | 'WAITING' | 'IN_CONSULTATION' | 'COMPLETED' | 'CANCELED' | 'NO_SHOW';
+  notes?: string; // Matches Prisma enum
   service: string;
   userId: string; // Patient's User ID
   createdAt: string; // Formatted date string
@@ -56,6 +57,22 @@ const modalVariants = {
   hidden: { opacity: 0, scale: 0.9 },
   visible: { opacity: 1, scale: 1, transition: { duration: 0.3 } },
   exit: { opacity: 0, scale: 0.9, transition: { duration: 0.2 } }
+};
+
+// Same order as APPOINTMENT_TRANSITIONS in lib/healthcare/appointments.ts, which has the final say.
+const NEXT: Record<string, string[]> = {
+  PENDING: ['CONFIRMED', 'CHECKED_IN', 'CANCELED', 'NO_SHOW'],
+  SCHEDULED: ['CONFIRMED', 'CHECKED_IN', 'COMPLETED', 'CANCELED', 'NO_SHOW'],
+  CONFIRMED: ['CHECKED_IN', 'COMPLETED', 'CANCELED', 'NO_SHOW'],
+  CHECKED_IN: ['WAITING', 'IN_CONSULTATION', 'COMPLETED', 'CANCELED', 'NO_SHOW'],
+  WAITING: ['IN_CONSULTATION', 'COMPLETED', 'CANCELED', 'NO_SHOW'],
+  IN_CONSULTATION: ['WAITING', 'COMPLETED'],
+  NO_SHOW: ['CONFIRMED', 'CHECKED_IN'],
+};
+const nextStatuses = (status?: string) => (status ? [status, ...(NEXT[status] || [])] : []);
+const statusLabel = (status: string) => {
+  const words = status.toLowerCase().replace(/_/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
 // Custom Modal Component (re-used from Patient Management)
@@ -185,10 +202,10 @@ export default function AdminAppointmentsClient({
     setError(null);
     try {
       const statusParam = filterStatus === 'All' ? '' : `&filterStatus=${filterStatus}`;
-      const response = await fetch(`${apiBaseUrl}/admin/appointments?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`);
+      const response = await fetch(`${apiBaseUrl}/admin/appointments?companyId=${companyId}&order=desc&limit=100&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`);
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch appointments');
+        throw new Error(errorData.message || 'Failed to fetch appointments');
       }
       const json = await response.json();
       const data: Appointment[] = Array.isArray(json)
@@ -213,7 +230,7 @@ export default function AdminAppointmentsClient({
       const response = await fetch(`${apiBaseUrl}/admin/patients?companyId=${companyId}`);
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch patients list');
+        throw new Error(errorData.message || 'Failed to fetch patients list');
       }
       const json = await response.json();
       const data: PatientOption[] = Array.isArray(json) ? json : (json?.data || []);
@@ -230,10 +247,11 @@ export default function AdminAppointmentsClient({
       const response = await fetch(`${apiBaseUrl}/admin/doctors?companyId=${companyId}`);
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch doctors list');
+        throw new Error(errorData.message || 'Failed to fetch doctors list');
       }
-      const data: DoctorOption[] = await response.json();
-      setDoctors(data);
+      const json = await response.json();
+      const data: DoctorOption[] = json?.data?.data || json?.data || [];
+      if (Array.isArray(data)) setDoctors(data);
     } catch (e: any) {
       // console.error("Error fetching doctors list:", e);
       // Don't set global error, just log for dropdowns
@@ -255,7 +273,7 @@ export default function AdminAppointmentsClient({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to add appointment');
+        throw new Error(errorData.message || 'Failed to add appointment');
       }
 
       setIsAddModalOpen(false);
@@ -281,12 +299,19 @@ export default function AdminAppointmentsClient({
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(editAppointmentData),
+        body: JSON.stringify({
+          status: editAppointmentData.status,
+          doctorId: editAppointmentData.doctorId || '',
+          service: editAppointmentData.service,
+          date: editAppointmentData.date,
+          time: editAppointmentData.time,
+          notes: editAppointmentData.notes,
+        }),
       });
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to update appointment');
+        throw new Error(errorData.message || 'Failed to update appointment');
       }
 
       setIsEditModalOpen(false);
@@ -313,7 +338,7 @@ export default function AdminAppointmentsClient({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to delete appointment');
+        throw new Error(errorData.message || 'Failed to delete appointment');
       }
 
       setIsDeleteConfirmOpen(false);
@@ -383,8 +408,12 @@ export default function AdminAppointmentsClient({
               <option value="All">All Statuses</option>
               <option value="PENDING">Pending</option>
               <option value="CONFIRMED">Confirmed</option>
+              <option value="CHECKED_IN">Checked in</option>
+              <option value="WAITING">Waiting</option>
+              <option value="IN_CONSULTATION">In consultation</option>
               <option value="COMPLETED">Completed</option>
               <option value="CANCELED">Cancelled</option>
+              <option value="NO_SHOW">No show</option>
             </select>
             <button
               onClick={handleAddAppointmentClick}
@@ -401,7 +430,7 @@ export default function AdminAppointmentsClient({
             <div className="text-center py-8 text-red-600 dark:text-red-400">{error}</div>
           )}
 
-          {!loading && !error && (
+          {!loading && (
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 rounded-xl overflow-hidden">
                 <thead className="bg-gray-50 dark:bg-gray-700">
@@ -447,7 +476,7 @@ export default function AdminAppointmentsClient({
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(appt.status)}`}>
-                            {appt.status}
+                            {statusLabel(appt.status)}
                           </span>
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
@@ -512,9 +541,8 @@ export default function AdminAppointmentsClient({
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                 value={newAppointmentData.doctorId}
                 onChange={(e) => setNewAppointmentData({ ...newAppointmentData, doctorId: e.target.value })}
-                required
               >
-                <option value="">Select Doctor</option>
+                <option value="">Not assigned yet</option>
                 {doctors.length > 0 && doctors.map(d => (
                   <option key={d.id} value={d.id}>{d.name}</option>
                 ))}
@@ -566,8 +594,7 @@ export default function AdminAppointmentsClient({
               >
                 <option value="PENDING">Pending</option>
                 <option value="CONFIRMED">Confirmed</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="CANCELED">Cancelled</option>
+                <option value="CHECKED_IN">Checked in (walk-in)</option>
               </select>
             </div>
             <div className="flex justify-end space-x-3">
@@ -594,34 +621,14 @@ export default function AdminAppointmentsClient({
         <Modal isOpen={isEditModalOpen} onClose={() => setIsEditModalOpen(false)} title={`Edit Appointment: ${selectedAppointment?.patientName || ''}`}>
           <form onSubmit={(e) => { e.preventDefault(); updateAppointment(); }} className="space-y-4">
             <div>
-              <label htmlFor="editPatient" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Patient</label>
-              <select
-                id="editPatient"
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
-                value={editAppointmentData.userId || ''}
-                onChange={(e) => setEditAppointmentData({ ...editAppointmentData, userId: e.target.value })}
-                required
-              >
-                <option value="">Select Patient</option>
-                {patients.length > 0 ? (
-                  patients.map(p => (
-                    <option key={p.id} value={p.userId}>{p.name}</option>
-                  ))
-                ) : (
-                  <option value="">No Patients Available</option>
-                )}
-              </select>
-            </div>
-            <div>
               <label htmlFor="editDoctor" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Doctor</label>
               <select
                 id="editDoctor"
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 dark:bg-gray-700 dark:border-gray-600 dark:text-white"
                 value={editAppointmentData.doctorId || ''}
                 onChange={(e) => setEditAppointmentData({ ...editAppointmentData, doctorId: e.target.value })}
-                required
               >
-                <option value="">Select Doctor</option>
+                <option value="">Not assigned yet</option>
                 {doctors.length > 0 ? (
                   doctors.map(d => (
                     <option key={d.id} value={d.id}>{d.name}</option>
@@ -675,10 +682,9 @@ export default function AdminAppointmentsClient({
                 onChange={(e) => setEditAppointmentData({ ...editAppointmentData, status: e.target.value as Appointment['status'] })}
                 required
               >
-                <option value="PENDING">Pending</option>
-                <option value="CONFIRMED">Confirmed</option>
-                <option value="COMPLETED">Completed</option>
-                <option value="CANCELED">Cancelled</option>
+                {nextStatuses(selectedAppointment?.status).map((st) => (
+                  <option key={st} value={st}>{statusLabel(st)}</option>
+                ))}
               </select>
             </div>
             <div className="flex justify-end space-x-3">
@@ -702,9 +708,9 @@ export default function AdminAppointmentsClient({
 
       {/* Delete Confirmation Modal */}
       <AnimatePresence>
-        <Modal isOpen={isDeleteConfirmOpen} onClose={() => setIsDeleteConfirmOpen(false)} title="Confirm Deletion">
+        <Modal isOpen={isDeleteConfirmOpen} onClose={() => setIsDeleteConfirmOpen(false)} title="Cancel appointment">
           <p className="text-gray-700 dark:text-gray-300 mb-6">
-            Are you sure you want to delete the appointment for <span className="font-bold">{selectedAppointment?.patientName}</span> with <span className="font-bold">{selectedAppointment?.doctorName}</span> on {selectedAppointment?.date} at {selectedAppointment?.time}? This action cannot be undone.
+            Cancel the appointment for <span className="font-bold">{selectedAppointment?.patientName}</span> with <span className="font-bold">{selectedAppointment?.doctorName}</span> on {selectedAppointment?.date} at {selectedAppointment?.time}? The patient will be told, and the visit stays in their history.
           </p>
           <div className="flex justify-end space-x-3">
             <button
@@ -719,7 +725,7 @@ export default function AdminAppointmentsClient({
               onClick={confirmDeleteAppointment}
               className="px-4 py-2 rounded-md bg-red-600 text-white hover:bg-red-700 transition-colors"
             >
-              Delete
+              Cancel appointment
             </button>
           </div>
         </Modal>
@@ -735,6 +741,7 @@ export default function AdminAppointmentsClient({
               <p><strong>Service:</strong> {selectedAppointment.service}</p>
               <p><strong>Date:</strong> {selectedAppointment.date}</p>
               <p><strong>Time:</strong> {selectedAppointment.time}</p>
+              {selectedAppointment.notes && <p><strong>Notes:</strong> {selectedAppointment.notes}</p>}
               <p><strong>Status:</strong> <span className={`px-2 py-1 rounded-full text-sm font-semibold ${getStatusColor(selectedAppointment.status)}`}>{selectedAppointment.status}</span></p>
               <p><strong>Appointment ID:</strong> {selectedAppointment.id}</p>
               <p><strong>Created At:</strong> {selectedAppointment.createdAt}</p>

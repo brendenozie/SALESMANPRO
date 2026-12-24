@@ -1462,39 +1462,32 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
     }),
 
     "Healthcare & Clinics": withOverrides({
-      tagline: "**Compassionate Care** You Can Trust",
+      tagline: "Care for you, and your family",
       description:
-        "Providing comprehensive **health and wellness services** with patient-first technology and experienced staff.",
+        "Book a visit online, or call us during opening hours.",
       socialLinks: [
         { channel: SocialChannel.FACEBOOK, url: "https://fb.com/clinic" },
       ],
       faqs: [
         {
-          question: "Do you accept my insurance?",
-          answer: "We accept most major PPO and HMO plans. Call us to verify.",
+          question: "How do I book an appointment?",
+          answer: "Choose Book now at the top of any page, pick a service and a time, and tell us who is coming.",
           order: 1,
         },
       ],
-      testimonials: [
-        {
-          authorName: "Maria G.",
-          quote:
-            "The staff was kind and helpful, and the facility was very clean.",
-          rating: 5,
-        },
-      ],
+      testimonials: [],
       heroSlides: [
         {
           imageUrl: getSampleImageUrl("healthcare"),
           headline: "Prioritize Your Health",
           subline: "Book your annual checkup online today.",
           ctaText: "Book Appointment",
-          ctaLink: "/booking",
+          ctaLink: "/healthcare/booking",
           id: "",
           companyId: "",
           price: null,
           productImageUrl: null,
-          badgeText: "Patient Care",
+          badgeText: "",
           endsAt: null,
           order: 0,
           iconKey: null,
@@ -1502,25 +1495,16 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           textColor: null,
           videoLink: null,
           type: "image",
-            stats: [{
-            label: "Over 10,000 patients served!",
-            value: null,
-          },]
+            stats: []
         },
       ],
-      services: [
-        { title: "Pediatrics", description: "Care for children 0-18" } as any,
-      ],
-      metrics: [
-        { label: "Patients Served", value: 10000 },
-        { label: "Average Wait Time", value: 15 },
-        { label: "Patient Satisfaction", value: 95 },
-      ],
+      services: [],
+      metrics: [],
       seo: {
         id: "",
-        title: "Healthcare & Clinics | Compassionate Care You Can Trust",
+        title: "Book a doctor's appointment online",
         description:
-          "Providing comprehensive health and wellness services with patient-first technology and experienced staff. Book your appointment online today.",
+          "See our services and doctors, and book your appointment online.",
         keywords: [
           "healthcare",
           "clinics",
@@ -1529,15 +1513,8 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           "health and wellness",
         ],
       },
-      stats: [
-        { label: "Patient Satisfaction", value: "95%" },
-        { label: "Average Wait Time", value: "15 minutes" },
-        { label: "Patients Served", value: 10000 },
-      ],
-      awards: [
-        { name: "Best Clinic 2024", iconUrl: "/icons/award.svg" },
-        { name: "Top Healthcare Provider 2024", iconUrl: "/icons/award.svg" },
-      ],
+      stats: [],
+      awards: [],
       policies: [
         {
           type: PolicyType.PRIVACY,
@@ -1545,18 +1522,7 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
             "We respect your privacy and protect your data with industry-standard security.",
         },
       ],
-      promotions: [
-        {
-          title: "Free Flu Shots",
-          description:
-            "Get your flu shot for free this season. No appointment necessary!",
-          ctaText: "Learn More",
-          ctaLink: "/services",
-          companyId: "",
-          perks: [{ id: "", label: "Free Flu Shot", icon: "StarIcon" }],
-          trustLogos: [],
-        },
-      ],
+      promotions: [],
 
       sectionSubtitle: "Your Health, Our Priority",
       sectionTitle: "Healthcare & Clinics",

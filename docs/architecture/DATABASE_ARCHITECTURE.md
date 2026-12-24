@@ -65,7 +65,8 @@ Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quanti
 | `EventTicketPurchase` | One ticket type in one checkout. Rows of a checkout share `checkoutReference` and change together (ADR-028) |
 | `EventTicketAttendee` | One ticket with its code. It has no `companyId`: scope it through `event` |
 | `Task` | Store task. With `eventId` it is work at an event, by `kind` (ADR-029) |
-| `Appointment` | Older appointment model, still used |
+| `Appointment` | Clinic appointment. Change it only through `lib/healthcare/appointments.ts`. `contactName`, `contactEmail` and `contactPhone` are what was typed when booking and may differ from the account |
+| `PatientInvoices` | Patient bill. `payments` and `amountPaid` change together. Invoices paid before payments were recorded have no `amountPaid` |
 | `Booking` | Property and accommodation booking |
 | `FinanceAppointment` | Legal and finance appointments |
 | `PropertyLease` | Tenancy and rent |

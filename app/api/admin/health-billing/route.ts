@@ -2,41 +2,14 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { HEALTHCARE_BILLING_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
+import { resolveScopedCompanyId } from "@/lib/healthcare/auth";
+import { BILLING_READ, BILLING_WRITE, formatInvoice as formatInvoiceData, invoiceAmount, invoiceItems } from "@/lib/healthcare/billing";
+import { ensureClinicPatient } from "@/lib/healthcare/patients";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-async function formatInvoiceData(invoice: any) {
-  const patientName = invoice.patient?.name || "N/A";
-  const itemsArray =
-    typeof invoice.items === "string"
-      ? JSON.parse(invoice.items)
-      : Array.isArray(invoice.items)
-        ? invoice.items
-        : [];
-
-  return {
-    id: invoice.id,
-    patientId: invoice.patientId,
-    patientName,
-    amount: invoice.amount,
-    date: invoice.invoiceDate
-      ? new Date(invoice.invoiceDate).toISOString().split("T")[0]
-      : "N/A",
-    dueDate: invoice.dueDate
-      ? new Date(invoice.dueDate).toISOString().split("T")[0]
-      : "N/A",
-    status: invoice.status,
-    items: itemsArray,
-    notes: invoice.notes || "N/A",
-    createdAt: invoice.createdAt
-      ? new Date(invoice.createdAt).toLocaleDateString()
-      : "N/A",
-  };
-}
-
 async function getInvoices(request: Request, context: { companyId?: string }) {
   const { searchParams } = new URL(request.url);
   const scoped = resolveScopedCompanyId(context.companyId, searchParams.get("companyId"));
@@ -64,7 +37,7 @@ async function getInvoices(request: Request, context: { companyId?: string }) {
     take: 500,
     where: whereClause,
     include: {
-      patient: { select: { name: true } },
+      patient: { select: { name: true, email: true } },
     },
     orderBy: { invoiceDate: "desc" },
   });
@@ -124,42 +97,29 @@ async function createInvoice(request: Request, context: { companyId?: string }) 
     );
   }
 
-  const patientUser = await prisma.user.findUnique({
-    where: { id: patientId },
-    select: { id: true, companyId: true },
-  });
-  if (!patientUser || (patientUser.companyId && patientUser.companyId !== companyId)) {
-    return formatResponse(
-      false,
-      null,
-      "Forbidden: Patient does not belong to this clinic",
-      403,
-    );
+  if (!(await ensureClinicPatient(companyId, { patientUserId: patientId }))) {
+    return formatResponse(false, null, "Patient not found in this clinic", 404);
   }
+  const total = invoiceAmount(amount);
+  const issued = new Date(invoiceDate);
+  const due = dueDate ? new Date(dueDate) : undefined;
+  if (total === null) return formatResponse(false, null, "Please enter an amount greater than zero", 400);
+  if (Number.isNaN(issued.getTime()) || (due && Number.isNaN(due.getTime()))) return formatResponse(false, null, "Invalid date", 400);
 
   const newInvoice = await prisma.patientInvoices.create({
     data: {
       patientId,
       companyId,
-      amount: parseFloat(amount),
-      invoiceDate: new Date(invoiceDate),
-      dueDate: dueDate ? new Date(dueDate) : undefined,
-      items: (() => {
-        if (Array.isArray(items)) return items;
-        if (typeof items === "string") {
-          try {
-            return JSON.parse(items);
-          } catch {
-            return [items];
-          }
-        }
-        return items ? [items] : [];
-      })() as any,
+      amount: total,
+      invoiceDate: issued,
+      dueDate: due,
+      appointmentId: body.appointmentId || undefined,
+      items: invoiceItems(items) as any,
       notes,
-      status: status || "PENDING",
+      status: status === "DRAFT" ? "DRAFT" : "PENDING", // Paid only through a recorded payment
     },
     include: {
-      patient: { select: { name: true } },
+      patient: { select: { name: true, email: true } },
     },
   });
 
@@ -173,5 +133,5 @@ async function createInvoice(request: Request, context: { companyId?: string }) 
   return formatResponse(true, formattedNewInvoice, "Invoice created successfully", 201);
 }
 
-export const GET = withApiHandler(getInvoices, { allowedRoles: HEALTHCARE_BILLING_ROLES });
-export const POST = withApiHandler(createInvoice, { allowedRoles: HEALTHCARE_BILLING_ROLES });
+export const GET = withApiHandler(getInvoices, { requiredPermissions: BILLING_READ });
+export const POST = withApiHandler(createInvoice, { requiredPermissions: BILLING_WRITE, companyRecords: { appointmentId: "appointment" } });

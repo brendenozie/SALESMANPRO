@@ -53,7 +53,7 @@ export default function HealthQueueClient({
   companyId: string;
   slug: string;
 }) {
-  const [date, setDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [date, setDate] = useState(() => new Date().toLocaleDateString("en-CA"));
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [queue, setQueue] = useState<QueueItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -346,6 +346,22 @@ export default function HealthQueueClient({
                             className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold"
                           >
                             Start Consult
+                          </button>
+                        )}
+                        {["PENDING", "SCHEDULED", "CONFIRMED"].includes(item.status) && (
+                          <button
+                            onClick={() => updateQueueStatus(item.id, "NO_SHOW")}
+                            className="px-2.5 py-1 bg-gray-200 hover:bg-gray-300 text-gray-800 dark:bg-gray-700 dark:text-gray-100 rounded-lg text-xs font-semibold"
+                          >
+                            No show
+                          </button>
+                        )}
+                        {item.status === "PENDING" && (
+                          <button
+                            onClick={() => updateQueueStatus(item.id, "CONFIRMED")}
+                            className="px-2.5 py-1 bg-teal-600 hover:bg-teal-700 text-white rounded-lg text-xs font-semibold"
+                          >
+                            Confirm
                           </button>
                         )}
                         {item.status === "IN_CONSULTATION" && (

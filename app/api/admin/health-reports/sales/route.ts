@@ -1,3 +1,4 @@
+import { balanceOf, paidOn } from "@/lib/healthcare/billing";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -28,7 +29,7 @@ async function getSalesReport(request: Request, context: { companyId?: string })
     whereClause.createdAt = { ...whereClause.createdAt, gte: new Date(startDateParam) };
   }
   if (endDateParam) {
-    whereClause.createdAt = { ...whereClause.createdAt, lte: new Date(endDateParam) };
+    whereClause.createdAt = { ...whereClause.createdAt, lte: new Date(`${endDateParam.slice(0, 10)}T23:59:59.999Z`) };
   }
   if (productId) {
     whereClause.productId = productId;
@@ -144,6 +145,38 @@ async function getSalesReport(request: Request, context: { companyId?: string })
     dailySales[itemDate] = (dailySales[itemDate] || 0) + revenue;
   });
 
+  // Patient bills are where a clinic's consultation, lab and pharmacy income is. They carry no product
+  // or doctor, so they are left out when the report is narrowed to one.
+  let billed = 0;
+  let outstanding = 0;
+  if (!productId && !doctorId) {
+    const range = {
+      ...(startDateParam ? { gte: new Date(startDateParam) } : {}),
+      ...(endDateParam ? { lte: new Date(`${endDateParam.slice(0, 10)}T23:59:59.999Z`) } : {}),
+    };
+    const invoices = await prisma.patientInvoices.findMany({
+      take: 5000,
+      where: {
+        companyId,
+        status: { notIn: ["DRAFT", "CANCELED", "CANCELLED"] },
+        ...(Object.keys(range).length ? { invoiceDate: range } : {}),
+        ...(patientId ? { patientId } : {}),
+      },
+      select: { amount: true, amountPaid: true, status: true, invoiceDate: true, patientId: true, patient: { select: { name: true } } },
+    });
+    for (const inv of invoices) {
+      const collected = paidOn(inv);
+      billed += inv.amount;
+      outstanding += balanceOf(inv);
+      totalSales += collected;
+      const mine = (salesByPatient[inv.patientId] ||= { name: inv.patient?.name ?? "", totalSpent: 0, orderCount: 0 });
+      mine.totalSpent += collected;
+      mine.orderCount += 1;
+      const day = new Date(inv.invoiceDate).toISOString().split("T")[0];
+      dailySales[day] = (dailySales[day] || 0) + collected;
+    }
+  }
+
   // 4. Finalize Daily Sales Array
   const sortedDailySales = Object.keys(dailySales)
     .sort((a, b) => new Date(a).getTime() - new Date(b).getTime())
@@ -153,6 +186,8 @@ async function getSalesReport(request: Request, context: { companyId?: string })
       if (orderItems) {
         await cacheSet(cacheKey, {
           totalSales, 
+          billed,
+          outstanding,
           totalProfit,
           salesByProduct: Object.values(salesByProduct),
           salesByDoctor: Object.values(salesByDoctor),
@@ -167,6 +202,8 @@ async function getSalesReport(request: Request, context: { companyId?: string })
   // 5. Return formatted success response
   return formatResponse(true, {
     totalSales: totalSales,
+    billed,
+    outstanding,
     totalProfit: totalProfit,
     salesByProduct: Object.values(salesByProduct),
     salesByDoctor: Object.values(salesByDoctor),

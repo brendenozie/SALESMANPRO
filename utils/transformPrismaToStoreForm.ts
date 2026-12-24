@@ -375,7 +375,8 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
         id: doctor.id,
         name: doctor.User?.name ?? "", // Assuming the doctor's name is on a nested User object
         subtitle: doctor.specialty,
-        imageUrl: doctor.profilePicture,
+        bio: doctor.bio ?? "",
+        imageUrl: doctor.profilePicture || doctor.User?.profilePicture || doctor.User?.image || null,
         specializations: [], // Assuming no specializations array on the doctor object
       }))
       : [],
@@ -415,6 +416,8 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
         id: service.id,
         name: service.name,
         description: service.description,
+        price: service.price,
+        duration: service.duration,
         icon: "StethoscopeIcon", // You might need a way to map icons from your data
       }))
       : [],

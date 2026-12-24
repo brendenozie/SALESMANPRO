@@ -1,7 +1,7 @@
 import React from "react";
 import { notFound } from "next/navigation";
-import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { getPublicClinic } from "@/lib/healthcare/publicClinic";
 import HealthcareBookingClient from "./HealthcareBookingClient";
 
 export default async function HealthcareBookingPage({
@@ -9,40 +9,19 @@ export default async function HealthcareBookingPage({
   searchParams,
 }: {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ service?: string; doctorId?: string }>;
+  searchParams: Promise<{ service?: string; serviceId?: string; doctorId?: string }>;
 }) {
-  const { slug } = await params;
-  const query = await searchParams;
-
+  const [{ slug }, query] = await Promise.all([params, searchParams]);
   const company = await findCompanyCached(slug);
-  if (!company) {
-    notFound();
-  }
-
-  const [services, doctors] = await Promise.all([
-    prisma.service.findMany({
-      where: { companyId: company.id, status: "ACTIVE" },
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, description: true, price: true, duration: true },
-    }),
-    prisma.doctor.findMany({
-      where: { companyId: company.id, status: "ACTIVE" },
-      include: { User: { select: { name: true } } },
-      orderBy: { createdAt: "asc" },
-    }),
-  ]);
+  if (!company) notFound();
+  const clinic = await getPublicClinic(company.id);
 
   return (
     <HealthcareBookingClient
       slug={company.slug}
-      clinicName={company.name || "Clinic"}
-      initialServices={services}
-      initialDoctors={doctors.map((d) => ({
-        id: d.id,
-        name: d.User?.name || "Doctor",
-        specialty: d.specialty || "General Practice",
-      }))}
-      defaultService={query.service}
+      clinicName={company.name || "The clinic"}
+      clinic={clinic}
+      defaultServiceId={query.serviceId || clinic.services.find((s) => s.name === query.service)?.id}
       defaultDoctorId={query.doctorId}
     />
   );

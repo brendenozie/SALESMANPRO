@@ -7,14 +7,13 @@ import Link from 'next/link';
 import {
   HeartIcon,
   ClipboardDocumentListIcon,
-  AcademicCapIcon,
   BanknotesIcon,
-  PlayCircleIcon,
   ShieldCheckIcon,
   UserGroupIcon
 } from '@heroicons/react/24/solid';
 import { HeroSlide } from '@/types/typings';
 import { EditableElement, useEditableContent } from '@/contexts/EditableContentContext';
+import { useClinicUrl } from '@/components/site/healthcare/clinic';
 
 // --- Polished Animation Configs ---
 const containerVariants = {
@@ -62,21 +61,23 @@ interface HealthcareHeroProps {
     primaryColor?: string;
     secondaryColor?: string;
   } | null;
+  hasDoctors?: boolean;
 }
 
-export default function HealthcareHero({ heroSlides, slug, themeSettings }: HealthcareHeroProps) {
-  const { buildUrl, isEditorMode, isPreviewMode } = useEditableContent();
+export default function HealthcareHero({ heroSlides, themeSettings, hasDoctors }: HealthcareHeroProps) {
+  const { isEditorMode, isPreviewMode } = useEditableContent();
+  const url = useClinicUrl();
   const [activeSlideIndex, setActiveSlideIndex] = React.useState(0);
 
   const defaultSlide = {
     id: "default-slide",
-    headline: "Your Health, Our Sacred Mission",
-    subline: "Providing compassionate, comprehensive medical care for you and your family using state-of-the-art diagnostic technology.",
+    headline: "Care for you, and your family",
+    subline: "Choose a service, pick a time that suits you and book online.",
     imageUrl: "https://images.unsplash.com/photo-1576091160550-fd419dba48e0?q=80&w=2070&auto=format&fit=crop",
     productImageUrl: "https://images.unsplash.com/photo-1576091160550-fd419dba48e0?q=80&w=2070&auto=format&fit=crop",
-    ctaText: "Schedule Consultation",
+    ctaText: "Book an appointment",
     ctaLink: `/healthcare/booking`,
-    badgeText: "✨ Telehealth Appointments Open",
+    badgeText: "",
   };
 
   const slides = heroSlides && heroSlides.length > 0 ? heroSlides : [defaultSlide];
@@ -86,7 +87,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
   const primaryColor = themeSettings?.primaryColor || "#0d9488";
 
   return (
-    <section className="relative min-h-screen w-full overflow-hidden bg-slate-50 flex items-center selection:bg-teal-500/20 selection:text-teal-900">
+    <section className="relative min-h-screen w-full overflow-hidden bg-slate-50 dark:bg-slate-950 flex items-center selection:bg-teal-500/20 selection:text-teal-900">
       {isEditorMode && !isPreviewMode && slides.length > 1 && (
         <div className="absolute top-4 left-1/2 -translate-x-1/2 z-50 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md px-4 py-2 rounded-full shadow-lg border border-slate-200 dark:border-slate-800 flex items-center gap-2 text-xs">
           <span className="font-semibold text-slate-700 dark:text-slate-300">Edit Slide:</span>
@@ -135,8 +136,8 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
         </motion.div>
 
         {/* Premium Soft White Overlays for maximum Light Mode readability */}
-        <div className="absolute inset-0 bg-gradient-to-r from-white via-white/25 to-transparent z-10 hidden lg:block" />
-        <div className="absolute inset-0 bg-gradient-to-t from-white via-white/20 to-transparent z-10 lg:hidden" />
+        <div className="absolute inset-0 bg-gradient-to-r from-white via-white/70 to-transparent dark:from-slate-950 dark:via-slate-950/80 z-10 hidden lg:block" />
+        <div className="absolute inset-0 bg-gradient-to-t from-white via-white/60 to-white/40 dark:from-slate-950 dark:via-slate-950/70 dark:to-slate-950/50 z-10 lg:hidden" />
 
         {/* Dynamic Light Ambient Glow Blobs */}
         <div
@@ -191,11 +192,11 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
               return (
                 <motion.h1
                   variants={itemVariants}
-                  className="text-4xl sm:text-5xl md:text-6xl font-black text-slate-900 tracking-tight leading-[1.12]"
+                  className="text-4xl sm:text-5xl md:text-6xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.12]"
                 >
                   {(text || '').split(',').map((chunk, index) => (
-                    <span key={index} className={index === 1 ? "block mt-1 text-slate-800" : ""}>
-                      {chunk}{index === 0 && ','}
+                    <span key={index} className={index === 1 ? "block mt-1 text-slate-800 dark:text-slate-100" : ""}>
+                      {chunk}{index === 0 && text.includes(',') && ','}
                     </span>
                   ))}
                 </motion.h1>
@@ -214,7 +215,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
             {(val) => (
               <motion.p
                 variants={itemVariants}
-                className="text-base sm:text-lg text-slate-600 max-w-xl leading-relaxed font-normal"
+                className="text-base sm:text-lg text-slate-700 dark:text-slate-200 max-w-xl leading-relaxed font-normal"
               >
                 {val}
               </motion.p>
@@ -225,7 +226,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
           <motion.div variants={itemVariants} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-4 pt-2">
             {ctaLink && (
               <Link
-                href={buildUrl(ctaLink)}
+                href={url(primarySlide.ctaText && /book|appoint|consult|schedule/i.test(primarySlide.ctaText) && ctaLink === '/products' ? '/healthcare/booking' : ctaLink)}
                 className="group relative flex items-center justify-center px-8 py-4 rounded-2xl text-white font-bold shadow-lg transition-all duration-300 transform hover:-translate-y-0.5 active:translate-y-0 hover:shadow-xl"
                 style={{ backgroundColor: primaryColor }}
               >
@@ -244,19 +245,18 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
             )}
 
             <Link
-              href={buildUrl(`/healthcare/contact`)}
-              className="group flex items-center justify-center px-8 py-4 rounded-2xl bg-white text-slate-700 font-semibold border border-slate-200 shadow-sm transition-all duration-300 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300"
+              href={url(hasDoctors ? '/healthcare/doctors' : '/healthcare/services')}
+              className="group flex items-center justify-center px-8 py-4 rounded-2xl bg-white dark:bg-slate-900 dark:text-slate-100 dark:border-slate-700 dark:hover:bg-slate-800 dark:hover:text-white text-slate-700 font-semibold border border-slate-200 shadow-sm transition-all duration-300 hover:bg-slate-50 hover:text-slate-900 hover:border-slate-300"
             >
-              <PlayCircleIcon className="w-5 h-5 mr-3 text-slate-400 group-hover:text-teal-600 transition-colors" />
               <EditableElement
                 targetId="healthcare.home.healthcareHero.exploreText"
                 componentKey="HealthcareHero"
                 elementKey="exploreText"
                 label="Explore Button Text"
-                defaultValue="Explore Specialties"
+                defaultValue={hasDoctors ? "Meet our doctors" : "See our services"}
                 inline
               >
-                {(val) => <span>{val || "Explore Specialties"}</span>}
+                {(val) => <span>{val || "See our services"}</span>}
               </EditableElement>
             </Link>
           </motion.div>
@@ -267,15 +267,15 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
             className="pt-4 grid grid-cols-3 gap-3 md:gap-4 max-w-lg"
           >
             {[
-              { icon: AcademicCapIcon, title: "Elite Faculty", desc: "Board certified" },
-              { icon: BanknotesIcon, title: "Clear Pricing", desc: "No hidden fees" },
-              { icon: HeartIcon, title: "Patient-First", desc: "Empathetic care" }
+              { icon: ClipboardDocumentListIcon, title: "Book online", desc: "Any time of day" },
+              { icon: BanknotesIcon, title: "Clear prices", desc: "Shown before you book" },
+              { icon: HeartIcon, title: "Time with you", desc: "Your own appointment" }
             ].map((item, idx) => (
               <div
                 key={idx}
-                className="flex flex-col p-4 rounded-2xl bg-white border border-slate-100 shadow-sm transition-all duration-300 hover:border-slate-200"
+                className="flex flex-col p-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 shadow-sm transition-all duration-300 hover:border-slate-200"
               >
-                <div className="p-2 w-fit rounded-xl bg-slate-50 border border-slate-100 mb-3 text-slate-700">
+                <div className="p-2 w-fit rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-100 dark:border-slate-700 mb-3 text-slate-700">
                   <item.icon className="w-5 h-5 text-teal-600" />
                 </div>
                 <EditableElement
@@ -285,7 +285,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
                   label={`Feature ${idx + 1} Title`}
                   defaultValue={item.title}
                 >
-                  {(val) => <p className="text-slate-900 font-bold text-xs md:text-sm tracking-tight leading-tight mb-0.5">{val || item.title}</p>}
+                  {(val) => <p className="text-slate-900 dark:text-white font-bold text-xs md:text-sm tracking-tight leading-tight mb-0.5">{val || item.title}</p>}
                 </EditableElement>
                 <EditableElement
                   targetId={`healthcare.home.healthcareHero.feature${idx}.desc`}
@@ -294,7 +294,7 @@ export default function HealthcareHero({ heroSlides, slug, themeSettings }: Heal
                   label={`Feature ${idx + 1} Description`}
                   defaultValue={item.desc}
                 >
-                  {(val) => <p className="text-slate-500 text-[11px] leading-none">{val || item.desc}</p>}
+                  {(val) => <p className="text-slate-600 dark:text-slate-300 text-xs leading-snug">{val || item.desc}</p>}
                 </EditableElement>
               </div>
             ))}

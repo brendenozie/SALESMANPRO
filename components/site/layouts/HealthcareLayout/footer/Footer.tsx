@@ -12,6 +12,7 @@ import {
 } from '@heroicons/react/24/outline';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { EditableElement } from '@/contexts/EditableContentContext';
+import { useClinicUrl } from '@/components/site/healthcare/clinic';
 
 interface AddressItem {
   label?: string;
@@ -20,8 +21,8 @@ interface AddressItem {
   state?: string;
   zip?: string;
   country?: string;
-  contactPhone?: string;
-  contactEmail?: string;
+  contactPhone?: string | null;
+  contactEmail?: string | null;
 }
 
 export default function Footer() {
@@ -41,23 +42,34 @@ export default function Footer() {
   // Extract up to 3 addresses for the locations section.
   // Fallback to legacy address structure if the array is empty.
   const regionalAddresses: AddressItem[] = addresses?.length > 0 
-    ? addresses.slice(0, 3) 
-    : [{
-        label: "Primary Location",
-        address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
-        contactPhone: contactPhone,
-        contactEmail: contactEmail
-      }];
+    ? (addresses.slice(0, 3) as AddressItem[])
+    : legacyAddress
+      ? [{ label: "Clinic", address: legacyAddress, contactPhone, contactEmail }]
+      : [];
 
   const [email, setEmail] = useState('');
   const [isSubscribed, setIsSubscribed] = useState(false);
+  const [subscribeError, setSubscribeError] = useState('');
+  const url = useClinicUrl();
   const primaryColor = themeSettings?.primaryColor || '#0d9488';
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email) return;
-    setIsSubscribed(true);
-    setEmail('');
+    setSubscribeError('');
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(slug)}/newsletter/subscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.message || (typeof body?.error === 'string' ? body.error : '') || 'That did not work. Please try again.');
+      setIsSubscribed(true);
+      setEmail('');
+    } catch (err: any) {
+      setSubscribeError(err.message);
+    }
     setTimeout(() => setIsSubscribed(false), 4000);
   };
 
@@ -91,7 +103,7 @@ export default function Footer() {
               componentKey="Footer"
               elementKey="bioText"
               label="Brand Bio"
-              defaultValue="Providing expert, personalized healthcare solutions engineered around complete patient recovery, active preventative diagnostics, and systemic vitality."
+              defaultValue={storeFormData?.tagline || storeFormData?.description || `Book a visit with ${name} online, or call us during opening hours.`}
             >
               {(val) => (
                 <p className="text-sm leading-relaxed text-slate-400">
@@ -108,11 +120,12 @@ export default function Footer() {
             </h3>
             <ul className="space-y-2.5 text-sm">
               {[
-                { label: 'Home', path: `/${slug}` },
-                { label: 'Services', path: `/${slug}/services` },
-                { label: 'Doctors', path: `/${slug}/doctors` },
-                { label: 'About Us', path: `/${slug}/about` },
-                { label: 'Contact Center', path: `/${slug}/contact` },
+                { label: 'Home', path: url('/') },
+                { label: 'Book an appointment', path: url('/healthcare/booking') },
+                { label: 'Services', path: url('/healthcare/services') },
+                { label: 'Doctors', path: url('/healthcare/doctors') },
+                { label: 'About Us', path: url('/healthcare/about') },
+                { label: 'Contact', path: url('/healthcare/contact') },
               ].map((link, idx) => (
                 <li key={idx}>
                   <Link 
@@ -157,7 +170,7 @@ export default function Footer() {
                 <ul className="space-y-1.5 text-xs">
                   {faqs.slice(0, 2).map((q: any, idx: number) => (
                     <li key={idx}>
-                      <Link href={`/${slug}/faqs`} className="text-slate-500 hover:text-slate-300 transition-colors line-clamp-1">
+                      <Link href={url('/healthcare/helpcenter')} className="text-slate-500 hover:text-slate-300 transition-colors line-clamp-1">
                         {q.question}
                       </Link>
                     </li>
@@ -176,7 +189,8 @@ export default function Footer() {
               <div className="relative">
                 <input
                   type="email"
-                  placeholder="Secure digital mail"
+                  placeholder="Your email"
+                  aria-label="Your email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   required
@@ -188,8 +202,9 @@ export default function Footer() {
                 className="w-full py-2.5 px-4 rounded-xl text-xs font-bold tracking-wider text-white uppercase transition-all duration-300 shadow-md relative overflow-hidden"
                 style={{ backgroundColor: primaryColor }}
               >
-                {isSubscribed ? 'Securely Linked' : 'Subscribe'}
+                {isSubscribed ? 'Subscribed' : 'Subscribe'}
               </button>
+              {subscribeError && <p role="alert" className="text-xs text-red-300">{subscribeError}</p>}
             </form>
 
             {socialLinks && socialLinks.length > 0 && (
@@ -218,7 +233,7 @@ export default function Footer() {
           <div className="border-b border-slate-900 pb-16">
             <h3 className="text-xs font-bold uppercase tracking-widest text-slate-300 mb-6 flex items-center gap-2">
               <BuildingOfficeIcon className="h-4 w-4 text-slate-500" />
-              Our Locations & Support Hubs
+              Where to find us
             </h3>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {regionalAddresses.map((loc, idx) => {
@@ -285,7 +300,7 @@ export default function Footer() {
             componentKey="Footer"
             elementKey="copyrightText"
             label="Copyright Notice"
-            defaultValue={`${name}. Systems secure.`}
+            defaultValue={name}
             inline
           >
             {(val) => (
@@ -295,7 +310,7 @@ export default function Footer() {
             )}
           </EditableElement>
           <div className="flex items-center gap-1.5 px-3 py-1 bg-slate-900/40 rounded-xl border border-slate-900/60">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Architecture via</span>
+            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">Website by</span>
             <a 
               href="https://salesmanpro.store" 
               className="text-[10px] font-black uppercase tracking-widest text-orange-600 hover:text-orange-500 transition-colors"

@@ -273,8 +273,8 @@ test("Accountant can access finance, payroll view, and financial reports", () =>
   assert.strictEqual(hasPermission(accCtx, "finance.approve"), false);
 });
 
-test("23 default role templates are defined and valid", () => {
-  assert.strictEqual(ROLE_TEMPLATES.length, 23);
+test("26 default role templates are defined and valid", () => {
+  assert.strictEqual(ROLE_TEMPLATES.length, 26);
   for (const tpl of ROLE_TEMPLATES) {
     assert(tpl.permissions.length > 0, `Template ${tpl.key} must have permissions`);
   }

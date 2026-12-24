@@ -1,11 +1,15 @@
 import prisma from "@/server/db/prismadb";
 
+import { clinicPatientWhere, isGuestEmail } from "@/lib/healthcare/patients";
+
+import { formatInvoice } from "@/lib/healthcare/billing";
+
 const pad = (n: number) => n.toString().padStart(2, "0");
 
 export async function getClinicPatients(companyId: string) {
   const patients = await prisma.patient.findMany({
     take: 500,
-    where: { user: { companyId } },
+    where: clinicPatientWhere(companyId),
     include: {
       user: {
         select: {
@@ -28,7 +32,7 @@ export async function getClinicPatients(companyId: string) {
       id: p.id,
       userId: p.userId,
       name: p.user?.name || "N/A",
-      email: p.user?.email || "",
+      email: (isGuestEmail(p.user?.email) ? contact.email : p.user?.email) || "",
       phone: p.user?.phone || contact.phone || "",
       profilePicture: p.user?.profilePicture || undefined,
       dob: p.dateOfBirth ? new Date(p.dateOfBirth).toISOString().split("T")[0] : undefined,
@@ -92,7 +96,8 @@ export async function getClinicAppointments(companyId: string) {
 
     return {
       id: a.id,
-      patientName: a.user?.name ?? "N/A",
+      patientName: a.contactName || (a.user?.name ?? "N/A"),
+      notes: a.notes ?? "",
       doctorId: a.doctorId || "",
       doctorName: a.doctor?.User?.name ?? "N/A",
       date: `${dateObj.getUTCFullYear()}-${pad(dateObj.getUTCMonth() + 1)}-${pad(dateObj.getUTCDate())}`,
@@ -194,25 +199,12 @@ export async function getClinicInvoices(companyId: string, currency = "KES") {
     orderBy: { invoiceDate: "desc" },
   });
 
-  return invoices.map((inv) => {
-    const issued = inv.invoiceDate
-      ? new Date(inv.invoiceDate).toISOString().split("T")[0]
-      : "N/A";
-    return {
-      id: inv.id,
-      userId: inv.patientId,
-      userName: inv.patient?.name || "N/A",
-      userEmail: inv.patient?.email || "",
-      amountDue: inv.amount,
-      currency,
-      issuedDate: issued,
-      dueDate: inv.dueDate ? new Date(inv.dueDate).toISOString().split("T")[0] : "",
-      status: inv.status as any,
-      lineItems: Array.isArray(inv.items) ? inv.items : [],
-      notes: inv.notes || undefined,
-      downloadUrl: "",
-      periodStart: issued,
-      periodEnd: issued,
-    };
-  });
+  return invoices.map((inv) => ({
+    ...formatInvoice(inv),
+    status: inv.status as any,
+    currency,
+    downloadUrl: "",
+    periodStart: "",
+    periodEnd: "",
+  }));
 }

@@ -7,18 +7,19 @@ import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { findClinicPatient, isGuestEmail } from "@/lib/healthcare/patients";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 // --- Helper to format patient data ---
-async function formatPatientData(patient: any) {
+async function formatPatientData(patient: any, companyId: string) {
   const user = patient.user;
   let lastVisitDate: string | null = null;
 
   if (user?.id) {
     const latestAppointment = await prisma.appointment.findFirst({
-      where: { userId: user.id },
+      where: { userId: user.id, companyId },
       orderBy: { date: "desc" },
       select: { date: true },
     });
@@ -30,7 +31,7 @@ async function formatPatientData(patient: any) {
   return {
     id: patient.id,
     name: user?.name || "N/A",
-    email: user?.email || "N/A",
+    email: (isGuestEmail(user?.email) ? patient.contactInfo?.email : user?.email) || "N/A",
     phone: user?.phone || "",
     profilePicture:
       user?.profilePicture ||
@@ -59,7 +60,6 @@ async function handleGetPatient(
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
   const tenantId = companyId || "global";
 
   const cacheKey = buildTenantCacheKey(tenantId, "patients", { id });
@@ -88,11 +88,11 @@ async function handleGetPatient(
   });
 
   if (!patient) return formatResponse(false, null, "Patient not found", 404);
-  if (!isSuperAdmin && companyId && patient.user?.companyId !== companyId) {
-    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  if (!companyId || !(await findClinicPatient(companyId, { patientId: id }))) {
+    return formatResponse(false, null, "Patient not found", 404);
   }
 
-  const formatted = await formatPatientData(patient);
+  const formatted = await formatPatientData(patient, companyId);
 
   try {
     await cacheSet(cacheKey, formatted, 60);
@@ -112,7 +112,6 @@ async function handlePutPatient(
     }
   const companyId = context.companyId || context.user?.companyId;
   const user = context.user;
-  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
@@ -124,29 +123,40 @@ async function handlePutPatient(
   });
 
   if (!patient) return formatResponse(false, null, "Patient not found", 404);
-  if (!isSuperAdmin && companyId && patient.user?.companyId !== companyId) {
-    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  if (!companyId || !(await findClinicPatient(companyId, { patientId: id }))) {
+    return formatResponse(false, null, "Patient not found", 404);
   }
 
-  try {
-    await prisma.user.update({
-      where: { id: patient.userId },
-      data: {
-        name,
-        email,
-        phone,
-        profilePicture,
-        dateOfBirth: dob ? new Date(dob) : null,
-        gender: gender || null,
-      },
-    });
+  // Someone who is also staff, an owner or another store's customer keeps control of their own login.
+  const account = await prisma.user.findUnique({ where: { id: patient.userId } });
+  if (!account) return formatResponse(false, null, "Patient not found", 404);
+  const mayEdit = await mayEditLogin(companyId, account);
+  const nextEmail = typeof email === "string" && email !== "N/A" ? email.trim().toLowerCase() : undefined;
+  const guest = isGuestEmail(account.email);
+  if (!mayEdit && nextEmail && nextEmail !== String(account.email || "").toLowerCase()) {
+    return formatResponse(false, null, "This person manages their own account. Only their clinic details can be changed here.", 403);
+  }
+  if (nextEmail && !z.string().email().safeParse(nextEmail).success) {
+    return formatResponse(false, null, "Please enter a valid email address", 400);
+  }
+  // A field that was not sent is left alone.
+  const born = dob === undefined ? undefined : dob && dob !== "N/A" ? new Date(dob) : null;
+  if (born && Number.isNaN(born.getTime())) return formatResponse(false, null, "Please enter a valid date of birth", 400);
 
-    await prisma.patient.update({
-      where: { id },
-      data: {
-        address: address || null,
-        contactInfo: contactInfo || null,
-      },
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (mayEdit) {
+        await tx.user.update({
+          where: { id: patient.userId },
+          data: { name, phone, profilePicture, dateOfBirth: born, gender: gender === undefined ? undefined : gender || null, ...(guest ? {} : { email: nextEmail }) },
+        });
+      }
+      const file = await tx.patient.findUnique({ where: { id }, select: { contactInfo: true } });
+      const info = { ...((file?.contactInfo as any) || {}), ...(contactInfo || {}), ...(guest && nextEmail ? { email: nextEmail } : {}) };
+      await tx.patient.update({
+        where: { id },
+        data: { ...(address !== undefined ? { address: address || null } : {}), contactInfo: info },
+      });
     });
 
     const updatedPatient = await prisma.patient.findUnique({
@@ -154,7 +164,7 @@ async function handlePutPatient(
       include: { user: true },
     });
 
-    const formatted = await formatPatientData(updatedPatient);
+    const formatted = await formatPatientData(updatedPatient, companyId);
 
     try {
       const tenantId = patient.user?.companyId || companyId || id;
@@ -180,7 +190,6 @@ async function handleDeletePatient(
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const isSuperAdmin = user?.role?.toUpperCase() === "SUPER_ADMIN";
 
   const patient = await prisma.patient.findUnique({
     where: { id },
@@ -188,8 +197,22 @@ async function handleDeletePatient(
   });
 
   if (!patient) return formatResponse(false, null, "Patient not found", 404);
-  if (!isSuperAdmin && companyId && patient.user?.companyId !== companyId) {
-    return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
+  if (!companyId || !(await findClinicPatient(companyId, { patientId: id }))) {
+    return formatResponse(false, null, "Patient not found", 404);
+  }
+
+  // A medical history is kept, whoever asks for the file to go.
+  const history = await Promise.all([
+    prisma.appointment.count({ where: { patientId: id } }),
+    prisma.clinicalEncounter.count({ where: { patientId: id } }),
+    prisma.prescription.count({ where: { patientId: id } }),
+    prisma.diagnosis.count({ where: { patientId: id } }),
+    prisma.labOrder.count({ where: { patientId: id } }),
+    prisma.referral.count({ where: { patientId: id } }),
+    prisma.patientInvoices.count({ where: { patientId: patient.userId } }),
+  ]);
+  if (history.some((n) => n > 0)) {
+    return formatResponse(false, null, "This patient has appointments or medical records, so the file cannot be deleted.", 409);
   }
 
   const account = await prisma.user.findUnique({ where: { id: patient.userId } });

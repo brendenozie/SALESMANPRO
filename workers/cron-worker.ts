@@ -23,6 +23,7 @@ import {
 } from "../lib/services/bookingReminderNotifier";
 import { expireUnpaidHolds } from "../lib/services/serviceLifecycle";
 import { retryCustomerUpdates } from "../lib/services/bookingNotifier";
+import { retryAppointmentUpdates, sendAppointmentReminders, sendFollowUpReminders } from "../lib/healthcare/appointmentNotifier";
 import { retryOrderUpdates } from "../lib/restaurant/orderNotifier";
 import { scanAndSendTravelReminders } from "../lib/travel/travelReminderNotifier";
 import { scanAndSendDueServiceReminders } from "../lib/automotive/serviceRetentionNotifier";
@@ -163,6 +164,10 @@ async function runTick(): Promise<void> {
       const { expired } = await expireUnpaidHolds();
       const updates = await retryCustomerUpdates();
       await retryOrderUpdates();
+      const clinic = await retryAppointmentUpdates();
+      if (clinic.scanned > 0) {
+        console.log(`[CronWorker] AppointmentUpdates: due=${clinic.scanned}, sent=${clinic.sent}, failed=${clinic.failed}`);
+      }
       if (expired > 0 || updates.scanned > 0) {
         console.log(
           `[CronWorker] BookingUpkeep: expiredHolds=${expired}, updatesDue=${updates.scanned}, sent=${updates.sent}, failed=${updates.failed}`
@@ -183,6 +188,9 @@ async function runTick(): Promise<void> {
         // One after the other: both record on the same bookings.
         const report24h = await scanAndSendUpcomingBookingReminders(BOOKING_REMINDER_HOURS_AHEAD);
         const report2h = await scanAndSendUpcomingBookingReminders(2);
+        for (const [name, clinic] of [["AppointmentReminders", await sendAppointmentReminders()], ["FollowUpReminders", await sendFollowUpReminders()]] as const) {
+          if (clinic.scanned > 0) console.log(`[CronWorker] ${name}: scanned=${clinic.scanned}, sent=${clinic.sent}, failed=${clinic.failed}`);
+        }
         for (const report of [report24h, report2h]) {
           if (report.scanned > 0 || report.sent > 0 || report.failed > 0) {
             console.log(

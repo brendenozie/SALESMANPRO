@@ -1,11 +1,8 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import {
-  HEALTHCARE_CLINICAL_ROLES,
-  HEALTHCARE_STAFF_ROLES,
-  resolveScopedCompanyId,
-} from "@/lib/healthcare/auth";
+import { resolveScopedCompanyId } from "@/lib/healthcare/auth";
+import { ensureClinicPatient } from "@/lib/healthcare/patients";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -98,18 +95,9 @@ export const POST = withApiHandler(
       );
     }
 
-    const patientRecord = patientId
-      ? await prisma.patient.findUnique({
-          where: { id: patientId },
-          select: { id: true, user: { select: { companyId: true } } },
-        })
-      : await prisma.patient.findUnique({
-          where: { userId: patientUserId },
-          select: { id: true, user: { select: { companyId: true } } },
-        });
-
-    if (!patientRecord || patientRecord.user?.companyId !== companyId) {
-      return formatResponse(false, null, "Forbidden: Patient not found in clinic", 403);
+    const patientRecord = await ensureClinicPatient(companyId, { patientId, patientUserId });
+    if (!patientRecord) {
+      return formatResponse(false, null, "Patient not found in clinic", 404);
     }
 
     const created = await prisma.referral.create({
@@ -156,12 +144,16 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Forbidden: Referral not found", 403);
     }
 
+    if (status && !["PENDING", "ACCEPTED", "COMPLETED", "CANCELED"].includes(status)) {
+      return formatResponse(false, null, "Invalid referral status", 400);
+    }
     const updated = await prisma.referral.update({
       where: { id },
       data: {
         ...(status ? { status } : {}),
         ...(typeof reminderSent === "boolean" ? { reminderSent } : {}),
-        ...(followUpDate ? { followUpDate: new Date(followUpDate) } : {}),
+        // A new date needs a new reminder.
+        ...(followUpDate ? { followUpDate: new Date(followUpDate), reminderSent: false } : {}),
         ...(followUpNotes !== undefined ? { followUpNotes } : {}),
       },
     });
