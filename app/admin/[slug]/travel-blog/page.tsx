@@ -1,10 +1,7 @@
-import { redirect } from "next/navigation";
+import { redirect } from 'next/navigation';
 
-interface PageProps {
-  params: Promise<{ slug: string }>;
-}
-
-export default async function TravelBlogRedirectPage({ params }: PageProps) {
+/** Articles are written in Blog & Content, for every kind of store. */
+export default async function TravelBlogPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
   redirect(`/admin/${slug}/blogs`);
 }

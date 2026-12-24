@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
+import { clearTravelCaches } from "@/lib/travel/packages";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -57,8 +58,8 @@ return formatResponse(true, { data: destinations }, null, 200);
       locationId,
     } = body;
 
-      if (!name || !country || !continent || !description || !locationId) {
-        return formatResponse(false, null, "Missing required fields", 400);
+      if (!name || !country || !continent || !description) {
+        return formatResponse(false, null, "Name, country, continent and description are required", 400);
       }
 
       const baseSlug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || `dest-${Date.now()}`;
@@ -68,6 +69,8 @@ return formatResponse(true, { data: destinations }, null, 200);
       });
       const slug = existing ? `${baseSlug}-${Date.now().toString(36)}` : baseSlug;
 
+      // Every destination has a place record. Without one chosen, make its own, which is not one of the store's branches.
+      const placeId = locationId || (await prisma.location.create({ data: { name, slug: `${baseSlug}-${Date.now().toString(36)}`, country, companyId }, select: { id: true } })).id;
       const newDestination = await prisma.destination.create({
         data: {
           name,
@@ -82,17 +85,15 @@ return formatResponse(true, { data: destinations }, null, 200);
           bestTimeToVisit: bestTimeToVisit || null,
           averageRating: averageRating !== undefined && averageRating !== null ? Number(averageRating) : null,
           published: Boolean(published),
-          companyId,
-          location: {
-            connect: { id: locationId },
-          },
+          company: { connect: { id: companyId } },
+          location: { connect: { id: placeId } },
         },
         include: { location: true },
       });
 
       try {
         await cacheDel(`tenant:${companyId}:destinations:*`);
-        await cacheDel(`admin:destinations:${companyId}:*`);
+        await clearTravelCaches(companyId);
       } catch { }
 
       return formatResponse(true, { data: newDestination }, null, 201);

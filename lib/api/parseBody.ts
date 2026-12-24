@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { z, ZodSchema } from "zod";
+import { z } from "zod";
 import { formatResponse } from "@/lib/formatResponse";
 
 export type ParseBodyResult<T> =
@@ -29,7 +29,7 @@ export function peekJsonBody(req: Request): Promise<any> {
  */
 export async function parseJsonBody<T>(
   req: Request,
-  schema: ZodSchema<T>,
+  schema: z.ZodType<T, z.ZodTypeDef, any>,
 ): Promise<ParseBodyResult<T>> {
   let raw: unknown;
   try {

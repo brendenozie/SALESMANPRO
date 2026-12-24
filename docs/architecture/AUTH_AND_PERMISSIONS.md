@@ -68,6 +68,8 @@ A request passes each in order.
 | Clinical work short of full access | `healthcare.triage` (vitals), `healthcare.lab`, `healthcare.pharmacy` (ADR-032) |
 | One staff member changing another's role, access, pay, email or PIN | `lib/rbac/delegation.ts` (ADR-023) |
 | Who may open a video, gallery, episode or library item | `checkMediaAccess` in `lib/media/access.ts`. `cms.view` previews drafts of the person's own store |
+| Travel bookings and departures | `lib/travel/access.ts`. `services.manage` runs them, `services.view` reads, `finance.transactions` reads and records payments. Own-record staff get what they are assigned or lead |
+| A customer's own travel booking | `ownBookings` and `bookingIdFrom` in `lib/travel/customerAccess.ts`. An email counts only when it is verified |
 | Tasks on the shared board | `lib/tasks/taskBoard.ts`: `staff.view` or `staff.edit` manages all, others see and move their own |
 | A form that can change someone's sign-in email | `mayEditLogin` in the same file |
 | Public endpoint | `withApiHandler` with `requireAuth: false` and rate limiting; validate everything |

@@ -115,13 +115,13 @@ export default function VirtualToursClient({ companyId, slug }: VirtualToursClie
     const toastId = toast.loading(`Deleting tour "${tourToDelete.title}"...`);
     
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/virtual-tours/${tourToDelete.id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/virtual-tours/${tourToDelete.id}?companyId=${companyId}`, {
         method: 'DELETE',
         credentials: 'include',
       });
 
       if (!response.ok) {
-        const errorData = (await response.json()).data || {};
+        const errorData = (await response.json()) || {};
         throw new Error(errorData.message || `Failed to delete virtual tour "${tourToDelete.title}".`);
       }
 

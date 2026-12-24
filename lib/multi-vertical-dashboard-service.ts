@@ -10,6 +10,7 @@
 
 import { clinicPatientWhere } from "@/lib/healthcare/patients";
 import { balanceOf } from "@/lib/healthcare/billing";
+import { ACCOUNT_ID, withAccounts } from "@/lib/travel/accounts";
 import prisma from "@/server/db/prismadb";
 import { getPropertyStage, isPropertyOpen, isRental, STAGE_LABELS } from "@/lib/properties/propertyStatus";
 import { isUnset } from "@/lib/isUnset";
@@ -5638,23 +5639,16 @@ export async function getTravelDashboardData(
           consumerId: true,
           tourPackageId: true,
           destinationId: true,
-          client: { select: { user: { select: { name: true, email: true } } } },
-          consumer: { select: { user: { select: { name: true, email: true } } } },
+          client: ACCOUNT_ID,
+          consumer: ACCOUNT_ID,
           tourPackage: { select: { id: true, name: true, price: true, status: true, supplierCost: true } },
           destination: { select: { id: true, name: true } },
         },
       })
       .catch(() => []),
     prisma.booking
-      .aggregate({
-        _sum: { amountPaid: true },
-        where: {
-          ...baseBookingWhere,
-          createdAt: { gte: monthStart },
-          status: { not: "CANCELLED" },
-        },
-      })
-      .catch(() => ({ _sum: { amountPaid: 0 } })),
+      .aggregate({ _sum: { amountPaid: true, refundAmount: true }, where: { ...baseBookingWhere, createdAt: { gte: monthStart } } })
+      .catch(() => ({ _sum: { amountPaid: 0, refundAmount: 0 } })),
     prisma.expert
       .count({
         where: { companyId, status: "ACTIVE", expertise: { hasSome: travelExpertise as any } },
@@ -5741,6 +5735,7 @@ export async function getTravelDashboardData(
   let refundedCount = 0;
   let paidBookingsCount = 0;
   let totalSupplierCost = 0;
+  let refundsToSettle = 0;
 
   const paymentMethodMap = new Map<string, { amount: number; count: number }>();
   const destinationRevenueMap = new Map<string, number>();
@@ -5765,13 +5760,22 @@ export async function getTravelDashboardData(
     const customerKey = b.clientId || b.consumerId || b.contactEmail || b.id;
     customerBookingCounts.set(customerKey, (customerBookingCounts.get(customerKey) || 0) + 1);
 
+    // Money kept from a cancelled trip was still received, and money given back is not income.
+    const kept = Math.max(0, Number(b.amountPaid || 0) - refund);
+    amountCollected += kept;
+    if (kept > 0) {
+      const method = b.paymentMethod || "OTHER";
+      const prev = paymentMethodMap.get(method) || { amount: 0, count: 0 };
+      paymentMethodMap.set(method, { amount: prev.amount + kept, count: prev.count + 1 });
+    }
+    if (b.status === "CANCELLED" && kept > 0) refundsToSettle++;
+
     if (b.status !== "CANCELLED") {
       const total = Number(b.totalPrice || 0);
-      const paid = Number(b.amountPaid || 0);
+      const paid = kept;
       const balance = b.balanceDue !== null && b.balanceDue !== undefined ? Number(b.balanceDue) : Math.max(0, total - paid);
 
       grossBookingValue += total;
-      amountCollected += paid;
       outstandingBalance += balance;
 
       if (paid > 0 || b.paymentStatus === "PAID") {
@@ -5785,20 +5789,15 @@ export async function getTravelDashboardData(
           : Number(b.tourPackage?.supplierCost || 0) * travelersTotal;
       totalSupplierCost += bSupplierCost;
 
-      if (balance > 0 || b.paymentStatus === "UNPAID" || b.paymentStatus === "PARTIALLY_PAID") {
+      if (balance > 0) {
         pendingPaymentsCount++;
       }
 
-      if (paid > 0) {
-        const method = b.paymentMethod || "OTHER";
-        const prev = paymentMethodMap.get(method) || { amount: 0, count: 0 };
-        paymentMethodMap.set(method, { amount: prev.amount + paid, count: prev.count + 1 });
-      }
 
       if (b.destination?.name) {
         destinationRevenueMap.set(
           b.destination.name,
-          (destinationRevenueMap.get(b.destination.name) || 0) + (paid > 0 ? paid : total),
+          (destinationRevenueMap.get(b.destination.name) || 0) + paid,
         );
       }
 
@@ -5812,7 +5811,7 @@ export async function getTravelDashboardData(
           status: b.tourPackage.status,
         };
         existing.bookingsCount += 1;
-        existing.revenue += paid > 0 ? paid : total;
+        existing.revenue += paid;
         packagePerfMap.set(b.tourPackage.id, existing);
       }
     }
@@ -5820,7 +5819,7 @@ export async function getTravelDashboardData(
 
   const nonCancelledCount = allBookingsInRange.length - cancelledBookings;
   const averageBookingValue = nonCancelledCount > 0 ? grossBookingValue / nonCancelledCount : 0;
-  const monthlyRevenue = Number(monthlyCollectedAgg._sum?.amountPaid || 0);
+  const monthlyRevenue = Number(monthlyCollectedAgg._sum?.amountPaid || 0) - Number(monthlyCollectedAgg._sum?.refundAmount || 0);
   const repeatCustomersCount = Array.from(customerBookingCounts.values()).filter((c) => c > 1).length;
 
   // Build trend buckets (7 days for 7d, 10 buckets for 30d/90d/all)
@@ -5854,9 +5853,7 @@ export async function getTravelDashboardData(
       Math.max(0, Math.floor((t - effectiveStart.getTime()) / stepMs)),
     );
     trendBookings[idx] += 1;
-    if (b.status !== "CANCELLED") {
-      trendRevenue[idx] += Number(b.amountPaid || 0);
-    }
+    trendRevenue[idx] += Math.max(0, Number(b.amountPaid || 0) - Number(b.refundAmount || 0));
   }
 
   const topDestinations = Array.from(destinationRevenueMap.entries())
@@ -5899,6 +5896,16 @@ export async function getTravelDashboardData(
       description: "Follow up on deposits or record offline payments.",
       href: "travel-bookings",
       count: pendingPaymentsCount,
+    });
+  }
+  if (refundsToSettle > 0) {
+    alerts.push({
+      id: "refunds-to-settle",
+      severity: "warning",
+      title: `${refundsToSettle} cancelled booking${refundsToSettle === 1 ? "" : "s"} with money to settle`,
+      description: "Return what is owed under your policy, then record the refund on the booking.",
+      href: "travel-bookings",
+      count: refundsToSettle,
     });
   }
   if (lowCapacityCount > 0) {
@@ -6014,12 +6021,12 @@ export async function getTravelDashboardData(
       travelersCount: (tour.adultsCount ?? 1) + (tour.childrenCount ?? 0),
     })),
     upcomingDepartures,
-    recentBookings: allBookingsInRange.slice(0, 8).map((b) => ({
+    recentBookings: (await withAccounts(allBookingsInRange.slice(0, 8))).map((b) => ({
       id: b.id,
       bookingRef: b.bookingRef || `TRV-${b.id.slice(-6).toUpperCase()}`,
       title: b.title || b.tourPackage?.name || "Travel Booking",
-      customerName: b.contactName || b.client?.user?.name || b.consumer?.user?.name || "Guest Traveler",
-      customerEmail: b.contactEmail || b.client?.user?.email || b.consumer?.user?.email || "N/A",
+      customerName: b.contactName || b.account?.name || "Guest Traveler",
+      customerEmail: b.contactEmail || b.account?.email || "N/A",
       tourPackageName: b.tourPackage?.name || "Custom / Direct",
       destinationName: b.destination?.name || "N/A",
       startDate: b.startDate ? b.startDate.toISOString().split("T")[0] : "N/A",

@@ -2,6 +2,8 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { departureScope } from "@/lib/travel/access";
+import { ACCOUNT_ID, withAccounts } from "@/lib/travel/accounts";
 
 // GET /api/admin/travel-departures/[departureId]/manifest
 async function handleGET(_request: Request, context: HandlerContext) {
@@ -15,7 +17,7 @@ async function handleGET(_request: Request, context: HandlerContext) {
 
   try {
     const departure = await prisma.tourDeparture.findFirst({
-      where: { id: departureId, companyId },
+      where: { id: departureId, companyId, ...departureScope(context.authContext) },
       include: {
         tourPackage: {
           select: {
@@ -45,8 +47,8 @@ async function handleGET(_request: Request, context: HandlerContext) {
             contactEmail: true,
             contactPhone: true,
             specialRequests: true,
-            client: { select: { user: { select: { name: true, email: true, phone: true } } } },
-            consumer: { select: { user: { select: { name: true, email: true, phone: true } } } },
+            client: ACCOUNT_ID,
+            consumer: ACCOUNT_ID,
           },
         },
       },
@@ -56,13 +58,13 @@ async function handleGET(_request: Request, context: HandlerContext) {
       return formatResponse(false, null, "Departure not found or unauthorized", 404);
     }
 
-    const bookings = departure.bookings.map((b) => {
+    const bookings = (await withAccounts(departure.bookings)).map((b) => {
       const leadName =
-        b.contactName || b.client?.user?.name || b.consumer?.user?.name || "Guest Traveler";
+        b.contactName || b.account?.name || "Guest Traveler";
       const leadEmail =
-        b.contactEmail || b.client?.user?.email || b.consumer?.user?.email || "N/A";
+        b.contactEmail || b.account?.email || "N/A";
       const leadPhone =
-        b.contactPhone || b.client?.user?.phone || b.consumer?.user?.phone || "N/A";
+        b.contactPhone || b.account?.phone || "N/A";
 
       const rawTravelers = Array.isArray(b.travelers) ? (b.travelers as any[]) : [];
       const travelers =

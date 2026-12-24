@@ -71,7 +71,7 @@ export interface PromotionData {
   maxRedemptions?: number | null;
   redemptionCount?: number;
   perUserLimit?: number;
-  applicableTargetType?: 'ALL' | 'DIGITAL' | 'COURSE' | 'FITNESS' | 'PRODUCT';
+  applicableTargetType?: 'ALL' | 'DIGITAL' | 'COURSE' | 'FITNESS' | 'PRODUCT' | 'TRAVEL';
 }
 
 interface PromotionModalProps {
@@ -102,7 +102,7 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
       ? String(promotion.perUserLimit)
       : '1'
   );
-  const [applicableTargetType, setApplicableTargetType] = useState<'ALL' | 'DIGITAL' | 'COURSE' | 'FITNESS' | 'PRODUCT'>(
+  const [applicableTargetType, setApplicableTargetType] = useState<'ALL' | 'DIGITAL' | 'COURSE' | 'FITNESS' | 'PRODUCT' | 'TRAVEL'>(
     promotion?.applicableTargetType || 'ALL'
   );
   
@@ -192,19 +192,19 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
         }
       }
 
-      toast.loading(`${promotion ? 'Updating' : 'Creating'} promotion instance...`, { id: toastId });
+      toast.loading(`${promotion ? 'Updating' : 'Creating'} promotion...`, { id: toastId });
       
       const method = promotion ? 'PUT' : 'POST';
       const url = promotion 
-        ? `${apiBaseUrl}/admin/promotion-discount/${promotion.id}` 
+        ? `${apiBaseUrl}/admin/promotion-discount/${promotion.id}?companyId=${slug}` 
         : `${apiBaseUrl}/admin/promotion-discount?companyId=${slug}`;
 
       const response = await fetch(url, {
         method: method,
         headers: {
           'Content-Type': 'application/json',
-          'Credentials': 'include'
         },
+        credentials: 'include',
         body: JSON.stringify({
           name,
           code,
@@ -226,7 +226,7 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
         throw new Error(errorData.message || `Failed to execute persistence operations.`);
       }
 
-      const savedPromotion: PromotionData = await response.json();
+      const savedPromotion: PromotionData = (await response.json()).data;
       onSave(savedPromotion);
       onClose();
       toast.success(`Promotion saved successfully!`, { id: toastId });
@@ -266,7 +266,7 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
                 <h2 className="text-xl md:text-2xl font-bold text-slate-950 dark:text-white">
                   {promotion ? 'Edit Promotion' : 'Create New Promotion'}
                 </h2>
-                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Parameters updates sync immediately to active catalog</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">Changes show on your website straight away</p>
               </div>
               <button
                 onClick={onClose}
@@ -421,6 +421,7 @@ const PromotionModal: React.FC<PromotionModalProps> = ({ isOpen, onClose, onSave
                     <option value="ALL">All Store Items</option>
                     <option value="DIGITAL">Digital Downloads</option>
                     <option value="COURSE">Online Courses</option>
+                    <option value="TRAVEL">Travel packages</option>
                     <option value="FITNESS">Fitness &amp; Gym</option>
                     <option value="PRODUCT">Physical Products</option>
                   </select>

@@ -1,350 +1,170 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth/next";
+import { z } from "zod";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
-import { withDistributedLock } from "@/lib/idempotency";
-import { resolvePaymentConfiguration } from "@/lib/payments/resolver";
-import { initializePaystackTransaction } from "@/lib/payments/paystack";
-import { initiateStkPush } from "@/lib/payments/mpesa";
-import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
-import { sendTravelBookingNotification } from "@/lib/travel/travelNotifications";
+import { recordPromoCodeRedemption, validateAndPricePromoCode } from "@/lib/digital-products/offers-service";
+import { acquireLock, releaseLock } from "@/lib/lock/distributed-lock";
+import { createTravelBooking, TravelError } from "@/lib/travel/bookings";
+import { dayOf, money, partyText } from "@/lib/travel/bookingRules";
+import { failed, findStore, limited, refuse, returnUrl } from "@/lib/travel/customerAccess";
+import { onlineMethods, startTravelPayment } from "@/lib/travel/payments";
+import { BOOKING_FOR_CUSTOMER, LIVE_PACKAGE, presentBooking } from "@/lib/travel/publicTravel";
 import { calculateTravelBookingPrice } from "@/lib/travel/travelPricing";
-import { z } from "zod";
-import crypto from "crypto";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { travelToken } from "@/lib/travel/travelNotifications";
 
-const travelBookingSchema = z.object({
-  tourPackageId: z.string().min(1, "tourPackageId is required"),
-  departureId: z.string().optional().nullable(),
-  startDate: z.string().optional().nullable(),
-  endDate: z.string().optional().nullable(),
-  adultsCount: z.number().int().min(1, "At least 1 adult traveler is required"),
-  childrenCount: z.number().int().min(0).default(0),
+const DAY = 86_400_000;
+const schema = z.object({
+  tourPackageId: z.string().regex(/^[0-9a-fA-F]{24}$/, "Choose a package"),
+  departureId: z.string().regex(/^[0-9a-fA-F]{24}$/).optional().nullable(),
+  startDate: z.string().max(40).optional().nullable(),
+  adultsCount: z.number().int().min(1, "At least one adult must travel").max(500),
+  childrenCount: z.number().int().min(0).max(500).default(0),
   travelers: z
     .array(
       z.object({
-        fullName: z.string().min(1),
+        fullName: z.string().trim().min(1).max(150),
         type: z.enum(["ADULT", "CHILD"]).default("ADULT"),
-        email: z.string().optional().nullable(),
-        phone: z.string().optional().nullable(),
-        dietaryOrAccessibility: z.string().optional().nullable(),
+        email: z.string().max(254).optional().nullable(),
+        phone: z.string().max(40).optional().nullable(),
+        dietaryOrAccessibility: z.string().max(500).optional().nullable(),
       }),
     )
+    .max(500)
     .optional(),
-  contactName: z.string().min(1, "Contact name is required"),
-  contactEmail: z.string().email("Valid contact email is required"),
-  contactPhone: z.string().min(5, "Contact phone is required"),
-  specialRequests: z.string().optional().nullable(),
-  paymentOption: z.enum(["FULL", "DEPOSIT", "PAY_LATER"]).default("FULL"),
-  paymentMethod: z
-    .enum(["PAYSTACK", "MPESA", "PAY_LATER", "REQUEST_TO_BOOK"])
-    .default("PAYSTACK"),
-  callbackUrl: z.string().optional().nullable(),
+  contactName: z.string().trim().min(1, "Enter your name").max(150),
+  contactEmail: z.string().trim().email("Enter a valid email address").max(254),
+  contactPhone: z.string().trim().min(7, "Enter a phone number").max(40),
+  specialRequests: z.string().max(3000).optional().nullable(),
+  promoCode: z.string().trim().max(60).optional().nullable(),
+  paymentOption: z.enum(["FULL", "DEPOSIT", "PAY_LATER"]).default("PAY_LATER"),
+  paymentMethod: z.enum(["PAYSTACK", "MPESA", "PAY_LATER", "REQUEST_TO_BOOK"]).default("PAY_LATER"),
+  /** Made once per form, so a double click or a retry books once. */
+  requestId: z.string().max(64).optional().nullable(),
+  /** Price only, nothing is booked. */
+  quote: z.boolean().optional(),
 });
 
 // POST /api/site/[slug]/travel/bookings
-export async function POST(
-  request: Request,
-  { params }: { params: Promise<{ slug: string }> },
-) {
-  const _ip = (request.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export async function POST(request: Request, { params }: { params: Promise<{ slug: string }> }) {
+  const tooMany = limited(request);
+  if (tooMany) return tooMany;
+  let lock: Awaited<ReturnType<typeof acquireLock>> = null;
   try {
-    const { slug } = await params;
-    const body = await request.json().catch(() => null);
-    if (!body) {
-      return NextResponse.json({ success: false, message: "Invalid JSON payload" }, { status: 400 });
-    }
-
-    const parsed = travelBookingSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { success: false, message: parsed.error.errors[0]?.message || "Validation failed", errors: parsed.error.errors },
-        { status: 400 },
-      );
-    }
-
+    const parsed = schema.safeParse(await request.json().catch(() => null));
+    if (!parsed.success) return refuse(parsed.error.errors[0]?.message || "Please check the form");
     const data = parsed.data;
-    const company = await prisma.company.findUnique({
-      where: { slug },
-      select: { id: true, name: true, slug: true },
-    });
-    if (!company) {
-      return NextResponse.json({ success: false, message: "Travel store not found" }, { status: 404 });
-    }
-
-    const session = await getServerSession(authOptions).catch(() => null);
-    const sessionUserId = (session?.user as any)?.id || null;
+    const store = await findStore((await params).slug);
+    if (!store) return refuse("Travel store not found", 404);
 
     const pkg = await prisma.tourPackage.findFirst({
-      where: {
-        id: data.tourPackageId,
-        companyId: company.id,
-        status: { in: ["ACTIVE", "FEATURED"] },
+      where: { id: data.tourPackageId, companyId: store.id, ...LIVE_PACKAGE },
+      include: {
+        destinations: { select: { id: true }, take: 1 },
+        departures: { where: { departureDate: { gt: new Date() }, status: { in: ["OPEN", "FULL"] } }, select: { id: true, departureDate: true, returnDate: true, priceOverride: true } },
       },
-      include: { destinations: { select: { id: true }, take: 1 } },
     });
+    if (!pkg) return refuse("This package is not available for booking", 404);
 
-    if (!pkg) {
-      return NextResponse.json(
-        { success: false, message: "Tour package not found or not available for booking" },
-        { status: 404 },
-      );
+    const people = data.adultsCount + data.childrenCount;
+    if (pkg.minParticipants && people < pkg.minParticipants) return refuse(`This trip needs at least ${pkg.minParticipants} travellers`);
+    if (pkg.maxParticipants && people > pkg.maxParticipants) return refuse(`This trip takes at most ${pkg.maxParticipants} travellers per booking`);
+    if ((data.travelers?.length || 0) > people) return refuse("There are more names than travellers");
+
+    const departure = data.departureId ? pkg.departures.find((d) => d.id === data.departureId) : null;
+    if (data.departureId && !departure) return refuse("That departure is no longer available", 409);
+    if (!departure && pkg.departures.length > 0) return refuse("Choose one of the departure dates");
+    let startDate = departure?.departureDate;
+    if (!startDate) {
+      const day = String(data.startDate || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(Date.parse(day))) return refuse("Choose a travel date");
+      startDate = new Date(day);
+      if (day <= dayOf(new Date())) return refuse("Choose a travel date after today");
+      if (startDate.getTime() > Date.now() + 730 * DAY) return refuse("Choose a travel date within the next two years");
     }
+    const endDate = departure?.returnDate || new Date(startDate.getTime() + Math.max(0, (pkg.durationDays || 1) - 1) * DAY);
 
-    const totalTravelers = data.adultsCount + data.childrenCount;
-    if (pkg.minParticipants && totalTravelers < pkg.minParticipants) {
-      return NextResponse.json(
-        { success: false, message: `Minimum ${pkg.minParticipants} travelers required for this tour` },
-        { status: 400 },
-      );
-    }
-    if (pkg.maxParticipants && totalTravelers > pkg.maxParticipants) {
-      return NextResponse.json(
-        { success: false, message: `Maximum ${pkg.maxParticipants} travelers allowed per booking` },
-        { status: 400 },
-      );
-    }
-
-    let departure: any = null;
-    if (data.departureId) {
-      departure = await prisma.tourDeparture.findFirst({
-        where: {
-          id: data.departureId,
-          tourPackageId: pkg.id,
-          companyId: company.id,
-        },
-      });
-      if (!departure) {
-        return NextResponse.json({ success: false, message: "Selected departure not found" }, { status: 404 });
-      }
-      if (departure.status !== "OPEN") {
-        return NextResponse.json(
-          { success: false, message: `Selected departure is ${departure.status}` },
-          { status: 400 },
-        );
-      }
-      if (departure.cutoffDate && new Date() > new Date(departure.cutoffDate)) {
-        return NextResponse.json(
-          { success: false, message: "Booking cut-off date for this departure has passed" },
-          { status: 400 },
-        );
-      }
-      if (departure.bookedSeats + totalTravelers > departure.totalCapacity) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: `Only ${Math.max(0, departure.totalCapacity - departure.bookedSeats)} seats remaining for this departure`,
-          },
-          { status: 409 },
-        );
-      }
-    }
-
-    const startDate = departure?.departureDate
-      ? new Date(departure.departureDate)
-      : data.startDate
-        ? new Date(data.startDate)
-        : new Date();
-    const endDate = departure?.returnDate
-      ? new Date(departure.returnDate)
-      : data.endDate
-        ? new Date(data.endDate)
-        : new Date(startDate.getTime() + (pkg.durationDays || 1) * 86400000);
-
-    // Authoritative server-side pricing (departure override -> seasonal rule -> base price + group discount)
-    const pricing = calculateTravelBookingPrice({
-      baseAdultPrice: pkg.price,
-      baseChildPrice: pkg.childPrice,
-      departurePriceOverride: departure?.priceOverride,
-      seasonalPricing: (pkg as any).seasonalPricing,
-      groupDiscounts: (pkg as any).groupDiscounts,
-      supplierCostPerTraveler: (pkg as any).supplierCost,
-      adultsCount: data.adultsCount,
-      childrenCount: data.childrenCount,
-      travelDate: startDate,
+    const price = calculateTravelBookingPrice({
+      baseAdultPrice: pkg.price, baseChildPrice: pkg.childPrice, departurePriceOverride: departure?.priceOverride, seasonalPricing: pkg.seasonalPricing,
+      groupDiscounts: pkg.groupDiscounts, supplierCostPerTraveler: pkg.supplierCost, adultsCount: data.adultsCount, childrenCount: data.childrenCount, travelDate: startDate,
     });
-    const adultUnitPrice = pricing.adultUnitPrice;
-    const totalPrice = pricing.totalPrice;
-
-    const depositPct = pkg.depositPercent ?? 0;
-    let amountDueNow = totalPrice;
-    if (data.paymentOption === "PAY_LATER" || data.paymentMethod === "REQUEST_TO_BOOK" || data.paymentMethod === "PAY_LATER") {
-      amountDueNow = 0;
-    } else if (data.paymentOption === "DEPOSIT" && depositPct > 0 && depositPct < 100) {
-      amountDueNow = Number(((totalPrice * depositPct) / 100).toFixed(2));
+    const session = await getServerSession(authOptions).catch(() => null);
+    const userId = (session?.user as any)?.id as string | undefined;
+    let total = price.totalPrice;
+    let promo: any = null;
+    if (data.promoCode) {
+      promo = await validateAndPricePromoCode({
+        companyId: store.id, code: data.promoCode, subtotal: total, customerEmail: data.contactEmail, customerUserId: userId, targetType: "TRAVEL", targetId: pkg.id,
+      });
+      if (!promo.valid) return refuse(promo.message);
+      total = promo.finalAmount;
+    }
+    const currency = pkg.currency || store.currency || "KES";
+    const deposit = pkg.depositPercent && pkg.depositPercent > 0 && pkg.depositPercent < 100 ? money((total * pkg.depositPercent) / 100) : 0;
+    if (data.quote) {
+      return NextResponse.json({ success: true, data: { currency, subtotal: price.subtotal, groupDiscount: price.discountAmount, promoDiscount: promo?.discountAmount || 0, total, deposit, methods: await onlineMethods(store.id) } });
     }
 
-    const bookingRef = `TRV-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
-    const lockKey = `travel:booking:${company.id}:${data.departureId || pkg.id}`;
+    // The store checks a request before any money moves, whatever the browser asked for.
+    const online = pkg.bookingMode !== "REQUEST_TO_BOOK" && data.paymentOption !== "PAY_LATER" && (data.paymentMethod === "PAYSTACK" || data.paymentMethod === "MPESA") && total > 0;
 
-    const booking = await withDistributedLock(
-      lockKey,
-      async () => {
-        return prisma.$transaction(async (tx) => {
-          if (departure) {
-            const seatUpdate = await tx.tourDeparture.updateMany({
-              where: {
-                id: departure.id,
-                status: "OPEN",
-                bookedSeats: { lte: departure.totalCapacity - totalTravelers },
-              },
-              data: {
-                bookedSeats: { increment: totalTravelers },
-              },
-            });
-
-            if (seatUpdate.count === 0) {
-              throw new Error("Insufficient seats remaining for this departure");
+    const requestId = data.requestId?.replace(/[^\w-]/g, "") || null;
+    if (requestId) {
+      lock = await acquireLock(`travel-book:${store.id}:${requestId}`, 60);
+      if (!lock) return refuse("Your booking is already being processed. Please wait a moment.", 409);
+    }
+    let booking = requestId ? await prisma.booking.findFirst({ where: { companyId: store.id, tourPackageId: pkg.id, paymentRefs: { has: `req:${requestId}` } } }) : null;
+    if (!booking) {
+      const consumer = userId ? await customerRecord(userId, store.id) : null;
+      booking = await createTravelBooking({
+        companyId: store.id, source: "WEBSITE", actor: { id: userId || "guest", name: data.contactName },
+        title: pkg.name, description: partyText(data.adultsCount, data.childrenCount), tourPackageId: pkg.id, departureId: departure?.id, destinationId: pkg.destinations[0]?.id,
+        consumerId: consumer, startDate, endDate, adultsCount: data.adultsCount, childrenCount: data.childrenCount,
+        travelers: data.travelers?.length ? data.travelers : [{ fullName: data.contactName, type: "ADULT", email: data.contactEmail, phone: data.contactPhone }],
+        contactName: data.contactName, contactEmail: data.contactEmail, contactPhone: data.contactPhone, specialRequests: data.specialRequests,
+        currency, unitPrice: price.adultUnitPrice, totalPrice: total, discountAmount: price.discountAmount + (promo?.discountAmount || 0), supplierCost: price.supplierCost, depositAmount: deposit,
+        awaitingPayment: online, requestId,
+        also: promo
+          ? async (tx, bookingId) => {
+              const latest = await tx.promotionDiscount.findUnique({ where: { id: promo.promoId }, select: { redemptionCount: true, maxRedemptions: true } });
+              if (latest?.maxRedemptions && latest.redemptionCount >= latest.maxRedemptions) throw new TravelError("This offer has just run out.", 409);
+              await recordPromoCodeRedemption({ promoId: promo.promoId, customerEmail: data.contactEmail, customerUserId: userId, orderId: bookingId, targetType: "TRAVEL", targetId: pkg.id }, tx);
             }
-
-            if (departure.bookedSeats + totalTravelers >= departure.totalCapacity) {
-              await tx.tourDeparture.update({
-                where: { id: departure.id },
-                data: { status: "FULL" },
-              });
-            }
-          }
-
-          return tx.booking.create({
-            data: {
-              companyId: company.id,
-              bookingRef,
-              title: pkg.name,
-              description: `${data.adultsCount} Adult(s), ${data.childrenCount} Child(ren)`,
-              bookingType: "TOUR_PACKAGE_BOOKING",
-              tourPackageId: pkg.id,
-              departureId: departure?.id || null,
-              destinationId: pkg.destinations?.[0]?.id || null,
-              startDate,
-              endDate,
-              price: adultUnitPrice,
-              totalPrice,
-              discountAmount: pricing.discountAmount,
-              supplierCost: pricing.supplierCost,
-              status: "PENDING",
-              adultsCount: data.adultsCount,
-              childrenCount: data.childrenCount,
-              travelers: data.travelers || [
-                { fullName: data.contactName, type: "ADULT", email: data.contactEmail, phone: data.contactPhone },
-              ],
-              contactName: data.contactName,
-              contactEmail: data.contactEmail,
-              contactPhone: data.contactPhone,
-              specialRequests: data.specialRequests || null,
-              paymentStatus: "UNPAID",
-              amountPaid: 0,
-              balanceDue: totalPrice,
-              depositAmount: amountDueNow,
-              currency: pkg.currency || "KES",
-              paymentMethod: data.paymentMethod,
-              paymentReference: bookingRef,
-              ...(sessionUserId && { consumerId: sessionUserId }),
-              auditLog: [
-                {
-                  timestamp: new Date().toISOString(),
-                  actorId: sessionUserId || "guest",
-                  actorName: data.contactName,
-                  action: "CUSTOMER_BOOKING_CREATED",
-                  toStatus: "PENDING",
-                  note: `Method: ${data.paymentMethod}, Option: ${data.paymentOption}, Due Now: ${amountDueNow}`,
-                },
-              ],
-            },
-          });
-        });
-      },
-      { ttlMs: 15000 },
-    );
-
-    // Payment initiation if amountDueNow > 0
-    let paymentResult: any = null;
-    if (amountDueNow > 0 && data.paymentMethod === "PAYSTACK") {
-      const resolved = await resolvePaymentConfiguration({
-        purpose: "ORDER",
-        provider: "PAYSTACK",
-        storeId: company.id,
-      });
-      const origin = new URL(request.url).origin;
-      const callbackUrl =
-        data.callbackUrl ||
-        `${origin}/site/${slug}/travel/checkout?bookingId=${booking.id}&reference=${bookingRef}`;
-
-      paymentResult = await initializePaystackTransaction({
-        email: data.contactEmail,
-        amount: amountDueNow,
-        currency: pkg.currency || "KES",
-        reference: bookingRef,
-        callbackUrl,
-        metadata: {
-          purpose: "TRAVEL_BOOKING",
-          bookingId: booking.id,
-          bookingRef,
-          companyId: company.id,
-          tourPackageId: pkg.id,
-        },
-        credentials: resolved.credentials as any,
-      });
-    } else if (amountDueNow > 0 && data.paymentMethod === "MPESA") {
-      const normalized = normalizePhoneNumber(data.contactPhone);
-      if (!normalized) {
-        return NextResponse.json(
-          {
-            success: false,
-            message: "Valid Kenyan M-Pesa phone number (e.g., 2547XXXXXXXX) is required",
-            bookingId: booking.id,
-          },
-          { status: 400 },
-        );
-      }
-      const resolved = await resolvePaymentConfiguration({
-        purpose: "ORDER",
-        provider: "MPESA",
-        storeId: company.id,
-      });
-      paymentResult = await initiateStkPush({
-        phoneNumber: normalized,
-        amount: Math.ceil(amountDueNow),
-        accountReference: bookingRef,
-        transactionDesc: `Tour: ${pkg.name.slice(0, 20)}`,
-        credentials: resolved.credentials as any,
+          : undefined,
       });
     }
 
-    if (amountDueNow === 0) {
-      sendTravelBookingNotification({
-        companyId: company.id,
-        event: "BOOKING_REQUESTED",
-        booking,
-      }).catch(() => {});
+    let payment: Awaited<ReturnType<typeof startTravelPayment>> | null = null;
+    let paymentProblem: string | null = null;
+    if (online && booking.status === "PENDING") {
+      const back = `/travel/checkout?token=${encodeURIComponent(travelToken(store.id, booking))}`;
+      payment = await startTravelPayment({
+        companyId: store.id, bookingId: booking.id, method: data.paymentMethod as "PAYSTACK" | "MPESA", option: data.paymentOption === "DEPOSIT" ? "DEPOSIT" : "BALANCE",
+        phone: data.contactPhone, returnUrl: returnUrl(request, store, back),
+      }).catch((err) => {
+        // The seats are kept for a while, so the customer can try again or pay another way.
+        if (!(err instanceof TravelError)) throw err;
+        paymentProblem = err.message;
+        return null;
+      });
     }
-
+    const saved = await prisma.booking.findUniqueOrThrow({ where: { id: booking.id }, include: BOOKING_FOR_CUSTOMER });
     return NextResponse.json(
-      {
-        success: true,
-        data: {
-          booking,
-          payment: paymentResult,
-          amountDueNow,
-          totalPrice,
-          currency: pkg.currency || "KES",
-        },
-        message:
-          amountDueNow === 0
-            ? "Reservation request submitted successfully"
-            : "Booking created; proceed to payment",
-      },
+      { success: true, data: { booking: presentBooking(store.id, saved), payment, paymentProblem }, message: payment ? "Booking created. Please complete the payment." : paymentProblem || "Your booking request has been sent." },
       { status: 201 },
     );
-  } catch (error: any) {
-    console.error("Error creating travel booking:", error);
-    const status = error.message?.includes("Insufficient seats") ? 409 : 500;
-    return NextResponse.json(
-      { success: false, message: "Failed to create booking" },
-      { status },
-    );
+  } catch (error) {
+    return failed(error, "[TRAVEL_BOOKING]");
+  } finally {
+    if (lock) await releaseLock(lock);
   }
+}
+
+/** The person's customer record, made on their first booking. An account has one, whichever store made it. */
+async function customerRecord(userId: string, companyId: string): Promise<string | null> {
+  const known = await prisma.consumer.findFirst({ where: { userId }, select: { id: true } });
+  if (known) return known.id;
+  // A session can outlive its account; the booking then goes ahead as a guest's.
+  if (!(await prisma.user.findUnique({ where: { id: userId }, select: { id: true } }))) return null;
+  return prisma.consumer.create({ data: { userId, companyId }, select: { id: true } }).then((c) => c.id, () => null);
 }

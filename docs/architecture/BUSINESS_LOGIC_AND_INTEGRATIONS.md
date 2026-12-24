@@ -124,7 +124,7 @@ Parents may see only their own children, and teachers their assigned classes; th
 
 ## 7. Property, hospitality and restaurants
 
-Leases and rent automation: `lib/properties/rentAutomationWorker.ts`. Room and unit booking: `lib/properties/variantBooking.ts`. Restaurants have their own section below. Travel: `lib/travel/`.
+Leases and rent automation: `lib/properties/rentAutomationWorker.ts`. Room and unit booking: `lib/properties/variantBooking.ts`. Restaurants and travel have their own sections below.
 
 ### Property listings and leads
 
@@ -155,6 +155,27 @@ Every change to a restaurant order goes through `transitionRestaurantOrder` in `
 | Tables | Each round sent to the kitchen is an order. Paying joins the rounds into one bill and settles it (`TAKE_PAYMENT`); it never places another order |
 
 A delivery step moves its order, and the board's rider buttons move the delivery: both meet in `transitionDeliveryStatus`. Menu and register screens: `app/admin/[slug]/menu`, `/orders` (the live board), `/pos`, `/pos/kds`, `/recipes`, `/reservations`.
+
+### Travel and tours
+
+Every travel booking is created, moved, changed or cancelled by `lib/travel/bookings.ts`, whichever screen it came from. Seats, balance, history and the customer's message are written in one transaction.
+
+| Question | Answer |
+| --- | --- |
+| What may a booking become | `mayMove` in `lib/travel/bookingRules.ts`: `PENDING`, `CONFIRMED`, then `COMPLETED` or `NO_SHOW`, or `CANCELLED`. "Waiting for payment", "refund to settle" and "on the road" are read from `holdExpiresAt`, the money and the departure, not stored as statuses |
+| Is there a place | `takeSeats` and `giveBackSeats`. Never write `bookedSeats` elsewhere |
+| What does it cost | `calculateTravelBookingPrice`: departure price, then season, then package, then group discount, then promo code. Always on the server |
+| Balance and payment status | `moneyOf`. Never compute them in a route |
+| Taking a payment | `startTravelPayment`, then `settleTravelPayment` once a gateway confirms, in `lib/travel/payments.ts`. Staff record money they received with `recordStaffPayment` |
+| Refunds | `recordStaffRefund` records money already returned; nothing is sent from here. `reconcileTravelRefund` handles a Paystack notice and takes the store's credit back. The two are compared, not added |
+| Unpaid online bookings | Keep their seats for 30 minutes (`HOLD_MINUTES`), then the cron worker cancels them. Late money takes the seats back, or raises a critical notice when they are gone |
+| Changes to a departure | `lib/travel/departures.ts`: new dates move its bookings, cancelling cancels them, finishing completes them |
+| Telling customers | `queueTravelUpdate` writes the message on the booking in the same write as the change. It is sent by email, then WhatsApp or SMS, and retried by the cron worker. SENT means a channel accepted it |
+| Who sees and does what | `lib/travel/access.ts`. Staff with own-record access see bookings given to them and departures they lead; they report progress and problems, and write to customers |
+| What the public sees | `lib/travel/publicTravel.ts`. It selects public columns only: never supplier cost, staff notes or drafts |
+| Opening a booking without an account | A signed link (`travelToken`), or reference plus email or phone. `lib/travel/customerAccess.ts` |
+
+A package whose `bookingMode` is `REQUEST_TO_BOOK` takes no money until the store confirms. Money the platform collects is credited to the store less commission through `lib/events/ticketSettlement.ts` (`kind: "TRAVEL"`).
 
 ## 8. Finance and compliance
 

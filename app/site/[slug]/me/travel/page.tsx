@@ -1,20 +1,12 @@
-import React from "react";
-import { getAuthSession } from "@/lib/auth";
-import CustomerTravelPortalClient from "./CustomerTravelPortalClient";
+import React from 'react';
+import MyTrips from '@/components/site/travel/MyTrips';
+import TravelPage from '@/components/site/travel/Page';
 
-interface PageProps {
-  params: Promise<{ slug: string }>;
-}
-
-export default async function CustomerTravelPortalPage({ params }: PageProps) {
+export default async function MyTravelPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const session = await getAuthSession().catch(() => null);
-
   return (
-    <CustomerTravelPortalClient
-      slug={slug}
-      isAuthenticated={Boolean(session?.user)}
-      userName={(session?.user as any)?.name || null}
-    />
+    <TravelPage narrow title="My trips">
+      <MyTrips slug={slug} />
+    </TravelPage>
   );
 }

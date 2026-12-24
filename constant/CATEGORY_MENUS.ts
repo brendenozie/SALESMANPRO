@@ -7010,6 +7010,24 @@ export const getCategoryMenus = (
         // minTier removed: dashboard always accessible
       },
       {
+        label: "Bookings & Departures",
+        href: `/admin/${adminSlug}/travel-bookings`,
+        icon: CalendarDaysIcon,
+        minTier: "Ghuba Pro",
+      },
+      {
+        label: "Tasks",
+        href: `/admin/${adminSlug}/tasks`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Staff",
+        href: `/admin/${adminSlug}/staff-members`,
+        icon: UserGroupIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Categories",
         href: `/admin/${adminSlug}/categories`,
         icon: ClipboardDocumentListIcon,
@@ -7164,7 +7182,7 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       }, // company-locations properties-locations Manage geographic locations for listings
       {
-        label: "Users",
+        label: "Travellers",
         href: `/admin/${adminSlug}/travel-users`,
         icon: UsersIcon,
         minTier: "Ghuba Growth",
@@ -7261,12 +7279,6 @@ export const getCategoryMenus = (
             minTier: "Ghuba Growth",
           },
         ],
-      },
-      {
-        label: "Bookings",
-        href: `/admin/${adminSlug}/travel-bookings`,
-        icon: CalendarDaysIcon,
-        minTier: "Ghuba Pro",
       },
       {
         label: "Offers & Contracts",

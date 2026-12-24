@@ -6,6 +6,12 @@ Format: **Change** → architectural impact. Affected docs.
 
 ## 2026-12-24
 
+- **Travel bookings have one lifecycle** → `lib/travel/bookings.ts`. Website, desk, staff, gateways and cron share seats, status rules, balance and messages. New optional fields on `Booking` (`assignedToId`, `payments`, `paymentRefs`, `holdExpiresAt`, `customerUpdates`, `customerUpdateDueAt`) and indexes: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE, ADR-035. `npm run test:travel-business`.
+- **Travel payments settle in one place** → `lib/travel/payments.ts`, for M-Pesa, Paystack and staff. M-Pesa payments for trips were never matched before. Platform-collected money is credited to the store less commission. BUSINESS_LOGIC, ADR-035.
+- **Customers open a booking without an account** → `/api/site/[slug]/travel/bookings/manage` and `/site/[slug]/travel/trackorder`, by signed link or reference. `bookings/verify` now needs that link too, and no longer returns the whole record. `/travel/checkout` is open to guests. ROUTES, AUTH.
+- **Travel staff see their own work** → `lib/travel/access.ts`; finance staff can open travel bookings. AUTH.
+- **The travel website shows only the store's own records** → invented trips, guides, videos, prices and app are gone from the theme and starter data. `company-fetcher` sends published packages and destinations only, without supplier costs. ROUTES.
+
 - **Media has one catalogue** → `lib/media/catalogue.ts` decides what is public and what it costs; `lib/media/access.ts` decides who may open it. The website, public API, access check, playback and checkout all use them. Scheduled items open at their time. New optional fields: `isPremium` and `price` on `Video`, `PhotoAlbum` and `Content`, `collectedBy` on `ContentAccess`, three `MEDIA_*` interaction events and an index: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE, ADR-034. `npm run test:media-business`. Report: `docs/media-certification.md`.
 - **Content payments settle in one place** → `lib/media/purchases.ts`. A payment reference buys one thing, stores without a gateway of their own use the platform's M-Pesa, and what the platform collects is credited to the store less commission. BUSINESS_LOGIC, ADR-034.
 - **Content payments can be refunded** → `lib/media/refunds.ts`, for staff and for Paystack refund notices. New optional field `refunds` on `ContentAccess`: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE.

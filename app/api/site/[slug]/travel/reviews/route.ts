@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { z } from "zod";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { ownBookings } from "@/lib/travel/customerAccess";
+import { notifyTravelTeam } from "@/lib/travel/travelNotifications";
 
 const reviewSchema = z.object({
   tourPackageId: z.string().min(1),
@@ -43,6 +45,7 @@ export async function GET(
       take: 200,
       where: { companyId: company.id, tourPackageId, status: "PUBLISHED" },
       orderBy: { createdAt: "desc" },
+      select: { id: true, authorName: true, rating: true, title: true, body: true, createdAt: true },
     });
 
     const total = reviews.length;
@@ -76,7 +79,6 @@ export async function POST(
     }
 
     const userId = (session.user as any).id;
-    const userEmail = session.user.email;
     const { slug } = await params;
 
     const body = await request.json().catch(() => null);
@@ -96,18 +98,18 @@ export async function POST(
       return NextResponse.json({ success: false, message: "Store not found" }, { status: 404 });
     }
 
+    // Someone who travelled twice may review twice, once for each trip.
+    const reviewed = await prisma.tourReview.findMany({ where: { companyId: company.id, tourPackageId: parsed.data.tourPackageId, userId }, select: { bookingId: true } });
     // Verify user has a COMPLETED booking for this tourPackageId
     const completedBooking = await prisma.booking.findFirst({
       where: {
         companyId: company.id,
         tourPackageId: parsed.data.tourPackageId,
         status: "COMPLETED",
-        OR: [
-          { consumerId: userId },
-          { client: { is: { userId } } },
-          ...(userEmail ? [{ contactEmail: userEmail }] : []),
-        ],
+        ...(await ownBookings(userId)),
+        ...(reviewed.length ? { id: { notIn: reviewed.map((r) => r.bookingId) } } : {}),
       },
+      orderBy: { startDate: "desc" },
       select: { id: true },
     });
 
@@ -115,20 +117,9 @@ export async function POST(
       return NextResponse.json(
         {
           success: false,
-          message: "Only travelers with a completed booking for this tour can submit a verified review.",
+          message: reviewed.length ? "You have already reviewed this trip." : "Only travellers who completed this trip can review it. Sign in with the account you booked with.",
         },
         { status: 403 },
-      );
-    }
-
-    const existingReview = await prisma.tourReview.findUnique({
-      where: { bookingId: completedBooking.id },
-      select: { id: true },
-    });
-    if (existingReview) {
-      return NextResponse.json(
-        { success: false, message: "You have already reviewed this completed booking." },
-        { status: 409 },
       );
     }
 
@@ -146,7 +137,12 @@ export async function POST(
       },
     });
 
-    return NextResponse.json({ success: true, data: review, message: "Verified review published!" }, { status: 201 });
+    void notifyTravelTeam({
+      companyId: company.id, bookingId: completedBooking.id, eventType: "CUSTOMER_MESSAGE", severity: review.rating <= 2 ? "WARNING" : "INFO",
+      title: `New ${review.rating}-star review`, message: `${review.authorName}: ${review.body}`, key: `travel-review-${review.id}`,
+    });
+    const { id, authorName, rating, title, body: text, createdAt } = review;
+    return NextResponse.json({ success: true, data: { id, authorName, rating, title, body: text, createdAt }, message: "Your review is published" }, { status: 201 });
   } catch (error: any) {
     console.error("Error submitting travel review:", error);
     return NextResponse.json({ success: false, message: "Failed to submit review" }, { status: 500 });

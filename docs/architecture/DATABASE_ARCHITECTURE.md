@@ -66,6 +66,8 @@ Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quanti
 | `EventTicketAttendee` | One ticket with its code. It has no `companyId`: scope it through `event` |
 | `Task` | Store task. With `eventId` it is work at an event, by `kind` (ADR-029) |
 | `Appointment` | Clinic appointment. Change it only through `lib/healthcare/appointments.ts`. `contactName`, `contactEmail` and `contactPhone` are what was typed when booking and may differ from the account |
+| `Booking` | Shared by travel, fitness and property. For travel, write it only through `lib/travel/`. `payments` holds every payment attempt and refund, `paymentRefs` finds a booking from a gateway notice, `customerUpdates` holds messages and their delivery. Bookings made before 2026-12-24 may have a user id in `consumerId` |
+| `TourDeparture` | One dated run of a `TourPackage`. `bookedSeats` is changed only by `lib/travel/bookings.ts`. `guideId` is a user id |
 | `PatientInvoices` | Patient bill. `payments` and `amountPaid` change together. Invoices paid before payments were recorded have no `amountPaid` |
 | `Booking` | Property and accommodation booking |
 | `FinanceAppointment` | Legal and finance appointments |

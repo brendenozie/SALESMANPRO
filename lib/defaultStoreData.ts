@@ -1876,31 +1876,19 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
       tagline: "**Explore the World.** Book Your Adventure.",
       description:
         "Promote travel packages, custom itineraries, and services for unforgettable global destinations.",
-      socialLinks: [
-        {
-          channel: SocialChannel.INSTAGRAM,
-          url: "https://insta.com/travelagency",
-        },
-      ],
-      faqs: [
-        {
-          question: "Do you offer travel insurance?",
-          answer:
-            "Yes, we recommend our comprehensive insurance package with all bookings.",
-          order: 1,
-        },
-      ],
+      socialLinks: [],
+      faqs: [],
       heroSlides: [
         {
           imageUrl: getSampleImageUrl("travel"),
-          headline: "Bali Beach Retreat: 7 Days",
-          subline: "All-inclusive package starts at $1,200.",
-          ctaText: "View Details",
-          ctaLink: "/packages/bali",
+          headline: "Where will you go next?",
+          subline: "Choose a trip, pick a date and book online.",
+          ctaText: "See our trips",
+          ctaLink: "/travel/listings",
           id: "",
           companyId: "",
           productImageUrl: null,
-          badgeText: "Top Rated",
+          badgeText: null,
           endsAt: null,
           order: 0,
           iconKey: null,
@@ -1908,23 +1896,13 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           textColor: null,
           videoLink: null,
           type: "image",
-          price: "1200",
-          stats: [{
-            label: "Over 1,000 travelers have experienced this retreat!",
-            value: null,
-          }],
+          price: null,
+          stats: [],
         },
       ],
-      events: [{ title: "Travel Info Webinar", date: in1Day } as any],
-      awards: [
-        { name: "Best Travel Agency 2024", iconUrl: "/icons/award.svg" },
-        { name: "Top 10 Tour Operators 2024", iconUrl: "/icons/award.svg" },
-      ],
-      metrics: [
-        { label: "Trips Booked", value: 300 },
-        { label: "Customer Satisfaction", value: 97 },
-        { label: "Repeat Travelers", value: 80 },
-      ],
+      events: [],
+      awards: [],
+      metrics: [],
       seo: {
         id: "",
         title:
@@ -1939,58 +1917,16 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           "book travel",
         ],
       },
-      stats: [
-        { label: "Trips Booked", value: 300 },
-        { label: "Customer Satisfaction", value: "97%" },
-        { label: "Repeat Travelers", value: "80%" },
-      ],
-      policies: [
-        {
-          type: PolicyType.CANCELLATION,
-          content:
-            "Cancellations must be made at least 30 days before departure for a full refund.",
-        },
-      ],
+      stats: [],
+      policies: [],
 
-      promotions: [
-        {
-          title: "Summer Getaway Sale",
-          description:
-            "Book your summer vacation by the end of June and save 15% on select packages.",
-          ctaText: "Book Now",
-          ctaLink: "/packages",
-          companyId: "",
-          perks: [{ id: "", label: "15% Off", icon: "StarIcon" }],
-          trustLogos: [],
-        },
-      ],
+      promotions: [],
 
       sectionSubtitle: "Your Adventure Awaits",
       sectionTitle: "Travel & Tourism",
       sectionDescription:
         "Promote travel packages, custom itineraries, and services for unforgettable global destinations.",
-      partnerLogos: [
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand A",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand B",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand C",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand D",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand E",
-        },
-      ],
+      partnerLogos: [],
     }),
 
     "Fitness & Wellness": withOverrides({

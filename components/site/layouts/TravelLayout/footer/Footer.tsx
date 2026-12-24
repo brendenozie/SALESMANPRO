@@ -11,6 +11,7 @@ import {
   ArrowUpRightIcon,
 } from "@heroicons/react/24/solid";
 import { useStoreContext } from "@/contexts/StoreContext";
+import { useStoreHref } from "../shared";
 import { EditableElement } from "@/contexts/EditableContentContext";
 
 interface AddressItem {
@@ -30,6 +31,7 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
 
 export default function Footer() {
   const { storeFormData } = useStoreContext();
+  const href = useStoreHref();
   const [newsletterEmail, setNewsletterEmail] = useState("");
 
   const {
@@ -48,21 +50,19 @@ export default function Footer() {
   const regionalAddresses: AddressItem[] =
     addresses?.length > 0
       ? addresses.slice(0, 3)
-      : [
-        {
-          label: "Global Headquarters",
-          address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
-          contactPhone: contactPhone,
-          contactEmail: contactEmail,
-        },
-      ];
+      : legacyAddress
+        ? [{ label: "Our office", address: legacyAddress, contactPhone, contactEmail }]
+        : [];
 
   const navLinks = [
-    { label: "Home", href: `/` },
-    { label: "Destinations", href: `/#destinations` },
-    { label: "Tours", href: `/#tours` },
-    { label: "About", href: `/#about` },
-    { label: "Contact", href: `/#contact` },
+    { label: "All trips", href: href("/travel/listings") },
+    { label: "My booking", href: href("/travel/trackorder") },
+    { label: "About", href: href("/travel/about") },
+    { label: "Contact", href: href("/travel/contact") },
+    { label: "Help", href: href("/travel/helpcenter") },
+    { label: "Cancellations and refunds", href: href("/travel/returns") },
+    { label: "Terms", href: href("/travel/termsofservice") },
+    { label: "Privacy", href: href("/travel/privacypolicy") },
   ];
 
   const [subscribeStatus, setSubscribeStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle');
@@ -97,7 +97,7 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-6 grid grid-cols-1 md:grid-cols-3 gap-12 pb-12">
         {/* About & Logo */}
         <div className="space-y-4">
-          <Link href={`/`}>
+          <Link href={href("/")}>
             {logoUrl ? (
               <Image decoding="async"
                 src={logoUrl}
@@ -198,10 +198,13 @@ export default function Footer() {
             />
             <button
               type="submit"
+              disabled={subscribeStatus === "loading"}
               className="flex items-center justify-center bg-emerald-500 hover:bg-emerald-600 text-white font-medium px-4 py-2.5 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-300 transition text-sm"
             >
-              Subscribe
+              {subscribeStatus === "loading" ? "Subscribing…" : "Subscribe"}
             </button>
+            {subscribeStatus === "success" && <p role="status" className="text-sm text-emerald-400">Thank you. You are on the list.</p>}
+            {subscribeStatus === "error" && <p role="alert" className="text-sm text-rose-400">That did not work. Please try again.</p>}
           </form>
         </div>
       </div>

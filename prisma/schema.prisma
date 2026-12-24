@@ -10454,8 +10454,8 @@ model TourDeparture {
   totalCapacity Int
   bookedSeats   Int         @default(0)
   priceOverride Float?
-  status        String      @default("OPEN") // OPEN | FULL | CANCELLED | COMPLETED | CLOSED
-  guideId       String?     @db.ObjectId
+  status        String      @default("OPEN") // OPEN | FULL | CLOSED | IN_PROGRESS | COMPLETED | CANCELLED
+  guideId       String?     @db.ObjectId // User id of the staff member leading it
   guideName     String?
   notes         String?
 
@@ -10466,6 +10466,7 @@ model TourDeparture {
   @@index([companyId])
   @@index([tourPackageId])
   @@index([departureDate])
+  @@index([guideId])
   @@index([status])
 }
 
@@ -10631,6 +10632,14 @@ model Booking {
   waitlistPosition        Int?
   trainerCommissionAmount Float?                @default(0)
 
+  // Travel bookings (lib/travel)
+  assignedToId        String?   @db.ObjectId // User id of the staff member handling it
+  payments            Json? // Every payment attempt and refund: lib/travel/payments.ts
+  paymentRefs         String[]  @default([]) // Gateway references of those attempts, and the browser's request id
+  holdExpiresAt       DateTime? // Set while an online payment is awaited. The seats are given back after it
+  customerUpdates     Json? // Messages to the customer and what became of them: lib/travel/travelNotifications.ts
+  customerUpdateDueAt DateTime?
+
   @@index([companyId])
   @@index([clientId])
   @@index([tourPackageId])
@@ -10644,6 +10653,10 @@ model Booking {
   @@index([locationId])
   @@index([startTime])
   @@index([classScheduleId])
+  @@index([assignedToId])
+  @@index([paymentRefs])
+  @@index([holdExpiresAt])
+  @@index([customerUpdateDueAt])
 }
 
 // Add these enum definitions to your schema.prisma file if they don't exist

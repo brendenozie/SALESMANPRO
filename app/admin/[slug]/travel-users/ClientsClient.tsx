@@ -79,7 +79,7 @@ const ClientCard = ({ client, onEdit, onDelete }: { client: ClientData; onEdit: 
     >
       {/* Client Profile */}
       <div className="flex items-center gap-4 mb-4">
-        <div className="w-20 h-20 rounded-full overflow-hidden flex-shrink-0 border-4 border-indigo-600 bg-gray-700 flex items-center justify-center text-indigo-400 text-3xl">
+        <div className="w-20 h-20 rounded-full overflow-hidden flex-shrink-0 border-4 border-indigo-600 bg-slate-200 dark:bg-zinc-800 flex items-center justify-center text-indigo-400 text-3xl">
           {client.photoUrl ? (
             <Image
               src={client.photoUrl}
@@ -104,7 +104,7 @@ const ClientCard = ({ client, onEdit, onDelete }: { client: ClientData; onEdit: 
       </div>
 
       {/* Membership Details */}
-      <div className="border-t border-gray-700 pt-4 mt-auto">
+      <div className="border-t border-slate-200 dark:border-zinc-800 pt-4 mt-auto">
         <div className={`px-4 py-2 mb-4 rounded-xl text-sm font-bold flex items-center justify-center border ${statusColors[client.membershipStatus]}`}>
           {statusIcons[client.membershipStatus]}
           <span>{formattedStatus} Member</span>
@@ -131,7 +131,7 @@ const ClientCard = ({ client, onEdit, onDelete }: { client: ClientData; onEdit: 
       </div>
 
       {/* Action Buttons */}
-      <div className="flex gap-4 mt-6 pt-6 border-t border-gray-700">
+      <div className="flex gap-4 mt-6 pt-6 border-t border-slate-200 dark:border-zinc-800">
         <motion.button
           onClick={() => onEdit(client)}
           whileHover={{ scale: 1.05 }}
@@ -155,24 +155,24 @@ const ClientCard = ({ client, onEdit, onDelete }: { client: ClientData; onEdit: 
 
 // Skeleton Loader Component
 const ClientCardSkeleton = () => (
-  <div className="bg-gray-800/60 p-6 rounded-3xl shadow-xl flex flex-col relative border border-gray-700 animate-pulse h-[400px]">
+  <div className="bg-white dark:bg-zinc-900 p-6 rounded-3xl shadow-xl flex flex-col relative border border-slate-200 dark:border-zinc-800 animate-pulse h-[400px]">
     <div className="flex items-center gap-4 mb-4">
-      <div className="w-20 h-20 rounded-full bg-gray-700"></div>
+      <div className="w-20 h-20 rounded-full bg-slate-200 dark:bg-zinc-800"></div>
       <div className="flex-grow space-y-2">
-        <div className="h-6 bg-gray-700 rounded-lg w-3/4"></div>
-        <div className="h-4 bg-gray-700 rounded-lg w-1/2"></div>
+        <div className="h-6 bg-slate-200 dark:bg-zinc-800 rounded-lg w-3/4"></div>
+        <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded-lg w-1/2"></div>
       </div>
     </div>
-    <div className="border-t border-gray-700 pt-4 mt-auto space-y-4">
-      <div className="h-10 bg-gray-700 rounded-xl"></div>
-      <div className="h-4 bg-gray-700 rounded-lg w-full"></div>
-      <div className="h-4 bg-gray-700 rounded-lg w-2/3"></div>
-      <div className="h-4 bg-gray-700 rounded-lg w-2/3"></div>
-      <div className="h-4 bg-gray-700 rounded-lg w-1/2"></div>
+    <div className="border-t border-slate-200 dark:border-zinc-800 pt-4 mt-auto space-y-4">
+      <div className="h-10 bg-slate-200 dark:bg-zinc-800 rounded-xl"></div>
+      <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded-lg w-full"></div>
+      <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded-lg w-2/3"></div>
+      <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded-lg w-2/3"></div>
+      <div className="h-4 bg-slate-200 dark:bg-zinc-800 rounded-lg w-1/2"></div>
     </div>
-    <div className="flex gap-4 mt-6 pt-6 border-t border-gray-700">
-      <div className="h-12 bg-gray-700 rounded-xl flex-1"></div>
-      <div className="h-12 bg-gray-700 rounded-xl flex-1"></div>
+    <div className="flex gap-4 mt-6 pt-6 border-t border-slate-200 dark:border-zinc-800">
+      <div className="h-12 bg-slate-200 dark:bg-zinc-800 rounded-xl flex-1"></div>
+      <div className="h-12 bg-slate-200 dark:bg-zinc-800 rounded-xl flex-1"></div>
     </div>
   </div>
 );
@@ -192,7 +192,7 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
     try {
       const response = await fetch(`${apiBaseUrl}/admin/travel-users?companyId=${companyId}`, {
         method: 'GET',
-        headers: { 'Content-Type': 'application/json', 'Credentials': 'include' },
+        credentials: 'include',
       });
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -224,12 +224,11 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
   const handleSaveClient = (savedClient: ClientData) => {
     if (currentClient) {
       setClients(prevClients => prevClients.map(c => c.id === savedClient.id ? savedClient : c));
-      toast.success(`Member "${savedClient.name}" updated successfully.`);
     } else {
       setClients(prevClients => [savedClient, ...prevClients]);
-      toast.success(`Member "${savedClient.name}" added successfully.`);
     }
     setIsClientModalOpen(false);
+    fetchClients();
   };
 
   const handleDeleteClientClick = (client: ClientData) => {
@@ -241,10 +240,10 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
     if (!clientToDelete) return;
 
     setIsConfirmModalOpen(false);
-    const toastId = toast.loading(`Deleting member "${clientToDelete.name}"...`);
+    const toastId = toast.loading(`Deleting traveller "${clientToDelete.name}"...`);
 
     try {
-      const response = await fetch(`${apiBaseUrl}/admin/travel-users/${clientToDelete.id}`, {
+      const response = await fetch(`${apiBaseUrl}/admin/travel-users/${clientToDelete.userId}?companyId=${companyId}`, {
         method: 'DELETE',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -252,14 +251,13 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.message || `Failed to delete member "${clientToDelete.name}".`);
+        throw new Error(errorData.message || `Failed to delete traveller "${clientToDelete.name}".`);
       }
 
       setClients(prevClients => prevClients.filter(c => c.id !== clientToDelete.id));
-      toast.success(`Member "${clientToDelete.name}" deleted successfully.`, { id: toastId });
+      toast.success(`Traveller "${clientToDelete.name}" deleted successfully.`, { id: toastId });
     } catch (err: any) {
-      setError(err.message);
-      toast.error(`Error: ${err.message}`, { id: toastId });
+      toast.error(err.message, { id: toastId });
     } finally {
       setLoading(false);
       setClientToDelete(null);
@@ -296,7 +294,7 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
             whileTap={{ scale: 0.98 }}
           >
             <PlusCircleIcon className="h-6 w-6" />
-            <span>Add New Member</span>
+            <span>Add traveller</span>
           </motion.button>
         </div>
 
@@ -309,8 +307,8 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
         )}
 
         {error && (
-          <div className="bg-red-900/50 text-red-300 p-6 rounded-lg text-center mb-8 border border-red-700">
-            <p className="font-bold text-lg">Error loading members:</p>
+          <div className="bg-red-50 text-red-800 dark:bg-red-950 dark:text-red-200 p-6 rounded-lg text-center mb-8 border border-red-200 dark:border-red-900">
+            <p className="font-bold text-lg">Travellers could not be loaded</p>
             <p className="text-sm">{error}</p>
             <p className="mt-2 text-xs">Please try refreshing the page or contact support.</p>
           </div>
@@ -345,7 +343,7 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
         onClose={() => setIsClientModalOpen(false)}
         onSave={handleSaveClient}
         client={currentClient}
-        slug={slug?.toString() || ''}
+        slug={companyId}
       />
 
       {/* Confirmation Modal for Deletion */}
@@ -354,7 +352,7 @@ export default function ClientsClient({ companyId, slug }: ClientsClientProps) {
         onClose={() => setIsConfirmModalOpen(false)}
         onConfirm={confirmDeleteClient}
         title="Confirm Deletion"
-        message={`Are you sure you want to delete member "${clientToDelete?.name || 'N/A'}"? This action cannot be undone.`}
+        message={`Are you sure you want to delete traveller "${clientToDelete?.name || 'N/A'}"? This action cannot be undone.`}
         confirmText="Delete"
       />
     </div>

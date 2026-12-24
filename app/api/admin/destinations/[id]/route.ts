@@ -4,6 +4,7 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { clearTravelCaches } from "@/lib/travel/packages";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -99,7 +100,7 @@ async function getDestination(_req: Request, context: HandlerContext) {
 
     try {
       await cacheDel(`tenant:${companyId}:destinations:*`);
-      await cacheDel(`admin:destinations:${companyId}:*`);
+      await clearTravelCaches(companyId);
     } catch { }
 
     return formatResponse(true, { data: updatedDestination }, null, 200);
@@ -129,7 +130,7 @@ async function getDestination(_req: Request, context: HandlerContext) {
 
       try {
         await cacheDel(`tenant:${companyId}:destinations:*`);
-        await cacheDel(`admin:destinations:${companyId}:*`);
+        await clearTravelCaches(companyId);
       } catch { }
 
       return formatResponse(true, { message: "Destination deleted successfully" }, null, 200);

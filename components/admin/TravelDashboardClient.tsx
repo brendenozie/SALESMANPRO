@@ -533,7 +533,7 @@ export default function TravelDashboardClient(initialProps: Props) {
             <p className="text-2xl font-black text-slate-900 dark:text-white mt-2">
               {formatMoney(stats.amountCollected)}
             </p>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-xs text-slate-500 dark:text-zinc-400">
               <span>Booking value: {formatMoney(stats.grossBookingValue)}</span>
               <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                 {collectionRate}% collected
@@ -554,7 +554,7 @@ export default function TravelDashboardClient(initialProps: Props) {
             <p className="text-2xl font-black text-slate-900 dark:text-white mt-2">
               {formatMoney(stats.outstandingBalance)}
             </p>
-            <div className="mt-2 flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400">
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-x-2 text-xs text-slate-500 dark:text-zinc-400">
               <span>{stats.pendingPaymentsCount} unpaid/partial</span>
               <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 font-medium">
                 <ReceiptRefundIcon className="w-3.5 h-3.5" />

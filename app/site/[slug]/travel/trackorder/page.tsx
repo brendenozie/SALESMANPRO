@@ -1,64 +1,18 @@
+'use client';
 
-// 6. Returns (returns.tsx), Shipping (shipping.tsx), Track Order (track-order.tsx)
-// Use a similar pattern: Hero Section, FAQs, form for tracking, etc.
+import React, { useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import FindBooking from '@/components/site/travel/FindBooking';
+import ManageBooking from '@/components/site/travel/ManageBooking';
+import TravelPage from '@/components/site/travel/Page';
 
-// Example: Returns
-// pages/site/[slug]/returns.tsx
-import React from 'react';
-import Section from '@/components/site/Section/Section';
-import { motion } from 'framer-motion';
-import { useStore } from '@/contexts/StoreContext';
-
-
-// Type definitions
-interface Promo { id: string; title: string; subtitle: string; imageUrl: string; }
-interface Category { id: string; name: string; imageUrl: string; }
-interface StoreCategoryUI { id: string; name: string; imageUrl: string; slug: string; icon?: string }
-interface SocialLink { channel: string; url: string }
-interface Policy { type: string; title?: string; content: string }
-interface FAQ { question: string; answer: string }
-interface Testimonial { author: string; quote: string; avatarUrl?: string; rating?: number }
-interface Banner { imageUrl: string; headline?: string; subline?: string; ctaText?: string; ctaLink?: string }
-interface Promotion { code?: string; title: string; description?: string; startsAt?: string; endsAt?: string; bannerUrl?: string }
-interface Product { id: string; name: string; price: number; imageUrl: string; slug?: string }
-
-interface Store {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string;
-  category: string;
-  logoUrl?: string;
-  bannerUrl?: string;
-  contactEmail: string;
-  contactPhone?: string;
-  address?: string;
-  // themeSettings
-  StoreCategory: StoreCategoryUI[];
-  socialLinks: SocialLink[];
-  policies: Policy[];
-  faqs: FAQ[];
-  testimonials: Testimonial[];
-  heroSlides: Banner[];
-  promotions: Promotion[];
-  products: Product[];
-}
-
-
-
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => `${src}?w=${width}&q=${quality || 75}`;
-
-
-const TrackOrderPage: React.FC = () => {
-
-  const store = useStore();
-
+/** See, pay for, change or cancel a booking. The links in every message lead here. */
+export default function TrackBookingPage() {
+  const { slug } = useParams() as { slug: string };
+  const [token, setToken] = useState(useSearchParams().get('token') || '');
   return (
-    <Section title="Returns Policy" background="none">
-      <motion.div initial={{ opacity:0 }} animate={{ opacity:1 }} transition={{ duration:0.6 }} className="max-w-3xl mx-auto space-y-4 text-sm">
-        <p>Details on return window, conditions, and process.</p>
-        {/* Steps or accordion for how to initiate a return */}
-      </motion.div>
-    </Section>
-)};
-export default TrackOrderPage;
+    <TravelPage narrow title={token ? 'Your booking' : 'Find your booking'} intro={token ? undefined : 'Your reference is in the message we sent when you booked.'}>
+      {token ? <ManageBooking slug={slug} token={token} /> : <FindBooking slug={slug} onFound={setToken} />}
+    </TravelPage>
+  );
+}

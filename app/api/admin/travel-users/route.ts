@@ -5,6 +5,7 @@ import bcrypt from "bcryptjs";
 import { NextResponse } from "next/server";
 
 import { formatResponse } from "@/lib/formatResponse";
+import { accountsById } from "@/lib/travel/accounts";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 
 import { z } from "zod";
@@ -35,16 +36,16 @@ async function handleGET(_request: Request, context: HandlerContext) {
     const clients = await prisma.client.findMany({
       where: { companyId },
       take: 100,
-      include: { user: { select: { id: true, name: true, email: true, phone: true } } },
       orderBy: { joinDate: "desc" },
     });
 
+    const accounts = await accountsById(clients.map((c) => c.userId));
     const formattedClients = clients.map((client) => ({
       id: client.id,
       userId: client.userId,
-      name: client.user?.name || "N/A",
-      email: client.user?.email || "N/A",
-      phone: client.user?.phone || "N/A",
+      name: accounts.get(client.userId)?.name || "N/A",
+      email: accounts.get(client.userId)?.email || "N/A",
+      phone: accounts.get(client.userId)?.phone || "N/A",
       membershipType: client.membershipType || "Standard",
       membershipStatus: client.membershipStatus,
       joinDate: formatDate(client.joinDate),
