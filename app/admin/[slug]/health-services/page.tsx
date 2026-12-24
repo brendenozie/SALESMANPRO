@@ -2,6 +2,7 @@ import React from "react";
 import { ServiceManagerClient } from "./ServiceManagerClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { getClinicServices } from "@/lib/healthcare/server-loaders";
 
 interface Props {
@@ -17,6 +18,7 @@ export default async function AdminServicesPage({ params }: Props) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "health-services");
 
   const initialServices = await getClinicServices(company.id).catch(() => []);
 

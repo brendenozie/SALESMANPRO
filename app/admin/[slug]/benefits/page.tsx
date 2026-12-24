@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { MerchantBenefitsDashboard, type BenefitCatalogItem } from "@/components/benefits/MerchantBenefitsDashboard";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 export default async function AdminBenefitsPage({
   params,
@@ -18,11 +19,12 @@ export default async function AdminBenefitsPage({
 
   const company = await prisma.company.findUnique({
     where: { slug },
-    select: { id: true, name: true, category: true, currency: true },
+    select: { userId: true, id: true, name: true, category: true, currency: true },
   });
   if (!company) {
     redirect("/dashboards");
   }
+  await requireAdminPage(company, "benefits");
 
   const scope = await resolveAuthorizedCompany(session.user as any, company.id);
   if (!scope.authorized) {

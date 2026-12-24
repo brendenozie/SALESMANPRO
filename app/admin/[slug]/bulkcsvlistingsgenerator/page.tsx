@@ -4,6 +4,7 @@ import BulkImportClient from "./BulkImportClient";
 import { IStoreCategory } from "@/types/typings";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -24,6 +25,7 @@ export default async function ClientImportPage({ params }: { params: Promise<{ s
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "bulkcsvlistingsgenerator");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

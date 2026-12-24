@@ -1,10 +1,18 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import { notFound } from "next/navigation";
 import React from "react";
 import CompaniesClient from "./CompaniesClient";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
 
-export default async function CompanyManagementPage() {
+export default async function CompanyManagementPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "companies-full-site");
+
   let companies: any[] = [];
 
   try {

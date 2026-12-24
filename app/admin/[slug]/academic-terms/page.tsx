@@ -1,6 +1,7 @@
 import { getAuthSession } from "@/lib/auth";
 import TermsManagerClient from "./TermsManagerClient";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetch } from "@/lib/api/serverFetch";
 
 export type Term = {
@@ -34,6 +35,7 @@ export default async function Page({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "academic-terms");
 
   const companyId = company.id;
 

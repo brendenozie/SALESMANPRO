@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { ParentPortalClient, ParentPortalData } from "@/components/school/ParentPortalClient";
 import { HiShieldCheck, HiBuildingOffice2, HiDevicePhoneMobile } from "react-icons/hi2";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface PageProps {
   params: Promise<{ slug: string }> | { slug: string };
@@ -40,7 +41,7 @@ export default async function SchoolParentPortalPage({ params, searchParams }: P
   const company = await prisma.company.findUnique({
     where: { slug },
     select: {
-      id: true,
+      userId: true, id: true,
       name: true,
       slug: true,
       logoUrl: true,
@@ -64,6 +65,7 @@ export default async function SchoolParentPortalPage({ params, searchParams }: P
       </div>
     );
   }
+  await requireAdminPage(company, "parent-portal");
 
   // 2. Resolve Parent Identity
   const session = await getServerSession(authOptions);

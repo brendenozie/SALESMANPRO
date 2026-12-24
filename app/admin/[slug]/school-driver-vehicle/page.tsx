@@ -1,4 +1,6 @@
 // app/driver/vehicle/page.tsx
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import React from "react";
 import VehicleClient from "./VehicleClient";
 import { cookies } from "next/headers";
@@ -17,6 +19,9 @@ export default async function VehiclePage({ params }: PageProps) {
 
   
     const { slug } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "school-driver-vehicle");
   
     // const session = await getAuthSession();
   

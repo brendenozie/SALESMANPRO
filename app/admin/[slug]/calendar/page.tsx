@@ -2,6 +2,7 @@ import React from "react";
 import AdminAppointmentsClient, { AppointmentItem, OrderItem } from "./AdminAppointementsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 import { fetchUnifiedBookingsForCompany } from "@/lib/services/unifiedBookingsReader";
@@ -29,6 +30,7 @@ export default async function AppointmentsPage({ params }: Props) {
       </div>
     );
   }
+  await requireAdminPage(company, "calendar");
 
   const companyId = company.id;
   // Staff limited to their own work see their own diary only.

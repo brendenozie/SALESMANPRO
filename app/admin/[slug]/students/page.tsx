@@ -2,6 +2,7 @@ import React from "react";
 import StudentsClient, { StudentType, ParentOption, AcademicLevelOption, StudentLevelStatusOption, ClassRoomOption } from "./StudentsClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
@@ -24,6 +25,7 @@ export default async function StudentsManagementPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "students");
 
   const companyId = company.id;
   const taxonomy = resolveVerticalTaxonomy(company, slug, (session?.user as any)?.role || "");

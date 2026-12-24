@@ -7,6 +7,7 @@ import ClassTeacherAcademicLevelsPage from "./TeachersClassListPage";
 import { getAuthSession } from "@/lib/auth";
 import { cookies } from "next/headers";
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -188,6 +189,7 @@ export default async function ClassTeacherAcademicLevelsPageServer({ params }: P
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "teacherclasslist");
 
   const companyId = company.id;
   const teacherId = session?.user?.id || companyId || MOCK_CURRENT_TEACHER_USER_ID;

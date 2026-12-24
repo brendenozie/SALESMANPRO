@@ -12,6 +12,7 @@ import AdminAnnouncementsPage, {
 
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { cookies } from "next/headers";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 
@@ -37,6 +38,7 @@ export default async function AnnouncementsManagerPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "schoolAnnouncements");
 
   const companyId = company.id;
 

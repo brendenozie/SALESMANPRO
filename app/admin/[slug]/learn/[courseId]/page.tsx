@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import { getCoursePlayerData } from "@/lib/lms/lmsService";
 import CoursePlayerClient from "./CoursePlayerClient";
@@ -25,6 +26,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
   if (!company) {
     return <div className="p-8 text-slate-500">Academy not found.</div>;
   }
+  await requireAdminPage(company, "learn/[courseId]");
 
   const userRole = (session.user as any)?.role?.toUpperCase() || "STUDENT";
   const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);

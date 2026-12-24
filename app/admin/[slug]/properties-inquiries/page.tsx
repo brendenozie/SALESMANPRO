@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { ChatBubbleLeftRightIcon } from "@heroicons/react/24/outline";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { leadPageScope } from "@/lib/properties/pageAccess";
 import InquiriesClientPage, { Inquiry } from "./InquiriesClientPage";
@@ -21,6 +22,7 @@ export default async function InquiriesPage({ params }: InquiriesPageProps) {
   if (!company) {
     return <div className="p-8 text-center text-rose-500 font-sans">Company not found</div>;
   }
+  await requireAdminPage(company, "properties-inquiries");
 
   const companyId = company.id;
   const scope = await leadPageScope(session?.user, companyId, "inquiry");

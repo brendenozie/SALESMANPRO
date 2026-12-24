@@ -2,6 +2,7 @@ import { BuildingOfficeIcon } from "@heroicons/react/24/outline";
 import PropertyClientPage from "./PropertyClientPage";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { hasPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import { ILocation, IStoreCategory, MarketListingForm } from "@/types/typings";
@@ -19,6 +20,7 @@ export default async function PropertyManagementPage({ params }: PropertyPagePro
   if (!company) {
     return <div className="p-8 text-center text-rose-500 font-sans">Company not found</div>;
   }
+  await requireAdminPage(company, "properties");
 
   const companyId = company.id;
   const canManage = hasPermission(await resolveAuthorizationContext(session?.user as any, companyId), "property.manage");

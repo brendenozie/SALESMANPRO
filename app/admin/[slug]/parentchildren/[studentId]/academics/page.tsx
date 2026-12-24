@@ -1,5 +1,7 @@
 
 
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import AcademicsClient from './AcademicsClient';
@@ -7,8 +9,11 @@ import { findCompanyCached } from '@/lib/company-fetcher';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
-export default async function StudentAcademicsPage({ params }: { params: Promise<{ adminSlug: string; studentId: string }>}) {
-  const { adminSlug, studentId } = await params;
+export default async function StudentAcademicsPage({ params }: { params: Promise<{ slug: string; studentId: string }>}) {
+  const { slug, studentId } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "parentchildren/[studentId]/academics");
   // const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "";
   const cookieheader = (await cookies()).toString();
   const MOCK_PARENT_ID = "685084cc4da288b5c3156e4a"; // Replace with actual parent ID from session or params

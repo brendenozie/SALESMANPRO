@@ -3,6 +3,7 @@ import ExpenseTrackingClient from "./ExpenseTrackingClient";
 import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 import prisma from "@/server/db/prismadb";
 
@@ -23,6 +24,7 @@ export default async function AdminFeeExpensesPage({ params }: Props) {
       </div>
     );
   }
+  await requireAdminPage(company, "fee-expenses");
 
   const companyId = company.id;
 

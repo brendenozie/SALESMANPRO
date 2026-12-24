@@ -1,6 +1,7 @@
 import AssetTrackingClient, { AssetRecord } from "../inventory-assets-list/AssetTrackingClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 interface PageProps {
@@ -17,6 +18,7 @@ export default async function InventoryDepreciationSchedulesPage({ params }: Pag
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "inventory-depreciation-schedules");
 
   const companyId = company.id;
 

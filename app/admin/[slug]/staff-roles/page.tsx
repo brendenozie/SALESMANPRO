@@ -1,6 +1,7 @@
 import RolesManagementClient from "./RolesManagementClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { getRbacAuditLogs, normalizePermissions } from "@/lib/rbac";
 
@@ -17,6 +18,7 @@ export default async function RolesSSRPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+  await requireAdminPage(company, "staff-roles");
 
   const companyId = company.id;
 

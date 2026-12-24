@@ -1,5 +1,7 @@
 // app/admin/[slug]/timetable/page.tsx
 
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import React from "react";
 import ClassSchedulePage, { TimetableEntry, CourseOption, EducatorOption, AcademicLevelOption } from "./ClassSchedulePage";
 import { cookies } from "next/headers";
@@ -163,7 +165,9 @@ export default async function TimetableManagerPage({ params }: PageProps) {
   const session = await getAuthSession();
   const identifier = slug || session?.user?.id || '';
   const company = await findCompanyCached(identifier, "page");
-  const companyId = company?.id || '';
+  if (!company) notFound();
+  await requireAdminPage(company, "teacherclasslist/[academicLevelId]/[classId]/class-schedule");
+  const companyId = company.id;
 
   try {
     const [timetableRes, coursesRes, educatorsRes, academicLevelsRes, classroomsRes] = await Promise.all([

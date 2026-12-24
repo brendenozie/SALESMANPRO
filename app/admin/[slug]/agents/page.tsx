@@ -4,6 +4,7 @@ import AgentsClient from "./AgentsClient";
 import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 // ✨ Updated Agent type to include the loginCode
@@ -52,6 +53,7 @@ export default async function AgentsPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "agents");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

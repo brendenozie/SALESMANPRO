@@ -3,6 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { clinicPolicies } from "@/lib/healthcare/appointments";
 import { hasOpeningHours, readOpeningHours, WEEK } from "@/lib/healthcare/openingHours";
 import HealthSettingsClient, { HealthSettings } from "./HealthSettingsClient";
@@ -22,6 +23,7 @@ export default async function HealthSettingsPage({
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "health-settings");
 
   const companyDetails = await prisma.company.findUnique({
     where: { id: company.id },

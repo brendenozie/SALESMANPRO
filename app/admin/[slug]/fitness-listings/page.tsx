@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 type Category = {
@@ -43,6 +44,7 @@ export default async function ClientInventoryPage({ params, searchParams }: Page
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "fitness-listings");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

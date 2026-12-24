@@ -4,6 +4,7 @@ import TeachersSubjectListPage from "./TeachersSubjectListPage";
 import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 
 // Define shared types for the API and client component
@@ -251,6 +252,7 @@ export default async function TeachersSubjectPage({ params }: Props) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "teachersubjectlist");
 
   try {
     const res = await serverFetchJson<TeacherClassesPageData>(

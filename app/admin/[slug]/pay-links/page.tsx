@@ -1,6 +1,7 @@
 import React from "react";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { listStoreDirectPayLinks } from "@/lib/pay-links/service";
 import { DirectPayLinksManager } from "@/components/dashboard/DirectPayLinksManager";
 import prisma from "@/server/db/prismadb";
@@ -26,6 +27,7 @@ export default async function StorePayLinksPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "pay-links");
 
   // Safely fetch initial direct pay links
   let links: any[] = [];

@@ -5,6 +5,7 @@ import SubjectsPage from "./SubjectsPage";
 
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 // Define your Category and Subcategory shapes (adjust fields if your API differs)
@@ -57,6 +58,7 @@ export default async function CategoryManagerPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "subjects");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

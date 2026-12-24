@@ -1,3 +1,5 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import React from "react";
 import TeachersSchedulePageClient from "./TeachersSchedulePageClient";
 import { getAuthSession } from "@/lib/auth";
@@ -51,6 +53,9 @@ export interface TeacherSchedulePageData {
 
 export default async function TeachersScheduleServerPage({ params }: PageProps) {
   const { slug } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "teacherschedule");
   const session = await getAuthSession();
   const educatorId = session?.user?.id || MOCK_CURRENT_EDUCATOR_ID;
 

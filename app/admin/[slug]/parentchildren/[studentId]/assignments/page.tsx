@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { notFound } from 'next/navigation';
 import AssignmentClients from './AssignmentClients';
 import { cookies } from "next/headers";
@@ -9,9 +10,12 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 export default async function StudentAssignmentsPage({ 
   params 
 }: { 
-  params: Promise<{ adminSlug: string; studentId: string }> 
+  params: Promise<{ slug: string; studentId: string }> 
 }) {
-  const { adminSlug, studentId } = await params;
+  const { slug, studentId } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "parentchildren/[studentId]/assignments");
 
   // const { studentId } = await params;
     // const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "";

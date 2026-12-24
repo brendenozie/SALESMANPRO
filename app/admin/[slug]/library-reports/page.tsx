@@ -1,6 +1,7 @@
 import LibraryReportingClient from "./LibraryReportingClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { startOfMonth, subMonths } from "date-fns";
 
@@ -19,6 +20,7 @@ export default async function LibraryReportsPage({ params }: { params: Promise<{
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "library-reports");
 
   const companyId = company.id;
 

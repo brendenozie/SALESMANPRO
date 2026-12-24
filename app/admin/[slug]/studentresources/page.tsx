@@ -2,6 +2,7 @@ import React from "react";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { getBatchLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 import StudentResourcesClient, {
   CourseMaterialResourceItem,
@@ -31,6 +32,7 @@ export default async function StudentResourcesPage({
   if (!company) {
     return <div className="p-8 text-center text-slate-500">School not found.</div>;
   }
+  await requireAdminPage(company, "studentresources");
 
   const student = await prisma.student.findFirst({
     where: { userId, companyId: company.id },

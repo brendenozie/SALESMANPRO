@@ -1,6 +1,7 @@
 import LibraryCategoriesClient from "./LibraryCategoriesClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function LibraryCategoriesPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "library-books-categories");
 
   const companyId = company.id;
 

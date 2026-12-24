@@ -2,6 +2,7 @@ import React from "react";
 import { BillingManagerClient } from "./BillingManagerClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { getClinicInvoices, getClinicPatients } from "@/lib/healthcare/server-loaders";
 
 export interface Invoice {
@@ -42,6 +43,7 @@ export default async function AdminBillingPage({ params }: AdminBillingPageProps
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "health-billing");
 
   const companyId = company.id;
   const currency = (company as any)?.currency || "KES";

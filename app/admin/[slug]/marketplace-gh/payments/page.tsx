@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
@@ -28,6 +29,10 @@ export default async function GhubaPaymentsPage({ params }: PageProps) {
   if (role !== "ADMIN" && role !== "SUPER_ADMIN") {
     redirect("/unauthorized?reason=forbidden");
   }
+
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "marketplace-gh/payments");
 
   const initialMetrics = await getGhubaAdminMetrics({ period: "30days" });
 

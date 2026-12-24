@@ -3,6 +3,7 @@ import CategoryManagerClient from './CategoryManagerClient';
 import { IStoreCategory } from '@/types/typings';
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from '@/lib/rbac/adminPageGuard';
 import { getStoreCategoriesByCompanyId } from '@/lib/store-category-service';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -28,6 +29,7 @@ export default async function CategoryManagerPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, 'categories');
 
   const companyId = company.id;
   const storeCategories: IStoreCategory[] = await getStoreCategoriesByCompanyId(companyId);

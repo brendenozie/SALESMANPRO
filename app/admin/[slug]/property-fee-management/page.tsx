@@ -6,6 +6,7 @@ import FeeManagementClient from "./FeeManagementClient";
 import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -28,6 +29,7 @@ export default async function FeeManagementPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "property-fee-management");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

@@ -1,6 +1,7 @@
 import FuelLogsClient from "./FuelLogsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export default async function FuelLogsPage({
   if (!company) {
     return <div className="p-8 text-slate-600 dark:text-slate-300">Company not found</div>;
   }
+  await requireAdminPage(company, "store-transport-fuel-logs");
 
   const companyId = company.id;
   const initialData: { logs: any[]; vehicles: any[] } = { logs: [], vehicles: [] };

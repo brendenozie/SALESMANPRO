@@ -4,6 +4,7 @@ import PosClient from "./PosClient";
 import { MarketListingForm, IStoreCategory } from "@/types/typings";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 import { isGhubaMarketplace } from "@/lib/ghuba-helpers";
@@ -35,6 +36,7 @@ export default async function PosPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "pos");
 
   const companyId = company.id;
   const isGhuba = isGhubaMarketplace(slug, company);

@@ -2,6 +2,7 @@ import React from "react";
 import AcademicLevelsClient, { AcademicLevelType } from "./AcademicLevelsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetch } from "@/lib/api/serverFetch";
 
 interface PageProps {
@@ -18,6 +19,7 @@ export default async function AcademicLevelsManagementPage({ params }: PageProps
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "academic-levels");
 
   const companyId = company.id;
 

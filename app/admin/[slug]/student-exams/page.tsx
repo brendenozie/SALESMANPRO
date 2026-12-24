@@ -2,6 +2,7 @@ import React from "react";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import StudentExamsPage, { RealStudentExamItem } from "./StudentExamsPage";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "student-exams");
 
   const student = await prisma.student.findFirst({
     where: { userId, companyId: company.id },

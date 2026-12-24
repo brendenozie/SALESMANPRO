@@ -3,6 +3,7 @@ import ProfitLossReportClient from "./ProfitLossReportClient";
 import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 import prisma from "@/server/db/prismadb";
 
@@ -25,6 +26,7 @@ export default async function AdminFeeProfitLossPage({ params }: Props) {
       </div>
     );
   }
+  await requireAdminPage(company, "fee-profit-loss");
 
   const companyId = company.id;
 

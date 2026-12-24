@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { DocumentTextIcon } from "@heroicons/react/24/outline";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { leadPageScope } from "@/lib/properties/pageAccess";
 import OffersClientPage, { OfferContract, SelectOption } from "./OffersClientPage";
@@ -21,6 +22,7 @@ export default async function OffersPage({ params }: OffersPageProps) {
   if (!company) {
     return <div className="p-8 text-center text-rose-500 font-sans">Company not found</div>;
   }
+  await requireAdminPage(company, "properties-offers");
 
   const companyId = company.id;
   const scope = await leadPageScope(session?.user, companyId, "offerContract");

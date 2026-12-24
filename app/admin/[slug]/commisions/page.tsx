@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions, getAuthSession } from "@/lib/auth";
 import AgentsCommissionsClient from "./AgentsCommissionsClient";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -23,6 +24,7 @@ export default async function TasksPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "commisions");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

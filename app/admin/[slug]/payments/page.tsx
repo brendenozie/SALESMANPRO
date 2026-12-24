@@ -2,6 +2,7 @@ import React from "react";
 import { notFound, redirect } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { canAccessCompanyAdmin } from "@/lib/auth/authorization";
 import prisma from "@/server/db/prismadb";
 import {
@@ -32,6 +33,7 @@ export default async function StorePaymentsPage({ params }: PageProps) {
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "payments", ["companyPaymentsDashboard"]);
 
   const staff = await prisma.staffProfile.findUnique({
     where: { userId: user.id },

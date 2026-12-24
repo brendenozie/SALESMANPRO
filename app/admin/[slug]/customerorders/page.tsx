@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import ProductsClient from "./ProductsClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 import prisma from "@/server/db/prismadb";
 
@@ -31,6 +32,7 @@ export default async function ProductsPage({ params, searchParams }: Props) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "customerorders");
 
   // Use the actual database ID for consistency
   const companyId = company.id;

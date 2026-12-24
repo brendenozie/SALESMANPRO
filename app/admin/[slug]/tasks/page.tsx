@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveAuthorizationContext } from "@/lib/rbac";
 import { mayManageTasks } from "@/lib/tasks/taskBoard";
 import TaskDashboard, { TaskItem } from "./TaskDashboardClient";
@@ -20,6 +21,7 @@ export default async function TasksPage({ params }: PageProps) {
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "tasks");
 
   const auth = await resolveAuthorizationContext(session?.user as any, company.id);
   if (!auth.authorized || auth.isCustomer) notFound();

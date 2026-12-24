@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -26,6 +27,7 @@ export default async function GlobalCourseMaterialsManagementPage({ params }: Pa
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "course-materials");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

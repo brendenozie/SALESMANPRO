@@ -1,3 +1,4 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import React from "react";
 import { Metadata } from "next";
 import Image from "next/image";
@@ -23,16 +24,12 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const resolvedParams = await Promise.resolve(params);
   const { slug, studentId } = resolvedParams;
 
-  const [student, company] = await Promise.all([
-    prisma.student.findUnique({
-      where: { id: studentId },
-      select: { firstName: true, lastName: true, admissionNumber: true },
-    }),
-    prisma.company.findUnique({
-      where: { slug },
-      select: { name: true, address: true },
-    }),
-  ]);
+  const { authorized, company } = await authorizeSchoolDocumentAccess(slug, { studentId });
+  if (!authorized || !company) return { title: "CBC Term Report Card" };
+  const student = await prisma.student.findFirst({
+    where: { id: studentId, companyId: company.id },
+    select: { firstName: true, lastName: true, admissionNumber: true },
+  });
 
   const studentName = student ? `${student.firstName} ${student.lastName}` : "Learner";
   const schoolName = company?.name || "School";
@@ -65,6 +62,7 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
     );
   }
   const company = auth.company;
+  await requireAdminPage(company, "report-card/[studentId]");
 
   const report = await generateCbcReportCard(studentId, {
     companyId: company.id,

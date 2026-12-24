@@ -2,6 +2,7 @@ import React from "react";
 import DashboardClient from "./DashboardClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { getSaaSDashboardData } from "@/lib/saas/saasDashboardService";
 
 export interface DashboardStats {
@@ -44,6 +45,7 @@ export default async function DashboardPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500 font-semibold">Company not found</div>;
   }
+  await requireAdminPage(company, "saas-dashboard");
 
   const data = await getSaaSDashboardData(company.id, "30d");
 

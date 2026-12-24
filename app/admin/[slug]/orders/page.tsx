@@ -6,6 +6,7 @@ import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
 import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 // lib/services/orders.ts
 import prisma from "@/server/db/prismadb";
@@ -67,6 +68,7 @@ export default async function OrdersPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "orders");
 
   if (isRestaurantCompany(company as any)) {
     return <RestaurantOrdersBoard companyId={company.id} slug={company.slug || slug} currency={(company as any).currency || "KES"} />;

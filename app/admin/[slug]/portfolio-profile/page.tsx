@@ -1,6 +1,7 @@
 import React from "react";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import PortfolioProfileClient from "./PortfolioProfileClient";
 
@@ -21,6 +22,7 @@ export default async function PortfolioProfilePage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "portfolio-profile");
 
   const profile = await prisma.company.findUnique({
     where: { id: company.id },

@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import CourseAssignmentsClient, { CourseAssignmentType, CourseOption, AcademicLevelOption } from "./CourseAssignmentsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -19,6 +20,7 @@ export default async function GlobalCourseAssignmentsManagementPage({ params }: 
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "course-assignments");
 
   const companyId = company.id;
 

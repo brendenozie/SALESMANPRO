@@ -2,6 +2,7 @@ import React from "react";
 import ProjectsClient from "./ProjectsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export interface ProjectMilestoneItem {
@@ -61,6 +62,7 @@ export default async function ProjectsPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "projects");
 
   const companyId = company.id;
 

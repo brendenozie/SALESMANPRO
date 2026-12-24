@@ -1,6 +1,7 @@
 import MaintenancePageClient from "./MaintenancePageClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { formatDistanceToNow } from "date-fns";
 
@@ -17,6 +18,7 @@ export default async function MaintenanceSSRPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "hostel-maintenance-requests");
 
   const companyId = company.id;
 

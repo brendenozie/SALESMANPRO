@@ -6,9 +6,7 @@ import { StoreContextProvider } from "@/contexts/StoreContext";
 import { transformCompanyToStoreForm } from "@/utils/transformPrismaToStoreForm";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import { belongsToCompany, EDUCATION_ROLES } from "@/lib/rbac/adminPageGuard";
-import { enforcePageRouteAccess } from "@/lib/route-access/enforcement";
-import { canAccessEducationRoute, canAccessRoute, resolveAuthorizationContext } from "@/lib/rbac";
+import { enforceAdminAccess } from "@/lib/rbac/adminPageGuard";
 import ImpersonationBanner from "@/components/admin/ImpersonationBanner";
 
 export const dynamic = "force-dynamic";
@@ -46,56 +44,14 @@ export default async function AdminStoreLayout({ params, children }: Props) {
     redirect(`/admin/${rawCompany.slug}`);
   }
 
-  const isEducationRole = EDUCATION_ROLES.has(String(user.role || "").toUpperCase());
-  const related = await belongsToCompany(user, rawCompany);
-
-  if (!related) {
-    redirect("/unauthorized?reason=forbidden");
-  }
-
   let currentPathname = `/admin/${slug}`;
   try {
     const h = await headers();
     currentPathname = h.get("x-route-pathname") || currentPathname;
   } catch {}
 
-  // Resolve live centralized RBAC context (verifies active user, status, authVersion & active staff)
-  const authCtx = await resolveAuthorizationContext(user, rawCompany.id);
-  if (!authCtx.authorized) {
-    redirect("/unauthorized?reason=account_inactive");
-  }
-
-  // Server-side direct URL route protection for both Education and Non-Education roles
-  // A gym's trainers have a teacher's role, but a gym's pages follow the permissions of their job.
-  const isGymStaff = authCtx.permissionSet.has("fitness.coach") || /^\/admin\/[^/]+\/fitness-/i.test(currentPathname);
-  if (isEducationRole && !isGymStaff) {
-    const eduDecision = canAccessEducationRoute(String(user.role || ""), currentPathname);
-    if (!eduDecision.allowed) {
-      redirect(`/unauthorized?reason=insufficient_permissions&from=${encodeURIComponent(currentPathname)}`);
-    }
-  } else {
-    const routeDecision = canAccessRoute(authCtx, currentPathname);
-    if (!routeDecision.allowed) {
-      redirect(`/unauthorized?reason=insufficient_permissions&from=${encodeURIComponent(currentPathname)}`);
-    }
-  }
-
-  await enforcePageRouteAccess({
-    pathname: currentPathname,
-    user: {
-      id: user.id,
-      email: user.email,
-      role: user.role,
-      companyId: user.companyId,
-      emailVerified: user.emailVerified,
-      isActive: user.isActive,
-      hasTenantAccess: user.hasTenantAccess,
-      permissions: authCtx.permissions,
-    } as any,
-    authoritativeCompanyId: rawCompany.id,
-    authoritativeCompanySlug: rawCompany.slug,
-    companyOwnerId: rawCompany.userId,
-  });
+  // Pages that load data make the same check themselves, because Next.js renders them beside this layout.
+  const authCtx = await enforceAdminAccess(user, rawCompany, currentPathname, currentPathname);
 
   const storeFormData = transformCompanyToStoreForm(rawCompany);
   const serializedStoreForm = JSON.parse(JSON.stringify(storeFormData));

@@ -2,6 +2,7 @@ import React from "react";
 import WritersClient from "./WritersClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { listWriters } from "@/lib/blog/writers";
 
 export type UserForWriter = {
@@ -49,6 +50,7 @@ export default async function WritersPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-gray-500">Company not found</div>;
   }
+  await requireAdminPage(company, "writers");
 
   const companyId = company.id;
 

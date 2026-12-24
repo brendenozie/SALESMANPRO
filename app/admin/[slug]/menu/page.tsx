@@ -2,6 +2,7 @@ import React from "react";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { getStoreCategoriesByCompanyId } from "@/lib/store-category-service";
 import MenuClient from "./MenuClient";
 
@@ -28,6 +29,7 @@ export default async function MenuPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "menu");
 
   const companyId = company.id;
 

@@ -1,6 +1,7 @@
 import DriversPageClient, { Driver } from "./DriversPageClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
@@ -22,6 +23,7 @@ export default async function DriversPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "transport-drivers");
 
   const companyId = company.id;
 

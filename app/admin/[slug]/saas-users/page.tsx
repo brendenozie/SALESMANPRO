@@ -3,6 +3,7 @@ import UsersClient from "./UsersClient";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface UserItem {
   id: string;
@@ -43,6 +44,7 @@ export default async function UsersPage({ params, searchParams }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500 font-semibold">Store not found</div>;
   }
+  await requireAdminPage(company, "saas-users");
 
   const companyId = company.id;
 

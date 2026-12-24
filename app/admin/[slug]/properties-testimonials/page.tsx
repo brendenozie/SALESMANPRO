@@ -2,6 +2,7 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { StarIcon, ChatBubbleBottomCenterTextIcon, CheckBadgeIcon, ClockIcon } from '@heroicons/react/24/solid';
 
@@ -20,6 +21,7 @@ export default async function PropertiesTestimonialsPage({ params }: PageProps) 
   if (!company) {
     return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+  await requireAdminPage(company, "properties-testimonials");
 
   const testimonials = await prisma.testimonial.findMany({
     where: { companyId: company.id },

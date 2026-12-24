@@ -2,6 +2,7 @@ import React from "react";
 import Link from "next/link";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import OnlinePaymentsClient from "./OnlinePaymentsClient";
 import prisma from "@/server/db/prismadb";
@@ -23,6 +24,7 @@ export default async function AdminFeeTransactionsPage({ params }: Props) {
       </div>
     );
   }
+  await requireAdminPage(company, "fee-transactions");
 
   const userRole = (session?.user as any)?.role || "";
   const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);

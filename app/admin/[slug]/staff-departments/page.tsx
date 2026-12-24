@@ -1,6 +1,7 @@
 import DepartmentsClient from "./DepartmentsClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 interface PageProps {
@@ -16,6 +17,7 @@ export default async function DepartmentsSSRPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "staff-departments");
 
   const companyId = company.id;
 

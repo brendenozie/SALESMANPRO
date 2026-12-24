@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import ClientHistoryClient, { ClientHistoryRecord } from "./ClientHistoryClient";
 
 interface PageProps {
@@ -19,6 +20,7 @@ export default async function ClientHistoryPage({ params }: PageProps) {
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "client-history");
 
   const companyId = company.id;
   const currency = company.currency || "KES";

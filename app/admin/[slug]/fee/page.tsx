@@ -2,6 +2,7 @@ import React from "react";
 import FeesClient from "./FeesClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export default async function FeesPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -17,6 +18,7 @@ export default async function FeesPage({ params }: { params: Promise<{ slug: str
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "fee");
 
   const companyId = company.id;
 

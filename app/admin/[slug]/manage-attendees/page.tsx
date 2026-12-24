@@ -2,6 +2,7 @@ import React from "react";
 import AdminAttendeesClient from "./AdminAttendeesClient";
 import prisma from "@/server/db/prismadb";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -13,6 +14,7 @@ export default async function AdminAttendeesPage({ params }: Props) {
   const { slug } = await params;
   const company = await findCompanyCached(slug, "page");
   if (!company) return <div>Company not found</div>;
+  await requireAdminPage(company, "manage-attendees");
 
   const [events, attendees] = await Promise.all([
     prisma.event.findMany({

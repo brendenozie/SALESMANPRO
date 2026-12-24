@@ -3,6 +3,7 @@ import StudentAssignmentsPageClient from "./StudentAssignmentsPageClient";
 import Link from "next/link";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 
 // IMPORTANT: In a real application, these IDs would come from an authentication context (e.g., NextAuth.js session).
@@ -68,6 +69,7 @@ export default async function StudentAssignmentsServerPage({ params, searchParam
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "studentassignments");
 
   const companyId = company.id;
 

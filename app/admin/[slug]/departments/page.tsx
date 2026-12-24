@@ -5,6 +5,7 @@ import DepartmentsPage, { DepartmentData } from "./DepartmentsPage";
 import { EducatorType } from "../teachers/TeachersClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 
 interface PageProps {
@@ -32,6 +33,7 @@ export default async function DepartmentsManagerPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "departments");
 
   // Use the actual database ID for your API calls, ensuring consistency
   const companyId = company.id;

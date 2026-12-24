@@ -5,6 +5,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import { StudentPortalClient, StudentPortalData } from "@/components/school/StudentPortalClient";
 import { HiAcademicCap, HiBuildingOffice2, HiIdentification } from "react-icons/hi2";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface PageProps {
   params: Promise<{ slug: string }> | { slug: string };
@@ -40,7 +41,7 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
   const company = await prisma.company.findUnique({
     where: { slug },
     select: {
-      id: true,
+      userId: true, id: true,
       name: true,
       slug: true,
       logoUrl: true,
@@ -64,6 +65,7 @@ export default async function SchoolStudentPortalPage({ params, searchParams }: 
       </div>
     );
   }
+  await requireAdminPage(company, "student-portal");
 
   // 2. Resolve Student Identity
   const session = await getServerSession(authOptions);

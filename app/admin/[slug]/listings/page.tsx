@@ -5,6 +5,7 @@ import ListingsClient from "./ListingsClient";
 import { MarketListingForm, IStoreCategory } from "@/types/typings";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 import { cookies } from "next/headers";
 
@@ -91,6 +92,7 @@ export default async function ClientInventoryPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "listings");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

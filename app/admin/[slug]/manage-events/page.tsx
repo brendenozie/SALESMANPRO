@@ -3,6 +3,7 @@ import AdminEventsClient from "./AdminEventsClient";
 import { IEvent } from "@/types/typings";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 interface Props {
@@ -21,6 +22,7 @@ export default async function AdminEventsPage({ params }: Props) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "manage-events");
 
   const companyId = company.id;
 

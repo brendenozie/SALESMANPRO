@@ -4,6 +4,7 @@ import { ChatBubbleLeftRightIcon } from '@heroicons/react/24/outline';
 import prisma from '@/server/db/prismadb';
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from '@/lib/rbac/adminPageGuard';
 import { resolveVerticalTaxonomy } from '@/lib/vertical-dashboard-resolver';
 import { isVehicleBusiness } from '@/lib/automotive/business';
 import { loadTeam } from '@/lib/automotive/adminPages';
@@ -28,6 +29,7 @@ export default async function InquiriesPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, 'inquiries');
 
   if (isVehicleBusiness(company)) {
     const scope = await leadPageScope(session?.user, company.id, 'inquiry');

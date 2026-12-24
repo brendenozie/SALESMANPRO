@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import OrderDetailClient from "./OrderDetailClient";
 import RestaurantOrdersBoard from "@/components/admin/restaurant/RestaurantOrdersBoard";
@@ -19,6 +20,7 @@ export default async function OrderDetailPage(props: PageProps) {
   if (!company) {
     notFound();
   }
+  await requireAdminPage(company, "orders/[orderId]");
 
   if (isRestaurantCompany(company as any) && /^[0-9a-f]{24}$/i.test(orderId)) {
     return <RestaurantOrdersBoard companyId={company.id} slug={company.slug || slug} currency={(company as any).currency || "KES"} orderId={orderId} />;

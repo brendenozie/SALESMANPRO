@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { getRealEstateDashboardData } from "@/lib/multi-vertical-dashboard-service";
 import prisma from "@/server/db/prismadb";
 import PropertyMapView from "@/components/site/PropertyMapView";
@@ -31,6 +32,7 @@ export default async function PropertiesReportsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-rose-500 font-sans">Company not found</div>;
   }
+  await requireAdminPage(company, "properties-reports");
 
   const [data, mapListingsRaw] = await Promise.all([
     getRealEstateDashboardData(company.id, (session?.user as any)?.id),

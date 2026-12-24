@@ -1,6 +1,7 @@
 import MaintenanceRecordsClient from "./MaintenanceRecordsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,7 @@ export default async function MaintenancePage({
   if (!company) {
     return <div className="p-8 text-slate-600 dark:text-slate-300">Company not found</div>;
   }
+  await requireAdminPage(company, "store-transport-maintenance-records");
 
   const companyId = company.id;
   const initialData: { records: any[]; vehicles: any[] } = { records: [], vehicles: [] };

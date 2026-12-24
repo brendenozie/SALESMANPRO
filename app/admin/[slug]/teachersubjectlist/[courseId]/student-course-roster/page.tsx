@@ -5,6 +5,7 @@ import prisma from "@/server/db/prismadb";
 import { notFound } from "next/navigation";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface PageProps {
   params: { slug: string; courseId: string }; // Assuming courseId is in the URL
@@ -29,6 +30,7 @@ export default async function AdminInventoryPage({ params, searchParams }: PageP
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "teachersubjectlist/[courseId]/student-course-roster");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

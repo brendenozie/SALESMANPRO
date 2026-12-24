@@ -2,6 +2,7 @@ import React from 'react';
 import { notFound } from 'next/navigation';
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import Link from 'next/link';
 import { PhotoIcon, FilmIcon, PlusIcon, ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline';
@@ -21,6 +22,7 @@ export default async function PropertiesMediaPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+  await requireAdminPage(company, "properties-media");
 
   // Fetch properties with images and media
   const listings = await prisma.marketplaceListings.findMany({

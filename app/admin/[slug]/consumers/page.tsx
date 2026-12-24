@@ -9,6 +9,7 @@ import { cookies } from 'next/headers';
 import ConsumersClientPage from './ConsumersClientPage';
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from '@/lib/rbac/adminPageGuard';
 
 const apiBaseUrl = process.env.INTERNAL_API_URL || "/api";
 
@@ -41,6 +42,7 @@ export default async function ConsumersPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, 'consumers');
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

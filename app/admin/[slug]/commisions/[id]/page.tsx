@@ -1,3 +1,5 @@
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { findCompanyCached } from "@/lib/company-fetcher";
 import { notFound, redirect } from "next/navigation";
 import TaskDetailsClient from "./TaskDetailsClient";
 
@@ -26,12 +28,18 @@ async function fetchTask(id: string): Promise<Task | null> {
 
 interface TaskPageProps {
   params: Promise<{
+    slug: string;
     id: string;
   }>;
 }
 
 export default async function TaskPage({ params }: TaskPageProps) {
-  const task = await fetchTask((await params).id);
+  const { slug, id } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "commisions/[id]");
+
+  const task = await fetchTask(id);
   if (!task) return notFound();
 
   return <TaskDetailsClient task={task} />;

@@ -1,6 +1,7 @@
 import ExamCategoriesClient from "./ExamCategoriesClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 export default async function ExamCategoriesPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -13,6 +14,7 @@ export default async function ExamCategoriesPage({ params }: { params: Promise<{
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "exam-categories");
 
   const companyId = company.id;
 

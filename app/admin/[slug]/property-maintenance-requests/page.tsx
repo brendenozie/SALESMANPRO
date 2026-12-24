@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import MaintenancePageClient from "./MaintenancePageClient";
 
 interface PageProps {
@@ -20,6 +21,7 @@ export default async function MaintenancePage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-center text-slate-500">Company not found</div>;
   }
+  await requireAdminPage(company, "property-maintenance-requests");
 
   const companyId = company.id;
 

@@ -1,5 +1,6 @@
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import AcademicYearsClient from "./AcademicYearsClient";
 import { serverFetch } from "@/lib/api/serverFetch";
 
@@ -34,6 +35,7 @@ export default async function Page({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "academic-years");
 
   const companyId = company.id;
 

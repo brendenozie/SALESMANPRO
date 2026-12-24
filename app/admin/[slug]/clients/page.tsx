@@ -11,6 +11,7 @@ import { cookies } from 'next/headers';
 // Import the Client Component and Type Definitions
 import ClientsClientPage, { ClientProfile } from './ClientsClientPage'; 
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from '@/lib/rbac/adminPageGuard';
 import { getAuthSession } from '@/lib/auth';
 
 const apiBaseUrl = process.env.INTERNAL_API_URL || "/api";
@@ -74,6 +75,7 @@ export default async function ClientsPage({ params }: ClientsPageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, 'clients');
 
     const catLower = String(company.category || '').toLowerCase();
     const varLower = String(company.variant || '').toLowerCase();

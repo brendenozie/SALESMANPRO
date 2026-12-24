@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import WhatsAppSettingsClient, { WhatsAppUnifiedSettings } from "./WhatsAppSettingsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
@@ -70,6 +71,7 @@ export default async function WhatsAppSettingsPage({ params }: PageProps) {
       </div>
     );
   }
+  await requireAdminPage(company, "whatsapp-settings");
 
   const companyId = company.id;
   let initialSettings: WhatsAppUnifiedSettings = {

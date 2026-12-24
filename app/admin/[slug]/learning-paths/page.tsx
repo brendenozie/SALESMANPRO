@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import LearningPathsClient from "./LearningPathsClient";
 
@@ -22,6 +23,7 @@ export default async function LearningPathsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Academy not found.</div>;
   }
+  await requireAdminPage(company, "learning-paths");
 
   const userRole = (session.user as any)?.role?.toUpperCase() || "STUDENT";
   const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);

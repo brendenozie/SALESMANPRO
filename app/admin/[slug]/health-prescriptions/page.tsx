@@ -3,6 +3,7 @@ import { PrescriptionManager } from "./PrescriptionManager";
 import { getAuthSession } from "@/lib/auth";
 import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import {
   getClinicDoctors,
   getClinicPatients,
@@ -22,6 +23,7 @@ export default async function AdminPrescriptionsPage({ params }: Props) {
   if (!company) {
     return <div>Company not found</div>;
   }
+  await requireAdminPage(company, "health-prescriptions");
 
   const companyId = company.id;
   const access = await resolveAuthorizationContext(session?.user as any, companyId);

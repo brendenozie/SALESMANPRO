@@ -1,4 +1,6 @@
 // app/admin/[slug]/events/page.tsx
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { notFound } from "next/navigation";
 import React from "react";
 import AddClassEventPage, { AcademicLevelOption, CourseOption, EducatorOption, StudentOption, DepartmentOption, ParentOption, OrganizerOption, EventData } from "./AddClassEventPage";
 import { cookies } from "next/headers";
@@ -9,7 +11,7 @@ const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface PageProps {
   params: Promise<{
-    // slug: string; // teacherId
+    slug: string;
     academicLevelId: string; // The ID of the academic level
     classId: string; // The ID of the academic level/class
   }>;
@@ -217,7 +219,10 @@ const generateSampleEventData = (companyId: string): {
 
 export default async function EventsManagerPage({ params }: PageProps) {
 
-  const { academicLevelId, classId } = await params;
+  const { slug, academicLevelId, classId } = await params;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "teacherclasslist/[academicLevelId]/[classId]/class-event");
   const cookieStore = (await cookies()).toString();
   // get teacherId from session
   const session = await getAuthSession();

@@ -10,6 +10,7 @@ export interface SchoolPageAuthResult {
     id: string;
     name: string;
     slug: string;
+    userId: string | null;
     logoUrl: string | null;
     contactPhone: string | null;
     contactEmail: string | null;

@@ -7,6 +7,7 @@ import AdminAppointmentsClient, {
 import { cookies } from "next/headers";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import { fetchUnifiedBookingsForCompany } from "@/lib/services/unifiedBookingsReader";
@@ -45,6 +46,7 @@ export default async function AppointmentsPage({ params, searchParams }: Props) 
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "appointments");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;

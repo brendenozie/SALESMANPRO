@@ -76,7 +76,7 @@ A request passes each in order.
 | A form that can change someone's sign-in email | `mayEditLogin` in the same file |
 | Public endpoint | `withApiHandler` with `requireAuth: false` and rate limiting; validate everything |
 | Server component | `getAuthSession`, then `resolveAuthorizedCompany` |
-| Admin page that loads data on the server | `requireAdminPage(company, "page-path")` in `lib/rbac/adminPageGuard.ts`, before the first query |
+| Admin page that loads data on the server | `requireAdminPage(company, "page-path")` in `lib/rbac/adminPageGuard.ts`, before the first query. It applies the admin layout's own rule (`enforceAdminAccess`), including the one for people of a school. `npm run check:admin-pages` fails when a page forgets it |
 | School route | `resolveSchoolActorContext` in `lib/school/schoolAuthContext.ts` |
 | AI route | `resolveAIAuth` in `lib/ai/authHelper.ts` |
 | Agent workspace | `lib/auth/agentGuard.ts` |

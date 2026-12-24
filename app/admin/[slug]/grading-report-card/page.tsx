@@ -2,6 +2,7 @@ import React from "react";
 import GradingReportsClient from "./GradingReportsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
 
 interface Props {
@@ -22,6 +23,7 @@ export default async function GradingReportsPage({ params }: Props) {
       </div>
     );
   }
+  await requireAdminPage(company, "grading-report-card");
 
   const companyId = company.id;
 

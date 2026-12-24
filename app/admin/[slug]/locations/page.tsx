@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import LocationsClient from "./LocationsClient";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 interface Location {
   id: string;
@@ -52,6 +53,7 @@ export default async function ClientInventoryPage({ params }: PageProps) {
     if (!company) {
       return <div>Company not found</div>;
     }
+    await requireAdminPage(company, "locations");
   
     // Use the actual database ID for your API calls, ensuring consistency
     const companyId = company.id;
