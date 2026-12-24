@@ -320,3 +320,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: `CustomerOrder` through `createOrder`. It would add stock and delivery to trips and split a booking over two records. A payment table for bookings would be cleaner if other verticals need the same.
 - **Affects**: `lib/travel/`, the travel routes, the Paystack webhook, `mpesaCallbackHandler.ts`, the cron worker, `lib/events/ticketSettlement.ts` (shared credit).
 - **Migration**: `npx prisma db push`. Earlier bookings settle by `paymentReference` or `bookingRef`. Money collected by the platform for earlier trips was never credited and is not credited now.
+
+## ADR-036: A vehicle sale is a deal, not an order
+
+- **Date**: 2026-12-24
+- **Decision**: A dealership's reservations, offers and sales are `OfferContract` records. Only `lib/automotive/deals.ts` changes their status, and it changes the vehicle in the same transaction. A visitor's reservation is a request: the vehicle is held when staff accept it or record money for it. Staff record payments in `OfferContract.payments`; nothing is charged online. Enquiries and test drives use the lead rules property businesses use, chosen by `leadKind`.
+- **Reason**: The website locked a vehicle for anyone who filled in a form and claimed a payment that was never taken. Status was written by four screens in different ways, so a sold vehicle could be on sale elsewhere. Orders bring a cart, delivery and stock counts that a vehicle does not have.
+- **Alternatives**: `CustomerOrder` through `createOrder`, for the reasons above. A separate reservation model, which would split one sale over two records. Online deposits, left for later: they need the gateway settlement travel and media have.
+- **Affects**: `lib/automotive/`, `lib/properties/leads.ts`, the offers, showings and inquiries APIs, `post-market-list`, `my-market-place`, Ghuba listing queries, the dashboard.
+- **Migration**: Optional fields only. Vehicles saved by older screens are read by `getVehicleStage`. Earlier deals count their typed deposit as paid until a payment is recorded.

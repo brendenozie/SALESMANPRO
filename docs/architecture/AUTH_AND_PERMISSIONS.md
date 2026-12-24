@@ -69,6 +69,7 @@ A request passes each in order.
 | One staff member changing another's role, access, pay, email or PIN | `lib/rbac/delegation.ts` (ADR-023) |
 | Who may open a video, gallery, episode or library item | `checkMediaAccess` in `lib/media/access.ts`. `cms.view` previews drafts of the person's own store |
 | Travel bookings and departures | `lib/travel/access.ts`. `services.manage` runs them, `services.view` reads, `finance.transactions` reads and records payments. Own-record staff get what they are assigned or lead |
+| Vehicles, test drives and deals | `products.edit` or `products.publish` changes a vehicle, `customers.edit` works enquiries and test drives, `orders.process` works deals, `orders.process` or `finance.transactions` records payments. Costs need `products.edit` or a finance permission. Own-record staff get what they are assigned |
 | A customer's own travel booking | `ownBookings` and `bookingIdFrom` in `lib/travel/customerAccess.ts`. An email counts only when it is verified |
 | Tasks on the shared board | `lib/tasks/taskBoard.ts`: `staff.view` or `staff.edit` manages all, others see and move their own |
 | A form that can change someone's sign-in email | `mayEditLogin` in the same file |

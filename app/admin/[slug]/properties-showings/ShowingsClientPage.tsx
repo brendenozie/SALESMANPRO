@@ -54,6 +54,12 @@ export const SHOWING_LABELS: Record<Showing['status'], string> = {
 
 export type SelectOption = { id: string; name: string };
 
+/** What the business calls its appointments and what they are for. */
+export type ShowingWords = { listing: string; visit: string; allowNewClient?: boolean };
+export const PROPERTY_WORDS: ShowingWords = { listing: 'Property', visit: 'Showing' };
+/** An appointment to fill in, for example from an enquiry. */
+export type ShowingDraft = { propertyId?: string; clientName?: string; clientEmail?: string; clientPhone?: string };
+
 
 // --- Props for the Client Component ---
 interface ShowingsClientPageProps {
@@ -65,6 +71,8 @@ interface ShowingsClientPageProps {
   allProperties: SelectOption[];
   allClients: SelectOption[];
   allAgents: SelectOption[];
+  words?: ShowingWords;
+  draft?: ShowingDraft | null;
 }
 
 
@@ -76,6 +84,8 @@ export default function ShowingsClientPage({
   allProperties, // Destructured New Prop
   allClients,    // Destructured New Prop
   allAgents,     // Destructured New Prop
+  words = PROPERTY_WORDS,
+  draft = null,
 }: ShowingsClientPageProps) {
 
   // Initialize state with data passed from the Server Component
@@ -91,7 +101,7 @@ export default function ShowingsClientPage({
   // Modal states
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [showingToDelete, setShowingToDelete] = useState<Showing | null>(null);
-  const [showCreateEditModal, setShowCreateEditModal] = useState(false);
+  const [showCreateEditModal, setShowCreateEditModal] = useState(Boolean(draft));
   const [showingToEdit, setShowingToEdit] = useState<Showing | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [showingToView, setShowingToView] = useState<Showing | null>(null);
@@ -103,7 +113,7 @@ export default function ShowingsClientPage({
   const fetchShowings = useCallback(async () => {
     setIsLoading(true);
     setError(null);
-    const toastId = toast.loading("Refreshing showings...");
+    const toastId = toast.loading("Refreshing...");
     try {
       const res = await fetch(`${apiBaseUrl}/admin/showings?companyId=${encodeURIComponent(adminSlug)}`);
       const json = await res.json();
@@ -112,7 +122,7 @@ export default function ShowingsClientPage({
       }
       const list = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
       setShowings(list);
-      toast.success("Showings refreshed!", { id: toastId });
+      toast.success("Refreshed", { id: toastId });
     } catch (err: any) {
       console.error("Error fetching showings:", err);
       setError(err.message || "Failed to load showings.");
@@ -123,6 +133,18 @@ export default function ShowingsClientPage({
 }, [adminSlug, apiBaseUrl]);
 
 // --- CRUD Handlers ---
+
+const addNote = async (showingId: string, note: string) => {
+  const res = await fetch(`${apiBaseUrl}/admin/showings/${encodeURIComponent(showingId)}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ note }),
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok || json?.success === false) { toast.error(json?.message || 'The note was not saved'); return false; }
+  setShowings(prev => prev.map(s => (s.id === showingId ? { ...s, ...json.data } : s)));
+  setShowingToView(prev => (prev && prev.id === showingId ? { ...prev, ...json.data } : prev));
+  toast.success('Note added');
+  return true;
+};
 
 const handleCreateNewShowing = () => {
   setShowingToEdit(null);
@@ -147,7 +169,7 @@ const handleDeleteClick = (showing: Showing) => {
 const handleFormSubmit = async (formData: Partial<Showing>) => {
   setIsLoading(true);
   setError(null);
-  const toastId = toast.loading(showingToEdit ? 'Updating showing...' : 'Scheduling showing...');
+  const toastId = toast.loading(showingToEdit ? 'Saving...' : 'Scheduling...');
 
   try {
     const url = showingToEdit
@@ -178,7 +200,7 @@ const handleFormSubmit = async (formData: Partial<Showing>) => {
       }
     });
 
-    toast.success(showingToEdit ? 'Showing updated successfully!' : 'Showing scheduled successfully!', { id: toastId });
+    toast.success(showingToEdit ? 'Saved' : 'Scheduled', { id: toastId });
     setShowCreateEditModal(false);
     setShowingToEdit(null);
   } catch (err: any) {
@@ -195,7 +217,7 @@ const confirmDelete = async () => {
   setIsLoading(true);
   setError(null);
   setShowDeleteModal(false);
-  const deleteToastId = toast.loading(`Deleting showing for ${showingToDelete.clientName}...`);
+  const deleteToastId = toast.loading('Deleting...');
 
   try {
     const res = await fetch(`${apiBaseUrl}/admin/showings/${encodeURIComponent(showingToDelete.id)}`, {
@@ -207,7 +229,7 @@ const confirmDelete = async () => {
     }
 
     setShowings(prev => prev.filter(s => s.id !== showingToDelete.id));
-    toast.success('Showing deleted permanently.', { id: deleteToastId });
+    toast.success('Deleted', { id: deleteToastId });
     setShowingToDelete(null);
   } catch (err: any) {
     toast.error(err.message || "Failed to delete showing.", { id: deleteToastId });
@@ -283,7 +305,7 @@ return (
         className="inline-flex items-center px-6 py-3 border border-transparent text-base font-medium rounded-xl shadow-lg text-white bg-indigo-600 hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500 transition-all duration-300 transform hover:scale-105"
       >
         <PlusCircleIcon className="-ml-1 mr-3 h-5 w-5" aria-hidden="true" />
-        Schedule New Showing
+        New {words.visit}
       </button>
     </div>
 
@@ -322,7 +344,7 @@ return (
             </div>
             <input
               type="text"
-              placeholder="Search by property, client, agent, or notes..."
+              placeholder={`Search by ${words.listing.toLowerCase()}, client, agent, or notes...`}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="block w-full pl-12 pr-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl leading-6 bg-gray-50 dark:bg-slate-950 placeholder-gray-500
@@ -360,7 +382,7 @@ return (
             <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
               <thead className="bg-gradient-to-r from-gray-100 to-gray-200">
                 <tr>
-                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Property</th>
+                  <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">{words.listing}</th>
                   <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Client</th>
                   <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Agent</th>
                   <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Date & Time</th>
@@ -425,14 +447,14 @@ return (
                             <button
                               onClick={() => handleEditClick(showing)}
                               className="text-blue-600 hover:text-blue-800 p-2.5 rounded-full hover:bg-blue-50 transition-all duration-200 transform hover:scale-110"
-                              title="Edit Showing"
+                              title="Change time, agent or details"
                             >
                               <PencilSquareIcon className="h-5 w-5" />
                             </button>
                             <button
                               onClick={() => updateShowingStatus(showing.id, 'Canceled')}
                               className="text-red-600 hover:text-red-800 p-2.5 rounded-full hover:bg-red-50 transition-all duration-200 transform hover:scale-110"
-                              title="Cancel Showing"
+                              title="Cancel"
                             >
                               <XMarkIcon className="h-5 w-5" />
                             </button>
@@ -441,7 +463,7 @@ return (
                         <button
                           onClick={() => handleDeleteClick(showing)}
                           className="text-gray-600 dark:text-slate-400 hover:text-gray-800 p-2.5 rounded-full hover:bg-gray-50 transition-all duration-200 transform hover:scale-110"
-                          title="Delete Showing"
+                          title="Delete"
                         >
                           <TrashIcon className="h-5 w-5" />
                         </button>
@@ -465,7 +487,7 @@ return (
             <ExclamationTriangleIcon className="h-7 w-7 text-red-500 mr-3" /> Confirm Deletion
           </h3>
           <p className="text-md text-gray-700 dark:text-slate-300 mb-6">
-            Are you sure you want to delete the showing for "<span className="font-semibold">{showingToDelete.propertyName}</span>" with "<span className="font-semibold">{showingToDelete.clientName}</span>" on <span className="font-semibold">{new Date(showingToDelete.dateTime).toLocaleDateString()}</span>?
+            Are you sure you want to delete the {words.visit.toLowerCase()} for "<span className="font-semibold">{showingToDelete.propertyName}</span>" with "<span className="font-semibold">{showingToDelete.clientName}</span>" on <span className="font-semibold">{new Date(showingToDelete.dateTime).toLocaleDateString()}</span>?
             This action <span className="font-bold text-red-600">cannot be undone</span>.
           </p>
           <div className="flex justify-end space-x-3">
@@ -515,6 +537,8 @@ return (
       adminSlug={adminSlug}
       // PASSED NEW PROPS
       allProperties={allProperties}
+      words={words}
+      draft={showingToEdit ? null : draft}
       allClients={allClients}
       allAgents={allAgents}
     />
@@ -527,6 +551,8 @@ return (
         setShowingToView(null);
       }}
       showing={showingToView}
+      words={words}
+      onNote={addNote}
     />
   </>
 );

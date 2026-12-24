@@ -6,7 +6,7 @@ import { ListingStatus } from "@prisma/client";
 import { fetchWithCache } from "@/lib/cache";
 import ProductPageClient from "./ProductPageClient";
 import prisma from "@/server/db/prismadb";
-import { NOT_WEBSITE_ONLY } from "@/lib/marketplace/websiteOnly";
+import { isVehicleOffGhuba, NOT_WEBSITE_ONLY, withoutSellerFigures } from "@/lib/marketplace/websiteOnly";
 import { redirect } from "next/navigation";
 import { extractListingId, getListingPublicUrl } from "@/lib/ghuba-slug";
 import { SEOService } from "@/lib/seo";
@@ -197,7 +197,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   try {
     const listing = await getCachedListing(listingId);
 
-    if (!listing) {
+    if (!listing || isVehicleOffGhuba(listing)) {
       return {
         title: "Listing Not Found | Ghuba Marketplace",
         description: "The requested listing could not be found.",
@@ -246,7 +246,7 @@ export default async function Page({ params }: PageProps) {
 
   const listing = await getCachedListing(listingId);
 
-  if (!listing) return <div>Product not found</div>;
+  if (!listing || isVehicleOffGhuba(listing)) return <div>Product not found</div>;
 
   // If accessed directly via legacy raw 24-hex ObjectId, redirect to canonical SEO-friendly URL
   if (/^[0-9a-fA-F]{24}$/.test(id)) {
@@ -255,11 +255,11 @@ export default async function Page({ params }: PageProps) {
     redirect(targetUrl);
   }
 
-  const serializedListing = serialize(listing);
+  const serializedListing = serialize(withoutSellerFigures(listing));
 
   // Fetch similar listings via cache (parallel-ready, no un-cached waterfalls)
   const similar = await getCachedSimilarListings(listing.productCategoryId, listing.id);
-  const serializedSimilar = (similar || []).map(serialize);
+  const serializedSimilar = (similar || []).map((item) => serialize(withoutSellerFigures(item)));
 
   const isVehicle = Boolean(
     listing.make ||

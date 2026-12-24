@@ -1,150 +1,66 @@
-import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/server/db/prismadb";
-import { findCompanyCached } from "@/lib/company-fetcher";
-import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
-
+import { NextRequest } from "next/server";
 import { z } from "zod";
+import { getServerSession } from "next-auth/next";
+import { authOptions } from "@/lib/auth";
+import { formatResponse } from "@/lib/formatResponse";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { cacheDel } from "@/lib/cache";
+import { findLeadCompany, resolveLeadListing } from "@/lib/properties/leads";
+import { isVehicleBusiness } from "@/lib/automotive/business";
+import { requestReservation } from "@/lib/automotive/deals";
+import { resolveBuyer, resolveDealAgent } from "@/lib/automotive/requests";
+import { vehiclePrice } from "@/lib/automotive/vehicleStatus";
 
-const storefrontPayloadSchema = z.object({}).passthrough();
+const METHODS = { MPESA: "M-Pesa", BANK_TRANSFER: "bank transfer", CARD: "card", CASH: "cash at the showroom" } as const;
+const schema = z.object({
+  vehicleId: z.string().trim().min(1, "Choose a vehicle").max(60),
+  customerName: z.string().trim().min(1, "Enter your name").max(150),
+  customerPhone: z.string().trim().min(7, "Enter your phone number").max(40),
+  customerEmail: z.string().trim().toLowerCase().email("Enter a valid email address").max(254),
+  /** How they would like to pay the deposit. Nothing is charged here. */
+  paymentMethod: z.enum(["MPESA", "BANK_TRANSFER", "CARD", "CASH"]).optional().nullable(),
+  notes: z.string().trim().max(2000).optional().nullable(),
+  website: z.string().max(500).optional().nullable(),
+});
+
 /**
  * POST /api/site/[slug]/automotive/reserve
- * Atomically reserves a vehicle listing for a customer, preventing concurrent double-booking.
+ * Asks the dealership to hold a vehicle. The vehicle stays on sale until staff confirm (lib/automotive/deals.ts).
  */
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
-) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
+export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(`vehicle-reserve:${ip}`, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) return formatResponse(false, null, "Too many requests. Try again in a minute", 429);
   try {
-    const { slug } = await params;
-    const company = await findCompanyCached(slug, "lean");
-    if (!company) {
-      return NextResponse.json({ success: false, message: "Dealership not found" }, { status: 404 });
-    }
+    const parsed = await parseJsonBody(req, schema);
+    if (!parsed.success) return parsed.response;
+    const body = parsed.data;
+    if (body.website) return formatResponse(true, null, "Reservation requested", 201);
 
-    const parsedBody = await parseJsonBody(req, storefrontPayloadSchema);
-    if (!parsedBody.success) return parsedBody.response;
-    const body = parsedBody.data as any;
-    const {
-      vehicleId,
-      customerName,
-      customerEmail,
-      customerPhone,
-      paymentMethod = "MPESA_DEPOSIT",
-      depositAmount = 0,
-      notes,
-    } = body;
+    const company = await findLeadCompany((await params).slug);
+    if (!company || !isVehicleBusiness(company)) return formatResponse(false, null, "Dealership not found", 404);
+    const { listing, problem } = await resolveLeadListing(company, body.vehicleId, "BUY");
+    if (problem) return formatResponse(false, null, problem.message, problem.status);
+    if (!listing) return formatResponse(false, null, "Vehicle not found", 404);
 
-    if (!vehicleId || !isValidObjectId(vehicleId)) {
-      return NextResponse.json({ success: false, message: "Valid vehicleId is required" }, { status: 400 });
-    }
-    if (!customerName || !customerPhone) {
-      return NextResponse.json({ success: false, message: "Customer name and phone are required" }, { status: 400 });
-    }
-
-    const existingListing = await prisma.marketplaceListings.findFirst({
-      where: { id: vehicleId, companyId: company.id },
-      select: {
-        id: true,
-        name: true,
-        finalPrice: true,
-        sellingPrice: true,
-        status: true,
-        fulfillmentStatus: true,
-        isAvailable: true,
-        quantity: true,
-      },
-    });
-
-    if (!existingListing) {
-      return NextResponse.json({ success: false, message: "Vehicle not found" }, { status: 404 });
-    }
-
-    if (
-      existingListing.status === "SOLD" ||
-      existingListing.isAvailable === false ||
-      existingListing.fulfillmentStatus === "RESERVED" ||
-      (existingListing.quantity !== null && existingListing.quantity <= 0)
-    ) {
-      return NextResponse.json(
-        { success: false, message: "This vehicle is no longer available for reservation." },
-        { status: 409 }
-      );
-    }
-
-    // Atomic conditional update to prevent concurrent double-reservation
-    const lockResult = await prisma.marketplaceListings.updateMany({
-      where: {
-        id: vehicleId,
-        companyId: company.id,
-        isAvailable: { not: false },
-        status: { not: "SOLD" },
-        OR: [
-          { fulfillmentStatus: { isSet: false } },
-          { fulfillmentStatus: null },
-          { fulfillmentStatus: { not: "RESERVED" } },
-        ],
-      },
-      data: {
-        fulfillmentStatus: "RESERVED",
-      },
-    });
-
-    if (lockResult.count === 0) {
-      return NextResponse.json(
-        { success: false, message: "Vehicle was just reserved by another buyer." },
-        { status: 409 }
-      );
-    }
-
-    const askingPrice = Number(existingListing.finalPrice ?? existingListing.sellingPrice ?? 0);
-    const parsedDeposit = Math.max(0, Number(depositAmount) || 0);
-    const reference = `RES-${Date.now().toString().slice(-6)}`;
-
-    // Record the reservation inquiry & contract offer in parallel
-    const [inquiry] = await Promise.all([
-      prisma.inquiry.create({
-        data: {
-          companyId: company.id,
-          clientName: customerName,
-          clientEmail: customerEmail || "no-email@customer.local",
-          clientPhone: customerPhone,
-          propertyId: existingListing.id,
-          propertyName: existingListing.name,
-          status: "New",
-          message: `[VEHICLE RESERVATION ${reference}] Method: ${paymentMethod}. Deposit: ${parsedDeposit}. Asking Price: ${askingPrice}. ${notes ? `Notes: ${notes}` : ""}`.trim(),
-        },
-      }),
+    const session = await getServerSession(authOptions).catch(() => null);
+    const [clientId, handler] = await Promise.all([
+      resolveBuyer({ userId: (session?.user as any)?.id, name: body.customerName, email: body.customerEmail }),
+      resolveDealAgent(company, listing),
     ]);
+    if (!handler) return formatResponse(false, null, "This dealership cannot take reservations online yet. Please contact them", 409);
 
-    return NextResponse.json(
-      {
-        success: true,
-        message: "Vehicle reserved successfully. Our dealership team will confirm your payment.",
-        data: {
-          reservationReference: reference,
-          inquiryId: inquiry.id,
-          vehicleId: existingListing.id,
-          vehicleName: existingListing.name,
-          askingPrice,
-          depositAmount: parsedDeposit,
-          paymentMethod,
-          status: "RESERVED",
-        },
-      },
-      { status: 201 }
-    );
-  } catch (error: any) {
-    console.error("Error reserving vehicle:", error);
-    return NextResponse.json(
-      { success: false, message: error?.message || "Failed to reserve vehicle" },
-      { status: 500 }
-    );
+    const { deal, repeated } = await requestReservation(company, {
+      vehicle: { id: listing.id, name: listing.name, price: vehiclePrice(listing) },
+      client: { id: clientId, name: body.customerName, email: body.customerEmail, phone: body.customerPhone },
+      agent: handler.agent,
+      listingAgentId: handler.listed,
+      notes: [body.paymentMethod ? `Would like to pay the deposit by ${METHODS[body.paymentMethod]}.` : "", body.notes || ""].filter(Boolean).join("\n") || null,
+    });
+    await cacheDel(`tenant:${company.id}:offers:*`).catch(() => {});
+    return formatResponse(true, { reference: deal.reference, status: deal.status, vehicleName: deal.propertyName }, repeated ? "We already have your request" : "Reservation requested", repeated ? 200 : 201);
+  } catch (error) {
+    console.error("[VEHICLE_RESERVE]", error);
+    return formatResponse(false, null, "We could not send your request. Please try again", 500);
   }
 }

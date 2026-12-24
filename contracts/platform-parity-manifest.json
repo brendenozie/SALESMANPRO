@@ -370,6 +370,12 @@
       "api": "/api/admin/showings, /api/admin/inquiries, /api/admin/offers, prisma: Showing, Inquiry, OfferContract",
       "change": "ShowingStatus adds Requested and No_Show. Showing.clientId can be null, with clientEmail and clientPhone beside it. All three records have an activity history. Staff with the OWN_RECORDS scope get only their own leads. A reply that was not delivered returns 502. Visitors on property websites get 409 for a sold or rented property and 404 for one that is not listed.",
       "desktopAction": "Accept the two new statuses and a null client. Offer Confirm on Requested viewings. Handle 409 and 502."
+    },
+    {
+      "date": "2026-12-24",
+      "api": "/api/admin/automotive/*, /api/admin/offers, /api/admin/my-market-place, /api/admin/post-market-list, prisma: Inquiry, OfferContract, TradeInAppraisal, FinancingApplication",
+      "change": "Car dealerships only. Saving a listing no longer changes its status or availability: use /api/admin/automotive/status or a deal. OfferContract status changes hold, release or sell the vehicle and can return 409 or 422. depositAmount is read-only: record money at /api/admin/automotive/deals/[offerId]/payments. New optional fields: Inquiry.kind and followUpAt, OfferContract.kind, reference and payments.",
+      "desktopAction": "Do not change a dealership vehicle's status offline. Queue it for the status API and show a refused change to the user."
     }
   ]
 }

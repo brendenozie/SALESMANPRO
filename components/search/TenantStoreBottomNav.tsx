@@ -267,7 +267,8 @@ export const getStoreNavConfig = (identifier = ""): StoreNavConfig => {
     lowerId.includes("vehicle") ||
     lowerId.includes("cars")
   ) {
-    return { basePath: "automotive", shopLabel: "Vehicles", ShopIcon: BuildingOfficeIcon, hasCart: true, shopPath: "products" };
+    // Vehicles are reserved one at a time, so a dealership has no cart.
+    return { basePath: "automotive", shopLabel: "Vehicles", ShopIcon: BuildingOfficeIcon, hasCart: false, shopPath: "listings" };
   }
 
   // 9. Service Providers, Handymen & Contractors (Directory has hyphen: "service-provider")
@@ -555,6 +556,9 @@ export default function TenantStoreBottomNav() {
     ...(hasCart ? [{ name: "Cart", icon: ShoppingCartIcon, href: `${baseRoute}/${basePath}/checkout`, badge: cartCount }] : []),
     { name: "Account", icon: UserIcon, href: `${baseRoute}/${basePath}/profile` },
   ], [baseRoute, basePath, shopPath, shopLabel, ShopIcon, hasCart, cartCount]);
+
+  // A vehicle page has its own bar of actions in this spot (test drive, reserve).
+  if (pathname && /\/automotive\/listings\/[^/]+/.test(pathname)) return null;
 
   return (
     <>

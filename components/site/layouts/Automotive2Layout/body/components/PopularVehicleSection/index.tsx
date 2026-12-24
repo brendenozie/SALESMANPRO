@@ -1,86 +1,24 @@
-"use client";
+'use client';
 
-import React from "react";
-import useSWR from "swr";
-import { useSearchParams } from "next/navigation";
-import { createCachedFetcher } from "@/lib/swrCachedFetcher";
-import { MarketListingForm } from "@/types/typings";
-import PopularVehiclesSection from "./PopularVehiclesSection";
+import React from 'react';
+import Link from 'next/link';
+import { EditableElement } from '@/contexts/EditableContentContext';
+import { useShowroom } from '@/components/site/automotive/home';
+import { useVehicles } from '@/components/site/automotive/hooks';
+import { listingsUrl } from '@/components/site/automotive/ui';
+import AutomotiveCard from '../AutomotiveCard';
+import { Section } from '../../../shared';
 
-// API base
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+const WORDS = { id: 'automotive2.home.popular', badge: 'Just in', title: 'Latest arrivals' };
 
-// Build dynamic URL for vehicle search
-const buildQuery = (companyId: string, params: URLSearchParams) => {
-  const q = new URLSearchParams();
-
-  q.set("companyId", companyId);
-
-  const filters = [
-    "location",
-    "minPrice",
-    "maxPrice",
-    "fuelType",
-    "transmission",
-    "bodyType",
-    "keywords",
-    "limit",
-    "page",
-  ];
-
-  filters.forEach((key) => {
-    const value = params?.get ? params.get(key) : null;
-    if (value) q.set(key, value);
-  });
-
-  // Popular Vehicle flag
-  return `${apiBaseUrl}/site/productsByFlag?${q.toString()}&flag=isPopularListing`;
-};
-
-export default function PopularVehiclesWrapper({
-  companyId,
-}: {
-  companyId: string;
-}) {
-  let params: any;
-  try {
-    params = useSearchParams();
-  } catch {
-    params = null;
-  }
-
-  const url = buildQuery(companyId, params);
-
-  const cacheKey = `popular-vehicles-${companyId}`;
-  const fallbackKey = `swr-cache:${cacheKey}:${url}`;
-  const fetcher = createCachedFetcher(cacheKey);
-
-  const fallbackData =
-    typeof window !== "undefined"
-      ? (() => {
-          try {
-            return JSON.parse(localStorage.getItem(fallbackKey) || "null");
-          } catch {
-            return null;
-          }
-        })()
-      : null;
-
-  const { data, error, isLoading } = useSWR(url, fetcher, {
-    fallbackData: fallbackData || undefined,
-    revalidateOnFocus: true,
-    dedupingInterval: 30000,
-    refreshInterval: 120000,
-  });
-
-  const listings: MarketListingForm[] = data?.data || [];
-
+/** The newest vehicles. Hidden while there are too few to differ from the featured ones. */
+export default function PopularVehicles({ title, limit }: { title?: string; limit?: number }) {
+  const { total } = useShowroom();
+  const { vehicles } = useVehicles(total > 3 ? { limit: String(Math.min(12, Math.max(3, Number(limit) || 6))), sort: 'newest', available: 'true' } : null);
+  if (total <= 3 || !vehicles.length) return null;
   return (
-    <PopularVehiclesSection
-      listings={listings}
-      isLoading={isLoading}
-      error={error}
-      slug={companyId}
-    />
+    <Section words={WORDS} title={title} aside={<Link href={listingsUrl({ sort: 'newest' })} className="font-bold underline underline-offset-4 text-amber-700 dark:text-amber-400"><EditableElement targetId="automotive2.home.popular.ctaText" label="Link text" defaultValue="See all vehicles" inline>{(val) => <span>{val}</span>}</EditableElement></Link>}>
+      <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{vehicles.map((v) => <AutomotiveCard key={v.id} item={v} />)}</div>
+    </Section>
   );
 }

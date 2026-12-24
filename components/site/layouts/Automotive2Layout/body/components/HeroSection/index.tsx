@@ -12,35 +12,26 @@ import {
   ShieldCheckIcon,
   DevicePhoneMobileIcon,
 } from "@heroicons/react/24/outline";
-import { IStoreCategory, ISubcategory, StoreForm, HeroSlide } from "@/types/typings";
+import { StoreForm, HeroSlide } from "@/types/typings";
+import { useShowroom } from "@/components/site/automotive/home";
 import { EditableElement } from "@/components/site/EditableElement";
 import { useWebsiteBuilderStore } from "@/lib/website-builder/websiteBuilderStore";
 
-export interface SearchFilters {
-  location: string;
-  vehicleType: string;
-  make: string;
-  model: string;
-  minPrice: string;
-  maxPrice: string;
-  isBuy: boolean;
-  category?: string;
-  subcategory?: string;
-}
+const DROPDOWN_ITEM = "block w-full rounded-xl px-4 py-2.5 text-left text-sm font-semibold text-slate-800 hover:bg-slate-100 hover:text-amber-700 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-amber-400";
 
 const defaultSlides: HeroSlide[] = [
   {
     id: "1",
     imageUrl: "https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?q=80&w=2560",
-    headline: "AFRICA'S\n#1 TRUCK\nMARKETPLACE",
-    subline: "Buy. Sell. Finance. Deliver.\nAll in one powerful platform.",
+    headline: "Vehicles ready\nfor the road",
+    subline: "See what is in stock today.\nBook a test drive or reserve online.",
     type: null,
     companyId: "",
     productImageUrl: null,
     ctaText: null,
     ctaLink: null,
     videoLink: null,
-    badgeText: "#1 COMMERCIAL TRUCK PLATFORM IN AFRICA",
+    badgeText: "",
     price: null,
     endsAt: null,
     order: 0,
@@ -54,22 +45,23 @@ const defaultSlides: HeroSlide[] = [
 export default function HeroCommandSection({
   store,
   onSearch,
-  trendingLocations = [{ name: "Nairobi" }, { name: "Mombasa" }, { name: "Nakuru" }, { name: "Kiambu" }],
 }: {
   store?: StoreForm | null;
-  onSearch: (filters: SearchFilters) => void;
-  trendingLocations?: { name: string }[];
+  onSearch: (query: Record<string, string | undefined>) => void;
 }) {
+  const { facets } = useShowroom();
+  const places = facets?.locations || [];
+  const types = facets?.bodyTypes || [];
+  const makes = facets?.makes || [];
   const isEditorMode = useWebsiteBuilderStore((s) => s.isEditorMode);
   const isPreviewMode = useWebsiteBuilderStore((s) => s.isPreviewMode);
 
   const heroSlides = store?.heroSlides?.length ? store.heroSlides : defaultSlides;
-  const categories = (store?.StoreCategory ?? []).filter((c) => c.visible ?? true);
 
   const [current, setCurrent] = useState(0);
   const [location, setLocation] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState<IStoreCategory | null>(null);
-  const [selectedSubcategory, setSelectedSubcategory] = useState<ISubcategory | null>(null);
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedSubcategory, setSelectedSubcategory] = useState("");
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -176,7 +168,7 @@ export default function HeroCommandSection({
         )}
 
         {/* Top Badge */}
-        <motion.div
+        {(slide.badgeText || isEditorMode) && <motion.div
           initial={{ opacity: 0, y: -15 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1, duration: 0.6 }}
@@ -189,10 +181,10 @@ export default function HeroCommandSection({
             inline
           >
             <span className="text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
-              {slide.badgeText || "#1 COMMERCIAL TRUCK PLATFORM IN AFRICA"}
+              {slide.badgeText || "Your slogan"}
             </span>
           </EditableElement>
-        </motion.div>
+        </motion.div>}
 
         {/* Dynamic Headline */}
         <div className="mb-8 select-none max-w-4xl">
@@ -211,17 +203,7 @@ export default function HeroCommandSection({
                 inline
               >
                 <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-[5.25rem] font-black leading-[0.95] tracking-tight uppercase text-slate-900 dark:text-white drop-shadow-sm dark:drop-shadow-xl whitespace-pre-line">
-                  {slide.headline.includes("#1 TRUCK") ? (
-                    <>
-                      AFRICA’S{"\n"}
-                      <span className="text-amber-500 dark:text-amber-400 drop-shadow-[0_4px_15px_rgba(245,158,11,0.2)] dark:drop-shadow-[0_4px_25px_rgba(245,158,11,0.3)]">
-                        #1 TRUCK
-                      </span>
-                      {"\n"}MARKETPLACE
-                    </>
-                  ) : (
-                    slide.headline
-                  )}
+                  {slide.headline || defaultSlides[0].headline}
                 </h1>
               </EditableElement>
 
@@ -253,7 +235,7 @@ export default function HeroCommandSection({
             {/* Category / Type Selector */}
             <CommandInput
               label="TYPE"
-              value={selectedCategory?.displayName || "All Trucks"}
+              value={selectedCategory || "Any type"}
               icon={<TruckIcon className="h-4 w-4" />}
               active={activeDropdown === "cat"}
               onClick={() => setActiveDropdown(activeDropdown === "cat" ? null : "cat")}
@@ -262,25 +244,23 @@ export default function HeroCommandSection({
               <Dropdown isOpen={activeDropdown === "cat"}>
                 <button
                   onClick={() => {
-                    setSelectedCategory(null);
-                    setSelectedSubcategory(null);
+                    setSelectedCategory("");
                     setActiveDropdown(null);
                   }}
-                  className="dropdown-item"
+                  className={`${DROPDOWN_ITEM}`}
                 >
-                  All Trucks
+                  Any type
                 </button>
-                {categories.map((cat) => (
+                {types.map((cat) => (
                   <button
-                    key={cat.id}
+                    key={cat.name}
                     onClick={() => {
-                      setSelectedCategory(cat);
-                      setSelectedSubcategory(null);
+                      setSelectedCategory(cat.name);
                       setActiveDropdown(null);
                     }}
-                    className="dropdown-item"
+                    className={`${DROPDOWN_ITEM}`}
                   >
-                    {cat.displayName}
+                    {cat.name} ({cat.count})
                   </button>
                 ))}
               </Dropdown>
@@ -289,32 +269,32 @@ export default function HeroCommandSection({
             {/* Subcategory / Make Selector */}
             <CommandInput
               label="MAKE"
-              value={selectedSubcategory?.name || "All Makes"}
+              value={selectedSubcategory || "Any make"}
               icon={<TagIcon className="h-4 w-4" />}
               active={activeDropdown === "sub"}
-              disabled={!selectedCategory}
+              disabled={makes.length === 0}
               onClick={() => setActiveDropdown(activeDropdown === "sub" ? null : "sub")}
             >
               <Dropdown isOpen={activeDropdown === "sub"}>
                 <button
                   onClick={() => {
-                    setSelectedSubcategory(null);
+                    setSelectedSubcategory("");
                     setActiveDropdown(null);
                   }}
-                  className="dropdown-item"
+                  className={`${DROPDOWN_ITEM}`}
                 >
-                  All Makes
+                  Any make
                 </button>
-                {(selectedCategory?.subcategories || []).map((sub) => (
+                {makes.map((sub) => (
                   <button
-                    key={sub.id}
+                    key={sub.name}
                     onClick={() => {
-                      setSelectedSubcategory(sub);
+                      setSelectedSubcategory(sub.name);
                       setActiveDropdown(null);
                     }}
-                    className="dropdown-item"
+                    className={`${DROPDOWN_ITEM}`}
                   >
-                    {sub.name}
+                    {sub.name} ({sub.count})
                   </button>
                 ))}
               </Dropdown>
@@ -323,7 +303,7 @@ export default function HeroCommandSection({
             {/* Location Selector */}
             <CommandInput
               label="LOCATION"
-              value={location || "All Locations"}
+              value={location || "Anywhere"}
               icon={<MapPinIcon className="h-4 w-4" />}
               active={activeDropdown === "loc"}
               onClick={() => setActiveDropdown(activeDropdown === "loc" ? null : "loc")}
@@ -334,23 +314,18 @@ export default function HeroCommandSection({
                     setLocation("");
                     setActiveDropdown(null);
                   }}
-                  className="dropdown-item"
+                  className={`${DROPDOWN_ITEM}`}
                 >
-                  All Locations
+                  Anywhere
                 </button>
-                <div className="p-2.5 border-b border-slate-200 dark:border-slate-700/50 mb-1">
-                  <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    Popular Locations
-                  </span>
-                </div>
-                {trendingLocations.map((loc, i) => (
+                {places.map((loc, i) => (
                   <button
                     key={i}
                     onClick={() => {
                       setLocation(loc.name);
                       setActiveDropdown(null);
                     }}
-                    className="dropdown-item"
+                    className={`${DROPDOWN_ITEM}`}
                   >
                     {loc.name}
                   </button>
@@ -361,17 +336,7 @@ export default function HeroCommandSection({
             {/* Primary Search CTA Button */}
             <button
               onClick={() =>
-                onSearch({
-                  location,
-                  minPrice: "",
-                  maxPrice: "",
-                  category: selectedCategory?.id,
-                  subcategory: selectedSubcategory?.id,
-                  vehicleType: "",
-                  make: "",
-                  model: "",
-                  isBuy: true,
-                })
+                onSearch({ location, vehicleType: selectedCategory, make: selectedSubcategory })
               }
               className="group/btn relative overflow-hidden rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 transition-all duration-200 hover:shadow-lg hover:shadow-amber-500/25 active:scale-[0.98] mt-2 md:mt-0 md:ml-2 px-8 py-4 flex items-center justify-center gap-2.5 font-bold flex-shrink-0"
             >
@@ -381,7 +346,7 @@ export default function HeroCommandSection({
                 label="Search Button CTA"
                 inline
               >
-                <span className="text-sm font-extrabold uppercase tracking-wide">Search Trucks</span>
+                <span className="text-sm font-extrabold uppercase tracking-wide">Search</span>
               </EditableElement>
             </button>
           </div>
@@ -400,12 +365,12 @@ export default function HeroCommandSection({
             icon={<ShieldCheckIcon className="h-5 w-5 text-amber-500 dark:text-amber-400" />}
             title={
               <EditableElement targetId="automotive2.home.hero.feature0.title" label="Feature #1 Title" inline>
-                <span>AA Kenya Certified</span>
+                <span>Test drives</span>
               </EditableElement>
             }
             subtitle={
               <EditableElement targetId="automotive2.home.hero.feature0.subtitle" label="Feature #1 Subtitle" inline>
-                <span>Independent valuations</span>
+                <span>Choose a time that suits you</span>
               </EditableElement>
             }
           />
@@ -413,12 +378,12 @@ export default function HeroCommandSection({
             icon={<DevicePhoneMobileIcon className="h-5 w-5 text-amber-500 dark:text-amber-400" />}
             title={
               <EditableElement targetId="automotive2.home.hero.feature1.title" label="Feature #2 Title" inline>
-                <span>M-Pesa Payments</span>
+                <span>Trade-ins</span>
               </EditableElement>
             }
             subtitle={
               <EditableElement targetId="automotive2.home.hero.feature1.subtitle" label="Feature #2 Subtitle" inline>
-                <span>Pay securely, your way</span>
+                <span>Ask us to value your vehicle</span>
               </EditableElement>
             }
           />
@@ -426,41 +391,17 @@ export default function HeroCommandSection({
             icon={<MapPinIcon className="h-5 w-5 text-amber-500 dark:text-amber-400" />}
             title={
               <EditableElement targetId="automotive2.home.hero.feature2.title" label="Feature #3 Title" inline>
-                <span>47 Counties Covered</span>
+                <span>Visit us</span>
               </EditableElement>
             }
             subtitle={
               <EditableElement targetId="automotive2.home.hero.feature2.subtitle" label="Feature #3 Subtitle" inline>
-                <span>Nationwide reach</span>
+                <span>See the vehicle before you decide</span>
               </EditableElement>
             }
           />
         </div>
       </motion.div>
-
-      {/* STYLES */}
-      <style jsx global>{`
-        .dropdown-item {
-          @apply block w-full text-left px-4 py-2.5 text-xs font-semibold
-          text-slate-700 hover:text-amber-600 dark:text-slate-200 dark:hover:text-amber-400
-          hover:bg-slate-100 dark:hover:bg-slate-800/80 rounded-xl
-          transition-colors tracking-wide;
-          user-select: none;
-          -webkit-tap-highlight-color: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar {
-          width: 5px;
-        }
-        .custom-scrollbar::-webkit-scrollbar-track {
-          background: transparent;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb {
-          @apply bg-slate-300 dark:bg-slate-700/60 rounded-full;
-        }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
-          @apply bg-slate-400 dark:bg-slate-600;
-        }
-      `}</style>
     </section>
   );
 }

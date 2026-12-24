@@ -92,8 +92,10 @@ const getProductsByFlag = unstable_cache(
       const transmission = searchParams.get("transmission");
       if (transmission) where.transmission = transmission;
 
-      const minPrice = Number(searchParams.get("minPrice"));
-      const maxPrice = Number(searchParams.get("maxPrice"));
+      // A missing price is null, and Number(null) is 0: every listing with a price was left out.
+      const readPrice = (name: string) => (searchParams.get(name)?.trim() ? Number(searchParams.get(name)) : NaN);
+      const minPrice = readPrice("minPrice");
+      const maxPrice = readPrice("maxPrice");
 
       if (!isNaN(minPrice) || !isNaN(maxPrice)) {
         where.finalPrice = {};

@@ -1751,125 +1751,51 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
     }),
 
     Automotive: withOverrides({
-      tagline: "**Drive Your Dream Car.** Best Deals Guaranteed.",
-      description:
-        "The premier car dealership in the region, offering new and used vehicles, servicing, and financing options.",
-      socialLinks: [
-        { channel: SocialChannel.FACEBOOK, url: "https://fb.com/cardealer" },
-      ],
+      tagline: "Find your next vehicle",
+      description: "New and used vehicles. See what is in stock, book a test drive, or ask us a question.",
+      socialLinks: [],
       faqs: [
-        {
-          question: "Can I schedule a test drive online?",
-          answer:
-            "Yes, use our booking tool to select a vehicle and time slot.",
-          order: 1,
-        },
+        { question: "Can I book a test drive online?", answer: "Yes. Open a vehicle, choose a date and time, and we will confirm it with you.", order: 1 },
+        { question: "How do I reserve a vehicle?", answer: "Send a request from the vehicle's page. Nothing is charged online. The vehicle is held once we confirm it with you.", order: 2 },
       ],
       heroSlides: [
         {
           imageUrl: getSampleImageUrl("automotive"),
-          headline: "0% APR Financing",
-          subline: "On select new models for a limited time.",
-          ctaText: "View Inventory",
-          ctaLink: "/inventory",
+          headline: "Find your next vehicle",
+          subline: "See what we have, book a test drive, or ask us a question.",
+          ctaText: "See our vehicles",
+          ctaLink: "/automotive/listings",
           id: "",
           companyId: "",
           price: null,
           productImageUrl: null,
-          badgeText: "Special Offer",
-          endsAt: in3Days,
+          badgeText: null,
+          endsAt: null,
           order: 0,
           iconKey: null,
           backgroundColor: null,
           textColor: null,
           videoLink: null,
           type: "image",
-            stats: [{
-            label: "Over 500 cars sold this year!",
-            value: null,
-          }],
+          stats: [],
         },
       ],
-      Collection: [
-        {
-          name: "Sedans",
-          description: "Economical and reliable models.",
-        } as any,
-      ],
-      metrics: [
-        { label: "Cars Sold", value: 500 },
-        { label: "Customer Satisfaction", value: 95 },
-        { label: "Average Financing Rate", value: 3.5 },
-      ],
+      Collection: [],
+      metrics: [],
+      stats: [],
+      awards: [],
+      policies: [],
+      promotions: [],
+      partnerLogos: [],
       seo: {
         id: "",
-        title: "Automotive Dealership | New & Used Cars, Service & Financing",
-        description:
-          "Discover your dream car at our premier dealership. We offer new and used vehicles, expert servicing, and competitive financing options. Visit us today!",
-        keywords: [
-          "automotive dealership",
-          "new cars",
-          "used cars",
-          "car service",
-          "car financing",
-        ],
+        title: "New and used vehicles",
+        description: "See the vehicles we have in stock, book a test drive, or ask us a question.",
+        keywords: ["car dealership", "new cars", "used cars", "test drive", "car service"],
       },
-      stats: [
-        { label: "Cars Sold", value: 500 },
-        { label: "Customer Satisfaction", value: "95%" },
-        { label: "Average Financing Rate", value: "3.5%" },
-      ],
-      awards: [
-        { name: "Best Dealership 2024", iconUrl: "/icons/award.svg" },
-        { name: "Top Customer Service 2024", iconUrl: "/icons/award.svg" },
-      ],
-      policies: [
-        {
-          type: PolicyType.RETURNS,
-          content:
-            "7-day return policy on all used vehicles. Terms and conditions apply.",
-        },
-      ],
-
-      promotions: [
-        {
-          title: "Holiday Sales Event",
-          description:
-            "Celebrate the season with exclusive discounts and offers on select models.",
-          ctaText: "Shop Now",
-          ctaLink: "/inventory",
-          companyId: "",
-          perks: [{ id: "", label: "Exclusive Discounts", icon: "StarIcon" }],
-          trustLogos: [],
-        },
-      ],
-
-      sectionSubtitle: "Find Your Perfect Ride",
-      sectionTitle: "Automotive",
-      sectionDescription:
-        "The premier car dealership in the region, offering new and used vehicles, servicing, and financing options.",
-      partnerLogos: [
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand A",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand B",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand C",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand D",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand E",
-        },
-      ],
+      sectionSubtitle: "Vehicles in stock",
+      sectionTitle: "Our vehicles",
+      sectionDescription: "New and used vehicles, test drives and servicing.",
     }),
 
     "Travel & Tourism": withOverrides({

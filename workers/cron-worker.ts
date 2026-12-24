@@ -319,7 +319,7 @@ async function runTick(): Promise<void> {
         const res = await scanAndSendDueServiceReminders(100);
         if (res.scanned > 0) {
           console.log(
-            `[CronWorker] AutomotiveServiceReminders: scanned=${res.scanned}, sent=${res.sent}, completedWithoutPhone=${res.completedWithoutPhone}, failed=${res.failed}`
+            `[CronWorker] AutomotiveServiceReminders: scanned=${res.scanned}, sent=${res.sent}, failed=${res.failed}`
           );
         }
       }

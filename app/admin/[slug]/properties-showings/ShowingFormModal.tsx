@@ -12,7 +12,7 @@ import {
   InformationCircleIcon,
   ClockIcon,
 } from '@heroicons/react/24/outline';
-import { Showing, SelectOption, SHOWING_LABELS } from './ShowingsClientPage'; // Import types
+import { Showing, SelectOption, SHOWING_LABELS, type ShowingWords, type ShowingDraft } from './ShowingsClientPage'; // Import types
 
 // --- Helper Type (Used for properties, clients, and agents lists) ---
 // The actual lists are passed in as props, eliminating the internal mock data.
@@ -32,6 +32,8 @@ type ShowingFormModalProps = {
   error: string | null;
   adminSlug: string; 
   // NEW PROPS
+  words: ShowingWords;
+  draft?: ShowingDraft | null;
   allProperties: SelectOption[];
   allClients: SelectOption[];
   allAgents: SelectOption[];
@@ -45,14 +47,17 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
   isLoading,
   error,
   adminSlug,
-  // DESTRUCTURE NEW PROPS
+  words,
+  draft,
   allProperties,
   allClients,
   allAgents,
 }) => {
   const isEditMode = !!showing;
-  const modalTitle = isEditMode ? 'Edit Property Showing' : 'Schedule New Showing';
-  const submitButtonText = isEditMode ? 'Save Changes' : 'Create Showing';
+  const modalTitle = `${isEditMode ? 'Change' : 'New'} ${words.visit}`;
+  const submitButtonText = isEditMode ? 'Save Changes' : 'Schedule';
+  // Someone who walked in or wrote to us may not have an account to pick.
+  const [person, setPerson] = useState({ clientName: '', clientEmail: '', clientPhone: '' });
 
   // State now stores ONLY the selected option IDs
   const [selectedPropertyId, setSelectedPropertyId] = useState(showing?.propertyId || '');
@@ -71,7 +76,8 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       // Initialize with IDs
-      setSelectedPropertyId(showing?.propertyId || '');
+      setSelectedPropertyId(showing?.propertyId || draft?.propertyId || '');
+      setPerson({ clientName: draft?.clientName || '', clientEmail: draft?.clientEmail || '', clientPhone: draft?.clientPhone || '' });
       setSelectedClientId(showing?.clientId || '');
       setSelectedAgentId(showing?.agentId || '');
       setDateTime(
@@ -82,7 +88,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
       setStatus(showing?.status || 'Scheduled');
       setNotes(showing?.notes || '');
     }
-  }, [isOpen, showing]);
+  }, [isOpen, showing, draft]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -94,8 +100,9 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
 
     // Client-side validation for required fields
     // A visitor who asked on the website has no account to pick. Their name and contact stay as they are.
-    if (!property || (!client && !isEditMode) || !agent || !dateTime) {
-      alert('Please select a Property, Client, Agent, and set a Date/Time.');
+    const typed = words.allowNewClient && !client && person.clientName.trim();
+    if (!property || (!client && !typed && !isEditMode) || !agent || !dateTime) {
+      alert(`Please choose a ${words.listing.toLowerCase()}, a client, an agent, and a date and time.`);
       return;
     }
 
@@ -103,7 +110,7 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
     const showingData: Partial<Showing> = {
       propertyId: property.id,
       propertyName: property.name,
-      ...(client ? { clientId: client.id, clientName: client.name } : {}),
+      ...(client ? { clientId: client.id, clientName: client.name } : typed && !isEditMode ? { clientName: person.clientName.trim(), clientEmail: person.clientEmail.trim(), clientPhone: person.clientPhone.trim() } : {}),
       agentId: agent.id,
       agentName: agent.name,
       dateTime: new Date(dateTime).toISOString(), // Ensure ISO string for backend
@@ -135,10 +142,10 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         className="mt-1 block w-full border border-gray-300 dark:border-slate-700 rounded-md shadow-sm py-2 px-3 focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm bg-white dark:bg-slate-900"
-        required={!(isEditMode && label === 'Client')}
+        required={!(label === 'Client' && (isEditMode || words.allowNewClient))}
         disabled={isLoading || options.length === 0} // Disable if loading or no options
       >
-        <option value="" disabled>{isEditMode && label === 'Client' && showing?.clientName ? showing.clientName : options.length === 0 ? `No ${label.toLowerCase()} yet` : placeholder}</option>
+        <option value="" disabled={!(label === 'Client' && words.allowNewClient)}>{isEditMode && label === 'Client' && showing?.clientName ? showing.clientName : options.length === 0 ? `No ${label.toLowerCase()} yet` : placeholder}</option>
         {options.length > 0 && options.map((option) => (
           <option key={option.id} value={option.id}>
             {option.name}
@@ -176,12 +183,12 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Property Selection */}
           <SelectField
-            label="Property"
+            label={words.listing}
             Icon={HomeIcon}
             value={selectedPropertyId}
             onChange={setSelectedPropertyId}
             options={allProperties}
-            placeholder="Select a property"
+            placeholder={`Select a ${words.listing.toLowerCase()}`}
           />
 
           {/* Client Selection */}
@@ -193,6 +200,16 @@ export const ShowingFormModal: React.FC<ShowingFormModalProps> = ({
             options={allClients}
             placeholder="Select a client"
           />
+
+          {words.allowNewClient && !isEditMode && !selectedClientId && (
+            <fieldset className="grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl border border-gray-200 dark:border-slate-700 p-3">
+              <legend className="px-1 text-xs font-semibold text-gray-600 dark:text-slate-400">Or a new customer</legend>
+              {([['clientName', 'Name', 'text'], ['clientEmail', 'Email', 'email'], ['clientPhone', 'Phone', 'tel']] as const).map(([field, label, type]) => (
+                <input key={field} type={type} aria-label={label} placeholder={label} value={person[field]} onChange={(e) => setPerson({ ...person, [field]: e.target.value })}
+                  className="w-full rounded-md border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-950 px-3 py-2 text-sm" />
+              ))}
+            </fieldset>
+          )}
 
           {/* Agent Selection */}
           <SelectField

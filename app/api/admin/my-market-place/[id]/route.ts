@@ -7,6 +7,9 @@ import { isWebsiteOnlyService } from "@/lib/marketplace/websiteOnly";
 import { enforceMarketplaceAccess } from "@/lib/subscriptions/enforce-limits";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
+import { isVehicleBusiness } from "@/lib/automotive/business";
+import { vehicleStatusFields } from "@/lib/automotive/vehicleStatus";
+import { refreshVehiclePages } from "@/lib/automotive/refresh";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -15,6 +18,13 @@ const portalPayloadSchema = z.object({}).passthrough();
 async function resolveParamId(context: HandlerContext): Promise<string | null> {
   const params = await context.params;
   return params?.id || null;
+}
+
+/** The company, when the listing is one of a dealership's vehicles. */
+async function dealershipOf(listing: { companyId: string | null; itemType: string }) {
+  if (!listing.companyId || listing.itemType === "SERVICE") return null;
+  const company = await prisma.company.findUnique({ where: { id: listing.companyId }, select: { id: true, slug: true, category: true, variant: true } });
+  return isVehicleBusiness(company) ? company : null;
 }
 
 // GET /api/admin/my-market-place/[id]
@@ -40,7 +50,9 @@ async function handleGetListing(req: Request, context: HandlerContext) {
     return formatResponse(false, null, "Forbidden: cross-tenant access denied", 403);
   }
 
-  return formatResponse(true, listing, "Listing fetched successfully", 200);
+  // Staff who sell vehicles see what they cost only if they also price them or see finances.
+  const hideCosts = !["products.edit", "finance.view", "reports.finance"].some((p) => context.permissions?.includes(p as any)) && (await dealershipOf(listing));
+  return formatResponse(true, hideCosts ? { ...listing, buyingPrice: 0, reconCost: 0, profitMargin: 0 } : listing, "Listing fetched successfully", 200);
 }
 
 // PATCH/PUT /api/admin/my-market-place/[id]
@@ -94,6 +106,13 @@ async function handleUpdateListing(req: Request, context: HandlerContext) {
     }
   }
 
+  // A vehicle changes stage through /api/admin/automotive/status or a deal, so a held one cannot be put back on sale here.
+  const dealership = await dealershipOf(existing);
+  if (dealership) {
+    delete updateData.status;
+    delete updateData.isAvailable;
+  }
+
   const updatedListing = await prisma.marketplaceListings.update({
     where: { id },
     data: updateData,
@@ -111,6 +130,7 @@ async function handleUpdateListing(req: Request, context: HandlerContext) {
       await cacheDel(`property:detail:${id}`);
       await cacheDel(`property:availability:${id}`);
     }
+    if (dealership) await refreshVehiclePages(dealership, id);
   } catch (e) {
     console.error("Cache invalidation error:", e);
   }
@@ -142,6 +162,24 @@ async function handleDeleteListing(req: Request, context: HandlerContext) {
     const marketCheck = await enforceMarketplaceAccess(existing.companyId);
     if (!marketCheck.allowed) {
       return formatResponse(false, { upgradeRequired: marketCheck.upgradeRequired }, marketCheck.message, 403);
+    }
+  }
+
+  // A vehicle that customers asked about, drove or bought is part of the dealership's records.
+  const dealership = await dealershipOf(existing);
+  if (dealership) {
+    const where = { companyId: dealership.id, propertyId: id };
+    const [deals, open, drives, inquiries] = await Promise.all([
+      prisma.offerContract.count({ where }),
+      prisma.offerContract.count({ where: { ...where, status: { in: ["Pending", "Accepted"] } } }),
+      prisma.showing.count({ where }),
+      prisma.inquiry.count({ where }),
+    ]);
+    if (open) return formatResponse(false, null, "This vehicle has an open deal. Complete or cancel it first", 409);
+    if (deals || drives || inquiries) {
+      const archived = await prisma.marketplaceListings.update({ where: { id }, data: vehicleStatusFields("ARCHIVED") });
+      await refreshVehiclePages(dealership, id);
+      return formatResponse(true, archived, "This vehicle has customer records, so it was archived instead of deleted.", 200);
     }
   }
 
@@ -185,6 +223,7 @@ async function handleDeleteListing(req: Request, context: HandlerContext) {
     if (existing.companyId) {
       await cacheDel(`admin:my-market-place:${existing.companyId}:*`);
     }
+    if (dealership) await refreshVehiclePages(dealership, id);
   } catch (e) {}
 
   return formatResponse(true, null, "Listing permanently removed", 200);

@@ -6,6 +6,12 @@ Format: **Change** → architectural impact. Affected docs.
 
 ## 2026-12-24
 
+- **Dealerships have one vehicle stage and one way to sell** → `lib/automotive/`. `vehicleStatus.ts` reads and writes the four status fields together; `deals.ts` holds, releases and sells a vehicle in one transaction. Website reservations are requests and no longer lock stock. New optional fields on `Inquiry`, `OfferContract`, `TradeInAppraisal` and `FinancingApplication`: run `npx prisma generate`. BUSINESS_LOGIC, DATABASE, ADR-036. `npm run test:automotive-business`
+- **Dealership leads use the property lead rules** → `leadKind` in `lib/properties/leads.ts`. Test drives are requested, then confirmed. The Enquiries and Test drives screens are shared with property. BUSINESS_LOGIC, ADR-036.
+- **Dealership roles** → four templates in `lib/rbac/roleTemplates.ts`. Agents a dealership adds see their own leads. Vehicle status needs product permissions, margins need finance ones. AUTH.
+- **Both dealership themes read `/api/site/[slug]/automotive/vehicles`** → invented places, prices, claims and the theme's own dark mode switch are gone. New pages `financing` and `trade-in`; `cart`, `products` and `checkout` lead to the vehicles. ROUTES.
+- **Vehicles follow the Ghuba switch** → `NOT_WEBSITE_ONLY` in `lib/marketplace/websiteOnly.ts`. Ghuba listing pages and their API no longer send the seller's costs, for every seller. ROUTES.
+
 - **Travel bookings have one lifecycle** → `lib/travel/bookings.ts`. Website, desk, staff, gateways and cron share seats, status rules, balance and messages. New optional fields on `Booking` (`assignedToId`, `payments`, `paymentRefs`, `holdExpiresAt`, `customerUpdates`, `customerUpdateDueAt`) and indexes: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE, ADR-035. `npm run test:travel-business`.
 - **Travel payments settle in one place** → `lib/travel/payments.ts`, for M-Pesa, Paystack and staff. M-Pesa payments for trips were never matched before. Platform-collected money is credited to the store less commission. BUSINESS_LOGIC, ADR-035.
 - **Customers open a booking without an account** → `/api/site/[slug]/travel/bookings/manage` and `/site/[slug]/travel/trackorder`, by signed link or reference. `bookings/verify` now needs that link too, and no longer returns the whole record. `/travel/checkout` is open to guests. ROUTES, AUTH.

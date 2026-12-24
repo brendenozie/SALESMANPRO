@@ -8347,6 +8347,8 @@ model Inquiry {
   assignedToAgentId   String?       @db.ObjectId // Optional: Link to a User (Agent)
   assignedToAgentName String? // Denormalized agent name
   activity            Json[] // History: notes, replies, assignments, status changes, messages sent (lib/properties/leads.ts)
+  kind                String? // Dealerships: ENQUIRY, QUOTE, TRADE_IN or FINANCING
+  followUpAt          DateTime? // When staff planned to contact the customer again
 
   // Optional: Define relations if you have corresponding models
   company Company? @relation(fields: [companyId], references: [id])
@@ -8444,6 +8446,9 @@ model OfferContract {
   tradeInSummary      String?
   handoverChecklist   Json?
   handoverCompletedAt DateTime?
+  kind                String? // RESERVATION when the customer asked to reserve. Unset for an offer
+  reference           String? // What the customer quotes, e.g. RES-7K2M9Q
+  payments            Json[] // Money received and returned, recorded by staff: lib/automotive/deals.ts
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -8479,6 +8484,9 @@ model TradeInAppraisal {
   offerContractId  String?  @db.ObjectId
   clientName       String
   clientPhone      String?
+  clientEmail      String?
+  listingId        String?  @db.ObjectId // The vehicle the customer wants in exchange
+  inquiryId        String?  @db.ObjectId // The enquiry it came with: contact, assignment and history
   vehicleMake      String
   vehicleModel     String
   vehicleYear      Int?
@@ -8501,6 +8509,7 @@ model FinancingApplication {
   companyId        String   @db.ObjectId
   offerContractId  String?  @db.ObjectId
   listingId        String?  @db.ObjectId
+  inquiryId        String?  @db.ObjectId // The enquiry it came with: contact, assignment and history
   applicantName    String
   applicantPhone   String?
   applicantEmail   String?

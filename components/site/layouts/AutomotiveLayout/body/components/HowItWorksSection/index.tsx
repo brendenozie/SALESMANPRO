@@ -19,7 +19,7 @@ const stepVariants = {
   visible: { opacity: 1, y: 0, transition: { duration: 0.7, ease: "easeOut" } },
 };
 
-export default function HowItWorks() {
+export default function HowItWorks({ title, subtitle }: { title?: string; subtitle?: string }) {
   return (
     <section className="py-16 md:py-24 bg-blue-600 text-white overflow-hidden relative">
       {/* Background patterns/shapes for visual interest */}
@@ -55,7 +55,7 @@ export default function HowItWorks() {
             label="Section Title"
             inline
           >
-            <span>Simple Steps to Your Next Car</span>
+            <span>{title || "How buying works"}</span>
           </EditableElement>
         </motion.h2>
         <motion.p
@@ -71,7 +71,7 @@ export default function HowItWorks() {
             type="textarea"
             inline
           >
-            <span>Whether you're buying, selling, or renting, our platform makes it easy and transparent.</span>
+            <span>{subtitle || "Three steps, and you can ask us anything on the way."}</span>
           </EditableElement>
         </motion.p>
 
@@ -94,7 +94,7 @@ export default function HowItWorks() {
                 label="Step 1 Title"
                 inline
               >
-                <span>1. Find Your Perfect Match</span>
+                <span>1. Find a vehicle</span>
               </EditableElement>
             </h3>
             <p className="text-blue-100 text-center">
@@ -104,7 +104,7 @@ export default function HowItWorks() {
                 type="textarea"
                 inline
               >
-                <span>Use our advanced search filters to explore thousands of verified listings for sale or rent.</span>
+                <span>Search our stock by make, type, price and mileage, and compare the ones you like.</span>
               </EditableElement>
             </p>
           </motion.div>
@@ -126,7 +126,7 @@ export default function HowItWorks() {
                 label="Step 2 Title"
                 inline
               >
-                <span>2. Connect & Secure</span>
+                <span>2. See it and drive it</span>
               </EditableElement>
             </h3>
             <p className="text-blue-100 text-center">
@@ -136,7 +136,7 @@ export default function HowItWorks() {
                 type="textarea"
                 inline
               >
-                <span>Chat with sellers/renters, arrange viewings, and finalize details securely through our platform.</span>
+                <span>Ask a question or book a test drive online. We confirm the time with you.</span>
               </EditableElement>
             </p>
           </motion.div>
@@ -158,7 +158,7 @@ export default function HowItWorks() {
                 label="Step 3 Title"
                 inline
               >
-                <span>3. Drive Away Happy</span>
+                <span>3. Reserve and collect</span>
               </EditableElement>
             </h3>
             <p className="text-blue-100 text-center">
@@ -168,7 +168,7 @@ export default function HowItWorks() {
                 type="textarea"
                 inline
               >
-                <span>Complete your purchase or pick up your rental with confidence and enjoy the open road.</span>
+                <span>Ask us to hold the vehicle, agree the payment with us, and collect it when the paperwork is ready.</span>
               </EditableElement>
             </p>
           </motion.div>
@@ -189,7 +189,7 @@ export default function HowItWorks() {
                 label="CTA Title"
                 inline
               >
-                <span>Ready to Sell Your Car?</span>
+                <span>Have a vehicle to trade in?</span>
               </EditableElement>
             </h3>
             <p className="text-blue-100 text-lg max-w-md">
@@ -199,12 +199,12 @@ export default function HowItWorks() {
                 type="textarea"
                 inline
               >
-                <span>List your vehicle in minutes and reach thousands of potential buyers across the country.</span>
+                <span>Tell us about it and we will send you an estimate towards your next one.</span>
               </EditableElement>
             </p>
           </div>
           <Link
-            href="#"
+            href="/automotive/trade-in"
             className="inline-flex items-center px-8 py-4 border border-transparent text-xl font-bold rounded-full shadow-lg text-blue-600 bg-white hover:bg-gray-50 transition-all duration-300 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-white"
           >
             <EditableElement
@@ -212,7 +212,7 @@ export default function HowItWorks() {
               label="CTA Button Text"
               inline
             >
-              <span>List Your Car Now</span>
+              <span>Get an estimate</span>
             </EditableElement>
             <ArrowRightIcon className="ml-3 h-6 w-6" />
           </Link>

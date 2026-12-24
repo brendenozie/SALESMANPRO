@@ -6,7 +6,7 @@ import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScop
 import { InquiryStatus } from "@prisma/client";
 import { getAuthSession } from "@/lib/auth";
 import {
-  afterwards, findLeadCompany, findListingAgent, findTeamMember, isPropertyBusiness, notifyTeam, resolveLeadListing, tellCustomer, visibleLeads,
+  afterwards, findLeadCompany, findListingAgent, findTeamMember, leadKind, notifyTeam, resolveLeadListing, tellCustomer, visibleLeads,
 } from "@/lib/properties/leads";
 
 import { z } from "zod";
@@ -27,6 +27,8 @@ const inquirySchema = z.object({
   assignedToAgentName: z.string().max(150).optional().nullable(),
   /** Hidden on the page. Only a bot fills it in. */
   website: z.string().max(500).optional().nullable(),
+  /** Dealerships: a question, or a request for a written price. Trade-ins and financing have their own form. */
+  kind: z.enum(["ENQUIRY", "QUOTE"]).optional().nullable(),
 });
 const STATUSES: InquiryStatus[] = ["New", "Read", "Responded", "Archived"];
 const STAFF_ROLES = ["SUPER_ADMIN", "ADMIN", "MANAGER", "STAFF", "AGENT", "SALES_AGENT"];
@@ -98,11 +100,12 @@ async function handlePostInquiry(request: Request) {
 
   // Visitors do not choose who they are or who handles them.
   const consumerId = isStaff ? body.consumerId || undefined : sessionUserId;
-  const propertyBusiness = isPropertyBusiness(company);
+  const managed = leadKind(company);
   const agent = isStaff && body.assignedToAgentId
     ? await findTeamMember(companyId, body.assignedToAgentId)
-    : propertyBusiness ? await findListingAgent(companyId, listing) : null;
+    : managed ? await findListingAgent(companyId, listing) : null;
   const propertyName = listing?.name || body.propertyName;
+  const kind = managed === "VEHICLE" ? body.kind || "ENQUIRY" : null;
 
   const newInquiry = await prisma.inquiry.create({
     data: {
@@ -116,6 +119,7 @@ async function handlePostInquiry(request: Request) {
       propertyName,
       status: isStaff && status ? (status as InquiryStatus) : "New",
       ...(agent ? { assignedToAgentId: agent.id, assignedToAgentName: agent.name } : {}),
+      ...(kind ? { kind } : {}),
     },
   });
 
@@ -126,18 +130,19 @@ async function handlePostInquiry(request: Request) {
 
   notifyTeam({
     company, model: "inquiry", id: newInquiry.id, key: "new", agentId: agent?.id,
-    title: `New enquiry from ${clientName}`,
+    title: `${kind === "QUOTE" ? "Quote request" : "New enquiry"} from ${clientName}`,
     message: `${propertyName ? `${propertyName}: ` : ""}${message}`,
   });
-  if (propertyBusiness && !isStaff) {
+  if (managed && !isStaff) {
     afterwards(tellCustomer({
       company, model: "inquiry", id: newInquiry.id, key: "received", name: clientName, email: clientEmail, phone: clientPhone,
       subject: propertyName ? `Your inquiry about ${propertyName}` : "We received your inquiry",
-      text: `Thank you for your inquiry${propertyName ? ` about ${propertyName}` : ""}. We have received it and will reply shortly.`,
+      text: `Thank you for your ${kind === "QUOTE" ? "quote request" : "inquiry"}${propertyName ? ` about ${propertyName}` : ""}. We have received it and will reply shortly.`,
     }));
   }
 
-  return formatResponse(true, newInquiry, "Inquiry created successfully", 201);
+  // The full record names the agent and holds their notes. A dealership's visitor gets a receipt.
+  return formatResponse(true, managed === "VEHICLE" && !isStaff ? { id: newInquiry.id, status: newInquiry.status, propertyName } : newInquiry, "Inquiry created successfully", 201);
 }
 
 export const GET = withApiHandler(handleGetInquiries, {

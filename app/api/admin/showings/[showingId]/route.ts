@@ -4,7 +4,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import {
-  afterwards, findCustomerContact, findLeadCompany, findTeamMember, formatViewingTime, isPropertyBusiness, leadEvent, notifyTeam, seesOwnLeadsOnly, tellCustomer, visibleLeads,
+  afterwards, findCustomerContact, findLeadCompany, findTeamMember, formatViewingTime, leadEvent, leadKind, LEAD_WORDS, notifyTeam, seesOwnLeadsOnly, tellCustomer, visibleLeads,
 } from "@/lib/properties/leads";
 import { ShowingStatus } from "@prisma/client";
 
@@ -13,7 +13,7 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 
-/** Which steps a property viewing may take. Moving it to a new time is always Scheduled again. */
+/** Which steps a viewing or test drive may take. Moving it to a new time is always Scheduled again. */
 const NEXT: Record<ShowingStatus, ShowingStatus[]> = {
   Requested: ["Scheduled", "Canceled"],
   Scheduled: ["Completed", "Canceled", "No_Show"],
@@ -69,7 +69,8 @@ async function updateShowing(req: Request, context: HandlerContext) {
 
   const company = await findLeadCompany(companyId);
   if (!company) return formatResponse(false, null, "Company not found", 404);
-  const propertyBusiness = isPropertyBusiness(company);
+  const managed = leadKind(company);
+  const words = LEAD_WORDS[managed || "PROPERTY"];
   const by = context.user?.name || context.user?.email;
   const events: any[] = [];
   const data: Record<string, any> = {};
@@ -85,7 +86,7 @@ async function updateShowing(req: Request, context: HandlerContext) {
 
   let newAgent: { id: string; name: string } | null = null;
   if (agentId && agentId !== existing.agentId) {
-    if (seesOwnLeadsOnly(context.authContext)) return formatResponse(false, null, "Only a manager can reassign a viewing", 403);
+    if (seesOwnLeadsOnly(context.authContext)) return formatResponse(false, null, `Only a manager can reassign a ${words.visit}`, 403);
     newAgent = await findTeamMember(companyId, agentId);
     if (!newAgent) return formatResponse(false, null, "Agent not found", 404);
     data.agentId = newAgent.id;
@@ -109,8 +110,8 @@ async function updateShowing(req: Request, context: HandlerContext) {
     if (!Object.values(ShowingStatus).includes(status)) {
       return formatResponse(false, null, `Invalid status. Must be one of: ${Object.values(ShowingStatus).join(", ")}`, 400);
     }
-    if (propertyBusiness && status !== existing.status && !NEXT[existing.status].includes(status)) {
-      return formatResponse(false, null, `A viewing that is ${existing.status} cannot become ${status}`, 409);
+    if (managed && status !== existing.status && !NEXT[existing.status].includes(status)) {
+      return formatResponse(false, null, `A ${words.visit} that is ${existing.status} cannot become ${status}`, 409);
     }
     nextStatus = status;
   }
@@ -120,7 +121,7 @@ async function updateShowing(req: Request, context: HandlerContext) {
   const when: Date = data.dateTime || existing.dateTime;
   const agentNow = data.agentId || existing.agentId;
   if (nextStatus === "Scheduled" && (statusChanged || moved || newAgent)) {
-    if (propertyBusiness && (statusChanged || moved) && when.getTime() <= Date.now()) {
+    if (managed && (statusChanged || moved) && when.getTime() <= Date.now()) {
       return formatResponse(false, null, "Choose a date and time in the future", 400);
     }
     const clash = agentNow && await prisma.showing.findFirst({
@@ -130,7 +131,7 @@ async function updateShowing(req: Request, context: HandlerContext) {
       },
       select: { propertyName: true },
     });
-    if (clash) return formatResponse(false, null, `The agent already has a viewing at that time (${clash.propertyName})`, 409);
+    if (clash) return formatResponse(false, null, `The agent already has a ${words.visit} at that time (${clash.propertyName})`, 409);
   }
 
   const whenText = formatViewingTime(when);
@@ -154,20 +155,20 @@ async function updateShowing(req: Request, context: HandlerContext) {
   if (newAgent) {
     notifyTeam({
       company, model: "showing", id: existing.id, key: `assigned-${newAgent.id}-${when.getTime()}`, agentId: newAgent.id, onlyAgent: true,
-      title: "A viewing was assigned to you", message: `${updated.propertyName}, ${whenText}, with ${updated.clientName}`,
+      title: `A ${words.visit} was assigned to you`, message: `${updated.propertyName}, ${whenText}, with ${updated.clientName}`,
     });
   } else if (agentNow && (statusChanged || moved) && agentNow !== context.user?.id) {
     notifyTeam({
       company, model: "showing", id: existing.id, key: `${nextStatus}-${when.getTime()}`, agentId: agentNow, onlyAgent: true,
-      title: `Viewing ${moved && !statusChanged ? "moved" : shown}`, message: `${updated.propertyName}, ${whenText}, with ${updated.clientName}`,
+      title: `${words.Visit} ${moved && !statusChanged ? "moved" : shown}`, message: `${updated.propertyName}, ${whenText}, with ${updated.clientName}`,
     });
   }
 
   if (statusChanged || (moved && nextStatus === "Scheduled")) {
     const text = nextStatus === "Scheduled"
-      ? `Your viewing of ${updated.propertyName} is confirmed for ${whenText}.${updated.agentName ? ` You will meet ${updated.agentName}.` : ""}`
-      : nextStatus === "Canceled" ? `Your viewing of ${updated.propertyName} on ${whenText} has been canceled. Contact us to choose another time.`
-      : nextStatus === "Completed" ? `Thank you for viewing ${updated.propertyName}. Reply to this message if you have any questions.`
+      ? `Your ${words.visitOf} ${updated.propertyName} is confirmed for ${whenText}.${updated.agentName ? ` You will meet ${updated.agentName}.` : ""}`
+      : nextStatus === "Canceled" ? `Your ${words.visitOf} ${updated.propertyName} on ${whenText} has been canceled. Contact us to choose another time.`
+      : nextStatus === "Completed" ? `Thank you for ${managed === "VEHICLE" ? "test driving" : "viewing"} ${updated.propertyName}. Reply to this message if you have any questions.`
       : nextStatus === "No_Show" ? `We missed you at ${updated.propertyName} on ${whenText}. Contact us to choose another time.` : null;
     if (text) {
       afterwards((async () => {
@@ -177,7 +178,7 @@ async function updateShowing(req: Request, context: HandlerContext) {
         if (!contact.email && !contact.phone) return;
         await tellCustomer({
           company, model: "showing", id: updated.id, key: `${nextStatus}-${when.getTime()}`, name: updated.clientName, ...contact,
-          subject: `Viewing ${shown}: ${updated.propertyName}`, text,
+          subject: `${words.Visit} ${shown}: ${updated.propertyName}`, text,
         });
       })());
     }

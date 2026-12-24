@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { extractListingId } from "@/lib/ghuba-slug";
 import { getCorsHeaders } from "@/lib/cors";
+import { isVehicleOffGhuba, withoutSellerFigures } from "@/lib/marketplace/websiteOnly";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +60,7 @@ export async function GET(
       },
     });
 
-    if (!listing) {
+    if (!listing || isVehicleOffGhuba(listing)) {
       return NextResponse.json({ success: false, error: "Listing not found" }, { status: 404, headers: CORS_HEADERS });
     }
 
@@ -89,7 +90,7 @@ export async function GET(
     return NextResponse.json(
       {
         success: true,
-        listing,
+        listing: withoutSellerFigures(listing),
         engagement: {
           likesCount,
           commentsCount,

@@ -1,9 +1,9 @@
 /**
  * lib/properties/leads.ts
  *
- * Shared by inquiries, viewings and offers: which property and agent a lead belongs to, who may see it, who is
- * told, and the history kept on the record. The endpoints also serve other verticals, so the property rules
- * apply only to companies in the property business.
+ * Shared by inquiries, viewings and offers: which listing and agent a lead belongs to, who may see it, who is
+ * told, and the history kept on the record. Property businesses and car dealerships work leads this way
+ * (`leadKind`); the endpoints also serve other verticals, which keep their simpler rules.
  */
 import { randomBytes } from "crypto";
 import prisma from "@/server/db/prismadb";
@@ -12,6 +12,8 @@ import { normalizeCategory } from "@/lib/features/featureRegistry";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { deliverToCustomer } from "@/lib/services/bookingNotifier";
 import { holdsEverything, type AuthorizationContext } from "@/lib/rbac";
+import { isVehicleBusiness } from "@/lib/automotive/business";
+import { getVehicleStage } from "@/lib/automotive/vehicleStatus";
 import { getPropertyStage, isPropertyOpen, isRental, propertyStatusFields, type PropertyStage } from "./propertyStatus";
 
 export type LeadModel = "inquiry" | "showing" | "offerContract";
@@ -32,14 +34,37 @@ export async function findLeadCompany(idOrSlug: unknown): Promise<LeadCompany | 
 export const isPropertyBusiness = (company: { category?: string | null; variant?: string | null } | null) =>
   Boolean(company && ["realestate", "propertymanagement"].includes(normalizeCategory(company.category, company.variant)));
 
-/** The property a visitor is asking about, or why they cannot. Never trust the name or agent they send. */
-export async function resolveLeadListing(company: LeadCompany, propertyId: unknown) {
+/** How a business sells: properties, vehicles, or neither. */
+export function leadKind(company: { category?: string | null; variant?: string | null } | null): "PROPERTY" | "VEHICLE" | null {
+  if (isPropertyBusiness(company)) return "PROPERTY";
+  return isVehicleBusiness(company) ? "VEHICLE" : null;
+}
+
+/** What each business calls the same thing, in messages to staff and customers. */
+export const LEAD_WORDS = {
+  PROPERTY: { visit: "viewing", Visit: "Viewing", visitOf: "viewing of" },
+  VEHICLE: { visit: "test drive", Visit: "Test drive", visitOf: "test drive of" },
+} as const;
+
+/**
+ * The listing a visitor is asking about, or why they cannot. Never trust the name or agent they send.
+ * Questions about a reserved vehicle are welcome; test drives and reservations are not.
+ */
+export async function resolveLeadListing(company: LeadCompany, propertyId: unknown, use: "ASK" | "VISIT" | "BUY" = "ASK") {
   if (!isValidObjectId(propertyId as string)) return { listing: null };
   const listing = await prisma.marketplaceListings.findUnique({
     where: { id: propertyId as string },
-    select: { id: true, companyId: true, name: true, sellerId: true, email: true, contactName: true, status: true, isAvailable: true, listingMarketStatus: true, listingTransactionType: true, type: true },
+    select: { id: true, companyId: true, name: true, sellerId: true, email: true, contactName: true, status: true, isAvailable: true, listingMarketStatus: true, fulfillmentStatus: true, listingTransactionType: true, type: true, finalPrice: true, sellingPrice: true },
   });
-  if (listing && listing.companyId !== company.id) return { listing: null, problem: { status: 404, message: "Property not found" } };
+  const kind = leadKind(company);
+  if (listing && listing.companyId !== company.id) return { listing: null, problem: { status: 404, message: kind === "VEHICLE" ? "Vehicle not found" : "Property not found" } };
+  if (kind === "VEHICLE") {
+    const stage = listing ? getVehicleStage(listing) : "ARCHIVED";
+    if (["DRAFT", "ARCHIVED", "UNDER_INSPECTION"].includes(stage)) return { listing: null, problem: { status: 404, message: "This vehicle is no longer listed" } };
+    if (stage === "SOLD") return { listing, problem: { status: 409, message: "This vehicle has been sold" } };
+    if (stage === "RESERVED" && use !== "ASK") return { listing, problem: { status: 409, message: "This vehicle is reserved for another customer. Send us a question and we will tell you if it becomes available" } };
+    return { listing };
+  }
   if (isPropertyBusiness(company)) {
     if (!listing || ["DRAFT", "ARCHIVED"].includes(getPropertyStage(listing))) {
       return { listing: null, problem: { status: 404, message: "This property is no longer listed" } };
@@ -126,7 +151,8 @@ export async function tellCustomer(input: { company: LeadCompany; model: LeadMod
   const result = await deliverToCustomer({
     companyId: input.company.id,
     phone: input.phone,
-    email: input.email,
+    // Ghuba fills in this address for customers who leave only a phone number. Nobody reads it.
+    email: input.email?.toLowerCase().endsWith("@ghuba.shop") ? null : input.email,
     name: input.name,
     subject: input.subject,
     text: `${input.text}\n\n${input.company.name}`,

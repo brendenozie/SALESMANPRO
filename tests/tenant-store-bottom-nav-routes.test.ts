@@ -61,7 +61,7 @@ const businessIntentTests = [
   { input: "property management", expectedBasePath: "propertymanagement", expectedCart: false },
 
   // Automotive
-  { input: "car dealership", expectedBasePath: "automotive", expectedCart: true },
+  { input: "car dealership", expectedBasePath: "automotive", expectedCart: false },
   { input: "automotive store", expectedBasePath: "automotiveecommerce", expectedCart: true },
 
   // Specialized Ecommerce

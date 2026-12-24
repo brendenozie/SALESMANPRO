@@ -1,40 +1,40 @@
 {
   "summary": {
-    "gitCommit": "d874abac3",
-    "discoveredAt": "2026-12-24T10:02:40.042Z",
-    "totalRouteFiles": 1582,
-    "totalHandlers": 2628,
-    "totalBatches": 145,
+    "gitCommit": "18f5e4c11",
+    "discoveredAt": "2026-12-24T10:37:53.714Z",
+    "totalRouteFiles": 1586,
+    "totalHandlers": 2634,
+    "totalBatches": 147,
     "byPriorityTier": {
-      "P0": 1840,
+      "P0": 1841,
       "P1": 246,
-      "P2": 416,
+      "P2": 421,
       "P3": 126
     },
     "byMethod": {
-      "GET": 1078,
-      "POST": 804,
+      "GET": 1080,
+      "POST": 807,
       "PATCH": 214,
-      "DELETE": 267,
+      "DELETE": 268,
       "PUT": 190,
       "UNKNOWN": 1,
       "OPTIONS": 74
     },
     "byAccessLevel": {
-      "unclassified_or_public": 395,
-      "authenticated": 522,
-      "admin": 1536,
+      "unclassified_or_public": 396,
+      "authenticated": 526,
+      "admin": 1537,
       "webhook": 14,
       "super-admin": 132,
       "cron": 21,
       "public": 8
     },
-    "withPrismaAccess": 1217,
-    "withExternalDeps": 310,
-    "withCacheSignals": 597,
-    "withRateLimit": 1525,
+    "withPrismaAccess": 1218,
+    "withExternalDeps": 307,
+    "withCacheSignals": 598,
+    "withRateLimit": 1529,
     "auditStatusCounts": {
-      "NOT VERIFIED": 346,
+      "NOT VERIFIED": 352,
       "IN PROGRESS": 0,
       "PASS": 2282,
       "PASS WITH WARNINGS": 0,
@@ -3163,6 +3163,30 @@
         "app/api/site/[slug]/me/healthcare/route.ts",
         "app/api/site/[slug]/property-insights/route.ts",
         "app/api/site/[slug]/travel/bookings/manage/route.ts"
+      ],
+      "handlerCount": 5
+    },
+    {
+      "batchId": "BATCH-146",
+      "priorityTier": "P0",
+      "categories": [
+        "admin"
+      ],
+      "routeFiles": [
+        "app/api/admin/automotive/deals/[offerId]/payments/route.ts"
+      ],
+      "handlerCount": 1
+    },
+    {
+      "batchId": "BATCH-147",
+      "priorityTier": "P2",
+      "categories": [
+        "site"
+      ],
+      "routeFiles": [
+        "app/api/site/[slug]/automotive/requests/route.ts",
+        "app/api/site/[slug]/automotive/vehicles/route.ts",
+        "app/api/site/[slug]/me/automotive/saved/route.ts"
       ],
       "handlerCount": 5
     }
@@ -149115,6 +149139,278 @@
         "NO_RATE_LIMIT"
       ],
       "lineCount": 77,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1589-POST",
+      "routeFile": "app/api/admin/automotive/deals/[offerId]/payments/route.ts",
+      "endpoint": "/api/admin/automotive/deals/[offerId]/payments",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-146",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "offerContract"
+      ],
+      "prismaOps": [
+        "offerContract.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 42,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1590-POST",
+      "routeFile": "app/api/site/[slug]/automotive/requests/route.ts",
+      "endpoint": "/api/site/[slug]/automotive/requests",
+      "httpMethod": "POST",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [
+        "NO_SCHEMA_VALIDATION_DETECTED"
+      ],
+      "lineCount": 31,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1591-GET",
+      "routeFile": "app/api/site/[slug]/automotive/vehicles/route.ts",
+      "endpoint": "/api/site/[slug]/automotive/vehicles",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [
+        "NO_AUTH_DETECTED"
+      ],
+      "lineCount": 31,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1592-GET",
+      "routeFile": "app/api/site/[slug]/me/automotive/saved/route.ts",
+      "endpoint": "/api/site/[slug]/me/automotive/saved",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "wishlist",
+        "wishlistItem"
+      ],
+      "prismaOps": [
+        "wishlist.create",
+        "wishlist.findFirst",
+        "wishlistItem.create",
+        "wishlistItem.delete",
+        "wishlistItem.findFirst",
+        "wishlistItem.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_TRY_CATCH"
+      ],
+      "lineCount": 40,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1592-POST",
+      "routeFile": "app/api/site/[slug]/me/automotive/saved/route.ts",
+      "endpoint": "/api/site/[slug]/me/automotive/saved",
+      "httpMethod": "POST",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "wishlist",
+        "wishlistItem"
+      ],
+      "prismaOps": [
+        "wishlist.create",
+        "wishlist.findFirst",
+        "wishlistItem.create",
+        "wishlistItem.delete",
+        "wishlistItem.findFirst",
+        "wishlistItem.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_TRY_CATCH"
+      ],
+      "lineCount": 40,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1592-DELETE",
+      "routeFile": "app/api/site/[slug]/me/automotive/saved/route.ts",
+      "endpoint": "/api/site/[slug]/me/automotive/saved",
+      "httpMethod": "DELETE",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-147",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "wishlist",
+        "wishlistItem"
+      ],
+      "prismaOps": [
+        "wishlist.create",
+        "wishlist.findFirst",
+        "wishlistItem.create",
+        "wishlistItem.delete",
+        "wishlistItem.findFirst",
+        "wishlistItem.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_TRY_CATCH"
+      ],
+      "lineCount": 40,
       "codeInspected": false,
       "securityTested": false,
       "functionalTested": false,

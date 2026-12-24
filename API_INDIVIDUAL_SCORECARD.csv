@@ -2627,3 +2627,9 @@ API-1586-PATCH,BATCH-145,P2,"/api/site/[slug]/me/healthcare",PATCH,"app/api/site
 API-1587-GET,BATCH-145,P2,"/api/site/[slug]/property-insights",GET,"app/api/site/[slug]/property-insights/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1588-GET,BATCH-145,P2,"/api/site/[slug]/travel/bookings/manage",GET,"app/api/site/[slug]/travel/bookings/manage/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1588-POST,BATCH-145,P2,"/api/site/[slug]/travel/bookings/manage",POST,"app/api/site/[slug]/travel/bookings/manage/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1589-POST,BATCH-146,P0,"/api/admin/automotive/deals/[offerId]/payments",POST,"app/api/admin/automotive/deals/[offerId]/payments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1590-POST,BATCH-147,P2,"/api/site/[slug]/automotive/requests",POST,"app/api/site/[slug]/automotive/requests/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1591-GET,BATCH-147,P2,"/api/site/[slug]/automotive/vehicles",GET,"app/api/site/[slug]/automotive/vehicles/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1592-GET,BATCH-147,P2,"/api/site/[slug]/me/automotive/saved",GET,"app/api/site/[slug]/me/automotive/saved/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1592-POST,BATCH-147,P2,"/api/site/[slug]/me/automotive/saved",POST,"app/api/site/[slug]/me/automotive/saved/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1592-DELETE,BATCH-147,P2,"/api/site/[slug]/me/automotive/saved",DELETE,"app/api/site/[slug]/me/automotive/saved/route.ts",,,,,,,,,,,,NOT VERIFIED

@@ -1,7 +1,7 @@
-
 import React, { ReactNode } from "react";
 import Header from "./header/Header";
 import Footer from "./footer/Footer";
+import { THEME_VARS } from "./shared";
 import { StoreForm } from "@/types/typings";
 
 interface AutomotiveLayoutProps {
@@ -9,30 +9,18 @@ interface AutomotiveLayoutProps {
   children: ReactNode;
 }
 
+const AutomotiveLayout: React.FC<AutomotiveLayoutProps> = ({ params, children }) => (
+  <div className={THEME_VARS}>
+    <div id="section-header" data-editor-section="header" data-editor-component="Header">
+      <Header storeFormData={params.storeFormData} />
+    </div>
 
-const AutomotiveLayout: React.FC<AutomotiveLayoutProps> = (
-  {
-    params,
-    children,
-  }: {
-    params: { storeFormData: StoreForm };
-    children: ReactNode;
-  }
-) => {
+    <section>{children}</section>
 
-  return (
-    <>
-      <div id="section-header" data-editor-section="header" data-editor-component="Header">
-        <Header storeFormData={params.storeFormData} />
-      </div>
-
-      <section >{children}</section>
-
-      <div id="section-footer" data-editor-section="footer" data-editor-component="Footer">
-        <Footer storeFormData={params.storeFormData} />
-      </div>
-    </>
-  );
-};
+    <div id="section-footer" data-editor-section="footer" data-editor-component="Footer">
+      <Footer storeFormData={params.storeFormData} />
+    </div>
+  </div>
+);
 
 export default AutomotiveLayout;

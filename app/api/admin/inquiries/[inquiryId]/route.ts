@@ -17,6 +17,8 @@ const updateSchema = z.object({
   clientPhone: z.string().max(40).optional().nullable(),
   clientEmail: z.string().max(254).optional(),
   clientName: z.string().max(150).optional(),
+  /** The day to contact the customer again, or null to forget it. */
+  followUpAt: z.string().regex(/^\d{4}-\d{2}-\d{2}/, "Choose a date").optional().nullable(),
 }).passthrough();
 
 async function findInquiry(context: HandlerContext) {
@@ -47,7 +49,7 @@ async function handleUpdateInquiry(req: Request, context: HandlerContext) {
 
   const parsed_body = await parseJsonBody(req, updateSchema);
   if (!parsed_body.success) return parsed_body.response;
-  const { status, assignedToAgentId, note, message, clientPhone, clientEmail, clientName } = parsed_body.data;
+  const { status, assignedToAgentId, note, message, clientPhone, clientEmail, clientName, followUpAt } = parsed_body.data;
   const by = context.user?.name || context.user?.email;
   const events: any[] = [];
   const data: any = {};
@@ -70,10 +72,24 @@ async function handleUpdateInquiry(req: Request, context: HandlerContext) {
   if (clientPhone !== undefined) data.clientPhone = clientPhone;
   if (clientEmail !== undefined) data.clientEmail = clientEmail;
   if (clientName !== undefined) data.clientName = clientName;
+  if (followUpAt !== undefined) {
+    data.followUpAt = followUpAt ? new Date(`${followUpAt.slice(0, 10)}T06:00:00.000Z`) : null;
+    events.push(leadEvent("NOTE", followUpAt ? `Follow up on ${followUpAt.slice(0, 10)}` : "Follow-up removed", { by }));
+  }
   if (events.length) data.activity = { push: events };
 
   const updated = await prisma.inquiry.update({ where: { id: existing.id }, data });
   await clearCache(existing.companyId);
+  // The follow-up is a task of whoever has the lead, and moves with it.
+  if (followUpAt !== undefined || (agent && updated.followUpAt)) {
+    const mark = `Enquiry ${existing.id}`;
+    const open = await prisma.task.findFirst({ where: { companyId: existing.companyId, kind: "LEAD_FOLLOW_UP", description: { contains: mark }, status: { in: ["PENDING", "IN_PROGRESS"] } }, select: { id: true } });
+    const task = { dueDate: updated.followUpAt, assignedToId: updated.assignedToAgentId || context.user!.id };
+    if (!updated.followUpAt) {
+      if (open) await prisma.task.update({ where: { id: open.id }, data: { status: "CANCELED" } });
+    } else if (open) await prisma.task.update({ where: { id: open.id }, data: task });
+    else await prisma.task.create({ data: { ...task, companyId: existing.companyId, kind: "LEAD_FOLLOW_UP", taskName: `Follow up with ${existing.clientName}${existing.propertyName ? ` about ${existing.propertyName}` : ""}`, description: mark, dueTime: "09:00", status: "PENDING", createdById: context.user!.id } });
+  }
 
   if (agent) {
     const company = await findLeadCompany(existing.companyId);

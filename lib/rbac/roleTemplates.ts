@@ -402,10 +402,63 @@ export const ROLE_TEMPLATES: RoleTemplate[] = [
       "customers.view", "customers.create", "customers.edit",
     ],
   },
+  {
+    key: "vehicle_sales_manager",
+    name: "Vehicle Sales Manager",
+    description: "Runs vehicle stock, enquiries, test drives, deals and payments, and assigns them to the team.",
+    vertical: "automotive",
+    defaultScope: "COMPANY",
+    landingSection: "inquiries",
+    permissions: [
+      "dashboard.view",
+      "products.view", "products.create", "products.edit", "products.publish",
+      "inventory.view",
+      "customers.view", "customers.create", "customers.edit",
+      "orders.view", "orders.create", "orders.process",
+      "services.view",
+      "finance.view",
+      "reports.sales",
+      "staff.view",
+    ],
+  },
+  {
+    key: "vehicle_sales_representative",
+    name: "Vehicle Sales Representative",
+    description: "Follows up the enquiries, test drives and deals assigned to them. Sees stock, not costs or profit.",
+    vertical: "automotive",
+    defaultScope: "OWN_RECORDS",
+    landingSection: "inquiries",
+    permissions: [
+      "dashboard.view",
+      "products.view",
+      "customers.view", "customers.create", "customers.edit",
+      "orders.view", "orders.create", "orders.process",
+    ],
+  },
+  {
+    key: "test_drive_coordinator",
+    name: "Test Drive Coordinator",
+    description: "Confirms, assigns and records every test drive. No deals, payments or stock changes.",
+    vertical: "automotive",
+    defaultScope: "COMPANY",
+    landingSection: "showings",
+    permissions: ["dashboard.view", "products.view", "customers.view", "customers.edit"],
+  },
+  {
+    key: "vehicle_stock_officer",
+    name: "Vehicle Stock Officer",
+    description: "Adds and edits vehicles, records inspections and puts them on sale. Does not see customers or profit.",
+    vertical: "automotive",
+    defaultScope: "COMPANY",
+    landingSection: "vehicles",
+    permissions: ["dashboard.view", "products.view", "products.create", "products.edit", "products.publish", "inventory.view", "cms.view"],
+  },
 ];
 
 /** Job title given to agents added on the Real Estate Agents page. */
 export const REAL_ESTATE_AGENT_TITLE = "Real Estate Agent";
+/** Job title given to agents added on a dealership's Agents page. */
+export const VEHICLE_SALES_TITLE = "Vehicle Sales Representative";
 
 export const ROLE_TEMPLATE_MAP = new Map<string, RoleTemplate>(
   ROLE_TEMPLATES.map((t) => [t.key, t]),
@@ -439,6 +492,8 @@ export function getFallbackPermissionsForLegacyStaff(opts: {
   } else if (title === REAL_ESTATE_AGENT_TITLE.toUpperCase()) {
     // Before the POS role: every staff profile is a cashier by default.
     ROLE_TEMPLATE_MAP.get("real_estate_agent")?.permissions.forEach((p) => out.add(p));
+  } else if (title === VEHICLE_SALES_TITLE.toUpperCase()) {
+    ROLE_TEMPLATE_MAP.get("vehicle_sales_representative")?.permissions.forEach((p) => out.add(p));
   } else if (posRole === "MANAGER" || role === "MANAGER" || title.includes("MANAGER")) {
     ROLE_TEMPLATE_MAP.get("store_manager")?.permissions.forEach((p) => out.add(p));
   } else if (posRole === "CASHIER" || role === "CASHIER" || title.includes("CASHIER")) {

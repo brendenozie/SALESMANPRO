@@ -3,6 +3,8 @@ import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { isVehicleBusiness } from "@/lib/automotive/business";
+import { getVehicleStage, toVehicleStage, vehicleStageWhere } from "@/lib/automotive/vehicleStatus";
 import { formatResponse } from "@/lib/formatResponse";
 
 import { clampLimit } from "@/lib/api/pagination";
@@ -11,7 +13,7 @@ import { isUnset } from "@/lib/isUnset";
 type RouteParams = { params: {} };
 
 
-async function handleGetListings(req: Request, { params, companyId }: RouteParams & { companyId?: string }) {
+async function handleGetListings(req: Request, { params, companyId, permissions }: RouteParams & { companyId?: string; permissions?: string[] }) {
   const { searchParams } = new URL(req.url);
 
   
@@ -35,6 +37,13 @@ async function handleGetListings(req: Request, { params, companyId }: RouteParam
     ];
   }
 
+  // A dealership's stock: filtered by stage, and without its costs for staff who neither price vehicles nor see finances.
+  const dealership = Boolean(companyId) && isVehicleBusiness(await prisma.company.findUnique({ where: { id: companyId }, select: { category: true, variant: true } }));
+  const stage = dealership ? toVehicleStage(searchParams.get("stage")) : undefined;
+  if (stage) whereClause.AND = [vehicleStageWhere(stage)];
+  if (dealership && searchParam) whereClause.OR.push(...["make", "model", "vin", "locationName"].map((field) => ({ [field]: { contains: searchParam, mode: "insensitive" } })));
+  const hideCosts = dealership && !["products.edit", "finance.view", "reports.finance"].some((p) => permissions?.includes(p));
+
   if (!companyId) {
     return formatResponse(
       false,
@@ -48,7 +57,7 @@ async function handleGetListings(req: Request, { params, companyId }: RouteParam
   }
 
   // --- FIX: Include page, limit, type, and search in the cache key layout ---
-  const cacheKey = `admin:my-market-place:${companyId}:${typeParam || "all"}:s${searchParam || ""}:p${page}:l${limit}`;
+  const cacheKey = `admin:my-market-place:${companyId}:${typeParam || "all"}:s${searchParam || ""}:p${page}:l${limit}:g${stage || ""}:${hideCosts ? "nocost" : ""}`;
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -67,7 +76,7 @@ async function handleGetListings(req: Request, { params, companyId }: RouteParam
 
   const totalPages = Math.ceil(total / limit);
   const responseData = {
-    results: listings,
+    results: !dealership ? listings : listings.map((v) => ({ ...v, stage: getVehicleStage(v), ...(hideCosts ? { buyingPrice: 0, reconCost: 0, profitMargin: 0 } : {}) })),
     meta: { total, page, limit, totalPages },
   };
 

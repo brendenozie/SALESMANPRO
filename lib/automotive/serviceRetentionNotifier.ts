@@ -1,98 +1,60 @@
 import prisma from "@/server/db/prismadb";
-import { sendTenantWhatsAppNotification } from "@/lib/whatsapp/outbound";
+import { isUnset } from "@/lib/isUnset";
+import { deliverToCustomer } from "@/lib/services/bookingNotifier";
+import { findCustomerContact, leadEvent } from "@/lib/properties/leads";
+
+/** `Task.kind` of a reminder planned in /api/admin/automotive/service-reminder. */
+export const SERVICE_REMINDER = "SERVICE_REMINDER";
 
 export interface ServiceRetentionSweepReport {
   scanned: number;
   sent: number;
-  completedWithoutPhone: number;
+  /** Left in the staff member's tasks, to be made by phone. */
   failed: number;
 }
 
 /**
- * Scans due Automotive service retention Tasks (dueDate <= now, status === "PENDING")
- * created by /api/admin/automotive/service-reminder, dispatches a non-blocking
- * WhatsApp follow-up when a phone number is present, and marks each task COMPLETED
- * so subsequent cron ticks are strictly idempotent.
+ * Sends the service reminders that are due. Each is tried once: a delivered one completes its task, any other stays
+ * open for the person it belongs to, with the reason. Run by workers/cron-worker.ts.
  */
-export async function scanAndSendDueServiceReminders(
-  batchLimit = 50,
-): Promise<ServiceRetentionSweepReport> {
-  const now = new Date();
-  const limit = Math.max(1, Math.min(200, batchLimit));
-
-  const dueTasks = await prisma.task
-    .findMany({
-      where: {
-        status: "PENDING",
-        dueDate: { lte: now },
-        taskName: { contains: "Service Checkup:" },
-      },
-      orderBy: { dueDate: "asc" },
-      take: limit,
-      select: {
-        id: true,
-        companyId: true,
-        taskName: true,
-        assignedToId: true,
-        createdById: true,
-      },
-    })
-    .catch(() => []);
-
-  const report: ServiceRetentionSweepReport = {
-    scanned: dueTasks.length,
-    sent: 0,
-    completedWithoutPhone: 0,
-    failed: 0,
-  };
-
-  for (const task of dueTasks) {
+export async function scanAndSendDueServiceReminders(batchLimit = 50): Promise<ServiceRetentionSweepReport> {
+  const due = await prisma.task.findMany({
+    where: {
+      status: "PENDING",
+      dueDate: { lte: new Date() },
+      // The second form is how reminders were saved before they had a kind.
+      OR: [{ kind: SERVICE_REMINDER }, { taskName: { contains: "Service Checkup:" }, AND: isUnset("kind") }],
+    },
+    orderBy: { dueDate: "asc" },
+    take: Math.max(1, Math.min(200, batchLimit)),
+    select: { id: true, companyId: true, taskName: true, kind: true, description: true, company: { select: { name: true } } },
+  });
+  const report: ServiceRetentionSweepReport = { scanned: due.length, sent: 0, failed: 0 };
+  for (const task of due) {
     try {
-      // Extract optional phone from taskName format: "<Label>: <Vehicle> (<Customer> • <Phone>)"
-      const phoneMatch = task.taskName.match(/•\s*([^)]+)\)/);
-      const customerPhone = phoneMatch ? phoneMatch[1].trim() : null;
-
-      let whatsappSent = false;
-      if (task.companyId && customerPhone) {
-        const res = await sendTenantWhatsAppNotification({
-          companyId: task.companyId,
-          to: customerPhone,
-          text: `Hello! This is your scheduled automotive service reminder (${task.taskName}). Reply to book your service bay slot today.`,
-        });
-        whatsappSent = res.sent;
-      }
-
-      // Mark COMPLETED idempotently so this reminder is never sent twice
+      // Claimed first, so a second worker or a slow gateway cannot send it twice.
+      await prisma.task.update({ where: { id: task.id }, data: { kind: `${SERVICE_REMINDER}_TRIED` } });
+      const dealId = task.description?.match(/Deal ([0-9a-f]{24})/)?.[1];
+      const deal = dealId ? await prisma.offerContract.findFirst({ where: { id: dealId, companyId: task.companyId } }) : null;
+      const contact = deal
+        ? deal.clientEmail || deal.clientPhone ? { email: deal.clientEmail, phone: deal.clientPhone } : await findCustomerContact(task.companyId, deal.clientId)
+        : { email: null, phone: null };
+      const text = deal ? `Hello ${deal.clientName}, your ${deal.propertyName} is due for a service. Reply to this message to book a time.\n\n${task.company.name}` : "";
+      const result = deal && (contact.email || contact.phone)
+        ? await deliverToCustomer({ companyId: task.companyId, ...contact, name: deal.clientName, subject: `Time to service your ${deal.propertyName}`, text, idempotencyKey: `service-reminder:${task.id}` })
+        : { status: "NO_CHANNEL", channel: undefined };
+      const sent = result.status === "SENT";
       await prisma.task.update({
         where: { id: task.id },
-        data: { status: "COMPLETED" },
+        data: sent ? { status: "COMPLETED" } : { description: `${task.description || ""}\nThe message could not be delivered. Please call the customer.`.trim() },
       });
-
-      const auditUserId = task.assignedToId || task.createdById;
-      if (auditUserId) {
-        await prisma.auditLog
-          .create({
-            data: {
-              userId: auditUserId,
-              action: "SERVICE_RETENTION_DUE_SENT",
-              details: JSON.stringify({
-                companyId: task.companyId,
-                taskId: task.id,
-                whatsappSent,
-                customerPhone,
-              }),
-            },
-          })
-          .catch(() => null);
-      }
-
-      if (whatsappSent) report.sent += 1;
-      else report.completedWithoutPhone += 1;
-    } catch (err) {
-      report.failed += 1;
-      console.error(`[SERVICE_RETENTION_CRON_ITEM_ERROR] taskId=${task.id}`, err);
+      if (deal) await prisma.offerContract.update({ where: { id: deal.id }, data: { activity: { push: leadEvent("CUSTOMER_UPDATE", "Service reminder", { channel: result.channel, status: result.status }) } } });
+      if (sent) report.sent++;
+      else report.failed++;
+    } catch (error: any) {
+      report.failed++;
+      console.warn("[SERVICE_REMINDER]", task.id, error?.message || error);
     }
   }
-
   return report;
 }
