@@ -3,6 +3,8 @@ import { notFound } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { resolveAuthorizationContext } from "@/lib/rbac";
+import { mayManageTasks } from "@/lib/tasks/taskBoard";
 import TaskDashboard, { TaskItem } from "./TaskDashboardClient";
 
 interface PageProps {
@@ -19,9 +21,13 @@ export default async function TasksPage({ params }: PageProps) {
     notFound();
   }
 
+  const auth = await resolveAuthorizationContext(session?.user as any, company.id);
+  if (!auth.authorized || auth.isCustomer) notFound();
+  const canManage = mayManageTasks(auth);
+
   const rawTasks = await prisma.task
     .findMany({
-      where: { companyId: company.id },
+      where: { companyId: company.id, ...(canManage ? {} : { assignedToId: auth.userId }) },
       orderBy: [{ createdAt: "desc" }],
       take: 200,
       select: {
@@ -33,6 +39,8 @@ export default async function TasksPage({ params }: PageProps) {
         icon: true,
         status: true,
         priority: true,
+        assignedToId: true,
+        assignedTo: { select: { name: true } },
       },
     })
     .catch(() => []);
@@ -46,7 +54,9 @@ export default async function TasksPage({ params }: PageProps) {
     icon: t.icon || "",
     status: t.status,
     priority: t.priority,
+    assignedToId: t.assignedToId,
+    assignedToName: t.assignedTo?.name || null,
   }));
 
-  return <TaskDashboard tasksData={tasksData} companyId={company.id} slug={slug} />;
+  return <TaskDashboard tasksData={tasksData} companyId={company.id} slug={slug} canManage={canManage} />;
 }

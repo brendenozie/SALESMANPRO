@@ -16,9 +16,10 @@ const PAGES: Record<Kind, { title: string; match: RegExp }> = {
 };
 
 /** Shows what the business itself has written. Nothing is made up when it has not written anything. */
-export default function PolicyPage({ kind, base = '/service-provider' }: { kind: Kind; base?: '/service-provider' | '/restaurent' | '/healthcare' }) {
+export default function PolicyPage({ kind, base = '/service-provider' }: { kind: Kind; base?: '/service-provider' | '/restaurent' | '/healthcare' | '/media' }) {
   const isRestaurant = base === '/restaurent';
   const isClinic = base === '/healthcare';
+  const isMedia = base === '/media';
   const { storeFormData } = useStoreContext();
   const storeUrl = useStoreUrl();
   const store = (storeFormData || {}) as any;
@@ -28,8 +29,8 @@ export default function PolicyPage({ kind, base = '/service-provider' }: { kind:
   const link = 'font-semibold underline';
 
   return (
-    <main className={`mx-auto min-h-[50vh] max-w-3xl px-4 ${isRestaurant || isClinic ? 'pb-20 pt-36' : 'py-12'} text-gray-900 dark:text-gray-100 sm:px-6`}>
-      <h1 className="text-3xl font-bold">{page.title}</h1>
+    <main className={`mx-auto min-h-[50vh] max-w-3xl px-4 ${isRestaurant || isClinic || isMedia ? 'pb-20 pt-36' : 'py-12'} text-gray-900 dark:text-gray-100 sm:px-6`}>
+      <h1 className="text-3xl font-bold">{isMedia && kind === 'travel' ? 'Delivery' : page.title}</h1>
       {policies.map((p, i) => (
         <section key={p.id || i} className="mt-6">
           {p.title && <h2 className="text-xl font-bold">{p.title}</h2>}
@@ -53,7 +54,7 @@ export default function PolicyPage({ kind, base = '/service-provider' }: { kind:
       )}
       {(kind === 'help' || kind === 'cancellation') && (
         <ul className="mt-8 space-y-3">
-          <li><Link href={storeUrl(`${base}/${isClinic ? 'profile' : 'trackorder'}`)} className={link}>{isRestaurant ? 'Follow your order' : isClinic ? 'See, move or cancel an appointment' : 'View, move or cancel a booking'}</Link></li>
+          <li><Link href={storeUrl(`${base}/${isMedia ? 'dashboard' : isClinic ? 'profile' : 'trackorder'}`)} className={link}>{isMedia ? 'Your library and payments' : isRestaurant ? 'Follow your order' : isClinic ? 'See, move or cancel an appointment' : 'View, move or cancel a booking'}</Link></li>
           <li><Link href={storeUrl(`${base}/contact`)} className={link}>Contact {store.name || 'the business'}</Link></li>
           {kind === 'help' && <li><Link href={storeUrl(`${base}/returns`)} className={link}>Cancellations and refunds</Link></li>}
         </ul>

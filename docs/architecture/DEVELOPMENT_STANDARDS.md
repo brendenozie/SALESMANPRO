@@ -75,6 +75,7 @@ Tests are ts-node scripts run one at a time by `npm run test:<name>`; there is n
 | Seller payouts | `npm run test:payout-eligibility` |
 | Store balances and withdrawals | `npm run test:double-payout` (needs a local MongoDB replica set in `TEST_DATABASE_URL`) |
 | Articles, comments, newsletter, writers | `npm run test:blog` (same database setting) |
+| Videos, galleries, podcasts, paid content, memberships, tasks | `npm run test:media-business` (same database setting) |
 | POS M-Pesa, cash and paybill payments | `npm run test:pos-till` (same database setting) |
 | Sync, POS offline | `npm run test:offline-first` |
 | Hosts and domains | `npm run test:domain` |

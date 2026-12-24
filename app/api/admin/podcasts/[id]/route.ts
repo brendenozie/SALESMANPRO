@@ -1,4 +1,4 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { clearMediaCaches } from "@/lib/media/adminService";
 // app/api/admin/podcasts/[id]/route.ts
 
 import prisma from "@/server/db/prismadb";
@@ -13,13 +13,14 @@ const portalPayloadSchema = z.object({}).passthrough();
 // Define the type for route parameters
 interface PodcastRouteParams {
   params: { id: string };
+  companyId?: string;
 }
 
 // PUT /api/admin/podcasts/[id]
 // Updates an existing podcast
 const putHandler = async (
   request: Request,
-  { params }: PodcastRouteParams
+  { params, companyId }: PodcastRouteParams
 ) => {
   const { id } = params;
     if (!isValidObjectId(id)) {
@@ -74,7 +75,7 @@ const putHandler = async (
 
   try {
     const updatedPodcast = await prisma.podcast.update({
-      where: { id },
+      where: { id, companyId },
       data: updateData,
       include: {
         productCategory: {
@@ -84,10 +85,7 @@ const putHandler = async (
       },
     });
 
-    try {
-      await cacheDel(`tenant:${id}:podcasts:*`);
-      await cacheDel(`admin:podcasts:*`);
-    } catch (e) {}
+    await clearMediaCaches(companyId!);
     return formatResponse(true, updatedPodcast, null, 200);
   } catch (error: any) {
     console.error("Error updating podcast:", error);
@@ -102,7 +100,7 @@ const putHandler = async (
 // Deletes a podcast
 const deleteHandler = async (
   request: Request,
-  { params }: PodcastRouteParams
+  { params, companyId }: PodcastRouteParams
 ) => {
   const { id } = params;
     if (!isValidObjectId(id)) {
@@ -111,13 +109,10 @@ const deleteHandler = async (
 
   try {
     await prisma.podcast.delete({
-      where: { id },
+      where: { id, companyId },
     });
 
-    try {
-      await cacheDel(`tenant:${id}:podcasts:*`);
-      await cacheDel(`admin:podcasts:*`);
-    } catch (e) {}
+    await clearMediaCaches(companyId!);
     return formatResponse(true, null, "Podcast deleted", 200);
   } catch (error: any) {
     console.error("Error deleting podcast:", error);

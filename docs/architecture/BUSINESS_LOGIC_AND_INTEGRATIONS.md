@@ -218,6 +218,23 @@ One set of rules in `lib/blog/`, used by the admin studio, the APIs, the storefr
 - Views come from `BlogDailyMetric`, likes from `BlogReaction`, and paid unlocks from completed `ContentAccess` records. A browser cannot report a sale.
 - A paid article belongs to the company on the article, whatever the request says, and needs a signed-in buyer.
 
+### Media and entertainment
+
+| Question | Answer |
+| --- | --- |
+| Is it public, and what does it cost | `lib/media/catalogue.ts`: `listPublicMedia` for lists, `getMediaItem` for one. Never query `Video`, `Content`, `PhotoAlbum` or `Podcast` for visitors directly |
+| Who may open it | `checkMediaAccess` in `lib/media/access.ts`: content staff, free items, buyers, members |
+| Taking a payment | `startPurchase`, then `settlePurchase` once a gateway confirms, in `lib/media/purchases.ts`. Nothing else completes a `ContentAccess` |
+| Refunding | `lib/media/refunds.ts`. Staff record money they returned themselves (`POST /api/admin/media-subscriptions/refund`); no money is sent from here, and the store keeps its credit. A Paystack refund notice takes the credit back. The two are compared, not added, so one refund seen twice counts once. A full refund ends access, a part refund does not |
+| How long a membership lasts | `membershipOf` in `lib/media/subscriptions.ts`, from the payments themselves |
+| Where the file is | Only `/api/content/stream` tells a browser. Lists and pages never carry `mediaUrl` or `photos` |
+| Views, likes, saved items | `lib/media/engagement.ts` for videos, galleries and library items. Articles and podcasts keep their own metrics |
+| Changing media in the admin | Validate with the schemas in `lib/media/adminService.ts` and call `clearMediaCaches` afterwards |
+
+- An album sold through a paid article is paid everywhere it is shown, and buying the article opens it.
+- `Content.status` decides; `published` is kept in step for older readers.
+- Links to stored files expire after 15 minutes.
+
 ## 12. External services
 
 | Service | Code | Used for |

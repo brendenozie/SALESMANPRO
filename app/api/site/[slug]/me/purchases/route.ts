@@ -10,6 +10,7 @@ import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 export async function GET(
   request: NextRequest,
@@ -32,11 +33,13 @@ export async function GET(
 
     const { slug } = await params;
     const company = await prisma.company.findFirst({
-      where: { OR: [{ slug }, { id: slug.length === 24 ? slug : undefined }] },
-      select: { id: true, name: true, slug: true },
+      where: isValidObjectId(slug) ? { OR: [{ slug }, { id: slug }] } : { slug },
+      select: { id: true, name: true, slug: true, currency: true },
     });
+    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
-    const companyId = company?.id;
+    const companyId = company.id;
+    const currency = company.currency || "KES";
 
     // 1. Fetch digital content access records (Media / Videos / Articles)
     const accessRecords = await prisma.contentAccess.findMany({
@@ -56,7 +59,7 @@ export async function GET(
       where: {
         OR: [
           ...(userId ? [{ consumerId: userId }] : []),
-          ...(email ? [{ customerEmail: email }] : []),
+          ...(email ? [{ email }] : []),
         ],
         ...(companyId ? { companyId } : {}) },
       orderBy: { createdAt: "desc" },
@@ -69,11 +72,11 @@ export async function GET(
       id: acc.id,
       contentId: acc.contentId,
       contentType: acc.contentType,
-      reference: acc.orderId || acc.transactionId || `ACC-${acc.id.slice(-6)}`,
+      reference: acc.orderId || `ACC-${acc.id.slice(-6).toUpperCase()}`,
       amount: acc.amount || 0,
-      currency: acc.currency || "USD",
-      status: acc.paymentStatus || "COMPLETED",
-      accessGranted: acc.accessGranted,
+      currency: acc.currency || currency,
+      status: acc.paymentStatus,
+      accessGranted: acc.paymentStatus === "COMPLETED",
       date: acc.createdAt,
       type: "DIGITAL_MEDIA",
     }));
@@ -83,14 +86,15 @@ export async function GET(
       purchases,
       orders: orders.map((o) => ({
         id: o.id,
-        orderNumber: o.orderNumber,
-        total: o.total,
+        orderNumber: o.trackingNumber || o.id.slice(-8).toUpperCase(),
+        total: o.totalFinalPrice ?? o.totalPrice ?? 0,
         status: o.status,
         paymentStatus: o.paymentStatus,
         paymentMethod: o.paymentMethod,
         date: o.createdAt,
         itemsCount: o.items?.length || 0,
       })),
+      currency,
       totalSpent: purchases
         .filter((p) => p.status === "COMPLETED")
         .reduce((sum, p) => sum + (p.amount || 0), 0),

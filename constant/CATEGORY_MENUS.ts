@@ -6000,10 +6000,21 @@ export const getCategoryMenus = (
         minTier: "Ghuba Growth",
       },
       {
-        label: "User Management", // Essential for any platform
-        href: `/admin/${adminSlug}/media-users`,
+        label: "Team & Roles", // Invite staff and choose what each may do
+        href: `/admin/${adminSlug}/staff-members`,
         icon: UsersIcon,
         minTier: "Ghuba Growth",
+      },
+      {
+        label: "Tasks", // Assign work and follow it
+        href: `/admin/${adminSlug}/tasks`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Growth",
+      },
+      {
+        label: "Enquiries", // Messages sent from the website
+        href: `/admin/${adminSlug}/inquiries`,
+        icon: EnvelopeIcon,
       },
       {
         label: "Clients",
@@ -6123,7 +6134,7 @@ export const getCategoryMenus = (
         icon: CurrencyDollarIcon,
       },
       {
-        label: "Subscriptions",
+        label: "Memberships & Sales",
         href: `/admin/${adminSlug}/media-subscriptions`,
         icon: StarIcon,
         minTier: "Ghuba Starter",

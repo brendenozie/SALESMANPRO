@@ -1,490 +1,190 @@
-// app/admin/[adminSlug]/schedule/ScheduleClient.tsx
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  PlusIcon,
-  TrashIcon,
-  CalendarIcon,
-  ArrowPathIcon,
-  XMarkIcon,
-} from "@heroicons/react/24/solid";
-import { format, parseISO, isValid } from "date-fns";
-import Image, { StaticImageData } from "next/image";
+import React, { useCallback, useEffect, useState } from "react";
+import toast, { Toaster } from "react-hot-toast";
+import { CalendarIcon, PlusIcon } from "@heroicons/react/24/outline";
+import { Badge, ConfirmDelete, Dialog, Screen, State, adminRequest, errorText, field, panel, plainButton, primaryButton } from "@/components/admin/media/kit";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-/* ---------------------------
-   Types
-   --------------------------- */
-interface ImageLoaderProps {
-  src: string | StaticImageData;
-  width: number;
-  quality?: number;
-}
-
-interface Photo {
-  id: string;
-  imageUrl: string;
-}
-
-interface Video {
-  id: string;
-  thumbnailUrl: string;
-}
-
-interface PhotoAlbum {
+interface Item {
   id: string;
   title: string;
-  photos: Photo[];
+  type: string;
+  status: string;
+  publishDate: string | null;
 }
-
-interface VideoAlbum {
+interface Album {
   id: string;
   title: string;
-  videos: Video[];
 }
+const TYPE_LABEL: Record<string, string> = { Article: "Feature", PhotoAlbum: "Photo gallery", VideoAlbum: "Video album" };
 
-interface BaseContent {
-  id: string;
-  title: string;
-  publishDate: string;
-  type: "Article" | "PhotoAlbum" | "VideoAlbum";
-}
-
-interface ArticleContent extends BaseContent {
-  type: "Article";
-}
-
-interface PhotoAlbumContent extends BaseContent {
-  type: "PhotoAlbum";
-  photoAlbumId: string;
-  photoAlbum: PhotoAlbum;
-}
-
-interface VideoAlbumContent extends BaseContent {
-  type: "VideoAlbum";
-  videoAlbumId: string;
-  videoAlbum: VideoAlbum;
-}
-
-type ScheduledContent = ArticleContent | PhotoAlbumContent | VideoAlbumContent;
-
-interface ScheduleClientProps {
-  companyId: string;
-}
-
-interface ModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  title: string;
-  children: React.ReactNode;
-  size?: "sm" | "md" | "lg" | "xl";
-}
-
-interface DeleteConfirmationModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onConfirm: () => void;
-  item: ScheduledContent | null;
-  isSubmitting: boolean;
-}
-
-interface ScheduleFormData {
-  title: string;
-  type: "Article" | "PhotoAlbum" | "VideoAlbum";
-  publishDate: string;
-  photoAlbumId: string;
-  videoAlbumId: string;
-}
-
-interface ScheduleFormProps {
-  onSubmit: (formData: ScheduleFormData) => void;
-  onCancel: () => void;
-  isSubmitting: boolean;
-  photoAlbums: PhotoAlbum[];
-  videoAlbums: VideoAlbum[];
-}
-
-interface ContentCardProps {
-  content: ScheduledContent;
-  onDelete: (content: ScheduledContent) => void;
-}
-
-/* Next image loader */
-const loader = ({ src, width, quality }: ImageLoaderProps) =>
-  `${typeof src === "string" ? src : src.src}?w=${width}&q=${quality || 75}`;
-
-/* Safe date formatter */
-function formatDate(iso?: string) {
-  if (!iso) return "—";
-  const parsed = parseISO(iso);
-  return isValid(parsed) ? format(parsed, "MMM d, yyyy h:mm a") : iso;
-}
-
-/* Layout Wrapper */
-const AdminLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-8 font-['Inter']">
-    <div className="max-w-7xl mx-auto">{children}</div>
-  </div>
-);
-
-/* Reusable Modal */
-const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children, size = "md" }) => {
-  if (!isOpen) return null;
-  const sizeClasses: Record<string, string> = {
-    sm: "max-w-xl",
-    md: "max-w-3xl",
-    lg: "max-w-5xl",
-    xl: "max-w-7xl",
-  };
-  return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-black bg-opacity-75 flex items-center justify-center p-4 backdrop-blur-sm">
-      <motion.div
-        initial={{ scale: 0.9, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        exit={{ scale: 0.9, opacity: 0 }}
-        className={`relative bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full ${sizeClasses[size]} p-8 transform-gpu`}
-      >
-        <div className="flex justify-between items-center pb-4 border-b border-slate-200 dark:border-slate-700 mb-6">
-          <h3 className="text-3xl font-extrabold text-slate-900 dark:text-white">{title}</h3>
-          <button onClick={onClose} className="text-slate-500 dark:text-slate-400 hover:text-white transition-colors p-2 rounded-full hover:bg-slate-100 dark:bg-slate-800">
-            <XMarkIcon className="h-6 w-6" />
-          </button>
-        </div>
-        {children}
-      </motion.div>
-    </div>
-  );
+const pad = (n: number) => String(n).padStart(2, "0");
+/** The value a date and time box expects, in this computer's time zone. */
+const toLocalInput = (iso: string | null) => {
+  if (!iso) return "";
+  const d = new Date(iso);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-/* Delete Confirmation Modal */
-const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpen, onClose, onConfirm, item, isSubmitting }) => {
-  if (!isOpen) return null;
-  return (
-    <Modal isOpen={isOpen} onClose={onClose} title="Confirm Deletion" size="sm">
-      <p className="text-slate-700 dark:text-slate-300 mb-6 text-lg">
-        Are you sure you want to delete <strong className="text-white">"{item?.title || "this item"}"</strong>? This action cannot be undone.
-      </p>
-      <div className="flex justify-end space-x-4">
-        <button onClick={onClose} className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 text-white hover:bg-gray-600">
-          Cancel
-        </button>
-        <button
-          onClick={onConfirm}
-          disabled={isSubmitting}
-          className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-red-800 text-slate-500 dark:text-slate-400 cursor-not-allowed" : "bg-red-600 hover:bg-red-700 text-white"}`}
-        >
-          {isSubmitting ? "Deleting..." : "Delete"}
-        </button>
-      </div>
-    </Modal>
-  );
-};
+export default function ScheduleClient({ companyId }: { companyId: string }) {
+  const [items, setItems] = useState<Item[]>([]);
+  const [photoAlbums, setPhotoAlbums] = useState<Album[]>([]);
+  const [videoAlbums, setVideoAlbums] = useState<Album[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<Item | "new" | null>(null);
+  const [remove, setRemove] = useState<Item | null>(null);
 
-/* Schedule Form Component */
-const ScheduleForm: React.FC<ScheduleFormProps> = ({ onSubmit, onCancel, isSubmitting, photoAlbums, videoAlbums }) => {
-  const [form, setForm] = useState<ScheduleFormData>({
-    title: "",
-    type: "Article",
-    publishDate: "",
-    photoAlbumId: "",
-    videoAlbumId: "",
-  });
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-    const { name, value } = e.target;
-    setForm(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    onSubmit(form);
-  };
-
-  return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Title</label>
-        <input name="title" value={form.title} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3" />
-      </div>
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Content Type</label>
-        <select name="type" value={form.type} onChange={handleChange} className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3">
-          <option value="Article">Article</option>
-          <option value="PhotoAlbum">Photo Album</option>
-          <option value="VideoAlbum">Video Album</option>
-        </select>
-      </div>
-
-      {form.type === "PhotoAlbum" && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Select Photo Album</label>
-          <select name="photoAlbumId" value={form.photoAlbumId} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3">
-            <option value="">-- Select an album --</option>
-            {photoAlbums.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
-          </select>
-        </div>
-      )}
-
-      {form.type === "VideoAlbum" && (
-        <div>
-          <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Select Video Album</label>
-          <select name="videoAlbumId" value={form.videoAlbumId} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3">
-            <option value="">-- Select an album --</option>
-            {videoAlbums.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
-          </select>
-        </div>
-      )}
-
-      <div>
-        <label className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Publish Date</label>
-        <input name="publishDate" type="datetime-local" value={form.publishDate} onChange={handleChange} required className="mt-1 block w-full rounded-xl bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-white p-3" />
-      </div>
-
-      <div className="flex justify-end space-x-4 mt-8">
-        <button type="button" onClick={onCancel} className="px-6 py-3 rounded-full bg-slate-200 dark:bg-slate-700 hover:bg-gray-600">Cancel</button>
-        <button type="submit" disabled={isSubmitting} className={`px-6 py-3 rounded-full font-semibold ${isSubmitting ? "bg-indigo-800 text-slate-500 dark:text-slate-400" : "bg-indigo-600 hover:bg-indigo-700 text-white"}`}>
-          {isSubmitting ? "Scheduling..." : "Schedule Content"}
-        </button>
-      </div>
-    </form>
-  );
-};
-
-/* Content Cards */
-const PhotoAlbumContentCard: React.FC<ContentCardProps> = ({ content, onDelete }) => {
-  if (content.type !== "PhotoAlbum") return null;
-
-  return (
-    <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3 }} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden relative group">
-      <div className="p-6 flex items-center space-x-4">
-        <div className="flex-shrink-0 w-24 h-24 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-          <Image src={content.photoAlbum?.photos?.[0]?.imageUrl || "https://placehold.co/100x100/1e293b/d1d5db?text=Album"} alt={content.title} fill loader={loader} className="object-cover" />
-        </div>
-        <div className="flex-grow">
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1">{content.title}</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Photo Album</p>
-          <p className="text-xs text-gray-500">Scheduled for: {formatDate(content.publishDate)}</p>
-        </div>
-        <div className="absolute top-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <motion.button onClick={() => onDelete(content)} className="p-2 rounded-full bg-white dark:bg-slate-900/70 text-red-400 hover:bg-red-900/50" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} aria-label="Delete Album"><TrashIcon className="h-5 w-5" /></motion.button>
-        </div>
-      </div>
-    </motion.div>
-  );
-};
-
-const VideoAlbumContentCard: React.FC<ContentCardProps> = ({ content, onDelete }) => {
-  if (content.type !== "VideoAlbum") return null;
-  return (
-    <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3 }} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden relative group">
-      <div className="p-6 flex items-center space-x-4">
-        <div className="flex-shrink-0 w-24 h-24 relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700">
-          <Image src={content.videoAlbum?.videos?.[0]?.thumbnailUrl || "https://placehold.co/100x100/1e293b/d1d5db?text=Video"} alt={content.title} fill loader={loader} className="object-cover" />
-        </div>
-        <div className="flex-grow">
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1">{content.title}</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Video Album</p>
-          <p className="text-xs text-gray-500">Scheduled for: {formatDate(content.publishDate)}</p>
-        </div>
-        <div className="absolute top-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <motion.button onClick={() => onDelete(content)} className="p-2 rounded-full bg-white dark:bg-slate-900/70 text-red-400 hover:bg-red-900/50" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} aria-label="Delete Album"><TrashIcon className="h-5 w-5" /></motion.button>
-        </div>
-      </div>
-    </motion.div>
-  );
-};
-
-const ArticleContentCard: React.FC<ContentCardProps> = ({ content, onDelete }) => {
-  if (content.type !== "Article") return null;
-  return (
-    <motion.div layout initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.3 }} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-xl overflow-hidden relative group">
-      <div className="p-6">
-        <div className="flex-grow">
-          <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-1">{content.title}</h3>
-          <p className="text-sm text-slate-500 dark:text-slate-400 mb-2">Article</p>
-          <p className="text-xs text-gray-500">Scheduled for: {formatDate(content.publishDate)}</p>
-        </div>
-        <div className="absolute top-4 right-4 flex space-x-2 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-          <motion.button onClick={() => onDelete(content)} className="p-2 rounded-full bg-white dark:bg-slate-900/70 text-red-400 hover:bg-red-900/50" whileHover={{ scale: 1.1 }} whileTap={{ scale: 0.9 }} aria-label="Delete Content"><TrashIcon className="h-5 w-5" /></motion.button>
-        </div>
-      </div>
-    </motion.div>
-  );
-};
-
-/* ---------------------------
-   Client Root Component
-   --------------------------- */
-export default function ScheduleClient({ companyId }: ScheduleClientProps) {
-  const [scheduledContent, setScheduledContent] = useState<ScheduledContent[]>([]);
-  const [photoAlbums, setPhotoAlbums] = useState<PhotoAlbum[]>([]);
-  const [videoAlbums, setVideoAlbums] = useState<VideoAlbum[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [selectedContent, setSelectedContent] = useState<ScheduledContent | null>(null);
-
-  const fetchScheduledContent = useCallback(async () => {
-    setIsLoading(true);
+  const load = useCallback(async () => {
+    setError("");
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/content?companyId=${companyId}`, {
-        method: 'GET',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-      });
-      if (!res.ok) throw new Error("Failed to fetch content");
-      const json = await res.json();
-      const rawData = json?.data;
-      const items: ScheduledContent[] = Array.isArray(rawData)
-        ? rawData
-        : Array.isArray(rawData?.items)
-          ? rawData.items
-          : [];
-      setScheduledContent(items);
-    } catch {
-      setScheduledContent([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [companyId]);
-
-  const fetchAlbums = useCallback(async () => {
-    try {
-      const [photoRes, videoRes] = await Promise.all([
-        fetch(`${apiBaseUrl}/admin/photos-albums?companyId=${companyId}`, {
-          method: 'GET',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-        }),
-        fetch(`${apiBaseUrl}/admin/videos-albums?companyId=${companyId}`, {
-          method: 'GET',
-          headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
-        }),
+      const [content, photos, videos] = await Promise.all([
+        adminRequest<{ items: Item[] }>(companyId, "content?status=Scheduled&limit=100"),
+        adminRequest<Album[]>(companyId, "photos-albums"),
+        adminRequest<Album[]>(companyId, "videos-albums"),
       ]);
-      if (photoRes.ok) {
-        const photos: PhotoAlbum[] = (await photoRes.json()).data || [];
-        setPhotoAlbums(photos || []);
-      }
-      if (videoRes.ok) {
-        const videos: VideoAlbum[] = (await videoRes.json()).data || [];
-        setVideoAlbums(videos || []);
-      }
-    } catch {
-      setPhotoAlbums([]);
-      setVideoAlbums([]);
+      setItems(content?.items || []);
+      setPhotoAlbums(photos || []);
+      setVideoAlbums(videos || []);
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setLoading(false);
     }
   }, [companyId]);
-
   useEffect(() => {
-    if (companyId) {
-      fetchScheduledContent();
-      fetchAlbums();
-    }
-  }, [companyId, fetchScheduledContent, fetchAlbums]);
+    load();
+  }, [load]);
 
-  async function handleAddSchedule(formData: ScheduleFormData) {
-    setIsSubmitting(true);
+  const change = async (work: () => Promise<unknown>, done: string) => {
+    setBusy(true);
     try {
-      const res = await fetch(`${apiBaseUrl}/admin/content?companyId=${companyId}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-        body: JSON.stringify({ ...formData, status: "Scheduled", companyId }),
-      });
-      if (!res.ok) throw new Error("Failed to add schedule item");
-      const added: ScheduledContent = (await res.json()).data;
-      setScheduledContent(prev => [...prev, added]);
-      setIsScheduleModalOpen(false);
-    } catch {
-      // Handle error
+      await work();
+      toast.success(done);
+      setEditing(null);
+      setRemove(null);
+      await load();
+    } catch (err) {
+      toast.error(errorText(err));
     } finally {
-      setIsSubmitting(false);
+      setBusy(false);
     }
-  }
+  };
 
-  function handleDeleteContent(content: ScheduledContent) {
-    setSelectedContent(content);
-    setIsDeleteModalOpen(true);
-  }
-
-  async function handleConfirmDeleteContent() {
-    if (!selectedContent) return;
-    setIsSubmitting(true);
-    try {
-      const res = await fetch(`${apiBaseUrl}/admin/content/${selectedContent.id}?companyId=${companyId}`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to delete content");
-      setScheduledContent(prev => prev.filter(c => c.id !== selectedContent.id));
-      setIsDeleteModalOpen(false);
-      setSelectedContent(null);
-    } catch {
-      // Handle error
-    } finally {
-      setIsSubmitting(false);
-    }
-  }
-
+  const now = Date.now();
   return (
-    <AdminLayout>
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-12">
-        <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 dark:text-white leading-tight mb-4 sm:mb-0">
-          Scheduled <span className="bg-clip-text text-transparent bg-gradient-to-r from-teal-400 to-indigo-600">Content</span>
-        </h1>
-        <div className="flex space-x-4">
-          <motion.button onClick={fetchScheduledContent} className="inline-flex items-center px-6 py-3 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold rounded-full shadow-lg" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-            <ArrowPathIcon className="h-5 w-5 mr-2" /> Refresh
-          </motion.button>
-
-          <motion.button onClick={() => setIsScheduleModalOpen(true)} className="inline-flex items-center px-8 py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-full shadow-lg" whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.95 }}>
-            <PlusIcon className="h-5 w-5 mr-2" /> Schedule New
-          </motion.button>
-        </div>
-      </div>
-
-      <div className="bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6">
-        {isLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {[...Array(4)].map((_, i) => <div key={i} className="bg-slate-100 dark:bg-slate-800 rounded-3xl animate-pulse h-32" />)}
-          </div>
-        ) : scheduledContent.length === 0 ? (
-          <div className="flex flex-col items-center justify-center h-64 text-center">
-            <CalendarIcon className="h-24 w-24 text-gray-700 mb-4" />
-            <h2 className="text-2xl text-slate-500 dark:text-slate-400 font-semibold mb-2">Nothing is scheduled yet.</h2>
-            <p className="text-gray-500">Schedule your first content item to get started!</p>
-          </div>
-        ) : (
-          <motion.div layout className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <AnimatePresence>
-              {scheduledContent.map((content) => {
-                if (content.type === "PhotoAlbum") {
-                  return <PhotoAlbumContentCard key={content.id} content={content} onDelete={handleDeleteContent} />;
-                }
-                if (content.type === "VideoAlbum") {
-                  return <VideoAlbumContentCard key={content.id} content={content} onDelete={handleDeleteContent} />;
-                }
-                return <ArticleContentCard key={content.id} content={content} onDelete={handleDeleteContent} />;
-              })}
-            </AnimatePresence>
-          </motion.div>
+    <Screen
+      title="Publishing schedule"
+      intro="Items go on your website by themselves at the time you choose."
+      actions={<button type="button" onClick={() => setEditing("new")} className={primaryButton}><PlusIcon className="h-4 w-4" /> Schedule something</button>}
+    >
+      <Toaster position="top-right" />
+      <State
+        loading={loading}
+        error={error}
+        onRetry={load}
+        empty={items.length === 0 && (
+          <>
+            <CalendarIcon className="mx-auto h-10 w-10 text-slate-400" />
+            <p className="mt-3 font-semibold text-slate-900 dark:text-white">Nothing is scheduled</p>
+          </>
         )}
-      </div>
+      >
+        <ul className={`${panel} divide-y divide-slate-200 dark:divide-slate-800`}>
+          {items.map((item) => {
+            const live = Boolean(item.publishDate && new Date(item.publishDate).getTime() <= now);
+            return (
+              <li key={item.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-medium">{item.title}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-slate-600 dark:text-slate-400">
+                    <Badge tone={live ? "green" : "amber"}>{live ? "On the website" : "Waiting"}</Badge>
+                    {TYPE_LABEL[item.type] || item.type}
+                    <span>{item.publishDate ? new Date(item.publishDate).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "No date"}</span>
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {!live && (
+                    <button type="button" disabled={busy} onClick={() => change(() => adminRequest(companyId, `content/${item.id}`, "PUT", { status: "Published", publishDate: new Date().toISOString() }), "Published. It is on your website now.")} className={primaryButton}>
+                      Publish now
+                    </button>
+                  )}
+                  <button type="button" onClick={() => setEditing(item)} className={plainButton}>Change time</button>
+                  <button type="button" disabled={busy} onClick={() => change(() => adminRequest(companyId, `content/${item.id}`, "PUT", { status: "Draft" }), "Moved back to drafts.")} className={plainButton}>Unschedule</button>
+                  <button type="button" onClick={() => setRemove(item)} className={`${plainButton} !text-rose-700 dark:!text-rose-400`}>Delete</button>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </State>
 
-      <AnimatePresence>
-        <Modal isOpen={isScheduleModalOpen} onClose={() => setIsScheduleModalOpen(false)} title="Schedule New Content">
-          <ScheduleForm onSubmit={handleAddSchedule} onCancel={() => setIsScheduleModalOpen(false)} isSubmitting={isSubmitting} photoAlbums={photoAlbums} videoAlbums={videoAlbums} />
-        </Modal>
+      {editing && (
+        <ScheduleDialog
+          item={editing === "new" ? null : editing}
+          photoAlbums={photoAlbums}
+          videoAlbums={videoAlbums}
+          busy={busy}
+          onClose={() => setEditing(null)}
+          onSave={(data) =>
+            change(
+              () => (editing === "new" ? adminRequest(companyId, "content", "POST", { ...data, status: "Scheduled" }) : adminRequest(companyId, `content/${editing.id}`, "PUT", { title: data.title, publishDate: data.publishDate, status: "Scheduled" })),
+              "Scheduled.",
+            )
+          }
+        />
+      )}
+      {remove && <ConfirmDelete what={`“${remove.title}”`} detail="The item is removed. The album it shows is kept." busy={busy} onCancel={() => setRemove(null)} onConfirm={() => change(() => adminRequest(companyId, `content/${remove.id}`, "DELETE"), "Deleted.")} />}
+    </Screen>
+  );
+}
 
-        <DeleteConfirmationModal isOpen={isDeleteModalOpen} onClose={() => setIsDeleteModalOpen(false)} onConfirm={handleConfirmDeleteContent} item={selectedContent} isSubmitting={isSubmitting} />
-      </AnimatePresence>
-    </AdminLayout>
+function ScheduleDialog({ item, photoAlbums, videoAlbums, busy, onClose, onSave }: { item: Item | null; photoAlbums: Album[]; videoAlbums: Album[]; busy: boolean; onClose: () => void; onSave: (data: Record<string, any>) => void }) {
+  const [form, setForm] = useState({ title: item?.title || "", type: item?.type || "VideoAlbum", albumId: "", description: "", publishDate: toLocalInput(item?.publishDate || null) });
+  const albums = form.type === "PhotoAlbum" ? photoAlbums : form.type === "VideoAlbum" ? videoAlbums : [];
+  return (
+    <Dialog title={item ? "Change the time" : "Schedule something"} onClose={onClose}>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          onSave({
+            title: form.title,
+            type: form.type,
+            description: form.description,
+            publishDate: new Date(form.publishDate).toISOString(),
+            ...(form.type === "PhotoAlbum" ? { photoAlbumId: form.albumId } : form.type === "VideoAlbum" ? { videoAlbumId: form.albumId } : {}),
+          });
+        }}
+        className="space-y-4"
+      >
+        <label className="block text-sm font-medium">Title<input required maxLength={200} value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className={field} /></label>
+        {!item && (
+          <>
+            <label className="block text-sm font-medium">
+              What to publish
+              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value, albumId: "" })} className={field}>
+                <option value="VideoAlbum">Video album</option>
+                <option value="PhotoAlbum">Photo gallery</option>
+                <option value="Article">Text feature</option>
+              </select>
+            </label>
+            {form.type !== "Article" && (
+              <label className="block text-sm font-medium">
+                Album
+                <select required value={form.albumId} onChange={(e) => setForm({ ...form, albumId: e.target.value })} className={field}>
+                  <option value="">Choose an album</option>
+                  {albums.map((a) => <option key={a.id} value={a.id}>{a.title}</option>)}
+                </select>
+                {form.type === "VideoAlbum" && <span className="mt-1 block font-normal text-slate-600 dark:text-slate-400">Only its published videos are shown.</span>}
+              </label>
+            )}
+            <label className="block text-sm font-medium">Text<textarea rows={3} maxLength={20000} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} className={field} /></label>
+          </>
+        )}
+        <label className="block text-sm font-medium">Date and time<input type="datetime-local" required value={form.publishDate} onChange={(e) => setForm({ ...form, publishDate: e.target.value })} className={field} /></label>
+        <div className="flex justify-end"><button disabled={busy} className={primaryButton}>{busy ? "Saving..." : "Save"}</button></div>
+      </form>
+    </Dialog>
   );
 }

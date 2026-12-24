@@ -19,7 +19,7 @@ interface TicketMoney {
 }
 
 /** Inside the caller's transaction. The balance record must exist (`getOrCreateStoreSettlementBalance`). */
-export async function creditTicketSale(tx: Prisma.TransactionClient, sale: TicketMoney & { gross: number; eventTitle: string }) {
+export async function creditTicketSale(tx: Prisma.TransactionClient, sale: TicketMoney & { gross: number; eventTitle: string; kind?: string; description?: string }) {
   const { companyId, reference, currency } = sale;
   const known = await tx.transactionLedger.findFirst({
     where: { companyId, reference, entryType: LedgerEntryType.COLLECTION_CUSTOMER },
@@ -39,13 +39,13 @@ export async function creditTicketSale(tx: Prisma.TransactionClient, sale: Ticke
       ...entry,
       entryType: LedgerEntryType.COLLECTION_CUSTOMER,
       amount: net,
-      description: `Ticket sales for ${sale.eventTitle}, order ${reference}`,
-      metadata: { kind: "EVENT_TICKETS", grossAmount: gross, feeAmount: fee, netAmount: net },
+      description: sale.description || `Ticket sales for ${sale.eventTitle}, order ${reference}`,
+      metadata: { kind: sale.kind || "EVENT_TICKETS", grossAmount: gross, feeAmount: fee, netAmount: net },
     },
     tx,
   );
   await recordLedgerEntry(
-    { ...entry, entryType: LedgerEntryType.COMMISSION_GHUBA, amount: fee, description: `Platform commission for ticket order ${reference}` },
+    { ...entry, entryType: LedgerEntryType.COMMISSION_GHUBA, amount: fee, description: `Platform commission for ${sale.description || `ticket order ${reference}`}` },
     tx,
   );
   return true;
@@ -55,7 +55,7 @@ export async function creditTicketSale(tx: Prisma.TransactionClient, sale: Ticke
  * Takes a gateway refund out of the balance, giving back the commission on the refunded part. The
  * balance may go below zero when the store already withdrew the money. Returns the total refunded so far.
  */
-export async function deductTicketRefund(tx: Prisma.TransactionClient, refund: TicketMoney & { amount: number; refundId: string }): Promise<number> {
+export async function deductTicketRefund(tx: Prisma.TransactionClient, refund: TicketMoney & { amount: number; refundId: string; kind?: string }): Promise<number> {
   const { companyId, reference, currency } = refund;
   const refundReference = `${reference}-REFUND-${refund.refundId}`;
   const [credit, earlier] = await Promise.all([
@@ -85,8 +85,8 @@ export async function deductTicketRefund(tx: Prisma.TransactionClient, refund: T
       amount: -amount,
       balanceAfter: balance.availableBalance,
       reference: refundReference,
-      description: `Customer refund for ticket order ${reference}`,
-      metadata: { kind: "EVENT_TICKETS", refundedAmount: refund.amount },
+      description: `Customer refund for ${refund.kind === "MEDIA" ? "content" : "ticket"} order ${reference}`,
+      metadata: { kind: refund.kind || "EVENT_TICKETS", refundedAmount: refund.amount },
     },
     tx,
   );
@@ -94,13 +94,13 @@ export async function deductTicketRefund(tx: Prisma.TransactionClient, refund: T
 }
 
 /** Balances hold one currency, so money in another is passed to the platform's team instead of being added up wrongly. */
-export async function reportUncredited(sale: TicketMoney & { gross: number }) {
+export async function reportUncredited(sale: TicketMoney & { gross: number; kind?: string }) {
   await recordPaymentException({
-    provider: "EVENT_TICKETS",
+    provider: sale.kind || "EVENT_TICKETS",
     reference: sale.reference,
     amount: sale.gross,
     currency: sale.currency,
     exceptionType: "TICKET_SALE_NOT_CREDITED",
-    description: `Ticket order ${sale.reference} was collected for store ${sale.companyId} in ${sale.currency}, which is not its balance currency.`,
+    description: `${sale.kind === "MEDIA" ? "Content" : "Ticket"} order ${sale.reference} was collected for store ${sale.companyId} in ${sale.currency}, which is not its balance currency.`,
   });
 }

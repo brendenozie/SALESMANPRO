@@ -1,145 +1,49 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
-import { NextResponse } from "next/server";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-
-import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
+import { clearMediaCaches, createPhoto, photoAlbumCreate, photoAlbumView } from "@/lib/media/adminService";
 
-const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/photos-albums or /api/admin/photo-albums
-const getHandler = async (_request: Request, context: any) => {
+export const GET = withApiHandler(async (_request: Request, context: any) => {
   const companyId = context.companyId;
-  if (!companyId) {
-    return formatResponse(false, null, "companyId is required", 400);
-  }
-
   const cacheKey = buildTenantCacheKey(companyId, "photos-albums", {});
+  const cached = await cacheGet(cacheKey).catch(() => null);
+  if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
 
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) { }
-
-  const photoAlbums = await prisma.photoAlbum.findMany({
+  const albums = await prisma.photoAlbum.findMany({
     where: { companyId },
-    include: {
-      photos: {
-        include: {
-          mediaAsset: true,
-        },
-      },
-    },
+    include: { photos: { include: { mediaAsset: true }, orderBy: { createdAt: "asc" } } },
     orderBy: { createdAt: "desc" },
     take: 100,
   });
-
-  const formattedAlbums = photoAlbums.map((album) => ({
-    id: album.id,
-    title: album.title,
-    description: album.description || "",
-    tags: album.tags || [],
-    companyId: album.companyId,
-    userId: album.userId,
-    createdAt: album.createdAt,
-    updatedAt: album.updatedAt,
-    photos: (album.photos || []).map((p) => ({
-      id: p.id,
-      imageUrl: p.mediaAsset?.url || "",
-      title: p.title || album.title,
-      altText: p.altText || "",
-    })),
-  }));
-
-  try {
-    if (formattedAlbums) {
-      await cacheSet(cacheKey, formattedAlbums, 60);
-    }
-  } catch (e) { }
-
-  return formatResponse(true, formattedAlbums, "Photo albums fetched successfully", 200);
-};
+  const formatted = albums.map(photoAlbumView);
+  await cacheSet(cacheKey, formatted, 60).catch(() => undefined);
+  return formatResponse(true, formatted, "Photo albums fetched successfully", 200);
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"] });
 
 // POST /api/admin/photos-albums
-const postHandler = async (request: Request, context: any) => {
-  const parsed_body = await parseJsonBody(request, portalPayloadSchema);
-  if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-  const { title, description, tags, photoUrls, userId } = body;
+export const POST = withApiHandler(async (request: Request, context: any) => {
+  const parsed = await parseJsonBody(request, photoAlbumCreate);
+  if (!parsed.success) return parsed.response;
+  const { title, description, tags, photoUrls, isPremium, price } = parsed.data;
+  if (!photoUrls?.length) return formatResponse(false, null, "Title and at least one image URL are required", 400);
   const companyId = context.companyId;
 
-  if (!title || !Array.isArray(photoUrls) || photoUrls.length === 0) {
-    return formatResponse(false, null, "Title and at least one image URL are required", 400);
-  }
-
-  // 1. Create PhotoAlbum first
-  const newAlbum = await prisma.photoAlbum.create({
+  const album = await prisma.photoAlbum.create({
     data: {
       title,
       description: description || null,
       tags: tags || [],
-      companyId: companyId || null,
-      userId: userId || null,
+      isPremium: Boolean(isPremium),
+      price: isPremium ? price || 0 : 0,
+      companyId,
+      userId: context.user?.id || null,
     },
   });
-
-    // 2. Create MediaAssets & Photos concurrently
-    const validUrls = photoUrls.filter(Boolean);
-    const createdPhotos = await Promise.all(
-      validUrls.map(async (url: string) => {
-        const mediaAsset = await prisma.mediaAsset.create({
-          data: {
-            type: "IMAGE",
-            source: "UPLOAD",
-            status: "READY",
-            url,
-            companyId: companyId || null,
-            ownerId: userId || null,
-            approvalStatus: "APPROVED",
-          },
-        });
-
-        const photo = await prisma.photo.create({
-          data: {
-            mediaAssetId: mediaAsset.id,
-            albumId: newAlbum.id,
-            tags: tags || [],
-            companyId: companyId || null,
-            userId: userId || null,
-            title,
-          },
-          include: {
-            mediaAsset: true,
-          },
-        });
-
-      return {
-      id: photo.id,
-      imageUrl: photo.mediaAsset?.url || url,
-      title: photo.title || title,
-    };
-  })
-  );
-
-const result = {
-  id: newAlbum.id,
-  title: newAlbum.title,
-  description: newAlbum.description || "",
-  tags: newAlbum.tags,
-  companyId: newAlbum.companyId,
-  photos: createdPhotos,
-};
-
-try {
-  if (companyId) {
-    await cacheDel(`tenant:${companyId}:photos-albums:*`);
-  }
-  await cacheDel(`admin:photos-albums:*`);
-} catch (e) { }
-
-return formatResponse(true, result, "Photo album created successfully", 201);
-};
-
-export const GET = withApiHandler(getHandler, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { mediaAssetId: "mediaAsset", albumId: "photoAlbum" } });
-export const POST = withApiHandler(postHandler, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"], companyRecords: { mediaAssetId: "mediaAsset", albumId: "photoAlbum" } });
+  const photos = [];
+  for (const url of photoUrls) photos.push(await createPhoto(companyId, context.user?.id, album, url));
+  await clearMediaCaches(companyId);
+  return formatResponse(true, photoAlbumView({ ...album, photos }), "Photo album created successfully", 201);
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.publish"] });

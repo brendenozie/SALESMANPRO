@@ -7,6 +7,7 @@ import { PaymentMethodType, PaymentStatus, OrderChannel } from "@prisma/client";
 import { getPlatformPaystackCredentials, isMarketplaceOrder } from "@/lib/payments/resolver";
 import { decryptSecret } from "@/lib/payments/decrypt";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { reconcileContentRefund } from "@/lib/media/refunds";
 import { reconcileEventTicketPayment, reconcileEventTicketRefund } from "@/lib/events/paymentReconciliation";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
@@ -666,7 +667,10 @@ export async function POST(req: Request) {
                     refundId,
                     companyId: signedByStore,
                   });
-                  if (!tickets.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
+                  const content = tickets.matched
+                    ? null
+                    : await reconcileContentRefund({ reference, amount: Number(data?.amount || 0) / 100, refundId, signedByStore });
+                  if (!tickets.matched && !content?.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
                 }
               }
               return NextResponse.json({ ok: true, type: "REFUND_PROCESSED" });

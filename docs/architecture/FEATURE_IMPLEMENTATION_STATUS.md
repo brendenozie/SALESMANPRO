@@ -61,6 +61,7 @@
 | WhatsApp commerce | Implemented | `lib/whatsapp/` | `npm test` | Several WhatsApp agent and knowledge models look unused |
 | Social publishing | Partial | `lib/social/` | `npm run test:social` | The queue has no deployed worker |
 | Media library and transcoding | Implemented | `lib/media/` | `npm run test:media` | |
+| Media business: publishing, paid items, memberships, website | Implemented | `lib/media/`, `app/site/[slug]/media/` | `npm run test:media-business` | Refunds are recorded, not sent to the gateway. Card payment has an API but no form |
 | Media AI processing | Partial | `lib/media/queue/` | | Producer and consumer use different queue names |
 | Device discovery | Partial | `app/api/devices/` | `npm run test:device-discovery` | |
 | Hardware access control | Unverified | `lib/access/` | | Needs devices to confirm |

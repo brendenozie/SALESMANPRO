@@ -6,7 +6,8 @@ import {
   MediaBusinessMode,
   resolveMediaProfile,
 } from "@/lib/media/mediaProfile";
-import { cacheDel } from "@/lib/cache";
+import { invalidateBlogCaches } from "@/lib/blog/contentService";
+import { clearMediaCaches } from "@/lib/media/adminService";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -29,7 +30,7 @@ export const GET = withApiHandler(async (_req: Request, context: any) => {
 
   const profile = resolveMediaProfile(company.themeSettings);
   return formatResponse(true, profile, "Media profile fetched", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["dashboard.view", "cms.view", "cms.publish"] });
 
 export const PUT = withApiHandler(async (req: Request, context: any) => {
   const companyId = context.companyId;
@@ -83,10 +84,9 @@ export const PUT = withApiHandler(async (req: Request, context: any) => {
     },
   });
 
-  try {
-    await cacheDel(`tenant:${companyId}:media:*`);
-    await cacheDel(`company:${company.slug}:*`);
-  } catch {}
+  // The website and the admin menu read the profile from the cached store record.
+  await invalidateBlogCaches(companyId);
+  await clearMediaCaches(companyId);
 
   return formatResponse(true, nextProfile, "Media business profile updated", 200);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["settings.store", "settings.company"] });

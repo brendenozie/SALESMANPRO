@@ -37,7 +37,6 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     podcastCount,
     totalConsumers,
     purchases,
-    videoViewsAgg,
     videoList,
     dailyMetrics,
     podcastDailyMetrics,
@@ -61,10 +60,6 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
         createdAt: { gte: rangeStart },
       },
       select: { amount: true, currency: true, createdAt: true },
-    }),
-    prisma.video.aggregate({
-      where: { companyId },
-      _sum: { views: true },
     }),
     prisma.video.findMany({
       where: { companyId },
@@ -95,17 +90,19 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     prisma.productInteractionEvent.findMany({
       where: {
         companyId,
+        // Articles and podcasts are counted from their daily figures above.
+        eventType: "MEDIA_VIEW",
         createdAt: { gte: rangeStart },
       },
-      select: { createdAt: true, eventType: true },
-      take: 2500,
+      select: { createdAt: true },
+      take: 20000,
     }),
   ]);
 
   const currency = companyRecord?.currency || "KES";
   const totalRevenue = purchases.reduce((acc, p) => acc + (p.amount || 0), 0);
 
-  const totalVideoViews = videoViewsAgg._sum.views || 0;
+  const mediaViews = interactionEvents.length;
   const metricViews = dailyMetrics.reduce((acc, m) => acc + (m.views || 0), 0);
   const podcastImpressions = podcastDailyMetrics.reduce((acc, m) => acc + (m.impressions || 0), 0);
   const podcastPlays = podcastDailyMetrics.reduce((acc, m) => acc + (m.playStarts || 0), 0);
@@ -135,7 +132,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     .sort((a, b) => b.playStarts - a.playStarts)
     .slice(0, 5);
 
-  const totalViews = totalVideoViews + metricViews + podcastPlays;
+  const totalViews = mediaViews + metricViews + podcastPlays;
 
   const dailyViewsMap: Record<string, number> = {};
   for (let i = chartDays - 1; i >= 0; i--) {
@@ -178,7 +175,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     currency,
     overview: [
       {
-        title: "Total Views & Plays",
+        title: `Views & Plays (${rangeDays}d)`,
         value: totalViews.toLocaleString(),
         gradient: "from-blue-600 to-indigo-700",
       },
@@ -188,7 +185,7 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
         gradient: "from-emerald-600 to-teal-700",
       },
       {
-        title: "Subscribers & Consumers",
+        title: "Registered Customers",
         value: totalConsumers.toLocaleString(),
         gradient: "from-purple-600 to-pink-700",
       },
@@ -200,8 +197,8 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     ],
     dailyViewsData,
     topContent: {
-      categories: topContentCategories.length > 0 ? topContentCategories : ["No published videos yet"],
-      data: topContentData.length > 0 ? topContentData : [0],
+      categories: topContentCategories,
+      data: topContentData,
     },
     formatBreakdown: {
       labels: ["Videos", "Articles", "Photo Albums", "Podcasts"],

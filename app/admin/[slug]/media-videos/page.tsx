@@ -24,5 +24,5 @@ export default async function VideoGalleryPage({ params }: PageProps) {
     return <div className="p-8 text-center text-red-500">Company not found</div>;
   }
 
-  return <VideoGalleryClient companyId={company.id} slug={company.slug || slug} />;
+  return <VideoGalleryClient companyId={company.id} slug={company.slug || slug} currency={company.currency || "KES"} />;
 }

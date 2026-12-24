@@ -3,6 +3,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { useStoreContext } from "@/contexts/StoreContext";
+import { useMediaHref } from "../shared";
 import { 
   MapPinIcon, 
   PhoneIcon, 
@@ -60,10 +61,11 @@ const NavLink: React.FC<{ href: string; className?: string; children: React.Reac
 const Footer: React.FC = () => {
   const year = new Date().getFullYear();
   const { storeFormData } = useStoreContext() as { storeFormData?: StoreFormData };
+  const to = useMediaHref();
 
   const {
-    name = "CorpTech",
-    description = "Driving digital transformation through expert consulting, innovative technology, and actionable insights for global enterprises.",
+    name = "",
+    description = "",
     contactEmail,
     contactPhone,
     address: legacyAddress,
@@ -79,14 +81,9 @@ const Footer: React.FC = () => {
   // Normalize multi-address array with fallback to single legacy address
   const displayedAddresses: StoreAddress[] = addresses.length > 0 
     ? addresses 
-    : [{
-        id: "primary-fallback",
-        label: "Headquarters",
-        address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
-        contactPhone: contactPhone,
-        contactEmail: contactEmail,
-        isPrimary: true
-      }];
+    : legacyAddress || contactPhone || contactEmail
+      ? [{ id: "primary", label: "Contact", address: legacyAddress, contactPhone, contactEmail, isPrimary: true }]
+      : [];
 
   // Social Icon Renderer
   const renderSocialIcon = (channel: string) => {
@@ -135,24 +132,24 @@ const Footer: React.FC = () => {
   };
 
   return (
-    <footer className="bg-slate-50 text-slate-700 pt-16 border-t border-slate-200">
+    <footer className="bg-slate-50 text-slate-700 pt-16 border-t border-slate-200 dark:bg-slate-950 dark:text-slate-300 dark:border-slate-800">
       <div className="max-w-7xl mx-auto px-6 sm:px-8 lg:px-10 pb-12">
         {/* Upper Footer Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 border-b border-slate-200 pb-12">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10 border-b border-slate-200 pb-12 dark:border-slate-800">
           {/* About */}
           <div className="space-y-4">
-            <h3 className="text-2xl font-extrabold text-slate-900 tracking-tight">
+            <h3 className="text-2xl font-extrabold text-slate-900 tracking-tight dark:text-white">
               {name}
             </h3>
-            <p className="text-sm leading-relaxed text-slate-600">
+            <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               {description}
             </p>
           </div>
 
           {/* Industries / Categories */}
-          <div>
-            <h4 className="text-base font-bold text-slate-900 mb-4 tracking-wide uppercase text-xs">
-              Industries
+          <div className={categoryList.length === 0 ? "hidden" : undefined}>
+            <h4 className="text-base font-bold text-slate-900 mb-4 tracking-wide uppercase text-xs dark:text-white">
+              Categories
             </h4>
             <ul className="space-y-3 text-sm">
               {categoryList.slice(0, 5).map((cat, idx) => {
@@ -161,8 +158,8 @@ const Footer: React.FC = () => {
                 return (
                   <li key={catId}>
                     <NavLink
-                      href={`/media/industries/${catId}`}
-                      className="text-slate-600 hover:text-indigo-600 transition-colors duration-150"
+                      href={to(`/media/products?category=${encodeURIComponent(title)}`)}
+                      className="text-slate-600 hover:text-indigo-600 transition-colors duration-150 dark:text-slate-400"
                     >
                       {title}
                     </NavLink>
@@ -174,32 +171,32 @@ const Footer: React.FC = () => {
 
           {/* Quick Links */}
           <div>
-            <h4 className="text-base font-bold text-slate-900 mb-4 tracking-wide uppercase text-xs">
+            <h4 className="text-base font-bold text-slate-900 mb-4 tracking-wide uppercase text-xs dark:text-white">
               Quick Links
             </h4>
             <ul className="space-y-3 text-sm">
               <li>
-                <NavLink href="/" className="text-slate-600 hover:text-indigo-600 transition-colors duration-150">
+                <NavLink href={to("/")} className="text-slate-600 hover:text-indigo-600 transition-colors duration-150 dark:text-slate-400">
                   Home
                 </NavLink>
               </li>
               <li>
-                <NavLink href="/media/solutions" className="text-slate-600 hover:text-indigo-600 transition-colors duration-150">
-                  Solutions
+                <NavLink href={to("/media/products")} className="text-slate-600 hover:text-indigo-600 transition-colors duration-150 dark:text-slate-400">
+                  Browse
                 </NavLink>
               </li>
               <li>
-                <NavLink href="/media/insights" className="text-slate-600 hover:text-indigo-600 transition-colors duration-150">
-                  Insights
+                <NavLink href={to("/media/dashboard")} className="text-slate-600 hover:text-indigo-600 transition-colors duration-150 dark:text-slate-400">
+                  My library
                 </NavLink>
               </li>
               <li>
-                <NavLink href="/media/about" className="text-slate-600 hover:text-indigo-600 transition-colors duration-150">
+                <NavLink href={to("/media/about")} className="text-slate-600 hover:text-indigo-600 transition-colors duration-150 dark:text-slate-400">
                   About Us
                 </NavLink>
               </li>
               <li>
-                <NavLink href="/media/contact" className="text-slate-600 hover:text-indigo-600 transition-colors duration-150">
+                <NavLink href={to("/media/contact")} className="text-slate-600 hover:text-indigo-600 transition-colors duration-150 dark:text-slate-400">
                   Contact
                 </NavLink>
               </li>
@@ -208,9 +205,11 @@ const Footer: React.FC = () => {
 
           {/* Connect & Legal */}
           <div>
-            <h4 className="text-base font-bold text-slate-900 mb-4 tracking-wide uppercase text-xs">
-              Connect
-            </h4>
+            {socialLinks.length > 0 && (
+              <h4 className="text-base font-bold text-slate-900 mb-4 tracking-wide uppercase text-xs dark:text-white">
+                Connect
+              </h4>
+            )}
             {socialLinks.length > 0 && (
               <div className="flex items-center space-x-4 mb-8">
                 {socialLinks.map((s) => (
@@ -221,7 +220,7 @@ const Footer: React.FC = () => {
                     rel="noreferrer"
                     whileHover={{ scale: 1.15, color: "#4F46E5" }}
                     transition={{ type: "spring", stiffness: 400 }}
-                    className="text-slate-500 hover:text-indigo-600 transition-colors"
+                    className="text-slate-500 hover:text-indigo-600 transition-colors dark:text-slate-400"
                     aria-label={`Follow us on ${s.channel}`}
                   >
                     {renderSocialIcon(s.channel)}
@@ -230,18 +229,23 @@ const Footer: React.FC = () => {
               </div>
             )}
 
-            <h4 className="text-base font-bold text-slate-900 mb-4 tracking-wide uppercase text-xs">
+            <h4 className="text-base font-bold text-slate-900 mb-4 tracking-wide uppercase text-xs dark:text-white">
               Legal
             </h4>
             <ul className="space-y-3 text-sm">
               <li>
-                <NavLink href="/media/privacy" className="text-slate-600 hover:text-indigo-600 transition-colors duration-150">
+                <NavLink href={to("/media/privacypolicy")} className="text-slate-600 hover:text-indigo-600 transition-colors duration-150 dark:text-slate-400">
                   Privacy Policy
                 </NavLink>
               </li>
               <li>
-                <NavLink href="/media/terms" className="text-slate-600 hover:text-indigo-600 transition-colors duration-150">
+                <NavLink href={to("/media/termsofservice")} className="text-slate-600 hover:text-indigo-600 transition-colors duration-150 dark:text-slate-400">
                   Terms of Service
+                </NavLink>
+              </li>
+              <li>
+                <NavLink href={to("/media/helpcenter")} className="text-slate-600 hover:text-indigo-600 transition-colors duration-150 dark:text-slate-400">
+                  Help
                 </NavLink>
               </li>
             </ul>
@@ -250,7 +254,7 @@ const Footer: React.FC = () => {
 
         {/* Dynamic Addresses Showcase Section */}
         {displayedAddresses.length > 0 && (
-          <div className="pt-10 pb-4 border-b border-slate-200">
+          <div className="pt-10 pb-4 border-b border-slate-200 dark:border-slate-800">
             <h4 className="text-xs font-bold text-slate-400 uppercase tracking-widest mb-6 text-center sm:text-left">
               Our Locations & Contacts
             </h4>
@@ -258,7 +262,7 @@ const Footer: React.FC = () => {
               {displayedAddresses.map((addr, index) => (
                 <div 
                   key={addr.id || index}
-                  className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow duration-200 space-y-3"
+                  className="bg-white p-5 rounded-xl border border-slate-200/80 shadow-sm hover:shadow-md transition-shadow duration-200 space-y-3 dark:bg-slate-900 dark:border-slate-800"
                 >
                   <div className="flex items-center space-x-2 text-indigo-600 font-semibold text-sm">
                     <BuildingOfficeIcon className="w-4 h-4 shrink-0 text-indigo-500" />
@@ -270,7 +274,7 @@ const Footer: React.FC = () => {
                       href={`https://maps.google.com/?q=${encodeURIComponent(addr.address)}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-start space-x-2.5 text-xs text-slate-600 hover:text-indigo-600 transition-colors group"
+                      className="flex items-start space-x-2.5 text-xs text-slate-600 hover:text-indigo-600 transition-colors group dark:text-slate-400"
                     >
                       <MapPinIcon className="w-4 h-4 shrink-0 mt-0.5 text-slate-400 group-hover:text-indigo-600" />
                       <span className="leading-relaxed">{addr.address}</span>
@@ -280,7 +284,7 @@ const Footer: React.FC = () => {
                   {addr.contactPhone && (
                     <a
                       href={`tel:${addr.contactPhone}`}
-                      className="flex items-center space-x-2.5 text-xs text-slate-600 hover:text-indigo-600 transition-colors group"
+                      className="flex items-center space-x-2.5 text-xs text-slate-600 hover:text-indigo-600 transition-colors group dark:text-slate-400"
                     >
                       <PhoneIcon className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-indigo-600" />
                       <span>{addr.contactPhone}</span>
@@ -290,7 +294,7 @@ const Footer: React.FC = () => {
                   {addr.contactEmail && (
                     <a
                       href={`mailto:${addr.contactEmail}`}
-                      className="flex items-center space-x-2.5 text-xs text-slate-600 hover:text-indigo-600 transition-colors group"
+                      className="flex items-center space-x-2.5 text-xs text-slate-600 hover:text-indigo-600 transition-colors group dark:text-slate-400"
                     >
                       <EnvelopeIcon className="w-4 h-4 shrink-0 text-slate-400 group-hover:text-indigo-600" />
                       <span className="truncate">{addr.contactEmail}</span>
@@ -303,7 +307,7 @@ const Footer: React.FC = () => {
         )}
 
         {/* Bottom Bar */}
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4">
+        <div className="mt-8 flex flex-col sm:flex-row items-center justify-between text-xs text-slate-500 gap-4 dark:text-slate-400">
           <div>
             &copy; {year} {name}. All rights reserved.
           </div>
@@ -314,7 +318,7 @@ const Footer: React.FC = () => {
               href="https://salesmanpro.store" 
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[10px] font-black uppercase tracking-widest text-orange-600 hover:text-orange-700 transition-colors"
+              className="text-[10px] font-black uppercase tracking-widest text-orange-700 hover:text-orange-800 dark:text-orange-400 transition-colors"
             >
               salesmanpro.store
             </a>

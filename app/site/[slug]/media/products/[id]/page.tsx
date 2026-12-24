@@ -1,182 +1,76 @@
 import React from "react";
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
-import prisma from "@/server/db/prismadb";
-import { publicBlogWhere } from "@/lib/blog/contentService";
-import { getTenantProductDetail, getTenantProductMetadata } from "@/lib/tenant-product-service";
+import { headers } from "next/headers";
+import { notFound, redirect } from "next/navigation";
 import { extractListingId } from "@/lib/ghuba-slug";
+import { blogLinkPrefix } from "@/lib/blog/links";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import MediaEntertainmentView from "./MediaEntertainmentView";
-import NewsletterSection from "@/components/site/NewsletterSection/NewsletterSection";
+import { getTenantProductDetail } from "@/lib/tenant-product-service";
+import { getMediaItem, listPublicMedia, mediaPath, type MediaKind } from "@/lib/media/catalogue";
+import { getMediaMarks } from "@/lib/media/engagement";
+import MediaItemView from "./MediaEntertainmentView";
 
-export const revalidate = 60;
+export const dynamic = "force-dynamic";
 
-interface PageParams {
-  slug: string;
-  id: string;
-}
+type PageProps = { params: Promise<{ slug: string; id: string }> };
+const KINDS: MediaKind[] = ["VIDEO", "CONTENT", "PHOTO_ALBUM", "BLOG", "PODCAST"];
 
-interface PageProps {
-  params: Promise<PageParams> | PageParams;
-}
-
-async function resolveMediaEntity(slug: string, rawId: string) {
+/** An id names one item of one kind, so all kinds can be asked at once. */
+async function load({ params }: PageProps) {
+  const { slug, id } = await params;
   const company = await findCompanyCached(slug, "lean");
-  if (!company) return null;
-
-  const isObjectId = /^[0-9a-fA-F]{24}$/.test(rawId);
-  if (!isObjectId) return null;
-
-  const companyId = company.id;
-  const currency = company.currency || "KES";
-  const now = new Date();
-
-  // 1. Check Video
-  const video = await prisma.video.findFirst({
-    where: { id: rawId, companyId, status: "PUBLISHED" },
-    include: { mediaAsset: true, album: true },
-  });
-  if (video) {
-    const parentBlog = await prisma.blog.findFirst({
-      where: { videoAlbumId: video.albumId, companyId },
-      select: { isPremium: true, price: true, currency: true },
-    });
-    return {
-      product: {
-        id: video.id,
-        contentType: "VIDEO",
-        name: video.title || "Untitled Video",
-        title: video.title || "Untitled Video",
-        description: video.description || "",
-        companyId,
-        currency: parentBlog?.currency || currency,
-        price: parentBlog?.isPremium ? parentBlog.price || 0 : 0,
-        isPremium: Boolean(parentBlog?.isPremium && (parentBlog.price || 0) > 0),
-        images: video.mediaAsset?.thumbnailUrl ? [video.mediaAsset.thumbnailUrl] : [],
-        duration: video.mediaAsset?.duration || null,
-        tags: video.tags || [],
-      },
-      related: [],
-    };
-  }
-
-  // 2. Check Unified Content
-  const content = await prisma.content.findFirst({
-    where: {
-      id: rawId,
-      companyId,
-      AND: [
-        { OR: [{ published: true }, { status: "Published" }] },
-        { OR: [{ publishDate: { isSet: false } }, { publishDate: null }, { publishDate: { lte: now } }] },
-      ],
-    },
-    include: {
-      videoAlbum: { include: { videos: { include: { mediaAsset: true }, take: 1 } } },
-      photoAlbum: { include: { photos: { include: { mediaAsset: true }, take: 1 } } },
-    },
-  });
-  if (content) {
-    const thumb =
-      content.thumbnailUrl ||
-      content.videoAlbum?.videos?.[0]?.mediaAsset?.thumbnailUrl ||
-      content.photoAlbum?.photos?.[0]?.mediaAsset?.url ||
-      "";
-    return {
-      product: {
-        id: content.id,
-        contentType: "CONTENT",
-        name: content.title,
-        title: content.title,
-        description: content.description || content.excerpt || "",
-        companyId,
-        currency,
-        price: 0,
-        isPremium: false,
-        images: thumb ? [thumb] : [],
-        duration: content.duration || null,
-        tags: content.tags || [],
-      },
-      related: [],
-    };
-  }
-
-  // 3. Check Blog / Article
-  const blog = await prisma.blog.findFirst({
-    where: { ...publicBlogWhere(companyId), id: rawId },
-  });
-  if (blog) {
-    return {
-      product: {
-        id: blog.id,
-        contentType: "BLOG",
-        name: blog.title,
-        title: blog.title,
-        description: blog.excerpt || "",
-        companyId,
-        currency: blog.currency || currency,
-        price: blog.isPremium ? blog.price || 0 : 0,
-        isPremium: Boolean(blog.isPremium && (blog.price || 0) > 0),
-        images: blog.coverImage ? [blog.coverImage] : [],
-        tags: blog.tags || [],
-      },
-      related: [],
-    };
-  }
-
-  // 4. Check Podcast
-  const podcast = await prisma.podcast.findFirst({
-    where: { id: rawId, companyId },
-  });
-  if (podcast) {
-    return {
-      product: {
-        id: podcast.id,
-        contentType: "PODCAST",
-        name: podcast.title,
-        title: podcast.title,
-        description: podcast.description || "",
-        companyId,
-        currency: podcast.currency || currency,
-        price: podcast.isPremium ? podcast.price || 0 : 0,
-        isPremium: Boolean(podcast.isPremium && (podcast.price || 0) > 0),
-        images: podcast.coverImageUrl ? [podcast.coverImageUrl] : [],
-        duration: podcast.duration || null,
-        tags: [],
-      },
-      related: [],
-    };
-  }
-
-  // 5. Fallback to marketplaceListings
-  return getTenantProductDetail(slug, rawId);
+  if (!company) return { slug, id, company: null, item: null };
+  const found = await Promise.all(KINDS.map((kind) => getMediaItem(kind, extractListingId(id), company.id)));
+  const item = found.find((i) => i?.isPublic && !i.rightsReason) || null;
+  return { slug, id, company, item };
 }
 
-export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const resolved = (params as any) instanceof Promise ? await params : (params as PageParams);
-  const realId = extractListingId(resolved.id);
-  const mediaData = await resolveMediaEntity(resolved.slug, realId);
-  if (mediaData?.product) {
-    return {
-      title: mediaData.product.name || mediaData.product.title || "Media Detail",
-      description: mediaData.product.description || undefined,
-    };
-  }
-  return getTenantProductMetadata(resolved.slug, realId);
+export async function generateMetadata(props: PageProps): Promise<Metadata> {
+  const { company, item } = await load(props);
+  if (!company || !item) return { title: company?.name || "Not found" };
+  return {
+    title: `${item.title} | ${company.name}`,
+    description: item.description.slice(0, 200) || undefined,
+    openGraph: { title: item.title, description: item.description.slice(0, 200) || undefined, images: item.image ? [item.image] : undefined },
+  };
 }
 
-export default async function MediaDetailPage({ params }: PageProps) {
-  const resolved = (params as any) instanceof Promise ? await params : (params as PageParams);
-  const { slug, id } = resolved;
-  if (!slug || !id) notFound();
+export default async function MediaDetailPage(props: PageProps) {
+  const { slug, id, company, item } = await load(props);
+  if (!company) notFound();
+  const host = (await headers()).get("x-requested-host") || (await headers()).get("host");
+  const prefix = blogLinkPrefix(host, slug);
 
-  const realId = extractListingId(id);
-  const data = await resolveMediaEntity(slug, realId);
-  if (!data) notFound();
+  if (!item) {
+    // Goods the store sells keep their own page, with stock and the cart.
+    const product = await getTenantProductDetail(slug, extractListingId(id));
+    if (product) redirect(`${prefix}/ecommerce/products/${id}`);
+    notFound();
+  }
+  // Articles and episodes have their own reader and player.
+  if (item.kind === "BLOG" || item.kind === "PODCAST") redirect(`${prefix}${mediaPath(item.kind, item.id)}`);
 
+  const [others, marks] = await Promise.all([listPublicMedia(company, { type: item.kind, limit: 9 }), getMediaMarks(item.id)]);
   return (
-    <div>
-      <MediaEntertainmentView media={data.product} related={data.related || []} />
-      <NewsletterSection />
-    </div>
+    <MediaItemView
+      // Nothing here says where the file is: the browser asks for it after the access check.
+      item={{
+        id: item.id,
+        contentType: item.kind,
+        title: item.title,
+        description: item.description,
+        image: item.image,
+        duration: item.duration,
+        price: item.price,
+        currency: item.currency,
+        isPremium: item.isPremium,
+        photoCount: item.photoCount,
+        plays: Boolean(item.mediaUrl),
+      }}
+      likes={marks.likes}
+      companyId={company.id}
+      slug={company.slug}
+      related={JSON.parse(JSON.stringify(others.filter((o) => o.id !== item.id).slice(0, 3)))}
+    />
   );
 }

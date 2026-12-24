@@ -687,7 +687,10 @@ async function checkRoute(route: string, anyOf: string[]) {
       if (r.text.includes(HASH)) fail(`${name}: the answer contains a password hash`);
       if (!ok(r)) fail(`${name}: ${what}, got ${r.status} ${r.text.slice(0, 160)}`);
     };
-    await expect("staff without the permission must get 403", (r) => r.status === 403, params, nobody, body);
+    // Everyone may see and move the tasks given to them. Someone with none gets an empty list, never the store's tasks.
+    const ownWork = route === "tasks" && ["GET", "PATCH"].includes(method);
+    if (ownWork) await expect("staff see only their own work", (r) => r.status < 500 && !r.text.includes(ours.mark) && (method === "GET" || r.status >= 400), params, nobody, body);
+    else await expect("staff without the permission must get 403", (r) => r.status === 403, params, nobody, body);
     await expect("another company's staff must get 403", (r) => r.status === 403, params, outsider, { ...body, companyId: ours.id }, { companyId: ours.id });
 
     if (!OWN_CHECK.test(route)) {

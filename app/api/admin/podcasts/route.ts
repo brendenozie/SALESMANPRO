@@ -1,10 +1,10 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
+import { clearMediaCaches } from "@/lib/media/adminService";
 // app/api/admin/podcasts/route.ts
 
 import prisma from "@/server/db/prismadb";
 import { v4 as uuidv4 } from "uuid";
 
-import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
@@ -31,6 +31,7 @@ const getPodcasts = async (request: Request, context: { companyId?: string }) =>
 
   const podcasts = await prisma.podcast.findMany({
     where: whereClause,
+    orderBy: { releaseDate: "desc" },
     take: 200,
     include: {
       productCategory: {
@@ -149,10 +150,7 @@ const createPodcast = async (request: Request, context: any) => {
     },
   });
 
-  try {
-    await cacheDel(`tenant:${companyId}:podcasts:*`);
-    await cacheDel(`admin:podcasts:*`);
-  } catch (e) { }
+  await clearMediaCaches(companyId);
   return formatResponse(true, newPodcast, null, 201);
 };
 

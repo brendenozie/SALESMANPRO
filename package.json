@@ -19,6 +19,7 @@
     "report:sync-access": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json scripts/report-sync-access-changes.ts",
     "test:blog": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/blog-content-certification.test.ts",
     "test:restaurant": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/restaurant-certification.test.ts",
+    "test:media-business": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/media-certification.test.ts",
     "test:healthcare": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/healthcare-certification.test.ts",
     "test:services": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/service-provider-certification.test.ts",
     "test:unset-filters": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/unset-filters.test.ts",

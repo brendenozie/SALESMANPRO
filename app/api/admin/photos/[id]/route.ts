@@ -1,4 +1,4 @@
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { clearMediaCaches } from "@/lib/media/adminService";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
@@ -17,13 +17,6 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     }
 
   if (!id) return formatResponse(false, null, "Photo ID is required", 400);
-
-  const cacheKey = buildTenantCacheKey(id, "photos", {});
-
-  try {
-    const cached = await cacheGet(cacheKey);
-    if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
-  } catch (e) {}
 
   const companyId = context.companyId;
   const photo = await prisma.photo.findFirst({
@@ -44,10 +37,6 @@ export const GET = withApiHandler(async (request: Request, context: any) => {
     albumId: photo.albumId,
     companyId: photo.companyId,
   };
-
-  try {
-    await cacheSet(cacheKey, formatted, 60);
-  } catch (e) {}
 
   return formatResponse(true, formatted, null, 200);
 }, { requireAuth: true, requireTenant: true, requiredPermissions: ["cms.view", "cms.publish"], companyRecords: { id: "photo", albumId: "photoAlbum", mediaAssetId: "mediaAsset" } });
@@ -105,10 +94,7 @@ export const PUT = withApiHandler(async (request: Request, context: any) => {
       albumId: updatedPhoto.albumId,
     };
 
-    try {
-      await cacheDel(`tenant:${id}:photos:*`);
-      await cacheDel(`admin:photos:*`);
-    } catch (e) {}
+    await clearMediaCaches(companyId);
 
     return formatResponse(true, formatted, null, 200);
   } catch (err: any) {
@@ -148,10 +134,7 @@ export const DELETE = withApiHandler(async (request: Request, context: any) => {
         : []),
     ]);
 
-    try {
-      await cacheDel(`tenant:${id}:photos:*`);
-      await cacheDel(`admin:photos:*`);
-    } catch (e) {}
+    await clearMediaCaches(companyId);
 
     return formatResponse(true, null, "Photo deleted successfully", 200);
   } catch (err: any) {
