@@ -165,6 +165,12 @@ async function main() {
     const teacher = await person("EDUCATOR", school.id);
     const teaching = { "": true, students: true, teachersubjectlist: true, "assignments/[assignmentId]/grades": true, "report-card/class/[className]": true };
     await expect("teacher", teacher, school, { ...teaching, fee: false, "fee-invoices": false, payments: false, "staff-payroll": false });
+    const money = ["pay-links", "payouts", "finance", "finance-invoices", "revenuereport", "commissions", "commisions", "sales", "orders", "orders/[orderId]", "saas-billing",
+      "customerorders", "clientorders", "agentorders", "credit-accounts", "donations", "saas-plans", "pos", "company-pos", "storepos", "service-pos", "servicepos", "health-pos", "pos/kds"];
+    const each = (allowed: boolean) => Object.fromEntries(money.map((p) => [p, allowed]));
+    await expect("teacher", teacher, school, each(false));
+    await expect("head teacher", await person("HEADTEACHER", school.id), school, each(true));
+    await expect("the school's owner", school.owner, school, each(true));
     await expect("teacher elsewhere", teacher, otherSchool, all(false));
     // Known to the school only through the teacher's record.
     const visiting = await person("EDUCATOR", null);
