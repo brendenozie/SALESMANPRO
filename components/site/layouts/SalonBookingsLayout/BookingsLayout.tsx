@@ -1,22 +1,13 @@
+import React, { ReactNode } from 'react';
+import Header from './header/Header';
+import Footer from './footer/Footer';
 
-import React, { ReactNode } from "react";
-import "react-datepicker/dist/react-datepicker.css";
-import Header from "./header/Header";
-import Footer from "./footer/Footer";
-
-interface BookingsLayoutProps {
-  params: { storeFormData: any };
-  children: ReactNode;
-}
-
-export default function BookingsHeaderLayout({ params, children }: BookingsLayoutProps) {
-  const { storeFormData } = params;
-
+export default function SalonBookingsHeaderLayout({ children }: { params: { storeFormData: any }; children: ReactNode }) {
   return (
     <>
-      <Header/>
-      <section >{children}</section>
-      <Footer/>
+      <Header />
+      <section className="bg-stone-50 dark:bg-stone-950">{children}</section>
+      <Footer />
     </>
   );
 }

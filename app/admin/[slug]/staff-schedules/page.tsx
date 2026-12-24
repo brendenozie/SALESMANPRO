@@ -39,6 +39,7 @@ export default function AdminStaffSchedulesPage() {
   const [staffId, setStaffId] = useState("");
   const [staffList, setStaffList] = useState<any[]>([]);
   const [shifts, setShifts] = useState<ShiftRow[]>(DEFAULT_SHIFTS);
+  const [profile, setProfile] = useState({ takesBookings: true, publicBio: "", publicPhoto: "" });
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -48,8 +49,8 @@ export default function AdminStaffSchedulesPage() {
     setLoading(true);
     setError("");
     try {
-      const qs = selectedStaffId ? `?staffId=${encodeURIComponent(selectedStaffId)}` : "";
-      const res = await fetch(`/api/services/schedules${qs}`);
+      // The whole team every time: asking for one person would leave only that person in the list.
+      const res = await fetch("/api/services/schedules");
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to load schedules");
 
@@ -71,6 +72,11 @@ export default function AdminStaffSchedulesPage() {
       }
 
       const activeStaff = staffRows.find((s) => s.id === activeId);
+      setProfile({
+        takesBookings: activeStaff?.takesBookings !== false,
+        publicBio: activeStaff?.publicBio || "",
+        publicPhoto: activeStaff?.publicPhoto || "",
+      });
       const existing: any[] = activeStaff?.workSchedules || [];
       if (existing.length > 0) {
         setShifts(
@@ -154,6 +160,7 @@ export default function AdminStaffSchedulesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           staffId,
+          ...profile,
           schedules: shifts.map((s) => ({
             ...s,
             breakStart: s.breakStart || null,
@@ -163,7 +170,7 @@ export default function AdminStaffSchedulesPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to save schedule");
-      setMessage("Staff weekly shifts & breaks saved.");
+      setMessage("Saved. The website and calendar use these hours from now on.");
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -172,7 +179,7 @@ export default function AdminStaffSchedulesPage() {
   };
 
   return (
-    <div className="p-6 max-w-5xl mx-auto space-y-6">
+    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-6 text-gray-900 dark:text-gray-100">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
@@ -187,7 +194,7 @@ export default function AdminStaffSchedulesPage() {
         <button
           type="button"
           onClick={handleSave}
-          disabled={saving || !staffId}
+          disabled={saving || loading || !staffId}
           className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white text-sm font-semibold hover:bg-indigo-700 disabled:opacity-50"
         >
           <CheckIcon className="w-4 h-4" />
@@ -196,12 +203,12 @@ export default function AdminStaffSchedulesPage() {
       </div>
 
       {error && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm">
+        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 dark:bg-red-950/50 dark:border-red-900 dark:text-red-200 text-sm">
           {error}
         </div>
       )}
       {message && (
-        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm">
+        <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 dark:bg-emerald-950/50 dark:border-emerald-900 dark:text-emerald-200 text-sm">
           {message}
         </div>
       )}
@@ -214,9 +221,9 @@ export default function AdminStaffSchedulesPage() {
           <select
             value={staffId}
             onChange={(e) => handleStaffChange(e.target.value)}
-            className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-transparent text-sm min-w-[240px]"
+            className="px-3 py-2 rounded-lg border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-sm w-full sm:w-auto sm:min-w-[240px]"
           >
-            {staffList.length === 0 && <option value="">No staff profiles found</option>}
+            {staffList.length === 0 && <option value="">{loading ? "Loading..." : "No staff profiles found"}</option>}
             {staffList.map((st) => (
               <option key={st.id} value={st.id}>
                 {st.name || st.email} ({st.role || "STAFF"})
@@ -242,11 +249,57 @@ export default function AdminStaffSchedulesPage() {
         </div>
       </div>
 
+      {!loading && staffId && (
+        <section className="grid gap-4 rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 md:grid-cols-2">
+          <label className="flex items-start gap-3 md:col-span-2">
+            <input
+              type="checkbox"
+              checked={profile.takesBookings}
+              onChange={(e) => setProfile((p) => ({ ...p, takesBookings: e.target.checked }))}
+              className="mt-1 h-4 w-4 rounded border-gray-300 text-indigo-600"
+            />
+            <span>
+              <span className="block text-sm font-semibold">Takes bookings</span>
+              <span className="block text-sm text-gray-600 dark:text-gray-400">
+                Turn this off for people customers cannot book, such as a cashier. They keep their shifts and are not shown on the website.
+              </span>
+            </span>
+          </label>
+          {profile.takesBookings && (
+            <>
+              <label className="block text-sm font-medium">
+                About them, shown on the website
+                <textarea
+                  rows={3}
+                  maxLength={400}
+                  value={profile.publicBio}
+                  onChange={(e) => setProfile((p) => ({ ...p, publicBio: e.target.value }))}
+                  className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-950"
+                />
+              </label>
+              <label className="block text-sm font-medium">
+                Photo link (optional)
+                <input
+                  type="url"
+                  value={profile.publicPhoto}
+                  onChange={(e) => setProfile((p) => ({ ...p, publicPhoto: e.target.value }))}
+                  placeholder="https://"
+                  className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-normal dark:border-gray-700 dark:bg-gray-950"
+                />
+                <span className="mt-1 block text-xs font-normal text-gray-600 dark:text-gray-400">
+                  Copy a link from the Media Library. Without one, their account photo or initials are shown.
+                </span>
+              </label>
+            </>
+          )}
+        </section>
+      )}
+
       {loading ? (
         <div className="py-10 text-center text-gray-500 text-sm">Loading schedules...</div>
       ) : (
-        <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 overflow-x-auto">
+          <table className="w-full min-w-[640px] text-sm">
             <thead className="bg-gray-50 dark:bg-gray-800 text-left text-xs font-semibold text-gray-500 uppercase">
               <tr>
                 <th className="px-4 py-3">Day</th>
@@ -284,7 +337,7 @@ export default function AdminStaffSchedulesPage() {
                         onChange={(e) =>
                           updateShift(row.dayOfWeek, { startTime: e.target.value })
                         }
-                        className="px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent disabled:opacity-40"
+                        className="px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent dark:[color-scheme:dark] disabled:opacity-40"
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -295,7 +348,7 @@ export default function AdminStaffSchedulesPage() {
                         onChange={(e) =>
                           updateShift(row.dayOfWeek, { endTime: e.target.value })
                         }
-                        className="px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent disabled:opacity-40"
+                        className="px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent dark:[color-scheme:dark] disabled:opacity-40"
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -306,7 +359,7 @@ export default function AdminStaffSchedulesPage() {
                         onChange={(e) =>
                           updateShift(row.dayOfWeek, { breakStart: e.target.value })
                         }
-                        className="px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent disabled:opacity-40"
+                        className="px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent dark:[color-scheme:dark] disabled:opacity-40"
                       />
                     </td>
                     <td className="px-4 py-3">
@@ -317,7 +370,7 @@ export default function AdminStaffSchedulesPage() {
                         onChange={(e) =>
                           updateShift(row.dayOfWeek, { breakEnd: e.target.value })
                         }
-                        className="px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent disabled:opacity-40"
+                        className="px-2 py-1 rounded border border-gray-300 dark:border-gray-700 bg-transparent dark:[color-scheme:dark] disabled:opacity-40"
                       />
                     </td>
                   </tr>

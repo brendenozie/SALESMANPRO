@@ -37985,6 +37985,266 @@
       ]
     },
     {
+      "routeId": "page:/site/[slug]/bookings/payment-failed",
+      "pathPattern": "/site/[slug]/bookings/payment-failed",
+      "httpMethod": "GET",
+      "name": "Site [slug] Bookings Payment Failed",
+      "description": "App Router page at /site/[slug]/bookings/payment-failed",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "services",
+      "vertical": "services",
+      "sourceFile": "app/site/[slug]/bookings/payment-failed/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "services",
+        "services"
+      ]
+    },
+    {
+      "routeId": "page:/site/[slug]/bookings/payment-success",
+      "pathPattern": "/site/[slug]/bookings/payment-success",
+      "httpMethod": "GET",
+      "name": "Site [slug] Bookings Payment Success",
+      "description": "App Router page at /site/[slug]/bookings/payment-success",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "services",
+      "vertical": "services",
+      "sourceFile": "app/site/[slug]/bookings/payment-success/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "services",
+        "services"
+      ]
+    },
+    {
+      "routeId": "page:/site/[slug]/bookings/services",
+      "pathPattern": "/site/[slug]/bookings/services",
+      "httpMethod": "GET",
+      "name": "Site [slug] Bookings Services",
+      "description": "App Router page at /site/[slug]/bookings/services",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "services",
+      "vertical": "services",
+      "sourceFile": "app/site/[slug]/bookings/services/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "services",
+        "services"
+      ]
+    },
+    {
+      "routeId": "page:/site/[slug]/bookings/booking",
+      "pathPattern": "/site/[slug]/bookings/booking",
+      "httpMethod": "GET",
+      "name": "Site [slug] Bookings Booking",
+      "description": "App Router page at /site/[slug]/bookings/booking",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "services",
+      "vertical": "services",
+      "sourceFile": "app/site/[slug]/bookings/booking/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "services",
+        "services"
+      ]
+    },
+    {
+      "routeId": "page:/site/[slug]/bookings",
+      "pathPattern": "/site/[slug]/bookings",
+      "httpMethod": "GET",
+      "name": "Site [slug] Bookings",
+      "description": "App Router page at /site/[slug]/bookings",
+      "routeType": "PAGE",
+      "routeClass": "PUBLIC",
+      "module": "services",
+      "vertical": "services",
+      "sourceFile": "app/site/[slug]/bookings/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "edc6eb13845cc49c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "services",
+        "services"
+      ]
+    },
+    {
       "routeId": "page:/site/[slug]/bookings/cart",
       "pathPattern": "/site/[slug]/bookings/cart",
       "httpMethod": "GET",
@@ -38134,58 +38394,6 @@
       "approvalStatus": "APPROVED",
       "riskLevel": "LOW",
       "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
-      "tags": [
-        "store_tenant",
-        "services",
-        "services"
-      ]
-    },
-    {
-      "routeId": "page:/site/[slug]/bookings/checkoutv1",
-      "pathPattern": "/site/[slug]/bookings/checkoutv1",
-      "httpMethod": "GET",
-      "name": "Site [slug] Bookings Checkoutv1",
-      "description": "App Router page at /site/[slug]/bookings/checkoutv1",
-      "routeType": "PAGE",
-      "routeClass": "STORE_TENANT",
-      "module": "services",
-      "vertical": "services",
-      "sourceFile": "app/site/[slug]/bookings/checkoutv1/page.tsx",
-      "isDynamic": true,
-      "dynamicSegments": [
-        "[slug]"
-      ],
-      "middlewareProtected": false,
-      "serverProtected": false,
-      "existingAuthMechanisms": [],
-      "existingFeatureFlags": [],
-      "authSignatureHash": "edc6eb13845cc49c",
-      "discoveryState": "SYNCED",
-      "isOrphaned": false,
-      "isManaged": true,
-      "isProtectedCritical": false,
-      "status": "ACTIVE",
-      "accessScope": "AUTHORIZED_ROLES",
-      "requiredRoles": [],
-      "requiredPermissions": [],
-      "requiresTenant": true,
-      "requiredPlanTier": null,
-      "requiredSubscriptionGate": null,
-      "allowedEnvironments": [
-        "development",
-        "staging",
-        "production"
-      ],
-      "featureGroup": null,
-      "linkedFeatureFlagKey": "services.core",
-      "dependencies": [
-        "services.core"
-      ],
-      "rolloutPercentage": 100,
-      "testStatus": "PASSED",
-      "approvalStatus": "APPROVED",
-      "riskLevel": "MEDIUM",
-      "recommendedPolicy": "Require authenticated user + tenant membership or verified device token.",
       "tags": [
         "store_tenant",
         "services",
@@ -189834,6 +190042,61 @@
       "sourceFile": "app/api/services/availability/route.ts",
       "isDynamic": false,
       "dynamicSegments": [],
+      "middlewareProtected": false,
+      "serverProtected": false,
+      "existingAuthMechanisms": [
+        "withApiHandler(requireAuth:false)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "7994db5e999ac4a9",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": "services.core",
+      "dependencies": [
+        "services.core"
+      ],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Verify whether endpoint should be public or require session authentication.",
+      "tags": [
+        "api",
+        "services",
+        "services",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/site/[slug]/booking-info",
+      "pathPattern": "/api/site/[slug]/booking-info",
+      "httpMethod": "GET",
+      "name": "Site [slug] Booking Info",
+      "description": "Public opening hours, team, reviews and booking terms",
+      "routeType": "API",
+      "routeClass": "API",
+      "module": "services",
+      "vertical": "services",
+      "sourceFile": "app/api/site/[slug]/booking-info/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]"
+      ],
       "middlewareProtected": false,
       "serverProtected": false,
       "existingAuthMechanisms": [

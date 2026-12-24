@@ -10,6 +10,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { hasAnyPermission } from "@/lib/rbac";
+import { takesBookings } from "@/lib/services/availabilityEngine";
 import { isOwnRecordsOnly } from "@/lib/services/serviceAccess";
 
 import { z } from "zod";
@@ -43,6 +44,7 @@ export const GET = withApiHandler(
           id: true,
           jobTitle: true,
           department: true,
+          permissions: true,
           user: { select: { name: true, ...(seesAll ? { email: true } : {}) } },
         },
       }),
@@ -63,8 +65,11 @@ export const GET = withApiHandler(
       schedulesByStaff.set(sched.staffId, list);
     }
 
-    const enrichedStaff = staff.map((s) => ({
+    const enrichedStaff = staff.map(({ permissions, ...s }: any) => ({
       ...s,
+      takesBookings: takesBookings(permissions),
+      publicBio: permissions?.publicBio || "",
+      publicPhoto: permissions?.publicPhoto || "",
       workSchedules: schedulesByStaff.get(s.id) || [],
     }));
 
@@ -117,13 +122,27 @@ export const POST = withApiHandler(
 
     const staff = await prisma.staffProfile.findFirst({
       where: { id: staffId, companyId },
-      select: { id: true },
+      select: { id: true, permissions: true },
     });
     if (!staff) {
       return NextResponse.json({ success: false, error: "Staff profile not found in this tenant" }, { status: 404 });
     }
 
+    const photo = String(body.publicPhoto || "").trim();
+    if (photo && !/^(https:\/\/|\/)/.test(photo)) {
+      return NextResponse.json({ success: false, error: "The photo must be an https link." }, { status: 400 });
+    }
+    const profile = {
+      ...(typeof body.takesBookings === "boolean" ? { takesBookings: body.takesBookings } : {}),
+      ...(body.publicBio !== undefined ? { publicBio: String(body.publicBio || "").trim().slice(0, 400) } : {}),
+      ...(body.publicPhoto !== undefined ? { publicPhoto: photo.slice(0, 500) } : {}),
+    };
+
     await prisma.$transaction(async (tx: any) => {
+      if (Object.keys(profile).length > 0) {
+        const current = staff.permissions && typeof staff.permissions === "object" ? (staff.permissions as any) : {};
+        await tx.staffProfile.update({ where: { id: staffId }, data: { permissions: { ...current, ...profile } } });
+      }
       await tx.staffSchedule.deleteMany({
         where: { companyId, staffId },
       });

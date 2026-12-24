@@ -1,113 +1,46 @@
 'use client';
 
-import { ThemeSectionContainer } from '@/lib/website-builder/createThemeSectionAdapter';
-
 import React from 'react';
-import dynamic from 'next/dynamic';
-
-import 'react-datepicker/dist/react-datepicker.css';
-import { StoreForm } from '@/types/typings';
-
-// Above-the-fold components - statically imported for LCP performance
+import { ThemeSectionContainer } from '@/lib/website-builder/createThemeSectionAdapter';
+import { KitAbout, KitCta, KitFaqs, KitFeatures, KitGallery, KitReviews, KitTeam, KitVisit } from '@/components/site/services/themeKit';
+import { changeTerms, type useBookingSite } from '@/components/site/services/useBookingSite';
+import type { StoreForm } from '@/types/typings';
+import { DRY } from '../skin';
 import Hero from './components/HeroSection';
-import { SkeletonGrid } from './components/SkeletonGrid/SkeletonGrid';
-
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-
-// Dynamically import sections with heavy logic or animations
-const FeaturesSection = dynamic<any>(() => import('./components/FeaturesSection'), { loading: () => <div className="py-20 bg-gray-50 dark:bg-gray-900"><SkeletonGrid count={8} /></div>, });
-const StyleGallerySection = dynamic<any>(() => import('./components/StyleGallerySection'), { loading: () => <div className="py-20 bg-gray-50 dark:bg-gray-900"><SkeletonGrid count={8} /></div>, });
-import BenefitsSection from './components/BenefitsSection';
+import ServicesSection from './components/MessagesSection';
 import PricingAndStatsSection from './components/PricingAndStatsSection';
-import MassageFeatures from './components/MessagesSection';
-import TestimonialsSection from './components/TestimonialsSection';
-import CtaSection from './components/CtaSection';
-import FAQsSection from './components/FAQsSection';
 
-const fetcher = (url: string) => fetch(url).then(res => res.json());
+/** What happens, in order. Every line follows from the business's saved booking rules. */
+const steps = (info: ReturnType<typeof useBookingSite>['info']) => [
+  { title: 'Choose a service', description: 'See the price and how long it takes before you book.' },
+  { title: 'Choose a time', description: 'Come to us, or give your address at checkout and ask us to come to you.' },
+  { title: 'Follow your order', description: 'You get a reference and a link that shows where things stand.' },
+  { title: 'Change of plan', description: changeTerms(info.terms) },
+];
 
-export default function BookingsSite({ pageData, companyId }: { pageData: StoreForm, companyId: string }) {
-  // Fetch client-side social proof
-  
-  const testimonialsData = { data: pageData.testimonials || [] };
-  const blogsData = { data: pageData.blogs || [] }; 
-  const faqsData = { data: pageData.faqs || [] };
-
-  const { 
-    name, 
-    slug, 
-    description, 
-    bannerUrl, 
-    marketplaceListings, 
-    heroSlides, 
-    themeSettings, 
-    CoreValues, 
-    stats, 
-    pricingTiers, 
-    promotions 
-  } = pageData;
-
-  
-  const sectionMap: Record<string, React.ReactNode> = {
-    'hero': <Hero name={name} description={description} bannerUrl={bannerUrl} marketplaceListings={marketplaceListings} heroSlides={heroSlides} />,
-    'drycleaning-hero': <Hero name={name} description={description} bannerUrl={bannerUrl} marketplaceListings={marketplaceListings} heroSlides={heroSlides} />,
-    'features': <FeaturesSection name={name} description={description} themeSettings={themeSettings} CoreValues={CoreValues} />,
-    'drycleaning-features': <FeaturesSection name={name} description={description} themeSettings={themeSettings} CoreValues={CoreValues} />,
-    'massage-features': <MassageFeatures marketplaceListings={marketplaceListings} slug={slug} themeSettings={themeSettings} />,
-    'services': <MassageFeatures marketplaceListings={marketplaceListings} slug={slug} themeSettings={themeSettings} />,
-    'drycleaning-services': <MassageFeatures marketplaceListings={marketplaceListings} slug={slug} themeSettings={themeSettings} />,
-    'pricing-and-stats': <PricingAndStatsSection stats={stats} pricingTiers={pricingTiers} themeSettings={themeSettings} />,
-    'drycleaning-pricing': <PricingAndStatsSection stats={stats} pricingTiers={pricingTiers} themeSettings={themeSettings} />,
-    'style-gallery': <StyleGallerySection />,
-    'drycleaning-gallery': <StyleGallerySection />,
-    'benefits': <BenefitsSection name={name} description={description} bannerUrl={bannerUrl} themeSettings={themeSettings} promotions={promotions} />,
-    'drycleaning-benefits': <BenefitsSection name={name} description={description} bannerUrl={bannerUrl} themeSettings={themeSettings} promotions={promotions} />,
-    'testimonials': <TestimonialsSection />,
-    'drycleaning-testimonials': <TestimonialsSection />,
-    'cta': <CtaSection />,
-    'drycleaning-cta': <CtaSection />,
-    'faqs': faqsData?.data ? <FAQsSection faqs={faqsData.data} name={name} themeSettings={themeSettings} /> : null,
-    'drycleaning-faqs': faqsData?.data ? <FAQsSection faqs={faqsData.data} name={name} themeSettings={themeSettings} /> : null,
+/** Booking & Appointments, theme 4: dry cleaning and laundry. */
+export default function DrycleaningBookingsSite({ pageData }: { pageData: StoreForm; companyId: string }) {
+  const p = pageData as any;
+  const nodes: Record<string, [string, React.ReactNode, string[]]> = {
+    // Section: component, element, and the names published sites may have saved it under.
+    hero: ['Hero', <Hero heroSlides={p.heroSlides} ownSlides={p.heroSlides} marketplaceListings={p.marketplaceListings} />, []],
+    services: ['MassageFeatures', <ServicesSection marketplaceListings={p.marketplaceListings} />, ['massage-features']],
+    features: ['FeaturesSection', <KitFeatures skin={DRY} CoreValues={p.CoreValues} steps={steps} />, []],
+    team: ['BookingTeamSection', <KitTeam skin={DRY} />, []],
+    'style-gallery': ['StyleGallerySection', <KitGallery skin={DRY} galleries={p.galleries} />, ['gallery']],
+    'pricing-and-stats': ['PricingAndStatsSection', <PricingAndStatsSection stats={p.stats} pricingTiers={p.pricingTiers} />, ['pricing', 'pricing-stats']],
+    benefits: ['BenefitsSection', <KitAbout skin={DRY} promotions={p.promotions} />, ['about']],
+    testimonials: ['TestimonialsSection', <KitReviews skin={DRY} testimonials={p.testimonials} />, []],
+    faqs: ['FAQsSection', <KitFaqs skin={DRY} faqs={p.faqs} />, ['faq']],
+    visit: ['BookingVisitSection', <KitVisit skin={DRY} />, ['contact']],
+    cta: ['CtaSection', <KitCta skin={DRY} />, []],
   };
-
+  const sectionMap = Object.fromEntries(Object.entries(nodes).flatMap(([id, [, node, also]]) => [id, ...also].flatMap((k) => [[k, node], [`drycleaning-${k}`, node]])));
+  const order = ['hero', 'features', 'services', 'pricing-and-stats', 'style-gallery', 'benefits', 'testimonials', 'team', 'faqs', 'visit', 'cta'];
   const staticFallback = (
     <>
-      <div id="section-hero" data-editor-section="hero" data-editor-component="Hero">
-        <Hero name={name} description={description} bannerUrl={bannerUrl} marketplaceListings={marketplaceListings} heroSlides={heroSlides} />
-      </div>
-      <div id="section-features" data-editor-section="features" data-editor-component="FeaturesSection">
-        <FeaturesSection name={name} description={description} themeSettings={themeSettings} CoreValues={CoreValues} />
-      </div>
-      <div id="section-massage-features" data-editor-section="massage-features" data-editor-component="MassageFeatures">
-        <MassageFeatures marketplaceListings={marketplaceListings} slug={slug} themeSettings={themeSettings} />
-      </div>
-      <div id="section-pricing-and-stats" data-editor-section="pricing-and-stats" data-editor-component="PricingAndStatsSection">
-        <PricingAndStatsSection stats={stats} pricingTiers={pricingTiers} themeSettings={themeSettings} />
-      </div>
-      <div id="section-style-gallery" data-editor-section="style-gallery" data-editor-component="StyleGallerySection">
-        <StyleGallerySection />
-      </div>
-      <div id="section-benefits" data-editor-section="benefits" data-editor-component="BenefitsSection">
-        <BenefitsSection name={name} description={description} bannerUrl={bannerUrl} themeSettings={themeSettings} promotions={promotions} />
-      </div>
-      <div id="section-testimonials" data-editor-section="testimonials" data-editor-component="TestimonialsSection">
-        <TestimonialsSection />
-      </div>
-      <div id="section-cta" data-editor-section="cta" data-editor-component="CtaSection">
-        <CtaSection />
-      </div>
-      {faqsData?.data && (
-        <div id="section-faqs" data-editor-section="faqs" data-editor-component="FAQsSection">
-          <FAQsSection faqs={faqsData.data} name={name} themeSettings={themeSettings} />
-        </div>
-      )}
+      {order.map((id) => <div key={id} id={`section-${id}`} data-editor-section={id} data-editor-component={nodes[id][0]}>{nodes[id][1]}</div>)}
     </>
   );
-
-  return (
-    <div className="bg-white dark:bg-[#080a0c] selection:bg-teal-100 selection:text-teal-900 transition-colors duration-500">
-      <ThemeSectionContainer sections={pageData?.sections} sectionMap={sectionMap} staticFallback={staticFallback} />
-    </div>
-  );
+  return <ThemeSectionContainer sections={p?.sections} sectionMap={sectionMap} staticFallback={staticFallback} />;
 }

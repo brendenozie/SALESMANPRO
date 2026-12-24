@@ -1,4 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { buildTenantUrl } from "@/lib/tenant/tenant-router";
+import { bookingPageFor, serviceBaseForTemplate } from "@/lib/services/serviceBase";
 import { loadStore } from "@/lib/loadStore";
 import { StoreDataSync } from "@/contexts/StoreContext";
 import WebsiteRenderer from "@/components/website-builder/WebsiteRenderer";
@@ -103,6 +106,12 @@ export default async function CustomStorePage({ params }: CustomStorePageProps) 
   const { pageData, raw, canonicalTemplate, ghubaData } = await loadStore(slug);
   if (pageData && canonicalTemplate?.id) {
     (pageData as any).templateId = canonicalTemplate.id;
+  }
+
+  // Booking themes have real pages for these. Without this, /services or /book showed the home page again.
+  if (serviceBaseForTemplate(canonicalTemplate?.id) === "/bookings") {
+    const page = bookingPageFor(currentSlug);
+    if (page) redirect(buildTenantUrl({ slug, path: page, context: { host: (await headers()).get("host") || undefined } }));
   }
 
   // Direct render for order tracking requests across all template sites

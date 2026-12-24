@@ -18,6 +18,7 @@ import {
   StateTransitionError,
 } from "@/lib/services/serviceLifecycle";
 import { bookingTrackingUrl, deliverToCustomer } from "@/lib/services/bookingNotifier";
+import { SERVICE_BASE_SELECT } from "@/lib/services/storefrontBase";
 import { addBookingMessage } from "@/lib/services/bookingMessages";
 import { getBookingBalance } from "@/lib/services/bookingBalance";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
@@ -311,6 +312,41 @@ export const PATCH = withApiHandler(
     // Refunds go through the order, where the money is. Setting a label here would only hide a debt.
     const ALLOWED_PAYMENT_STATUSES = new Set(["COMPLETED"]);
 
+    // Before anything else: people limited to their own work must not reach a colleague's booking by any action.
+    if (ownOnly) {
+      const mine = await prisma.serviceBooking.findFirst({
+        where: { id, companyId, ...bookingScope(auth) },
+        select: { id: true },
+      });
+      if (!mine) return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
+      if (isRescheduleRequest || action === "DECLINE_RESCHEDULE" || Array.isArray(crewStaffIds) || (status && !OWN_BOOKING_STATUSES.has(String(status)))) {
+        return NextResponse.json(
+          { success: false, error: "You can update progress on your own appointments. Ask a manager for other changes." },
+          { status: 403 }
+        );
+      }
+    }
+
+    if (action === "NOTE") {
+      const text = String(body.note || "").trim().slice(0, 1000);
+      if (!text) return NextResponse.json({ success: false, error: "Write a note first." }, { status: 400 });
+      const booking = await prisma.serviceBooking.findFirst({ where: { id, companyId }, select: { status: true, propertyDetails: true, auditHistory: true } });
+      if (!booking) return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
+      const props = booking.propertyDetails && typeof booking.propertyDetails === "object" ? (booking.propertyDetails as any) : {};
+      const at = new Date().toISOString();
+      const saved = await prisma.serviceBooking.update({
+        where: { id },
+        data: {
+          propertyDetails: { ...props, teamNotes: [...(Array.isArray(props.teamNotes) ? props.teamNotes : []), { by: (context.user as any)?.name || "Team", text, at }].slice(-50) },
+          auditHistory: [
+            ...(Array.isArray(booking.auditHistory) ? (booking.auditHistory as any[]) : []),
+            { actorId: context.user?.id || "STAFF", actorRole: context.user?.role || "ADMIN", fromStatus: booking.status, toStatus: booking.status, reason: "Team note added", timestamp: at },
+          ],
+        },
+      });
+      return NextResponse.json({ success: true, data: { id: saved.id } }, { status: 200 });
+    }
+
     if (action === "MESSAGE") {
       try {
         const sent = await addBookingMessage({
@@ -375,19 +411,6 @@ export const PATCH = withApiHandler(
       );
     }
 
-    if (ownOnly) {
-      const mine = await prisma.serviceBooking.findFirst({
-        where: { id, companyId, ...bookingScope(auth) },
-        select: { id: true },
-      });
-      if (!mine) return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
-      if (isRescheduleRequest || Array.isArray(crewStaffIds) || (status && !OWN_BOOKING_STATUSES.has(String(status)))) {
-        return NextResponse.json(
-          { success: false, error: "You can update progress on your own appointments. Ask a manager for other changes." },
-          { status: 403 }
-        );
-      }
-    }
     if ((paymentStatus || tipAmount !== undefined) && !mayTakePayment) {
       return NextResponse.json({ success: false, error: "You do not have permission to record payments." }, { status: 403 });
     }
@@ -494,7 +517,7 @@ export const PATCH = withApiHandler(
         const existing = await prisma.serviceBooking.findFirst({
           where: { id, companyId },
           include: {
-            company: { select: { name: true, slug: true } },
+            company: { select: { name: true, slug: true, ...SERVICE_BASE_SELECT } },
             marketplaceListing: { select: { name: true } },
             assignedStaff: { select: { jobTitle: true, user: { select: { name: true } } } },
           },
@@ -572,7 +595,7 @@ export const PATCH = withApiHandler(
             name: existing.customerName,
             subject: `Appointment reminder: ${existing.bookingReference || ""}`,
             text: `Hi ${existing.customerName}, a reminder for ${service} at ${existing.company?.name || "our shop"} on ${day} at ${existing.startTime} with ${who}. Ref: ${existing.bookingReference || existing.id.slice(-6)}.`,
-            actionUrl: bookingTrackingUrl({ id: companyId, slug: existing.company?.slug }, existing.bookingReference),
+            actionUrl: bookingTrackingUrl({ ...existing.company, id: companyId }, existing.bookingReference),
           });
           if (delivery.status !== "SENT") {
             return NextResponse.json(

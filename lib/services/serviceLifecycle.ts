@@ -12,6 +12,7 @@ import { randomInt } from "crypto";
 import prisma from "../../server/db/prismadb";
 import {
   evaluateSlot,
+  leastBusy,
   loadDayContext,
   minutesToTimeString,
   parseDateBoundsUTC,
@@ -302,6 +303,7 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
     const buffer = resolveBuffer(ctx, input.bufferTimeMinutes);
     if (startMinute + duration > 24 * 60) throw new BookingInputError("The appointment would run past midnight.");
 
+    let assignee = staffId;
     // A walk-in is already in the building, so it is recorded even when the diary is full.
     if (!isWalkIn && !input.allowOverlap) {
       const decision = evaluateSlot(ctx, {
@@ -313,6 +315,7 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
         enforceHours,
       });
       if (!decision.available) throw new SlotConflictError(`Slot conflict: ${decision.reason}`);
+      if (!assignee && policies.autoAssignStaff) assignee = leastBusy(ctx, decision.freeStaffIds || []);
     }
 
     const listPrice = listing?.finalPrice || listing?.sellingPrice || 0;
@@ -360,7 +363,7 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
         marketplaceListingId: listingId,
         orderId: orderId || null,
         consumerId: consumerId || null,
-        assignedStaffId: staffId,
+        assignedStaffId: assignee,
         resourceId,
         customerEmail: customerEmail || null,
         vertical: vertical as any,
@@ -417,7 +420,7 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
     notifyAdmins(b, {
       eventType: "ORDER_CREATED",
       title: `New Service Booking (${b.bookingReference})`,
-      message: `${customerName} booked ${b.marketplaceListing?.name || "a service"} for ${when}${b.status === "PENDING_APPROVAL" ? ". Approval needed" : ""}.`,
+      message: `${customerName} booked ${b.marketplaceListing?.name || "a service"} for ${when}${b.status === "PENDING_APPROVAL" ? ". Approval needed" : ""}${b.assignedStaffId ? "" : ". Nobody is assigned yet"}.`,
       key: `notif-booking-created-${b.id}`,
     });
     if (b.assignedStaffId && b.status !== "AWAITING_DEPOSIT") {
@@ -494,9 +497,19 @@ export async function applyTransition(tx: any, params: TransitionInput & { skipJ
   }
   if (targetStaff && !isObjectId(targetStaff)) throw new BookingInputError("Unknown staff member.");
 
+  const assignee = staffChanged && targetStaff
+    ? await tx.staffProfile.findFirst({ where: { id: targetStaff, companyId }, select: { jobTitle: true, user: { select: { name: true } } } })
+    : null;
+  // What changed, in words, for the booking's history.
+  const changes = [
+    toStatus !== existing.status ? `Status updated to ${toStatus}` : "",
+    moved ? `Moved from ${existingDate} ${existing.startTime} to ${targetDate} ${targetStart}` : "",
+    staffChanged ? (targetStaff ? `Assigned to ${assignee?.user?.name || assignee?.jobTitle || "staff"}` : "Nobody assigned") : "",
+  ].filter(Boolean).join(". ");
+
   const data: any = {
     status: toStatus as any,
-    auditHistory: [...history, auditEntry(actorId, actorRole, existing.status, toStatus, reason || `Status updated to ${toStatus}`)],
+    auditHistory: [...history, auditEntry(actorId, actorRole, existing.status, toStatus, [reason, changes].filter(Boolean).join(": ") || `Status updated to ${toStatus}`)],
   };
   if (toStatus === "CANCELLED" || toStatus === "REJECTED") data.cancellationReason = reason || toStatus;
   if (toStatus !== "AWAITING_DEPOSIT") data.holdExpiresAt = null;

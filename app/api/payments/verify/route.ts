@@ -2,6 +2,7 @@ import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { isFullyRefundedCharge, syncAuthoritativePayment } from "@/lib/payments/syncPayment";
+import { SERVICE_BASE_SELECT, serviceBaseForCompany } from "@/lib/services/storefrontBase";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 import { getPlatformPaystackCredentials } from "@/lib/payments/resolver";
 import { getAuthSession } from "@/lib/auth";
@@ -414,10 +415,10 @@ export async function GET(req: Request) {
       // A booking has its own page, which shows its true state and lets the customer try again.
       const booking = await prisma.serviceBooking.findFirst({
         where: { order: { is: { trackingNumber: result.orderTracking } }, bookingReference: { not: null } },
-        select: { companyId: true, bookingReference: true },
+        select: { companyId: true, bookingReference: true, company: { select: SERVICE_BASE_SELECT } },
       });
       if (booking && result.companySlug) {
-        const bookingUrl = new URL(`${resolvedBaseUrl}/site/${result.companySlug}/service-provider/trackorder`);
+        const bookingUrl = new URL(`${resolvedBaseUrl}/site/${result.companySlug}${serviceBaseForCompany(booking.company)}/trackorder`);
         bookingUrl.searchParams.set("token", buildSignedTrackingToken(booking.companyId, booking.bookingReference!));
         return NextResponse.redirect(bookingUrl);
       }

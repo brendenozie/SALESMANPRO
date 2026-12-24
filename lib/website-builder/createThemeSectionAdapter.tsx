@@ -368,7 +368,8 @@ export function ThemeSectionContainer({
           let matchedKey = Object.keys(sectionMap)
             .filter((k) => {
               const lk = k.toLowerCase();
-              return lk === secId || (lk.includes('-') && secId.startsWith(`${lk}-`));
+              // The builder saves an id with "sec-" in front.
+              return lk === secId || lk === secId.replace(/^sec-/, '') || (lk.includes('-') && secId.startsWith(`${lk}-`));
             })
             .sort((a, b) => b.length - a.length)[0] as string | undefined;
 

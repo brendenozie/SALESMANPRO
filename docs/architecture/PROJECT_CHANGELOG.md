@@ -4,8 +4,15 @@ Changes that alter how the system fits together, newest first. Not a release cha
 
 Format: **Change** → architectural impact. Affected docs.
 
+## 2026-12-25
+
+- **Barbershop and Dry Cleaning use the booking engine too** → their home pages share `components/site/services/themeKit.tsx`, drawn with each theme's `skin.ts`. In `ThemeSectionContainer`, a saved `sec-<id>` now matches the section with exactly that id first. Reference: `docs/booking-appointments.md`.
+
 ## 2026-12-24
 
+- **Booking & Appointments websites use the booking engine** → both themes and every `/site/[slug]/bookings/*` page read live services, hours, team and reviews (`/api/site/[slug]/booking-info`) and book through the shared checkout. The shop-style pages, sample customers and fixed time slots are gone. Reference: `docs/booking-appointments.md`. ROUTES, BUSINESS_LOGIC.
+- **Customers stay in their business's own website** → tracking links, payment returns and shared pages use `serviceBaseForCompany`: `/bookings` for booking themes, `/service-provider` otherwise. BUSINESS_LOGIC.
+- **A business decides who takes bookings, and can assign work automatically** → `takesBookings` on staff and `autoAssignStaff` in the booking rules. BUSINESS_LOGIC, ADR-038.
 - **Gym memberships and sessions keep their own payments** → `lib/fitness/payments.ts` settles M-Pesa, Paystack and staff payments; `server/services/fitnessService.ts` holds the lifecycle. Joining online works for the first time. New optional fields on `FitnessMembership` and `Booking`, with indexes: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE, ADR-037. `npm run test:fitness-business`. Report: `docs/fitness-certification.md`.
 - **Gym roles** → permissions `fitness.desk` and `fitness.coach`, and three templates in `lib/rbac/roleTemplates.ts`. Trainers see their own classes and members. AUTH, ADR-037.
 - **Gym admin pages and `/admin/[slug]` call `requireAdminPage`** → `lib/rbac/adminPageGuard.ts`, before their first query. The admin layout uses the same rule for who belongs to a business. AUTH.

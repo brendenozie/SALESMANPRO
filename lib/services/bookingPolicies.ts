@@ -25,6 +25,8 @@ export interface ServiceBookingPolicies {
   allowPayOnSite: boolean;
   /** Share of the price asked for when a deposit is required. */
   depositPercent: number;
+  /** Give a booking to the free person with the least work when the customer did not choose one. */
+  autoAssignStaff: boolean;
   timezoneOffsetMinutes: number;
 }
 
@@ -43,6 +45,7 @@ export const DEFAULT_BOOKING_POLICIES: ServiceBookingPolicies = {
   closedDates: [],
   allowPayOnSite: true,
   depositPercent: 50,
+  autoAssignStaff: false,
   timezoneOffsetMinutes: 180,
 };
 
@@ -85,6 +88,7 @@ export function normalizeBookingPolicies(raw: unknown): ServiceBookingPolicies {
       : [],
     allowPayOnSite: bool(src.allowPayOnSite, d.allowPayOnSite),
     depositPercent: num(src.depositPercent, d.depositPercent, 1, 100),
+    autoAssignStaff: bool(src.autoAssignStaff, d.autoAssignStaff),
     timezoneOffsetMinutes: num(src.timezoneOffsetMinutes, d.timezoneOffsetMinutes, -720, 840),
   };
 }

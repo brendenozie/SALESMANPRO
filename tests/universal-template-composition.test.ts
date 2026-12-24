@@ -143,7 +143,11 @@ function runUniversalTests() {
   for (const entry of layoutEntries) {
     const filePath = path.join(layoutsDir, entry.name, `${entry.name}.tsx`);
     if (!fs.existsSync(filePath)) continue;
-    const content = fs.readFileSync(filePath, "utf-8");
+    // Some themes put the tag on their <header> and <footer> instead of on a wrapper, so that the header can stick.
+    const content = [filePath, ...["header/Header.tsx", "footer/Footer.tsx"].map((f) => path.join(layoutsDir, entry.name, f))]
+      .filter((f) => fs.existsSync(f))
+      .map((f) => fs.readFileSync(f, "utf-8"))
+      .join("\n");
     if (content.includes('data-editor-section="header"')) {
       headerWrappedCount++;
     }

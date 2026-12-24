@@ -46,6 +46,11 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
   const accentColor = storeFormData?.themeSettings?.accentColor || "#FBBF24";
 
   const [activeTab, setActiveTab] = useState('profile');
+  // Links such as ?tab=booking-policies open that tab.
+  useEffect(() => {
+    const tab = new URLSearchParams(window.location.search).get('tab');
+    if (tab) setActiveTab(tab);
+  }, []);
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
   // Profile fields bindings states
@@ -156,14 +161,14 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
 
   return (
     <div
-      className="bg-gray-50 min-h-screen font-sans"
+      className="bg-gray-50 dark:bg-slate-950 min-h-screen font-sans"
       style={{
         '--primary-color': primaryColor,
         '--primary-color-hover': primaryColor + 'D0',
         '--accent-color': accentColor,
       } as React.CSSProperties}
     >
-      <div className="max-w-7xl mx-auto bg-white rounded-2xl shadow-xl border border-gray-100 flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-gray-100">
+      <div className="max-w-7xl mx-auto overflow-hidden bg-white rounded-2xl shadow-xl border border-gray-100 flex flex-col lg:flex-row divide-y lg:divide-y-0 lg:divide-x divide-gray-100 dark:border-gray-800 dark:divide-gray-800 dark:bg-gray-900">
 
         {/* Navigation Control Panel */}
         <nav className="w-full lg:w-1/4 flex lg:flex-col p-4 overflow-x-auto gap-2">
@@ -187,23 +192,24 @@ export default function UserSettingsPage({ companyId }: { companyId: string }) {
               onClick={() => setActiveTab(id)}
               className={clsx(
                 "flex items-center gap-4 px-5 py-3 rounded-xl font-semibold text-sm text-left transition-all",
-                activeTab === id ? 'bg-[var(--primary-color)] text-white shadow-md' : 'text-gray-700 hover:bg-gray-50'
+                activeTab === id ? 'bg-[var(--primary-color)] text-white shadow-md' : 'text-gray-700 hover:bg-gray-50 dark:text-gray-300 dark:hover:bg-gray-800'
               )}
             >
               <Icon className={clsx("h-5 w-5", activeTab === id ? 'text-white' : text)} />
               {label}
             </button>
           ))}
-          <button onClick={() => logoutUser()} className="mt-auto flex items-center gap-4 px-5 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 rounded-xl">
+          <button onClick={() => logoutUser()} className="mt-auto flex items-center gap-4 px-5 py-3 text-sm font-semibold text-red-600 hover:bg-red-50 rounded-xl dark:text-red-400 dark:hover:bg-red-950/40">
             <ArrowRightOnRectangleIcon className="h-5 w-5" /> Log Out
           </button>
         </nav>
 
         {/* Dynamic Display Target View Area */}
-        <div className="flex-grow">
+        {/* Tabs without dark styles keep a light panel, so their text stays readable. */}
+        <div className={clsx("min-w-0 flex-grow", activeTab === 'booking-policies' ? "p-5 sm:p-8" : "bg-white text-gray-900")}>
           <AnimatePresence mode="wait">
             {statusMessage && (
-              <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="p-4 mb-6 rounded-xl text-sm font-medium bg-gray-50 border">
+              <motion.div initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="p-4 mb-6 rounded-xl text-sm font-medium bg-gray-50 border text-gray-900 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-100">
                 {statusMessage.message}
               </motion.div>
             )}

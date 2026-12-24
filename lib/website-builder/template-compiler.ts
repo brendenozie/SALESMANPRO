@@ -15,6 +15,7 @@ import {
   SECTION_REGISTRY,
 } from "@/types/website-builder";
 import { getTemplateForCompany } from "./template-registry";
+import { DRY_COPY, SALON_COPY } from "./registry/booking-copy";
 
 // Category-based color schemes for instant premium branding
 const CATEGORY_THEME_PALETTES: Record<string, Partial<ThemeTokens>> = {
@@ -519,7 +520,27 @@ export function resolveCategorySeedSlides(company: any, canonicalTemplate: any):
     ];
   }
 
-  // 8. BARBERSHOP & SALON
+  // 8. BOOKING THEMES. The salon and dry cleaning heroes start from the business's own words and photo.
+  if (!cat.includes("barber") && !variant.includes("barber") && (tId === "salon-bookings@v1" || tId === "drycleaning@v1")) {
+    const copy = tId === "drycleaning@v1" ? DRY_COPY.hero : SALON_COPY.hero;
+    return [
+      {
+        id: "slide-1",
+        imageUrl: company.bannerUrl || "",
+        headline: copy.headline,
+        title: copy.headline,
+        subline: company.tagline || company.description || copy.subline,
+        eyebrow: company.tagline || company.description || copy.subline,
+        badgeText: "",
+        ctaText: "Book Appointment",
+        primaryButtonText: "Book Appointment",
+        ctaLink: "/bookings/services",
+        primaryButtonUrl: "/bookings/services",
+        secondaryButtonText: "About Us",
+        secondaryButtonUrl: "/bookings/about",
+      },
+    ];
+  }
   if (cat.includes("barber") || cat.includes("salon") || cat.includes("spa") || variant.includes("barber") || tId.includes("barbershop")) {
     return [
       {
@@ -527,30 +548,30 @@ export function resolveCategorySeedSlides(company: any, canonicalTemplate: any):
         imageUrl: "https://images.unsplash.com/photo-1503951914875-452162b0f3f1?q=80&w=2670",
         headline: company.name ? `Welcome to ${company.name}` : "Classic Grooming Experience",
         title: company.name ? `Welcome to ${company.name}` : "Classic Grooming Experience",
-        subline: "Precision haircuts, hot-towel straight-razor shaves, and modern gentleman grooming treatments.",
-        eyebrow: "Precision haircuts, hot-towel straight-razor shaves, and modern gentleman grooming treatments.",
+        subline: "Choose your cut, your barber and your time.",
+        eyebrow: "Choose your cut, your barber and your time.",
         badgeText: "Artisan Barber Experience",
         ctaText: "Book Appointment",
         primaryButtonText: "Book Appointment",
-        ctaLink: "/booking",
-        primaryButtonUrl: "/booking",
+        ctaLink: "/bookings/services",
+        primaryButtonUrl: "/bookings/services",
         secondaryButtonText: "View Services",
-        secondaryButtonUrl: "/services",
+        secondaryButtonUrl: "/bookings/services",
       },
       {
         id: "slide-2",
         imageUrl: "https://images.unsplash.com/photo-1585747860715-2ba37e788b70?q=80&w=2670",
         headline: "Crafted with Precision",
         title: "Crafted with Precision",
-        subline: "Relax in vintage luxury while our master stylists deliver timeless cuts and signature beard grooming.",
-        eyebrow: "Relax in vintage luxury while our master stylists deliver timeless cuts and signature beard grooming.",
+        subline: "Every service with its price and how long it takes.",
+        eyebrow: "Every service with its price and how long it takes.",
         badgeText: "Walk-Ins & Appointments",
         ctaText: "Services & Pricing",
         primaryButtonText: "Services & Pricing",
-        ctaLink: "/services",
-        primaryButtonUrl: "/services",
-        secondaryButtonText: "Our Team",
-        secondaryButtonUrl: "/team",
+        ctaLink: "/bookings/services",
+        primaryButtonUrl: "/bookings/services",
+        secondaryButtonText: "The Shop",
+        secondaryButtonUrl: "/bookings/about",
       },
     ];
   }

@@ -338,3 +338,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: `CustomerOrder` through `createOrder`, which adds a cart, stock and delivery to a membership and splits renewals over many orders. One `Consumer` for each gym, which needs a change to a unique index that other verticals rely on. Permissions for each gym screen, which would be many for two jobs.
 - **Affects**: `lib/fitness/`, `server/services/fitnessService.ts`, the gym routes, the Paystack webhook, `mpesaCallbackHandler.ts`, the cron worker, `lib/rbac/`.
 - **Migration**: `npx prisma db push`. New fields are optional. Earlier memberships have no payment record. People who work at a gym need one of the three gym roles; trainers added on the Trainers page have theirs already.
+
+## ADR-038: Staff booking settings live on the staff profile, and automatic assignment is opt-in
+
+- **Date**: 2026-12-24
+- **Decision**: `takesBookings`, `publicBio` and `publicPhoto` are kept in `StaffProfile.permissions` beside `qualifiedServiceIds`. Someone with `takesBookings: false` is neither offered nor counted as capacity. With `autoAssignStaff` in the booking rules, a booking without a chosen person goes to the free person with the least booked that day, inside the booking's own transaction. It is off unless the business turns it on.
+- **Reason**: Every active employee was offered to customers, cashiers included. Without assignment, nobody but the administrator hears about a new booking. Turning it on for everyone would change how existing businesses share out work.
+- **Alternatives**: New columns, which need a schema change and a desktop migration for three small settings.
+- **Affects**: `lib/services/availabilityEngine.ts`, `serviceLifecycle.ts`, `bookingPolicies.ts`, Staff Schedules, booking settings.
+- **Migration**: None. Unset means the person takes bookings.

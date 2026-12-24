@@ -257,6 +257,8 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       videos: Array.isArray(m.videos) ? m.videos : [],
       isAvailable: m.isAvailable,
       isFeatured: m.isFeatured,
+      // Booking websites show how long a service takes and group services by category.
+      ...(m.itemType === "SERVICE" || m.duration ? { duration: m.duration ?? undefined, category: m.category ?? undefined } : {}),
       productCategoryId: m.productCategoryId ?? undefined,
       option: m.option,
       product: m.product

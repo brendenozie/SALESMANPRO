@@ -159,6 +159,9 @@ export function getEditableComponent(componentKey: string): EditableComponentDef
     "greyservicessection": "GreyServicesSection",
     "grey-services": "GreyServicesSection",
     "portfolio-services": "GreyServicesSection",
+    "barbershophero": "BarbershopHero",
+    "barbershop-hero": "BarbershopHero",
+    "massage-features": "MassageFeatures",
     "drycleaninghero": "DrycleaningHero",
     "drycleaning-hero": "DrycleaningHero",
     "style-gallery": "StyleGallerySection",
@@ -2155,6 +2158,32 @@ registerEditableComponent({
 });
 
 registerEditableComponent({
+  componentKey: "BookingTeamSection",
+  label: "Team",
+  category: "content",
+  description: "The people customers can book. Photos and texts are set under Staff Schedules in the admin.",
+  status: "FULLY_EDITABLE",
+  capabilities: ["content"],
+  properties: {
+    title: { key: "title", label: "Section Title", type: "text", group: "content", defaultValue: "Meet the Team" },
+    description: { key: "description", label: "Section Text", type: "textarea", group: "content", defaultValue: "Book the person you prefer, or let us find whoever is free." },
+  },
+});
+
+registerEditableComponent({
+  componentKey: "BookingVisitSection",
+  label: "Hours, Map & Contact",
+  category: "content",
+  description: "Opening hours from Booking Policies, with address and phone from the business profile.",
+  status: "FULLY_EDITABLE",
+  capabilities: ["content"],
+  properties: {
+    title: { key: "title", label: "Section Title", type: "text", group: "content", defaultValue: "Visit Us" },
+    description: { key: "description", label: "Section Text", type: "textarea", group: "content", defaultValue: "Opening hours, directions and how to reach us." },
+  },
+});
+
+registerEditableComponent({
   componentKey: "MembershipPlansSection",
   label: "Membership Plans",
   category: "commerce",
@@ -2886,10 +2915,11 @@ registerEditableComponent({
   status: "FULLY_EDITABLE",
   capabilities: ["content", "presentation", "links", "media"],
   properties: {
-    headline: { key: "headline", label: "Headline", type: "text", group: "content", defaultValue: "Premium Dry Cleaning" },
-    subline: { key: "subline", label: "Subline", type: "textarea", group: "content", defaultValue: "Professional laundry services delivered to your doorstep. We treat your garments like the investment they are." },
-    badgeText: { key: "badgeText", label: "Badge Text", type: "text", group: "content", defaultValue: "Premium Service" },
-    bannerUrl: { key: "bannerUrl", label: "Hero Background Image", type: "image", group: "media", defaultValue: "https://images.unsplash.com/photo-1581578731548-c64695cc6952?q=80&w=2940&auto=format&fit=crop" },
+    headline: { key: "headline", label: "Headline", type: "text", group: "content", defaultValue: "Clean Clothes, Made Easy" },
+    subline: { key: "subline", label: "Subline", type: "textarea", group: "content", defaultValue: "Pick a service and a time. Drop off, or ask us to come to you." },
+    badgeText: { key: "badgeText", label: "Small Heading", type: "text", group: "content", defaultValue: "" },
+    buttonText: { key: "buttonText", label: "Button Text", type: "text", group: "content", defaultValue: "Book this time" },
+    bannerUrl: { key: "bannerUrl", label: "Hero Background Image", type: "image", group: "media", defaultValue: "" },
   },
 });
 
@@ -2901,8 +2931,9 @@ registerEditableComponent({
   status: "FULLY_EDITABLE",
   capabilities: ["content", "presentation", "media"],
   properties: {
-    badge: { key: "badge", label: "Badge Text", type: "text", group: "content", defaultValue: "The Finish Line" },
-    title: { key: "title", label: "Headline", type: "text", group: "content", defaultValue: "Fabric Excellence" },
+    badge: { key: "badge", label: "Badge Text", type: "text", group: "content", defaultValue: "" },
+    title: { key: "title", label: "Headline", type: "text", group: "content", defaultValue: "" },
+    description: { key: "description", label: "Description", type: "textarea", group: "content", defaultValue: "" },
   },
 });
 
@@ -2914,9 +2945,10 @@ registerEditableComponent({
   status: "FULLY_EDITABLE",
   capabilities: ["content", "presentation"],
   properties: {
-    badge: { key: "badge", label: "Badge Text", type: "text", group: "content", defaultValue: "Flexible Plans" },
-    title: { key: "title", label: "Headline", type: "text", group: "content", defaultValue: "CARE FOR EVERY Wardrobe." },
-    "stat0.value": { key: "stat0.value", label: "Stat 1 Value", type: "text", group: "content", defaultValue: "420.5" },
+    badge: { key: "badge", label: "Badge Text", type: "text", group: "content", defaultValue: "" },
+    title: { key: "title", label: "Headline", type: "text", group: "content", defaultValue: "" },
+    subtitle: { key: "subtitle", label: "Subtitle", type: "textarea", group: "content", defaultValue: "" },
+    "stat0.value": { key: "stat0.value", label: "Stat 1 Value", type: "text", group: "content", defaultValue: "" },
     "stat0.label": { key: "stat0.label", label: "Stat 1 Label", type: "text", group: "content", defaultValue: "Items Processed" },
     "tier0.name": { key: "tier0.name", label: "Tier 1 Name", type: "text", group: "content", defaultValue: "ESSENTIAL" },
   },
@@ -2930,9 +2962,9 @@ registerEditableComponent({
   status: "FULLY_EDITABLE",
   capabilities: ["content", "presentation", "media"],
   properties: {
-    badge: { key: "badge", label: "Badge Text", type: "text", group: "content", defaultValue: "The Fabric Philosophy" },
-    title: { key: "title", label: "Headline", type: "text", group: "content", defaultValue: "REVIVING THE Soul of Cloth." },
-    description: { key: "description", label: "Description", type: "textarea", group: "content", defaultValue: "We treat every thread as a heritage piece. Extending the life of your investments." },
+    badge: { key: "badge", label: "Badge Text", type: "text", group: "content", defaultValue: "" },
+    title: { key: "title", label: "Headline", type: "text", group: "content", defaultValue: "" },
+    description: { key: "description", label: "Description", type: "textarea", group: "content", defaultValue: "" },
     image: { key: "image", label: "Spotlight Image", type: "image", group: "media", defaultValue: "https://images.unsplash.com/photo-1545173168-9f1947eebb9f?q=80&w=2070" },
   },
 });
@@ -2945,8 +2977,9 @@ registerEditableComponent({
   status: "FULLY_EDITABLE",
   capabilities: ["content", "presentation"],
   properties: {
-    badge: { key: "badge", label: "Badge Text", type: "text", group: "content", defaultValue: "The Collection" },
-    title: { key: "title", label: "Headline", type: "text", group: "content", defaultValue: "IMPECCABLE Solutions." },
+    badge: { key: "badge", label: "Badge Text", type: "text", group: "content", defaultValue: "" },
+    title: { key: "title", label: "Headline", type: "text", group: "content", defaultValue: "" },
+    description: { key: "description", label: "Description", type: "textarea", group: "content", defaultValue: "" },
   },
 });
 

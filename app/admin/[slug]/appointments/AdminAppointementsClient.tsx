@@ -305,13 +305,7 @@ export default function AdminAppointmentsClient({
     // If you want to sync ALL items currently visible in the UI layout state:
     setIsSaving(true);
 
-    // Extract company slug/ID from the current URL path or context safely
-    // segments like "/[companyId]/appointments"
-    const pathSegments = pathname.split("/");
-    const companyId = pathSegments[1] || "";
-
     if (!companyId) {
-      console.error("Could not parse companyId from pathname configuration");
       setIsSaving(false);
       return;
     }
@@ -320,7 +314,7 @@ export default function AdminAppointmentsClient({
       // Find items whose state might be saved or modified. 
       // To ensure we update the active item or all changed items:
       const promises = items
-        .filter((item) => item && item.type === "Order") // The API provided updates "Orders"
+        .filter((item) => item && item.type === "Order" && initialData.some((o) => o.id === item.id && o.status !== item.status)) // Only what was changed
         .map(async (orderItem) => {
           const targetUrl = new URL(
             `/api/admin/orders/${orderItem.id}`,
@@ -444,9 +438,6 @@ export default function AdminAppointmentsClient({
   const handleCycleStatus = useCallback(async (id: string, e: React.MouseEvent) => {
     e.stopPropagation();
 
-    const pathSegments = pathname.split("/");
-    const companyId = pathSegments[1] || "";
-
     setItems(prev => prev.map(item => {
       if (!item || item.id !== id) return item;
       const currentConfig = getStatusDetails(item.status);
@@ -488,7 +479,7 @@ export default function AdminAppointmentsClient({
       }
       return item;
     }));
-  }, [pathname, router]);
+  }, [companyId, router]);
 
   return (
     <div className="min-h-screen bg-[#f8fafc] dark:bg-[#070b13] text-slate-800 dark:text-slate-100 font-sans antialiased flex flex-col h-screen max-h-screen overflow-hidden transition-colors duration-300">
@@ -1085,54 +1076,14 @@ export default function AdminAppointmentsClient({
                       </div>
                     </div>
 
-                    {/* Identity Modification Fields */}
-                    <div className="space-y-4">
-                      <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500 border-b border-slate-100 dark:border-slate-800/60 pb-1.5">
-                        Customer Context Profiles
-                      </h4>
-
-                      <div>
-                        <label className="text-xs font-medium text-slate-400 block mb-1">Entity / Client Name</label>
-                        <div className="relative">
-                          <UserCircleIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                          <input
-                            type="text"
-                            value={selectedItem.type === "Order"
-                              ? ((selectedItem as OrderItem).consumer?.name || (selectedItem as OrderItem).name || "")
-                              : ((selectedItem as AppointmentItem).client?.name || "")}
-                            onChange={(e) => handleUpdateField(selectedItem.id, selectedItem.type === "Order" ? "consumer.name" : "client.name", e.target.value)}
-                            className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-9 pr-3 py-2 text-sm text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
-                          />
-                        </div>
+                    {selectedItem.type === "Order" && (
+                      <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
+                        <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Customer</h4>
+                        <p className="font-semibold text-slate-900 dark:text-slate-100">{(selectedItem as OrderItem).consumer?.name || (selectedItem as OrderItem).name || "No name"}</p>
+                        {(selectedItem as OrderItem).consumer?.phone && <p><a className="underline" href={`tel:${(selectedItem as OrderItem).consumer!.phone}`}>{(selectedItem as OrderItem).consumer!.phone}</a></p>}
+                        {(selectedItem as OrderItem).consumer?.email && <p className="break-all">{(selectedItem as OrderItem).consumer!.email}</p>}
                       </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <label className="text-xs font-medium text-slate-400 block mb-1">Communications Line</label>
-                          <div className="relative">
-                            <PhoneIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                            <input
-                              type="text"
-                              value={selectedItem.type === "Order" ? ((selectedItem as OrderItem).consumer?.phone || "") : ((selectedItem as AppointmentItem).client?.phone || "")}
-                              onChange={(e) => handleUpdateField(selectedItem.id, selectedItem.type === "Order" ? "consumer.phone" : "client.phone", e.target.value)}
-                              className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8.5 pr-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <label className="text-xs font-medium text-slate-400 block mb-1">Digital Mailbox</label>
-                          <div className="relative">
-                            <EnvelopeIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-                            <input
-                              type="email"
-                              value={selectedItem.type === "Order" ? ((selectedItem as OrderItem).consumer?.email || "") : ((selectedItem as AppointmentItem).client?.email || "")}
-                              onChange={(e) => handleUpdateField(selectedItem.id, selectedItem.type === "Order" ? "consumer.email" : "client.email", e.target.value)}
-                              className="w-full bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl pl-8.5 pr-3 py-2 text-xs text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-indigo-500"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
+                    )}
 
                     {/* Nested Sub-Itemization Arrays (Orders Payload Mapping) */}
                     {selectedItem.type === "Order" && (selectedItem as OrderItem).items && (selectedItem as OrderItem).items!.length > 0 && (

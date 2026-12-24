@@ -11,6 +11,7 @@ import { randomBytes } from "crypto";
 import prisma from "../../server/db/prismadb";
 import { NotificationService } from "../notifications/notificationService";
 import { buildSignedTrackingToken } from "./trackingToken";
+import { SERVICE_BASE_SELECT, serviceBaseForCompany } from "./storefrontBase";
 
 export type BookingEvent =
   | "RECEIVED"
@@ -74,13 +75,13 @@ export function queueUpdate(booking: any, event: BookingEvent, businessName: str
   return { customerUpdates: [...previous, update].slice(-30) as any, customerUpdateDueAt: new Date() };
 }
 
-export function bookingTrackingUrl(company: { id: string; slug?: string | null }, reference?: string | null): string | null {
+export function bookingTrackingUrl(company: { id: string; slug?: string | null } & NonNullable<Parameters<typeof serviceBaseForCompany>[0]>, reference?: string | null): string | null {
   if (!company.slug || !reference) return null;
   const base = process.env.NEXT_PUBLIC_SITE_URL || process.env.NEXT_PUBLIC_APP_URL;
   const site = base
     ? `${base.replace(/\/+$/, "")}/site/${company.slug}`
     : `https://${company.slug}.${process.env.PLATFORM_BASE_DOMAIN || "salesmanpro.store"}`;
-  return `${site}/service-provider/trackorder?token=${encodeURIComponent(buildSignedTrackingToken(company.id, reference))}`;
+  return `${site}${serviceBaseForCompany(company)}/trackorder?token=${encodeURIComponent(buildSignedTrackingToken(company.id, reference))}`;
 }
 
 interface Delivery {
@@ -173,7 +174,7 @@ export async function deliverToCustomer(input: {
 const BOOKING_FOR_UPDATE = {
   id: true, companyId: true, customerName: true, customerPhone: true, customerEmail: true,
   bookingReference: true, customerUpdates: true, updatedAt: true,
-  company: { select: { id: true, name: true, slug: true } },
+  company: { select: { id: true, name: true, slug: true, ...SERVICE_BASE_SELECT } },
 };
 
 /** Sends whatever is outstanding on one booking and records the true result. */

@@ -14,6 +14,7 @@ import { decryptWhatsAppAccessToken } from "@/lib/whatsapp/credentials";
 import { sendWhatsApp } from "@/lib/whatsapp";
 // Links are signed with buildSignedTrackingToken inside bookingTrackingUrl.
 import { bookingTrackingUrl, deliverToCustomer } from "@/lib/services/bookingNotifier";
+import { SERVICE_BASE_SELECT, serviceBaseForCompany } from "@/lib/services/storefrontBase";
 import { appointmentInstant, normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
 
 export interface BookingReminderReport {
@@ -49,7 +50,7 @@ export async function scanAndSendUpcomingBookingReminders(
       bookingDate: { gte: queryStart, lte: queryEnd },
     },
     include: {
-      company: { select: { id: true, name: true, slug: true, serviceBookingPolicies: true } },
+      company: { select: { id: true, name: true, slug: true, serviceBookingPolicies: true, ...SERVICE_BASE_SELECT } },
       marketplaceListing: { select: { name: true } },
     },
     orderBy: { bookingDate: "asc" },
@@ -103,7 +104,7 @@ export async function scanAndSendUpcomingBookingReminders(
       "Service Appointment";
     const companyName = booking.company?.name || "Service Provider";
     const dateStr = booking.bookingDate.toISOString().split("T")[0];
-    const manageUrl = bookingTrackingUrl({ id: booking.companyId, slug: booking.company?.slug }, booking.bookingReference);
+    const manageUrl = bookingTrackingUrl({ ...booking.company, id: booking.companyId }, booking.bookingReference);
 
     const message =
       `Hello ${booking.customerName}! Reminder from *${companyName}*:\n\n` +
@@ -174,7 +175,7 @@ export async function scanAndSendOverdueRebookingNudges(
       bookingDate: { gte: minDate, lte: maxDate },
     },
     include: {
-      company: { select: { id: true, name: true, slug: true } },
+      company: { select: { id: true, name: true, slug: true, ...SERVICE_BASE_SELECT } },
       marketplaceListing: { select: { id: true, name: true } },
       assignedStaff: { select: { jobTitle: true, user: { select: { name: true } } } },
     },
@@ -224,7 +225,7 @@ export async function scanAndSendOverdueRebookingNudges(
     const companySlug = booking.company?.slug || booking.companyId;
     const serviceName = booking.marketplaceListing?.name || booking.notes || "your favorite treatment";
     const stylistName = booking.assignedStaff?.user?.name || booking.assignedStaff?.jobTitle;
-    const bookUrl = `https://${appDomain}/site/${companySlug}/bookings`;
+    const bookUrl = `https://${appDomain}/site/${companySlug}${serviceBaseForCompany(booking.company)}/services`;
 
     const message =
       `Hi ${booking.customerName}! It's been ~4 weeks since your last *${serviceName}* at *${companyName}*` +

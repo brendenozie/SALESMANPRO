@@ -1,4 +1,6 @@
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { buildTenantUrl } from '@/lib/tenant/tenant-router';
+import { bookingInsteadOfShopPage, serviceBaseForTemplate } from '@/lib/services/serviceBase';
 import { headers } from 'next/headers';
 import { resolveCanonicalHost } from '@/lib/seo/canonical-builder';
 import { ReactNode, Suspense } from 'react';
@@ -299,6 +301,14 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
       ?? categoryHeaderFooterLayoutMap[category]
       ?? categoryHeaderFooterLayoutMap["default"]
     );
+
+  if (serviceBaseForTemplate(canonicalTemplate.id) === "/bookings") {
+    const page = bookingInsteadOfShopPage(currentPathname, raw.slug || slug);
+    if (page) redirect(buildTenantUrl({ slug: raw.slug || slug, path: page, context: { host: requestedHost || undefined } }));
+  }
+
+  // Booking pages use it to stay in the theme's own folder and style.
+  (storeFormData as any).templateId = canonicalTemplate.id;
 
   const isCoursesLogin = /(?:^|\/)courses\/login(?:\/|$)/i.test(currentPathname || "");
 

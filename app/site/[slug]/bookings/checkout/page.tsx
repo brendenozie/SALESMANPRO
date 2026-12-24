@@ -15,7 +15,7 @@ export default async function CheckoutRoute({ params }: PageProps) {
   const paymentMethods = getEnabledPaymentMethods(raw.PaymentSettings).map(({ id, label }) => ({ id, label }));
 
   return (
-    <main className="min-h-screen w-full bg-gray-50 dark:bg-gray-950">
+    <main className="min-h-screen w-full">
       <Suspense fallback={<div className="mx-auto h-96 max-w-6xl animate-pulse px-4 py-10" />}>
         <CheckoutClient paymentMethods={paymentMethods} />
       </Suspense>

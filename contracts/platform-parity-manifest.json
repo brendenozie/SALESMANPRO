@@ -286,6 +286,12 @@
       "mobileAction": "Show the 409 message and reload times. Do not show AWAITING_DEPOSIT as confirmed. Open tracking with trackingToken."
     },
     {
+      "date": "2026-12-24",
+      "api": "/api/site/[slug]/booking-info (GET), /api/services/availability (GET)",
+      "change": "New public endpoint returns opening hours, team, reviews and booking terms. Availability no longer lists staff who do not take bookings. Tracking links for Booking & Appointments businesses now open /bookings/trackorder.",
+      "mobileAction": "Optional: use booking-info for hours, team and reviews. Accept /bookings/trackorder links as well as /service-provider/trackorder."
+    },
+    {
       "date": "2026-12-23",
       "api": "/api/services/quote (GET), /api/services/availability (GET)",
       "change": "New quote endpoint returns the price that will be charged, packages, extras and booking terms. Availability returns closedReason, and no longer returns past dates.",
