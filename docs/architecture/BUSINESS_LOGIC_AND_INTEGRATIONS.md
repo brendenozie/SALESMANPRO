@@ -97,6 +97,9 @@ Every booking is created, moved and closed by `lib/services/serviceLifecycle.ts`
 | Money reaching a booking | `lib/services/bookingPayment.ts`, called by `syncAuthoritativePayment` |
 | Telling customers and staff, with retries | `lib/services/bookingNotifier.ts` |
 | Who sees which bookings | `lib/services/serviceAccess.ts` |
+| Who customers can book, and automatic assignment | `takesBookings` and `leastBusy` in `lib/services/availabilityEngine.ts` |
+| What a booking website shows about the business | `lib/services/bookingSite.ts` |
+| Which storefront folder a business's customers use | `lib/services/serviceBase.ts`, `storefrontBase.ts` |
 
 How it works:
 

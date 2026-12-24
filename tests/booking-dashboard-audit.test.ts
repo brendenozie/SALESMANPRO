@@ -12,10 +12,11 @@
 import assert from "node:assert";
 import prisma from "../server/db/prismadb";
 import { getBookingDashboardData } from "../lib/multi-vertical-dashboard-service";
+import { businessNow, DEFAULT_BOOKING_POLICIES } from "../lib/services/bookingPolicies";
 import { transitionServiceBookingStatus, SlotConflictError } from "../lib/services/serviceLifecycle";
 
 async function run() {
-  const today = new Date();
+  const today = new Date(`${businessNow(DEFAULT_BOOKING_POLICIES).date}T00:00:00.000Z`);
   const todayUtcMidnight = new Date(
     Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate(), 0, 0, 0, 0)
   );
@@ -49,7 +50,8 @@ async function run() {
       marketplaceListing: { id: "svc1", name: "Haircut" },
       order: {
         id: "ord1",
-        payments: [{ amount: 1000, refundAmount: 200, status: "PARTIALLY_REFUNDED" }],
+        // The relation's real name. A wrong one here once hid a dashboard that showed no bookings at all.
+        Payment: [{ amount: 1000, refundAmount: 200, status: "PARTIALLY_REFUNDED" }],
       },
       channel: "WEBSITE",
       isWalkIn: false,
@@ -159,7 +161,7 @@ async function run() {
     findUnique: async () => ({ currency: "KES", name: "Test Salon" }),
   };
   (prisma as any).serviceBooking = {
-    findMany: async () => mockBookings,
+    findMany: async (q: any) => (q?.distinct ? [{ customerPhone: "0700000004" }] : [...mockBookings].reverse()),
   };
   (prisma as any).client = { count: async () => 3 };
   (prisma as any).consumer = { count: async () => 12 };
@@ -171,8 +173,8 @@ async function run() {
   };
   (prisma as any).staffProfile = {
     findMany: async () => [
-      { id: staffA, jobTitle: "Stylist", user: { name: "Jane" } },
-      { id: staffB, jobTitle: "Barber", user: { name: "Mark" } },
+      { id: staffA, userId: "user-a", jobTitle: "Stylist", user: { name: "Jane" } },
+      { id: staffB, userId: "user-b", jobTitle: "Barber", user: { name: "Mark" } },
     ],
   };
   (prisma as any).staffSchedule = {
@@ -181,8 +183,9 @@ async function run() {
     ],
   };
   (prisma as any).staffLeave = {
-    findMany: async () => [{ staffId: staffB }],
+    findMany: async () => [{ userId: "user-b" }],
   };
+  (prisma as any).leaveRequest = { findMany: async () => [] };
 
   const result = await getBookingDashboardData(companyId, "30d");
 
@@ -259,6 +262,11 @@ async function run() {
     }
   }
   assert.strictEqual(caughtConflict, true, "Rescheduling into an occupied slot must throw SlotConflictError");
+
+  // Dave had been before, so one of the five customers is returning.
+  assert.strictEqual(result.reports.returningCustomers, 1);
+  assert.strictEqual(result.reports.noShowRate, 50);
+  assert.strictEqual(result.staffPerformance.find((s) => s.id === staffA)?.completed, 1);
 
   // Conversion rate: (2 confirmed + 1 completed) / 5 = 60%
   assert.strictEqual(result.stats.conversionRate, 60);

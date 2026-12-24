@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDaysIcon } from '@heroicons/react/24/outline';
 import { formatDay, localDate, useLiveSlots } from './useServiceBooking';
 
@@ -18,8 +18,18 @@ interface SlotPickerProps {
   refreshKey?: number;
 }
 
-/** Date, person and time, from the business's real diary. Used everywhere a customer picks a time. */
-export default function SlotPicker({
+/**
+ * Date, person and time, from the business's real diary. Used everywhere a customer picks a time.
+ * Drawn in the browser only: "today" and the way dates are written depend on where the customer is,
+ * which the server cannot know.
+ */
+export default function SlotPicker(props: SlotPickerProps) {
+  const [here, setHere] = useState(false);
+  useEffect(() => setHere(true), []);
+  return here ? <Picker {...props} /> : <div className="min-h-[18rem]" aria-busy="true" />;
+}
+
+function Picker({
   companyId, serviceId, durationMinutes, date, time, staffId, onChange, allowStaff = false, primaryColor = '#4F46E5', refreshKey,
 }: SlotPickerProps) {
   const days = useMemo(

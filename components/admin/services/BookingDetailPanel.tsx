@@ -3,12 +3,13 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { useStoreContext } from '@/contexts/StoreContext';
 
 interface Props {
   bookingId: string;
   companyId: string;
   staffList: { id: string; name: string; jobTitle?: string | null }[];
-  onChanged: (booking: { status: string; bookingDate: string; startTime: string }) => void;
+  onChanged: (booking: { status: string; bookingDate: string; startTime: string; balance?: { paid: number; due: number } }) => void;
 }
 
 const FINAL = ['COMPLETED', 'CANCELLED', 'REJECTED', 'NO_SHOW', 'EXPIRED'];
@@ -19,6 +20,8 @@ const when = (iso?: string) => (iso ? new Date(iso).toLocaleString(undefined, { 
 /** Everything about one booking, live from the booking API: who, where, money, messages and history. */
 export default function BookingDetailPanel({ bookingId, companyId, staffList, onChanged }: Props) {
   const slug = String(useParams()?.slug || '');
+  const currency = useStoreContext()?.storeFormData?.currency || 'KES';
+  const [teamNote, setTeamNote] = useState('');
   const [b, setB] = useState<any>(null);
   const [access, setAccess] = useState({ schedule: false, payments: false });
   const [missing, setMissing] = useState(false);
@@ -43,6 +46,7 @@ export default function BookingDetailPanel({ bookingId, companyId, staffList, on
     setNote(null);
     setMove(null);
     setReply('');
+    setTeamNote('');
     load().catch(() => setMissing(true));
   }, [load]);
 
@@ -75,10 +79,11 @@ export default function BookingDetailPanel({ bookingId, companyId, staffList, on
 
   const { balance } = b;
   const open = !FINAL.includes(b.status);
-  const money = (n: number) => `KES ${Number(n || 0).toLocaleString()}`;
+  const money = (n: number) => `${currency} ${Number(n || 0).toLocaleString()}`;
   const messages = Array.isArray(b.messages) ? b.messages : [];
   const updates = Array.isArray(b.customerUpdates) ? b.customerUpdates : [];
   const history = Array.isArray(b.auditHistory) ? b.auditHistory : [];
+  const teamNotes = Array.isArray(b.propertyDetails?.teamNotes) ? b.propertyDetails.teamNotes : [];
   const failed = updates.filter((u: any) => u.status === 'FAILED' || u.status === 'NO_CHANNEL');
   const field = 'rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-2 text-sm text-slate-900 dark:text-slate-100';
   const button = 'rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-semibold text-slate-800 dark:text-slate-100 disabled:opacity-50';
@@ -167,7 +172,27 @@ export default function BookingDetailPanel({ bookingId, companyId, staffList, on
       </section>
 
       <section>
-        <Title>Messages</Title>
+        <Title>Team notes</Title>
+        <p className="mb-2 text-slate-500 dark:text-slate-400">Only your team sees these.</p>
+        {b.notes && b.notes !== b.marketplaceListing?.name && <p className="mb-2 whitespace-pre-line rounded-lg bg-slate-50 p-3 dark:bg-slate-900">{b.notes}</p>}
+        {teamNotes.length > 0 && (
+          <ul className="mb-3 space-y-2">
+            {teamNotes.map((n: any, i: number) => (
+              <li key={i} className="rounded-lg bg-slate-50 p-3 dark:bg-slate-900">
+                <p className="whitespace-pre-line">{n.text}</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{n.by}, {when(n.at)}</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form className="flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (teamNote.trim() && (await act('note', { action: 'NOTE', note: teamNote.trim() }, 'Note saved.'))) setTeamNote(''); }}>
+          <input aria-label="Note for the team" maxLength={1000} className={`${field} min-w-0 flex-1`} value={teamNote} onChange={(e) => setTeamNote(e.target.value)} placeholder="Add a note for the team" />
+          <button type="submit" className={button} disabled={!teamNote.trim() || Boolean(busy)}>Add</button>
+        </form>
+      </section>
+
+      <section>
+        <Title>Messages with the customer</Title>
         {messages.length > 0 && (
           <ul className="mb-3 space-y-2">
             {messages.map((m: any) => (

@@ -3,18 +3,20 @@
 import React from 'react';
 import Link from 'next/link';
 import { ClockIcon } from '@heroicons/react/24/outline';
+import { useServiceLook } from './look';
 import { formatMoney, useStoreUrl } from './useServiceBooking';
 
 export const listingImage = (service: any): string | null =>
   (service?.images || []).map((i: any) => (typeof i === 'string' ? i : i?.url)).find(Boolean) || null;
 
-export default function ServiceCard({ service, currency = 'KES', primaryColor = '#4F46E5' }: { service: any; currency?: string; primaryColor?: string }) {
+export default function ServiceCard({ service, currency = 'KES', primaryColor }: { service: any; currency?: string; primaryColor?: string }) {
   const storeUrl = useStoreUrl();
+  const look = useServiceLook();
   const image = listingImage(service);
   const open = service.isAvailable !== false;
   return (
-    <article className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
-      <Link href={storeUrl(`/service-provider/products/${service.id}`)} className="block">
+    <article className={`flex flex-col overflow-hidden ${look.card}`}>
+      <Link href={storeUrl(`${look.base}/products/${service.id}`)} className="block">
         {image && (
           <div className="aspect-[4/3] bg-gray-100 dark:bg-gray-800">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -36,7 +38,7 @@ export default function ServiceCard({ service, currency = 'KES', primaryColor = 
           )}
         </div>
         {open ? (
-          <Link href={storeUrl('/service-provider/checkout', { listingId: service.id })} className="mt-3 block rounded-lg py-2.5 text-center text-sm font-semibold text-white" style={{ backgroundColor: primaryColor }}>
+          <Link href={storeUrl(`${look.base}/checkout`, { listingId: service.id })} className={`mt-3 block py-2.5 text-center text-sm font-semibold text-white ${look.button}`} style={{ backgroundColor: primaryColor || look.primary }}>
             Book
           </Link>
         ) : (

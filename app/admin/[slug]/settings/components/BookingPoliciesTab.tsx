@@ -17,6 +17,7 @@ interface BookingPolicies {
   closedDates: string[];
   allowPayOnSite: boolean;
   depositPercent: number;
+  autoAssignStaff: boolean;
 }
 
 const DEFAULT_STATE: BookingPolicies = {
@@ -33,6 +34,7 @@ const DEFAULT_STATE: BookingPolicies = {
   closedDates: [],
   allowPayOnSite: true,
   depositPercent: 50,
+  autoAssignStaff: false,
 };
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -94,7 +96,7 @@ export function BookingPoliciesTab({
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-16 text-sm text-gray-500 gap-2">
+      <div className="flex items-center justify-center py-16 text-sm text-gray-500 gap-2 dark:text-gray-400">
         <ArrowPathIcon className="w-5 h-5 animate-spin" />
         Loading booking policies...
       </div>
@@ -103,13 +105,13 @@ export function BookingPoliciesTab({
 
   return (
     <form onSubmit={handleSave} className="space-y-6">
-      <div className="flex items-start justify-between border-b border-gray-100 pb-4">
+      <div className="flex items-start justify-between border-b border-gray-100 pb-4 dark:border-gray-800">
         <div>
-          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2">
+          <h2 className="text-xl font-bold text-gray-900 flex items-center gap-2 dark:text-gray-100">
             <CalendarDaysIcon className="w-6 h-6 text-[var(--primary-color)]" />
             Service Booking Policies
           </h2>
-          <p className="text-sm text-gray-500 mt-1">
+          <p className="text-sm text-gray-500 mt-1 dark:text-gray-400">
             Control confirmation rules, notice windows, slot intervals, and customer self-service permissions.
           </p>
         </div>
@@ -117,7 +119,7 @@ export function BookingPoliciesTab({
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+          <label className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">
             Confirmation Mode
           </label>
           <select
@@ -128,18 +130,18 @@ export function BookingPoliciesTab({
                 confirmationMode: e.target.value === 'MANUAL' ? 'MANUAL' : 'AUTO',
               }))
             }
-            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
+            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] dark:border-gray-700 dark:bg-gray-900"
           >
             <option value="AUTO">Auto-Confirm Available Slots</option>
             <option value="MANUAL">Require Staff Approval (Manual)</option>
           </select>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">
             Walk-in POS bookings are automatically confirmed regardless of this setting.
           </p>
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+          <label className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">
             Minimum Advance Notice (Minutes)
           </label>
           <input
@@ -151,15 +153,15 @@ export function BookingPoliciesTab({
             onChange={(e) =>
               setPolicies((p) => ({ ...p, minNoticeMinutes: Math.max(0, Number(e.target.value) || 0) }))
             }
-            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
+            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] dark:border-gray-700 dark:bg-gray-900"
           />
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">
             Prevents last-minute online bookings inside this window (e.g. 60 = 1 hour).
           </p>
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+          <label className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">
             Slot Interval (Minutes)
           </label>
           <select
@@ -167,7 +169,7 @@ export function BookingPoliciesTab({
             onChange={(e) =>
               setPolicies((p) => ({ ...p, slotIntervalMinutes: Number(e.target.value) || 30 }))
             }
-            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
+            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] dark:border-gray-700 dark:bg-gray-900"
           >
             {[15, 20, 30, 45, 60, 90, 120].map((mins) => (
               <option key={mins} value={mins}>
@@ -178,7 +180,7 @@ export function BookingPoliciesTab({
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+          <label className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">
             Default Buffer Between Appointments (Minutes)
           </label>
           <input
@@ -190,38 +192,38 @@ export function BookingPoliciesTab({
             onChange={(e) =>
               setPolicies((p) => ({ ...p, defaultBufferMinutes: Math.max(0, Number(e.target.value) || 0) }))
             }
-            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
+            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] dark:border-gray-700 dark:bg-gray-900"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+          <label className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">
             Default Opening Time
           </label>
           <input
             type="time"
             value={policies.openTime}
             onChange={(e) => setPolicies((p) => ({ ...p, openTime: e.target.value }))}
-            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
+            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] dark:border-gray-700 dark:bg-gray-900"
           />
         </div>
 
         <div>
-          <label className="block text-sm font-semibold text-gray-700 mb-1.5">
+          <label className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">
             Default Closing Time
           </label>
           <input
             type="time"
             value={policies.closeTime}
             onChange={(e) => setPolicies((p) => ({ ...p, closeTime: e.target.value }))}
-            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
+            className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)] dark:border-gray-700 dark:bg-gray-900"
           />
         </div>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
         <fieldset>
-          <legend className="block text-sm font-semibold text-gray-700 mb-1.5">Closed every week on</legend>
+          <legend className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">Closed every week on</legend>
           <div className="flex flex-wrap gap-2">
             {WEEKDAYS.map((name, day) => {
               const closed = policies.closedDays.includes(day);
@@ -233,7 +235,7 @@ export function BookingPoliciesTab({
                   onClick={() =>
                     setPolicies((p) => ({ ...p, closedDays: closed ? p.closedDays.filter((d) => d !== day) : [...p.closedDays, day] }))
                   }
-                  className={`rounded-lg border px-3 py-2 text-sm font-medium ${closed ? 'bg-[var(--primary-color)] text-white border-transparent' : 'border-gray-200 text-gray-700'}`}
+                  className={`rounded-lg border px-3 py-2 text-sm font-medium ${closed ? 'bg-[var(--primary-color)] text-white border-transparent' : 'border-gray-200 text-gray-700 dark:border-gray-700 dark:text-gray-300'}`}
                 >
                   {name}
                 </button>
@@ -242,7 +244,7 @@ export function BookingPoliciesTab({
           </div>
         </fieldset>
         <div>
-          <label htmlFor="closed-date" className="block text-sm font-semibold text-gray-700 mb-1.5">Holidays and other closed dates</label>
+          <label htmlFor="closed-date" className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">Holidays and other closed dates</label>
           <input
             id="closed-date"
             type="date"
@@ -251,43 +253,51 @@ export function BookingPoliciesTab({
               const date = e.target.value;
               if (date) setPolicies((p) => ({ ...p, closedDates: [...new Set([...p.closedDates, date])].sort() }));
             }}
-            className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
+            className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 dark:text-gray-100 dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]"
           />
           <div className="mt-2 flex flex-wrap gap-2">
             {policies.closedDates.map((date) => (
-              <button key={date} type="button" aria-label={`Open on ${date}`} onClick={() => setPolicies((p) => ({ ...p, closedDates: p.closedDates.filter((d) => d !== date) }))} className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs text-gray-700">
+              <button key={date} type="button" aria-label={`Open on ${date}`} onClick={() => setPolicies((p) => ({ ...p, closedDates: p.closedDates.filter((d) => d !== date) }))} className="rounded-lg bg-gray-100 px-2.5 py-1 text-xs text-gray-700 dark:bg-gray-800 dark:text-gray-300">
                 {date} ×
               </button>
             ))}
           </div>
         </div>
         <div>
-          <label htmlFor="change-cutoff" className="block text-sm font-semibold text-gray-700 mb-1.5">Customers can change a booking until (hours before)</label>
-          <input id="change-cutoff" type="number" min={0} max={720} value={policies.changeCutoffHours} onChange={(e) => setPolicies((p) => ({ ...p, changeCutoffHours: Math.max(0, Number(e.target.value) || 0) }))} className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]" />
-          <p className="text-xs text-gray-500 mt-1">0 lets them change it any time before it starts.</p>
+          <label htmlFor="change-cutoff" className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">Customers can change a booking until (hours before)</label>
+          <input id="change-cutoff" type="number" min={0} max={720} value={policies.changeCutoffHours} onChange={(e) => setPolicies((p) => ({ ...p, changeCutoffHours: Math.max(0, Number(e.target.value) || 0) }))} className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 dark:text-gray-100 dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]" />
+          <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">0 lets them change it any time before it starts.</p>
         </div>
         <div>
-          <label htmlFor="deposit" className="block text-sm font-semibold text-gray-700 mb-1.5">Deposit after a missed appointment (%)</label>
-          <input id="deposit" type="number" min={1} max={100} value={policies.depositPercent} onChange={(e) => setPolicies((p) => ({ ...p, depositPercent: Math.min(100, Math.max(1, Number(e.target.value) || 1)) }))} className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]" />
-          <p className="text-xs text-gray-500 mt-1">Customers who missed a visit before pay this share to book again.</p>
+          <label htmlFor="deposit" className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">Deposit after a missed appointment (%)</label>
+          <input id="deposit" type="number" min={1} max={100} value={policies.depositPercent} onChange={(e) => setPolicies((p) => ({ ...p, depositPercent: Math.min(100, Math.max(1, Number(e.target.value) || 1)) }))} className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 dark:text-gray-100 dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]" />
+          <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">Customers who missed a visit before pay this share to book again.</p>
         </div>
       </div>
 
-      <div className="bg-gray-50 rounded-xl p-4 space-y-3 border border-gray-100">
-        <label className="flex items-center justify-between cursor-pointer pb-2 border-b border-gray-200/70">
+      <div className="bg-gray-50 rounded-xl p-4 space-y-3 border border-gray-100 dark:bg-gray-800/50 dark:border-gray-800">
+        <label className="flex items-center justify-between cursor-pointer pb-2 border-b border-gray-200/70 dark:border-gray-700">
           <div>
-            <span className="text-sm font-semibold text-gray-800 block">Let customers pay at the appointment</span>
-            <span className="text-xs text-gray-500">Turn off to take payment when they book online.</span>
+            <span className="text-sm font-semibold text-gray-800 block dark:text-gray-100">Let customers pay at the appointment</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">Turn off to take payment when they book online.</span>
           </div>
           <input type="checkbox" checked={policies.allowPayOnSite} onChange={(e) => setPolicies((p) => ({ ...p, allowPayOnSite: e.target.checked }))} className="h-4 w-4 rounded accent-[var(--primary-color)]" />
         </label>
 
+        <label className="flex items-center justify-between cursor-pointer pb-2 border-b border-gray-200/70 dark:border-gray-700">
+          <div>
+            <span className="text-sm font-semibold text-gray-800 block dark:text-gray-100">Assign staff automatically</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">When a customer does not choose anyone, the free person with the least work that day gets the booking and is told at once.</span>
+          </div>
+          <input type="checkbox" checked={policies.autoAssignStaff} onChange={(e) => setPolicies((p) => ({ ...p, autoAssignStaff: e.target.checked }))} className="h-4 w-4 rounded accent-[var(--primary-color)]" />
+        </label>
+
         <label className="flex items-center justify-between cursor-pointer">
           <div>
-            <span className="text-sm font-semibold text-gray-800 block">
+            <span className="text-sm font-semibold text-gray-800 block dark:text-gray-100">
               Allow Customer Self-Service Rescheduling
             </span>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
               Customers can pick a new open slot using their booking reference.
             </span>
           </div>
@@ -301,12 +311,12 @@ export function BookingPoliciesTab({
           />
         </label>
 
-        <label className="flex items-center justify-between cursor-pointer pt-2 border-t border-gray-200/70">
+        <label className="flex items-center justify-between cursor-pointer pt-2 border-t border-gray-200/70 dark:border-gray-700">
           <div>
-            <span className="text-sm font-semibold text-gray-800 block">
+            <span className="text-sm font-semibold text-gray-800 block dark:text-gray-100">
               Allow Customer Self-Service Cancellation
             </span>
-            <span className="text-xs text-gray-500">
+            <span className="text-xs text-gray-500 dark:text-gray-400">
               Customers can cancel upcoming bookings before service starts.
             </span>
           </div>

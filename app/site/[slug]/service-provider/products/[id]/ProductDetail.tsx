@@ -9,7 +9,9 @@ import { useStoreContext } from '@/contexts/StoreContext';
 import { MarketListingForm } from '@/types/typings';
 import type { ServiceReviews } from '@/lib/services/bookingReviews';
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
+import StaffPhoto from '@/components/site/services/StaffPhoto';
 import PackageCoverageBanner from '@/components/site/shared/PackageCoverageBanner';
+import { useBookingSite } from '@/components/site/services/useBookingSite';
 import ServiceCard from '@/components/site/services/ServiceCard';
 import { formatMinutes, formatMoney, useServiceQuote, useStoreUrl } from '@/components/site/services/useServiceBooking';
 
@@ -33,7 +35,9 @@ export function ServiceDetail({ product, related, companyId, reviews }: Props) {
   const storeUrl = useStoreUrl();
   const { storeFormData } = useStoreContext();
   const listing = product as any;
-  const primary = storeFormData?.themeSettings?.primaryColor || '#4F46E5';
+  const { look, info } = useBookingSite();
+  const primary = look.primary;
+  const team = info.team.filter((p) => p.serviceIds.length === 0 || p.serviceIds.includes(String(product.id)));
   const [tierId, setTierId] = useState('');
   const [image, setImage] = useState(0);
   const { quote, error } = useServiceQuote({ companyId, serviceId: product.id, tierId });
@@ -47,7 +51,7 @@ export function ServiceDetail({ product, related, companyId, reviews }: Props) {
   const chosen = quote?.packages.find((p) => p.id === tierId);
   const faqs = (storeFormData?.faqs || []) as any[];
 
-  const book = () => router.push(storeUrl('/service-provider/checkout', { listingId: product.id, ...(tierId ? { tierId } : {}) }));
+  const book = (staffId?: string) => router.push(storeUrl(`${look.base}/checkout`, { listingId: product.id, ...(tierId ? { tierId } : {}), ...(staffId ? { staffId } : {}) }));
 
   return (
     <div className="bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
@@ -55,7 +59,7 @@ export function ServiceDetail({ product, related, companyId, reviews }: Props) {
         <nav aria-label="Breadcrumb" className="mb-6 text-sm text-gray-600 dark:text-gray-400">
           <Link href={storeUrl('/')} className="hover:underline">Home</Link>
           {' / '}
-          <Link href={storeUrl('/service-provider/products')} className="hover:underline">Services</Link>
+          <Link href={storeUrl(`${look.base}/products`)} className="hover:underline">Services</Link>
         </nav>
 
         <div className="grid gap-8 lg:grid-cols-2 lg:gap-12">
@@ -84,7 +88,7 @@ export function ServiceDetail({ product, related, companyId, reviews }: Props) {
           <div>
             <PackageCoverageBanner slug={storeFormData?.slug || ''} listingId={product.id} productId={listing.productId} itemName={product.name} isService className="mb-5" />
             {product.category && <p className="text-sm font-medium" style={{ color: primary }}>{product.category}</p>}
-            <h1 className="mt-1 text-3xl font-bold sm:text-4xl">{product.name}</h1>
+            <h1 className={`mt-1 text-3xl sm:text-4xl ${look.heading}`}>{product.name}</h1>
             {reviews.count > 0 && (
               <a href="#reviews" className="mt-2 inline-flex items-center gap-2 text-sm">
                 <Stars value={reviews.average!} /> {reviews.average} from {reviews.count} review{reviews.count === 1 ? '' : 's'}
@@ -131,7 +135,7 @@ export function ServiceDetail({ product, related, companyId, reviews }: Props) {
             )}
 
             <div className="mt-6 flex flex-wrap gap-3">
-              <button type="button" onClick={book} disabled={!bookable} className="flex-1 rounded-xl px-6 py-3.5 font-semibold text-white disabled:opacity-50" style={{ backgroundColor: primary }}>
+              <button type="button" onClick={() => book()} disabled={!bookable} className={`flex-1 px-6 py-3.5 font-semibold text-white disabled:opacity-50 ${look.button}`} style={{ backgroundColor: primary }}>
                 {bookable ? 'Check times and book' : 'Not taking bookings right now'}
               </button>
               {phone && (
@@ -141,7 +145,7 @@ export function ServiceDetail({ product, related, companyId, reviews }: Props) {
               )}
             </div>
             <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">
-              <Link href={storeUrl('/service-provider/contact')} className="underline">Ask a question</Link>
+              <Link href={storeUrl(`${look.base}/contact`)} className="underline">Ask a question</Link>
             </p>
           </div>
         </div>
@@ -152,6 +156,23 @@ export function ServiceDetail({ product, related, companyId, reviews }: Props) {
               <section>
                 <h2 className="text-xl font-bold">About this service</h2>
                 <p className="mt-3 max-w-prose whitespace-pre-line leading-relaxed text-gray-700 dark:text-gray-300">{listing.longDescription || product.description}</p>
+              </section>
+            )}
+            {team.length > 0 && (
+              <section>
+                <h2 className="text-xl font-bold">Who you can book</h2>
+                <ul className="mt-4 grid gap-3 sm:grid-cols-2">
+                  {team.map((p) => (
+                    <li key={p.id} className={`flex items-center gap-3 p-3 ${look.card}`}>
+                      <StaffPhoto name={p.name} image={p.image} color={primary} className="h-12 w-12" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold">{p.name}</p>
+                        <p className="truncate text-sm text-gray-600 dark:text-gray-400">{p.jobTitle}</p>
+                      </div>
+                      {bookable && <button type="button" onClick={() => book(p.id)} aria-label={`Book ${p.name}`} className="text-sm font-semibold underline">Book</button>}
+                    </li>
+                  ))}
+                </ul>
               </section>
             )}
             <section id="reviews">
@@ -187,7 +208,7 @@ export function ServiceDetail({ product, related, companyId, reviews }: Props) {
             )}
           </div>
           {quote && (
-            <section className="h-fit rounded-2xl border border-gray-200 p-5 text-sm dark:border-gray-800">
+            <section className={`h-fit p-5 text-sm ${look.card}`}>
               <h2 className="text-base font-bold">Good to know</h2>
               <ul className="mt-3 space-y-2 text-gray-700 dark:text-gray-300">
                 <li>Appointments run {quote.terms.openTime} to {quote.terms.closeTime}.</li>

@@ -7,6 +7,7 @@ import {
   TemplateDefinition,
   AuthenticSectionDefinition,
 } from "@/types/website-builder";
+import { BARBER_COPY, DRY_COPY, HUB_COPY, SALON_COPY } from "./booking-copy";
 import {
   makeEcommercePages,
   makeBookingPages,
@@ -117,255 +118,98 @@ export const SERVICES_SECTIONS: AuthenticSectionDefinition[] = [
   },
 ];
 
-export const BARBERSHOP_BOOKINGS_SECTIONS: AuthenticSectionDefinition[] = [
-  {
-    id: "barbershop-hero",
-    name: "Barbershop Hero",
-    component: "Hero",
-    type: "hero",
-    category: "hero",
-    editableProps: ["name", "description"],
-    defaultContent: { name: "Classic Grooming Lounge", description: "Master fades, beard sculpting & hot towel treatments." },
-  },
-  {
-    id: "barbershop-features",
-    name: "Experience & Atmosphere",
-    component: "FeaturesSection",
-    type: "featuresBadges",
-    category: "content",
-    editableProps: ["title"],
-    defaultContent: { title: "The Grooming Experience" },
-  },
-  {
-    id: "style-gallery",
-    name: "Signature Cuts & Styles Gallery",
-    component: "StyleGallerySection",
-    type: "imageWithText",
-    category: "media",
-    editableProps: ["title", "subtitle"],
-    defaultContent: { title: "Style Lookbook", subtitle: "Precision cuts crafted by master barbers" },
-  },
-  {
-    id: "barbershop-benefits",
-    name: "Member Benefits & Perks",
-    component: "BenefitsSection",
-    type: "imageWithText",
-    category: "content",
-    editableProps: ["title"],
-    defaultContent: { title: "Club Membership Perks" },
-  },
-  {
-    id: "pricing-stats",
-    name: "Services & Price List",
-    component: "PricingAndStatsSection",
-    type: "productGrid",
-    category: "commerce",
-    editableProps: ["title"],
-    defaultContent: { title: "Menu of Services" },
-    dataSource: { type: "products" },
-  },
-  {
-    id: "massage-features",
-    name: "Spa & Grooming Extras",
-    component: "MassageFeatures",
-    type: "imageWithText",
-    category: "content",
-    editableProps: ["title"],
-    defaultContent: { title: "Therapeutic Grooming" },
-  },
-  {
-    id: "barbershop-testimonials",
-    name: "Client Feedback",
-    component: "TestimonialsSection",
-    type: "testimonials",
-    category: "social",
-    editableProps: ["title"],
-    defaultContent: { title: "Client Reviews" },
-    dataSource: { type: "testimonials" },
-  },
-  {
-    id: "barbershop-cta",
-    name: "Appointment Booking CTA",
-    component: "CtaSection",
-    type: "ctaBanner",
-    category: "conversion",
-    editableProps: ["title", "buttonText"],
-    defaultContent: { title: "Look Sharp. Reserve Your Chair.", buttonText: "Book Appointment" },
-  },
-  {
-    id: "barbershop-faqs",
-    name: "Grooming FAQs",
-    component: "FAQsSection",
-    type: "faq",
-    category: "content",
-    editableProps: ["title"],
-    defaultContent: { title: "Common Questions" },
-  },
-];
+/**
+ * Barbershop and Dry Cleaning are the same booking site in their own words and looks. Each keeps the
+ * section ids it was first published with. The words of a section are the ones under its key in the copy.
+ */
+const tradeSections = (
+  copy: typeof BARBER_COPY | typeof DRY_COPY,
+  rows: [keyof typeof BARBER_COPY, string, string][]
+): AuthenticSectionDefinition[] => {
+  const kinds: Record<keyof typeof BARBER_COPY, Pick<AuthenticSectionDefinition, "component" | "type" | "category" | "dataSource">> = {
+    hero: { component: "Hero", type: "hero", category: "hero" },
+    features: { component: "FeaturesSection", type: "featuresBadges", category: "content" },
+    services: { component: "MassageFeatures", type: "productGrid", category: "commerce", dataSource: { type: "products" } },
+    team: { component: "BookingTeamSection", type: "imageWithText", category: "content" },
+    pricing: { component: "PricingAndStatsSection", type: "productGrid", category: "commerce" },
+    gallery: { component: "StyleGallerySection", type: "imageWithText", category: "media" },
+    benefits: { component: "BenefitsSection", type: "imageWithText", category: "content" },
+    testimonials: { component: "TestimonialsSection", type: "testimonials", category: "social" },
+    faqs: { component: "FAQsSection", type: "faq", category: "content" },
+    visit: { component: "BookingVisitSection", type: "contact", category: "content" },
+    cta: { component: "CtaSection", type: "ctaBanner", category: "conversion" },
+  };
+  return rows.map(([key, id, name]) => {
+    // The about button is edited on the page itself.
+    const { buttonText, ...text } = copy[key] as Record<string, string>;
+    const defaultContent = buttonText && key !== "benefits" ? { ...text, buttonText } : text;
+    return { id, name, ...kinds[key], editableProps: [...Object.keys(defaultContent), ...(key === "benefits" ? ["description"] : []), "badge"], defaultContent };
+  });
+};
 
-export const DRYCLEANING_BOOKINGS_SECTIONS: AuthenticSectionDefinition[] = [
-  {
-    id: "drycleaning-hero",
-    name: "Drycleaning Hero & Booking Bar",
-    component: "Hero",
-    type: "hero",
-    category: "hero",
-    editableProps: ["headline", "subline", "badgeText", "bannerUrl"],
-    defaultContent: {
-      headline: "Premium Dry Cleaning & Garment Care",
-      subline: "Professional laundry services delivered to your doorstep. We treat your garments like the investment they are.",
-      badgeText: "Premium Service",
-    },
-  },
-  {
-    id: "drycleaning-features",
-    name: "Care Standards & Features",
-    component: "FeaturesSection",
-    type: "featuresBadges",
-    category: "content",
-    editableProps: ["title", "description", "badge"],
-    defaultContent: { title: "Elevating the Service of the Craft", badge: "The Gold Standard" },
-  },
-  {
-    id: "drycleaning-services",
-    name: "Garment Care Services",
-    component: "MassageFeatures",
-    type: "productGrid",
-    category: "commerce",
-    editableProps: ["title", "badge"],
-    defaultContent: { title: "IMPECCABLE Solutions.", badge: "The Collection" },
-    dataSource: { type: "products" },
-  },
-  {
-    id: "drycleaning-pricing",
-    name: "Pricing & Operational Stats",
-    component: "PricingAndStatsSection",
-    type: "pricing",
-    category: "commerce",
-    editableProps: ["title", "badge"],
-    defaultContent: { title: "CARE FOR EVERY Wardrobe.", badge: "Flexible Plans" },
-  },
-  {
-    id: "drycleaning-gallery",
-    name: "Fabric & Garment Gallery",
-    component: "StyleGallerySection",
-    type: "imageWithText",
-    category: "media",
-    editableProps: ["title", "badge"],
-    defaultContent: { title: "Fabric Excellence", badge: "The Finish Line" },
-  },
-  {
-    id: "drycleaning-benefits",
-    name: "Fabric Philosophy & Benefits",
-    component: "BenefitsSection",
-    type: "imageWithText",
-    category: "content",
-    editableProps: ["title", "description", "badge"],
-    defaultContent: { title: "REVIVING THE Soul of Cloth.", badge: "The Fabric Philosophy" },
-  },
-  {
-    id: "drycleaning-testimonials",
-    name: "Client Endorsements",
-    component: "TestimonialsSection",
-    type: "testimonials",
-    category: "social",
-    editableProps: ["title", "badge"],
-    defaultContent: { title: "NOTES ON Pristine Care.", badge: "The Guest Registry" },
-  },
-  {
-    id: "drycleaning-cta",
-    name: "Concierge & Contact Atelier",
-    component: "CtaSection",
-    type: "ctaBanner",
-    category: "conversion",
-    editableProps: ["title", "description", "badge"],
-    defaultContent: { title: "REACH OUT TO The Atelier.", badge: "The Concierge Desk" },
-  },
-  {
-    id: "drycleaning-faqs",
-    name: "Garment Care FAQ",
-    component: "FAQsSection",
-    type: "faq",
-    category: "content",
-    editableProps: ["title", "badge"],
-    defaultContent: { title: "CLARITY ON The Ritual.", badge: "Common Queries" },
-  },
-];
+export const BARBERSHOP_BOOKINGS_SECTIONS = tradeSections(BARBER_COPY, [
+  ["hero", "barbershop-hero", "Shop Front & Booking Panel"],
+  ["services", "massage-features", "Price Board"],
+  ["features", "barbershop-features", "How It Works"],
+  ["team", "barbershop-team", "Barbers"],
+  ["gallery", "style-gallery", "Cuts & Styles Gallery"],
+  ["pricing", "pricing-stats", "Packages & Figures"],
+  ["benefits", "barbershop-benefits", "About the Shop"],
+  ["testimonials", "barbershop-testimonials", "Client Reviews"],
+  ["faqs", "barbershop-faqs", "Questions"],
+  ["visit", "barbershop-visit", "Hours, Map & Contact"],
+  ["cta", "barbershop-cta", "Book Now Banner"],
+]);
 
-export const BOOKINGS_APPOINTMENTS_SECTIONS: AuthenticSectionDefinition[] = [
-  {
-    id: "bookings-hero",
-    name: "Booking & Appointment Hero",
-    component: "HeroSection",
-    type: "hero",
-    category: "hero",
-    editableProps: ["headline", "subline", "buttonText"],
-    defaultContent: { headline: "Effortless Online Bookings & Appointments", subline: "Choose your service, select a provider, and secure your time slot.", buttonText: "Book Now" },
-  },
-  {
-    id: "bookings-features",
-    name: "Key Benefits & Values",
-    component: "FeaturesSection",
-    type: "featuresBadges",
-    category: "content",
-    editableProps: ["title"],
-    defaultContent: { title: "Why Book With Us" },
-  },
-  {
-    id: "bookings-massage-features",
-    name: "Specialized Treatments & Services",
-    component: "MessagesSection",
-    type: "imageWithText",
-    category: "content",
-    editableProps: ["title"],
-    defaultContent: { title: "Featured Specialties" },
-  },
-  {
-    id: "bookings-pricing-and-stats",
-    name: "Pricing Tiers & Menu",
-    component: "PricingAndStatsSection",
-    type: "productGrid",
-    category: "commerce",
-    editableProps: ["title"],
-    defaultContent: { title: "Transparent Pricing" },
-  },
-  {
-    id: "bookings-benefits",
-    name: "Member Perks & Guarantees",
-    component: "BenefitsSection",
-    type: "imageWithText",
-    category: "content",
-    editableProps: ["title"],
-    defaultContent: { title: "Customer Advantages" },
-  },
-  {
-    id: "bookings-testimonials",
-    name: "Client Reviews",
-    component: "TestimonialsSection",
-    type: "testimonials",
-    category: "social",
-    editableProps: ["title"],
-    defaultContent: { title: "What Clients Say" },
-  },
-  {
-    id: "bookings-cta",
-    name: "Reserve Appointment CTA",
-    component: "CtaSection",
-    type: "ctaBanner",
-    category: "conversion",
-    editableProps: ["title", "buttonText"],
-    defaultContent: { title: "Ready to Book Your Next Appointment?", buttonText: "Schedule Now" },
-  },
-  {
-    id: "bookings-faqs",
-    name: "Frequently Asked Questions",
-    component: "FAQsSection",
-    type: "faq",
-    category: "content",
-    editableProps: ["title"],
-    defaultContent: { title: "Booking FAQs" },
-  },
-];
+export const DRYCLEANING_BOOKINGS_SECTIONS = tradeSections(DRY_COPY, [
+  ["hero", "drycleaning-hero", "Hero & Scheduling Panel"],
+  ["features", "drycleaning-features", "How It Works"],
+  ["services", "drycleaning-services", "Garment Care Services"],
+  ["pricing", "drycleaning-pricing", "Bundles & Figures"],
+  ["gallery", "drycleaning-gallery", "Finished Work Gallery"],
+  ["benefits", "drycleaning-benefits", "About the Business"],
+  ["testimonials", "drycleaning-testimonials", "Customer Reviews"],
+  ["team", "drycleaning-team", "Team"],
+  ["faqs", "drycleaning-faqs", "Questions"],
+  ["visit", "drycleaning-visit", "Hours, Map & Contact"],
+  ["cta", "drycleaning-cta", "Book Now Banner"],
+]);
+
+/**
+ * The two Booking & Appointments themes have the same sections over the same engine, each with its own
+ * order, names and starting text. The ids are shared, because published sites refer to them.
+ */
+const bookingSections = (
+  copy: typeof HUB_COPY | typeof SALON_COPY,
+  names: Record<string, string>,
+  order: string[]
+): AuthenticSectionDefinition[] => {
+  const all: Record<string, AuthenticSectionDefinition> = {
+    hero: { id: "bookings-hero", name: names.hero, component: "HeroSection", type: "hero", category: "hero", editableProps: ["headline", "subline", "buttonText"], defaultContent: { ...copy.hero } },
+    features: { id: "bookings-features", name: names.features, component: "FeaturesSection", type: "featuresBadges", category: "content", editableProps: ["title", "description"], defaultContent: { ...copy.features } },
+    services: { id: "bookings-massage-features", name: names.services, component: "MessagesSection", type: "productGrid", category: "commerce", editableProps: ["title", "description"], defaultContent: { ...copy.services }, dataSource: { type: "products" } },
+    team: { id: "bookings-team", name: names.team, component: "BookingTeamSection", type: "imageWithText", category: "content", editableProps: ["title", "description"], defaultContent: { ...copy.team } },
+    pricing: { id: "bookings-pricing-and-stats", name: names.pricing, component: "PricingAndStatsSection", type: "productGrid", category: "commerce", editableProps: ["title", "subtitle"], defaultContent: { ...copy.pricing } },
+    benefits: { id: "bookings-benefits", name: names.benefits, component: "BenefitsSection", type: "imageWithText", category: "content", editableProps: ["title", "description"], defaultContent: { ...copy.benefits } },
+    testimonials: { id: "bookings-testimonials", name: names.testimonials, component: "TestimonialsSection", type: "testimonials", category: "social", editableProps: ["title", "description"], defaultContent: { ...copy.testimonials } },
+    faqs: { id: "bookings-faqs", name: names.faqs, component: "FAQsSection", type: "faq", category: "content", editableProps: ["title", "description"], defaultContent: { ...copy.faqs } },
+    visit: { id: "bookings-visit", name: names.visit, component: "BookingVisitSection", type: "contact", category: "content", editableProps: ["title", "description"], defaultContent: { ...copy.visit } },
+    cta: { id: "bookings-cta", name: names.cta, component: "CtaSection", type: "ctaBanner", category: "conversion", editableProps: ["title", "description", "buttonText"], defaultContent: { ...copy.cta } },
+  };
+  return order.map((key) => all[key]);
+};
+
+export const BOOKINGS_APPOINTMENTS_SECTIONS = bookingSections(
+  HUB_COPY,
+  { hero: "Hero & Booking Ticket", features: "Why Book With Us", services: "Bookable Services", team: "Team", pricing: "Figures & Packages", benefits: "About the Business", testimonials: "Client Reviews", faqs: "Questions", visit: "Hours, Map & Contact", cta: "Book Now Banner" },
+  ["hero", "features", "services", "team", "pricing", "benefits", "testimonials", "faqs", "visit", "cta"]
+);
+
+export const SALON_BOOKINGS_SECTIONS = bookingSections(
+  SALON_COPY,
+  { hero: "Photo Hero & Reservation Bar", services: "Signature Treatments", features: "The Experience", team: "Therapists", pricing: "Treatment Menu & Packages", benefits: "Our Story", testimonials: "Guest Book", faqs: "Before You Visit", visit: "Hours, Map & Contact", cta: "Reserve Banner" },
+  ["hero", "services", "features", "team", "pricing", "benefits", "testimonials", "faqs", "visit", "cta"]
+);
 
 const CONSULTANCY_SECTIONS: AuthenticSectionDefinition[] = [
   {
@@ -557,10 +401,10 @@ export const BOOKINGS_TEMPLATES: Record<string, TemplateDefinition> = {
     defaultPages: makeBookingPages("bookings"),
     authenticSections: BOOKINGS_APPOINTMENTS_SECTIONS,
     shell: makeShell("Header", "Footer", [
-      { id: "nav-services", label: "Services", url: "/services" },
-      { id: "nav-booking", label: "Book Appointment", url: "/booking" },
-      { id: "nav-about", label: "About", url: "/about" },
-      { id: "nav-contact", label: "Contact", url: "/contact" },
+      { id: "nav-services", label: "Services", url: "/bookings/services" },
+      { id: "nav-booking", label: "My Booking", url: "/bookings/trackorder" },
+      { id: "nav-about", label: "About", url: "/bookings/about" },
+      { id: "nav-contact", label: "Contact", url: "/bookings/contact" },
     ]),
   },
   // 34. BARBERSHOP
@@ -585,10 +429,10 @@ export const BOOKINGS_TEMPLATES: Record<string, TemplateDefinition> = {
     defaultPages: makeBookingPages("bookings"),
     authenticSections: BARBERSHOP_BOOKINGS_SECTIONS,
     shell: makeShell("Header", "Footer", [
-      { id: "nav-services", label: "Services", url: "/services" },
-      { id: "nav-gallery", label: "Style Gallery", url: "/gallery" },
-      { id: "nav-booking", label: "Reserve Chair", url: "/booking" },
-      { id: "nav-contact", label: "Contact", url: "/contact" },
+      { id: "nav-services", label: "Services", url: "/bookings/services" },
+      { id: "nav-about", label: "The Shop", url: "/bookings/about" },
+      { id: "nav-booking", label: "My Booking", url: "/bookings/trackorder" },
+      { id: "nav-contact", label: "Contact", url: "/bookings/contact" },
     ]),
   },
   // 56. SALON & SPA BOOKINGS
@@ -610,13 +454,14 @@ export const BOOKINGS_TEMPLATES: Record<string, TemplateDefinition> = {
       buttonRadius: "lg",
       cardRadius: "xl",
     },
-    defaultPages: makeBookingPages("salon-bookings"),
-    authenticSections: BOOKINGS_APPOINTMENTS_SECTIONS,
+    // Every Booking & Appointments theme shares the pages under /bookings.
+    defaultPages: makeBookingPages("bookings"),
+    authenticSections: SALON_BOOKINGS_SECTIONS,
     shell: makeShell("Header", "Footer", [
-      { id: "nav-services", label: "Treatments", url: "/services" },
-      { id: "nav-gallery", label: "Gallery", url: "/gallery" },
-      { id: "nav-booking", label: "Book Appointment", url: "/booking" },
-      { id: "nav-contact", label: "Contact", url: "/contact" },
+      { id: "nav-services", label: "Treatments", url: "/bookings/services" },
+      { id: "nav-about", label: "Our Story", url: "/bookings/about" },
+      { id: "nav-booking", label: "My Booking", url: "/bookings/trackorder" },
+      { id: "nav-contact", label: "Contact", url: "/bookings/contact" },
     ]),
   },
   // 35. DRYCLEANING
@@ -641,9 +486,10 @@ export const BOOKINGS_TEMPLATES: Record<string, TemplateDefinition> = {
     defaultPages: makeBookingPages("bookings"),
     authenticSections: DRYCLEANING_BOOKINGS_SECTIONS,
     shell: makeShell("Header", "Footer", [
-      { id: "nav-services", label: "Services", url: "/services" },
-      { id: "nav-booking", label: "Schedule Pickup", url: "/booking" },
-      { id: "nav-contact", label: "Contact", url: "/contact" },
+      { id: "nav-services", label: "Services", url: "/bookings/services" },
+      { id: "nav-about", label: "About", url: "/bookings/about" },
+      { id: "nav-booking", label: "My Booking", url: "/bookings/trackorder" },
+      { id: "nav-contact", label: "Contact", url: "/bookings/contact" },
     ]),
   },
   // 30. CONSULTANCY

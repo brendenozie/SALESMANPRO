@@ -1676,6 +1676,24 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Staff Leave",
+        href: `/admin/${adminSlug}/staff-leave-management`,
+        icon: CalendarIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Booking Policies",
+        href: `/admin/${adminSlug}/settings?tab=booking-policies`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
+        label: "Reviews",
+        href: `/admin/${adminSlug}/reviews`,
+        icon: ClipboardDocumentListIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Staff Members",
         href: `/admin/${adminSlug}/staff-members`,
         icon: UsersIcon,

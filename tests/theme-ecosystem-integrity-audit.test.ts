@@ -310,6 +310,8 @@ test("E4: All storefront theme /profile pages wire CustomerDownloadsPanel and ad
     }
     // The dealership account page is one shared component.
     if (c.includes("<MyDealership />")) c = fs.readFileSync(path.join(ROOT, "components/site/automotive/MyDealership.tsx"), "utf8");
+    // Booking websites share the Services theme's account page.
+    if (c.includes("from '../../service-provider/profile/page'")) c = fs.readFileSync(path.join(APP_SITE_DIR, "service-provider", "profile", "page.tsx"), "utf8");
     if (!c.includes("CustomerDownloadsPanel")) missingDownloads.push(d);
   }
   assert.ok(profileCount >= 50, `Expected >= 50 theme profile pages, found ${profileCount}`);

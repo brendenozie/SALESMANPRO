@@ -1,174 +1,46 @@
 'use client';
 
-import { ThemeSectionContainer } from '@/lib/website-builder/createThemeSectionAdapter';
-
 import React from 'react';
-import useSWR from 'swr';
-import 'react-datepicker/dist/react-datepicker.css';
-import { StoreForm } from '@/types/typings';
-
-// Above-the-fold components - statically imported
+import { ThemeSectionContainer } from '@/lib/website-builder/createThemeSectionAdapter';
+import { KitAbout, KitCta, KitFaqs, KitFeatures, KitGallery, KitReviews, KitTeam, KitVisit } from '@/components/site/services/themeKit';
+import { changeTerms, type useBookingSite } from '@/components/site/services/useBookingSite';
+import type { StoreForm } from '@/types/typings';
+import { BARBER } from '../skin';
 import Hero from './components/HeroSection';
-import FeaturesSection from './components/FeaturesSection';
-import StyleGallerySection from './components/StyleGallerySection';
-import BenefitsSection from './components/BenefitsSection';
+import ServicesSection from './components/MessagesSection';
 import PricingAndStatsSection from './components/PricingAndStatsSection';
-import MassageFeatures from './components/MessagesSection';
-import TestimonialsSection from './components/TestimonialsSection';
-import CtaSection from './components/CtaSection';
-import FAQsSection from './components/FAQsSection';
 
-// Generic fetcher
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
-const fetcher = (url: string) => fetch(url).then(res => res.json());
+/** What happens, in order. Every line follows from the business's saved booking rules. */
+const steps = (info: ReturnType<typeof useBookingSite>['info']) => [
+  { title: 'Pick your cut', description: 'Every service shows its price and how long it takes.' },
+  { title: 'Pick your barber', description: 'Choose who you want, or take whoever is free first.' },
+  { title: 'Pick your time', description: info.terms.approvalNeeded ? 'You see the times that are really free. We check each booking and tell you once it is accepted.' : 'You see the times that are really free, and your booking is confirmed straight away.' },
+  { title: 'Plans change', description: changeTerms(info.terms) },
+];
 
-export default function BookingsSite({ pageData, companyId }: { pageData: StoreForm, companyId: string }) {
-  // Fetch client-side data
-  const { data: testimonialsData } = useSWR(`${apiBaseUrl}/site/testimonials?id=${companyId}`, fetcher);
-  const { data: faqsData } = useSWR(`${apiBaseUrl}/site/faqs?id=${companyId}`, fetcher);
-
-  const { 
-    name, 
-    slug, 
-    description, 
-    bannerUrl, 
-    marketplaceListings, 
-    heroSlides, 
-    themeSettings, 
-    CoreValues, 
-    stats, 
-    pricingTiers, 
-    promotions 
-  } = pageData;
-
-  const heroNode = (
-    <Hero 
-      name={name} 
-      description={description} 
-      bannerUrl={bannerUrl} 
-      marketplaceListings={marketplaceListings} 
-      heroSlides={heroSlides} 
-    />
-  );
-
-  const featuresNode = (
-    <FeaturesSection 
-      name={name} 
-      description={description} 
-      themeSettings={themeSettings} 
-      CoreValues={CoreValues} 
-    />
-  );
-
-  const massageFeaturesNode = (
-    <MassageFeatures 
-      marketplaceListings={marketplaceListings} 
-      slug={slug} 
-      themeSettings={themeSettings} 
-    />
-  );
-
-  const pricingAndStatsNode = (
-    <PricingAndStatsSection 
-      stats={stats} 
-      pricingTiers={pricingTiers} 
-      themeSettings={themeSettings} 
-    />
-  );
-
-  const styleGalleryNode = <StyleGallerySection themeSettings={themeSettings} />;
-
-  const benefitsNode = (
-    <BenefitsSection 
-      name={name} 
-      description={description} 
-      bannerUrl={bannerUrl} 
-      themeSettings={themeSettings} 
-      promotions={promotions} 
-    />
-  );
-
-  const testimonialsNode = <TestimonialsSection />;
-
-  const ctaNode = <CtaSection />;
-
-  const faqsNode = (
-    <FAQsSection 
-      faqs={faqsData?.data} 
-      name={name} 
-      themeSettings={themeSettings} 
-    />
-  );
-  
-  const sectionMap: Record<string, React.ReactNode> = {
-    'hero': heroNode,
-    'barbershop-hero': heroNode,
-    'features': featuresNode,
-    'barbershop-features': featuresNode,
-    'massage-features': massageFeaturesNode,
-    'barbershop-massage-features': massageFeaturesNode,
-    'services': massageFeaturesNode,
-    'barbershop-services': massageFeaturesNode,
-    'pricing-and-stats': pricingAndStatsNode,
-    'barbershop-pricing-and-stats': pricingAndStatsNode,
-    'pricing': pricingAndStatsNode,
-    'barbershop-pricing': pricingAndStatsNode,
-    'style-gallery': styleGalleryNode,
-    'barbershop-style-gallery': styleGalleryNode,
-    'gallery': styleGalleryNode,
-    'barbershop-gallery': styleGalleryNode,
-    'benefits': benefitsNode,
-    'barbershop-benefits': benefitsNode,
-    'about': benefitsNode,
-    'barbershop-about': benefitsNode,
-    'testimonials': testimonialsNode,
-    'barbershop-testimonials': testimonialsNode,
-    'cta': ctaNode,
-    'barbershop-cta': ctaNode,
-    'contact': ctaNode,
-    'barbershop-contact': ctaNode,
-    'faqs': faqsNode,
-    'barbershop-faqs': faqsNode,
-    'faq': faqsNode,
-    'barbershop-faq': faqsNode,
+/** Booking & Appointments, theme 3: the barbershop. */
+export default function BarbershopBookingsSite({ pageData }: { pageData: StoreForm; companyId: string }) {
+  const p = pageData as any;
+  const nodes: Record<string, [string, React.ReactNode, string[]]> = {
+    // Section: component, element, and the names published sites may have saved it under.
+    hero: ['Hero', <Hero heroSlides={p.heroSlides} ownSlides={p.heroSlides} marketplaceListings={p.marketplaceListings} />, []],
+    services: ['MassageFeatures', <ServicesSection marketplaceListings={p.marketplaceListings} />, ['massage-features']],
+    features: ['FeaturesSection', <KitFeatures skin={BARBER} CoreValues={p.CoreValues} steps={steps} />, []],
+    team: ['BookingTeamSection', <KitTeam skin={BARBER} />, []],
+    'style-gallery': ['StyleGallerySection', <KitGallery skin={BARBER} galleries={p.galleries} />, ['gallery']],
+    'pricing-and-stats': ['PricingAndStatsSection', <PricingAndStatsSection stats={p.stats} pricingTiers={p.pricingTiers} />, ['pricing', 'pricing-stats']],
+    benefits: ['BenefitsSection', <KitAbout skin={BARBER} promotions={p.promotions} />, ['about']],
+    testimonials: ['TestimonialsSection', <KitReviews skin={BARBER} testimonials={p.testimonials} />, []],
+    faqs: ['FAQsSection', <KitFaqs skin={BARBER} faqs={p.faqs} />, ['faq']],
+    visit: ['BookingVisitSection', <KitVisit skin={BARBER} />, ['contact']],
+    cta: ['CtaSection', <KitCta skin={BARBER} />, []],
   };
-
+  const sectionMap = Object.fromEntries(Object.entries(nodes).flatMap(([id, [, node, also]]) => [id, ...also].flatMap((k) => [[k, node], [`barbershop-${k}`, node]])));
+  const order = ['hero', 'services', 'features', 'team', 'style-gallery', 'pricing-and-stats', 'benefits', 'testimonials', 'faqs', 'visit', 'cta'];
   const staticFallback = (
-    <main className="relative">
-      <div id="section-hero" data-editor-section="hero" data-editor-component="Hero">
-        {heroNode}
-      </div>
-      <div id="section-features" data-editor-section="features" data-editor-component="FeaturesSection">
-        {featuresNode}
-      </div>
-      <div id="section-massage-features" data-editor-section="massage-features" data-editor-component="MassageFeatures">
-        {massageFeaturesNode}
-      </div>
-      <div id="section-pricing-and-stats" data-editor-section="pricing-and-stats" data-editor-component="PricingAndStatsSection">
-        {pricingAndStatsNode}
-      </div>
-      <div id="section-style-gallery" data-editor-section="style-gallery" data-editor-component="StyleGallerySection">
-        {styleGalleryNode}
-      </div>
-      <div id="section-benefits" data-editor-section="benefits" data-editor-component="BenefitsSection">
-        {benefitsNode}
-      </div>
-      <div id="section-testimonials" data-editor-section="testimonials" data-editor-component="TestimonialsSection">
-        {testimonialsNode}
-      </div>
-      <div id="section-cta" data-editor-section="cta" data-editor-component="CtaSection">
-        {ctaNode}
-      </div>
-      <div id="section-faqs" data-editor-section="faqs" data-editor-component="FAQsSection">
-        {faqsNode}
-      </div>
-    </main>
+    <>
+      {order.map((id) => <div key={id} id={`section-${id}`} data-editor-section={id} data-editor-component={nodes[id][0]}>{nodes[id][1]}</div>)}
+    </>
   );
-
-  return (
-    <div className="min-h-screen bg-white dark:bg-[#050505] transition-colors duration-500 ease-in-out">
-      <ThemeSectionContainer sections={pageData?.sections} sectionMap={sectionMap} staticFallback={staticFallback} />
-      <div className="fixed inset-0 pointer-events-none opacity-[0.02] dark:opacity-[0.03] z-[99] bg-[url('https://grainy-gradients.vercel.app/noise.svg')]" />
-    </div>
-  );
+  return <ThemeSectionContainer sections={p?.sections} sectionMap={sectionMap} staticFallback={staticFallback} />;
 }

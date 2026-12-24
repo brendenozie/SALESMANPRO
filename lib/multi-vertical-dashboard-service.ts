@@ -19,6 +19,9 @@ import { getPropertyStage, isPropertyOpen, isRental, STAGE_LABELS } from "@/lib/
 import { dealMoney } from "@/lib/automotive/deals";
 import { getVehicleStage, type VehicleStage } from "@/lib/automotive/vehicleStatus";
 import { isUnset } from "@/lib/isUnset";
+import { getBookingBalance } from "@/lib/services/bookingBalance";
+import { businessNow, normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
+import { parseDurationStringToMinutes, takesBookings } from "@/lib/services/availabilityEngine";
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import { resolveMediaProfile } from "@/lib/media/mediaProfile";
 import { countActiveMembers } from "@/lib/media/subscriptions";
@@ -6069,8 +6072,14 @@ export async function getBookingDashboardData(
   companyId: string,
   range: "7d" | "30d" | "90d" = "30d"
 ) {
-  const now = new Date();
   const periodDays = range === "7d" ? 7 : range === "90d" ? 90 : 30;
+  const companyInfo = await prisma.company.findUnique({
+    where: { id: companyId },
+    select: { currency: true, name: true, serviceBookingPolicies: true },
+  });
+  const policies = normalizeBookingPolicies(companyInfo?.serviceBookingPolicies);
+  // "Today" is the business's own day. Booking dates are stored as UTC midnight of that day.
+  const now = new Date(`${businessNow(policies).date}T00:00:00.000Z`);
 
   const toUtcDayStart = (d: Date) =>
     new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 0, 0, 0, 0));
@@ -6090,19 +6099,18 @@ export async function getBookingDashboardData(
   const weekStart = new Date(todayStart);
   weekStart.setUTCDate(weekStart.getUTCDate() - weekStart.getUTCDay());
 
+  // A failed read must show as a failure. An empty dashboard would look like a business without bookings.
   const [
-    companyInfo,
-    recentServiceBookings,
+    newestFirst,
     legacyClientsCount,
     consumerCount,
     activeServicesList,
     staffProfiles,
     todayStaffSchedules,
     todayApprovedLeaves,
+    todayLeaveRequests,
+    earlierCustomers,
   ] = await Promise.all([
-    prisma.company
-      .findUnique({ where: { id: companyId }, select: { currency: true, name: true } })
-      .catch(() => null),
     prisma.serviceBooking
       .findMany({
         where: {
@@ -6112,24 +6120,25 @@ export async function getBookingDashboardData(
             { createdAt: { gte: prevPeriodStart } },
           ],
         },
-        orderBy: [{ bookingDate: "asc" }, { startTime: "asc" }],
-        take: 1000,
+        // Newest first, so a very busy business loses its oldest rows and never its upcoming ones.
+        orderBy: [{ bookingDate: "desc" }, { startTime: "desc" }],
+        take: 5000,
         include: {
           marketplaceListing: { select: { id: true, name: true } },
           assignedStaff: {
             select: { id: true, jobTitle: true, user: { select: { name: true } } },
           },
+          jobCards: { select: { finalAmount: true, stage: true }, orderBy: { createdAt: "desc" }, take: 1 },
           order: {
             select: {
               id: true,
-              payments: {
+              Payment: {
                 select: { amount: true, refundAmount: true, status: true },
               },
             },
           },
         },
-      })
-      .catch(() => []),
+      }),
     prisma.client.count({ where: { companyId } }).catch(() => 0),
     prisma.consumer.count({ where: { companyId } }).catch(() => 0),
     prisma.marketplaceListings
@@ -6144,7 +6153,7 @@ export async function getBookingDashboardData(
       .findMany({
         where: { companyId, employmentStatus: "ACTIVE" },
         take: 100,
-        select: { id: true, jobTitle: true, user: { select: { name: true } } },
+        select: { id: true, userId: true, jobTitle: true, permissions: true, user: { select: { name: true } } },
       })
       .catch(() => []),
     prisma.staffSchedule
@@ -6164,8 +6173,24 @@ export async function getBookingDashboardData(
         select: { userId: true },
       })
       .catch(() => []),
+    prisma.leaveRequest
+      .findMany({
+        where: { companyId, status: "APPROVED", startDate: { lte: todayEnd }, endDate: { gte: todayStart } },
+        select: { userId: true },
+      })
+      .catch(() => []),
+    // Who had been here before this period, to tell new customers from returning ones.
+    prisma.serviceBooking
+      .findMany({
+        where: { companyId, status: "COMPLETED", bookingDate: { lt: periodStart } },
+        distinct: ["customerPhone"],
+        select: { customerPhone: true },
+        take: 5000,
+      })
+      .catch(() => []),
   ]);
 
+  const recentServiceBookings = [...newestFirst].reverse();
   const currency = companyInfo?.currency || "KES";
   const PENDING_STATUSES = new Set([
     "REQUESTED",
@@ -6180,8 +6205,9 @@ export async function getBookingDashboardData(
   const CANCELLED_STATUSES = new Set(["CANCELLED", "REJECTED", "EXPIRED"]);
 
   const getReconciledPayment = (b: any) => {
-    const grossTotal = Number(b.totalAmount || b.basePrice || 0);
-    const payments: any[] = Array.isArray(b.order?.payments) ? b.order.payments : [];
+    const balance = getBookingBalance(b, b.jobCards?.[0]);
+    const grossTotal = balance.total;
+    const payments: any[] = Array.isArray(b.order?.Payment) ? b.order.Payment : [];
     let collected = 0;
     let refunded = 0;
 
@@ -6196,13 +6222,11 @@ export async function getBookingDashboardData(
           refunded += ref > 0 ? ref : amt;
         }
       }
-    } else if (b.paymentStatus === "COMPLETED") {
-      collected = grossTotal;
     } else if (b.paymentStatus === "REFUNDED") {
       refunded = grossTotal;
-    } else if (b.depositPaid && Number(b.depositAmount || 0) > 0) {
-      collected = Number(b.depositAmount || 0);
     }
+    // The booking keeps its own total of money received, also for payments taken before its order existed.
+    if (refunded === 0) collected = Math.max(collected, balance.paid);
 
     const isCancelled = CANCELLED_STATUSES.has(b.status);
     const outstanding = isCancelled ? 0 : Math.max(0, grossTotal - collected);
@@ -6383,7 +6407,7 @@ export async function getBookingDashboardData(
     };
   };
 
-  const leaveSet = new Set(todayApprovedLeaves.map((l: any) => l.staffId));
+  const leaveSet = new Set([...todayApprovedLeaves, ...(todayLeaveRequests || [])].map((l: any) => l.userId));
   const scheduleByStaff = new Map<string, any>();
   for (const s of todayStaffSchedules) {
     scheduleByStaff.set(s.staffId, s);
@@ -6392,7 +6416,7 @@ export async function getBookingDashboardData(
   const staffAvailability = staffProfiles.map((st: any) => {
     const sched = scheduleByStaff.get(st.id);
     const assignedToday = activeTodayByStaff.get(st.id) || [];
-    const onLeave = leaveSet.has(st.id);
+    const onLeave = Boolean(st.userId) && leaveSet.has(st.userId);
     const isWorkingToday = onLeave ? false : sched ? Boolean(sched.isWorking) : true;
     const hasConflict = assignedToday.some((b) => todayConflictIds.has(b.id));
 
@@ -6428,18 +6452,55 @@ export async function getBookingDashboardData(
       shiftMinutes,
       utilizationPct,
       hasConflict,
+      takesBookings: takesBookings(st.permissions),
     };
   });
+
+  // Reports for the chosen period
+  const phoneKey = (v: any) => String(v || "").replace(/\D/g, "").slice(-9);
+  const before = new Set((earlierCustomers || []).map((c: any) => phoneKey(c.customerPhone)));
+  const seen = new Map<string, number>();
+  const staffAgg = new Map<string, { id: string; name: string; bookings: number; completed: number; noShows: number; minutes: number; revenue: number }>();
+  for (const b of periodBookings) {
+    if (!CANCELLED_STATUSES.has(b.status)) seen.set(phoneKey(b.customerPhone), (seen.get(phoneKey(b.customerPhone)) || 0) + 1);
+    if (!b.assignedStaffId || CANCELLED_STATUSES.has(b.status)) continue;
+    const row = staffAgg.get(b.assignedStaffId) || {
+      id: b.assignedStaffId, name: b.assignedStaff?.user?.name || b.assignedStaff?.jobTitle || "Staff Member",
+      bookings: 0, completed: 0, noShows: 0, minutes: 0, revenue: 0,
+    };
+    row.bookings += 1;
+    if (b.status === "COMPLETED") {
+      row.completed += 1;
+      row.minutes += Number(b.durationMinutes) || 30;
+    }
+    if (b.status === "NO_SHOW") row.noShows += 1;
+    row.revenue += getReconciledPayment(b).collected;
+    staffAgg.set(b.assignedStaffId, row);
+  }
+  const returning = [...seen].filter(([phone, visits]) => visits > 1 || before.has(phone)).length;
+  const share = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0);
 
   return {
     companyId,
     range,
+    staffPerformance: [...staffAgg.values()]
+      .map(({ minutes, ...row }) => ({ ...row, revenue: Math.round(row.revenue), hours: Math.round((minutes / 60) * 10) / 10 }))
+      .sort((a, b) => b.completed - a.completed || b.bookings - a.bookings)
+      .slice(0, 10),
+    reports: {
+      cancellationRate: share(cancelledCount, totalPeriodCount),
+      noShowRate: share(noShowsCount, completedCount + noShowsCount),
+      customers: seen.size,
+      returningCustomers: returning,
+      retentionRate: share(returning, seen.size),
+      unassigned: upcomingBookings.filter((b: any) => !b.assignedStaffId).length,
+    },
     currency,
     services: activeServicesList.map((s: any) => ({
       id: s.id,
       name: s.name || "Service",
       price: Number(s.finalPrice || s.sellingPrice || s.hourlyRate || 0),
-      durationMinutes: Number(s.duration) || 60,
+      durationMinutes: parseDurationStringToMinutes(s.duration) || 30,
     })),
     stats: {
       // Legacy compatible keys
@@ -6469,6 +6530,7 @@ export async function getBookingDashboardData(
         revenuePct: pctDelta(Math.round(bookingRevenue), Math.round(prevBookingRevenue)),
       },
     },
+    today: todayIso,
     todaySchedule: todayBookings.map(formatBookingRow),
     pendingRequests: pendingQueueRaw.slice(0, 15).map(formatBookingRow),
     upcomingList: upcomingBookings.slice(0, 12).map(formatBookingRow),

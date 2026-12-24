@@ -2,46 +2,53 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { useStoreContext } from '@/contexts/StoreContext';
-import { useStoreUrl } from '@/components/site/services/useServiceBooking';
-
-const DAYS: [string, string][] = [['mon', 'Monday'], ['tue', 'Tuesday'], ['wed', 'Wednesday'], ['thu', 'Thursday'], ['fri', 'Friday'], ['sat', 'Saturday'], ['sun', 'Sunday']];
+import { mapsUrl, OpeningHours, placesOf } from '@/components/site/services/siteParts';
+import StaffPhoto from '@/components/site/services/StaffPhoto';
+import { useBookingSite } from '@/components/site/services/useBookingSite';
 
 export default function AboutPage() {
-  const { storeFormData } = useStoreContext();
-  const storeUrl = useStoreUrl();
-  const s = (storeFormData || {}) as any;
-  const primary = s.themeSettings?.primaryColor || '#4F46E5';
-  const hours = s.openingHours && typeof s.openingHours === 'object' ? s.openingHours : {};
-  const open = DAYS.filter(([key, name]) => hours[key] || hours[name.toLowerCase()]);
-  const places = (s.addresses?.length ? s.addresses : s.address ? [{ address: s.address }] : []) as any[];
+  const { store: s, look, info, page } = useBookingSite();
+  const places = placesOf(s).filter((p) => p.address);
 
   return (
-    <main className="bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+    <main className={`text-gray-900 dark:text-gray-100 ${look.page}`}>
       <div className="mx-auto max-w-4xl px-4 py-12 sm:px-6">
-        <h1 className="text-3xl font-bold sm:text-4xl">About {s.name}</h1>
+        <h1 className={`text-3xl sm:text-4xl ${look.heading}`}>About {s.name}</h1>
         <p className="mt-5 max-w-prose whitespace-pre-line text-lg leading-relaxed text-gray-700 dark:text-gray-300">
           {s.aboutUs || s.description || s.tagline || `${s.name || 'This business'} takes bookings online. Pick a service and a time that suits you.`}
         </p>
-        <div className="mt-10 grid gap-8 sm:grid-cols-2">
-          {open.length > 0 && (
+        {info.team.length > 0 && (
+          <section className="mt-12">
+            <h2 className={`text-2xl ${look.heading}`}>The team</h2>
+            <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+              {info.team.map((p) => (
+                <li key={p.id} className={`flex gap-4 p-4 ${look.card}`}>
+                  <StaffPhoto name={p.name} image={p.image} color={look.primary} className="h-14 w-14" />
+                  <div className="min-w-0">
+                    <p className="font-semibold">{p.name}</p>
+                    <p className="text-sm text-gray-600 dark:text-gray-400">{p.jobTitle}</p>
+                    {p.bio && <p className="mt-1.5 text-sm leading-relaxed text-gray-700 dark:text-gray-300">{p.bio}</p>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+        <div className="mt-12 grid gap-8 sm:grid-cols-2">
+          {info.hours.length > 0 && (
             <section>
-              <h2 className="text-xl font-bold">Opening hours</h2>
-              <dl className="mt-3 space-y-1.5">
-                {open.map(([key, name]) => (
-                  <div key={key} className="flex justify-between gap-4"><dt>{name}</dt><dd>{String(hours[key] || hours[name.toLowerCase()])}</dd></div>
-                ))}
-              </dl>
+              <h2 className={`mb-4 text-2xl ${look.heading}`}>Opening hours</h2>
+              <OpeningHours info={info} />
             </section>
           )}
           {places.length > 0 && (
             <section>
-              <h2 className="text-xl font-bold">Where to find us</h2>
-              <ul className="mt-3 space-y-3">
+              <h2 className={`mb-4 text-2xl ${look.heading}`}>Where to find us</h2>
+              <ul className="space-y-3">
                 {places.map((p, i) => (
                   <li key={i}>
                     {p.label && <div className="font-semibold">{p.label}</div>}
-                    <a className="underline" target="_blank" rel="noopener noreferrer" href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address || '')}`}>{p.address}</a>
+                    <a className="underline" target="_blank" rel="noopener noreferrer" href={mapsUrl(p.address)}>{p.address}</a>
                   </li>
                 ))}
               </ul>
@@ -49,8 +56,8 @@ export default function AboutPage() {
           )}
         </div>
         <div className="mt-10 flex flex-wrap gap-3">
-          <Link href={storeUrl('/service-provider/products')} className="rounded-xl px-6 py-3 font-semibold text-white" style={{ backgroundColor: primary }}>See services</Link>
-          <Link href={storeUrl('/service-provider/contact')} className="rounded-xl border border-gray-300 px-6 py-3 font-semibold dark:border-gray-700">Contact us</Link>
+          <Link href={page(look.base === '/bookings' ? 'services' : 'products')} className={`px-6 py-3 font-semibold text-white ${look.button}`} style={{ backgroundColor: look.primary }}>See services</Link>
+          <Link href={page('contact')} className={`border border-gray-300 px-6 py-3 font-semibold dark:border-gray-700 ${look.button}`}>Contact us</Link>
         </div>
       </div>
     </main>

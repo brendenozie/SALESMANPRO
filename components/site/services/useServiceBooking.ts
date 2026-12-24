@@ -87,7 +87,7 @@ export function useLiveSlots(input: {
     closedReason: string;
     slots: LiveSlot[];
     staff: { id: string; name: string; jobTitle?: string }[];
-  }>({ loading: false, error: '', closedReason: '', slots: [], staff: [] });
+  }>({ loading: true, error: '', closedReason: '', slots: [], staff: [] }); // Not loaded yet is not the same as nothing free.
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {

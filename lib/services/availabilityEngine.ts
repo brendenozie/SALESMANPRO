@@ -39,6 +39,10 @@ export interface AvailabilityRequest {
   excludeBookingId?: string;    // When moving a booking, ignore the time it holds now
 }
 
+/** Staff take bookings unless the business has said otherwise, e.g. for a cashier. */
+export const takesBookings = (permissions: unknown): boolean =>
+  !(permissions && typeof permissions === "object" && (permissions as any).takesBookings === false);
+
 export function timeStringToMinutes(timeStr: string): number {
   const parts = String(timeStr || "00:00").split(":");
   const hours = Number(parts[0]) || 0;
@@ -228,12 +232,13 @@ export async function loadDayContext(
 
   if (!company) return null;
 
+  const bookable = staffMembers.filter((s: any) => takesBookings(s.permissions));
   const schedules = new Map<string, any>();
   for (const sched of staffSchedules) {
     if (!schedules.has(sched.staffId)) schedules.set(sched.staffId, sched);
   }
   const onLeave = new Set([...approvedLeaves, ...approvedLeaveRequests].map((l: any) => l.userId));
-  const staff = staffMembers.filter((s: any) => {
+  const staff = bookable.filter((s: any) => {
     if (s.userId && onLeave.has(s.userId)) return false;
     const qualified = s.permissions && typeof s.permissions === "object" ? s.permissions.qualifiedServiceIds : null;
     return !(serviceId && Array.isArray(qualified) && qualified.length > 0 && !qualified.includes(serviceId));
@@ -247,7 +252,7 @@ export async function loadDayContext(
     dayOfWeek,
     policies: normalizeBookingPolicies({ minNoticeMinutes: 0, ...((company.serviceBookingPolicies as any) || {}) }),
     listing,
-    hasStaff: staffMembers.length > 0,
+    hasStaff: bookable.length > 0,
     staff: staff.map((s: any) => ({
       id: s.id,
       name: s.user?.name || s.jobTitle || "Service Specialist",
@@ -293,6 +298,8 @@ export interface SlotDecision {
   remainingCapacity: number;
   staffId?: string;
   staffName?: string;
+  /** Everyone who could take it. */
+  freeStaffIds?: string[];
   reason?: string;
 }
 
@@ -395,8 +402,17 @@ export function evaluateSlot(ctx: DayContext, q: SlotQuery): SlotDecision {
   }
 
   return remaining > 0
-    ? { available: true, remainingCapacity: remaining, staffId: free[0].id, staffName: free[0].name }
+    ? { available: true, remainingCapacity: remaining, staffId: free[0].id, staffName: free[0].name, freeStaffIds: free.map((s) => s.id) }
     : no("No capacity remaining for this time window.");
+}
+
+/** Of the people who are free, the one with the least booked that day. Ties keep the usual order. */
+export function leastBusy(ctx: DayContext, staffIds: string[]): string | null {
+  const minutes = (id: string) =>
+    ctx.bookings
+      .filter((b) => b.assignedStaffId === id)
+      .reduce((sum, b) => sum + timeStringToMinutes(b.endTime) - timeStringToMinutes(b.startTime), 0);
+  return staffIds.reduce<string | null>((best, id) => (best === null || minutes(id) < minutes(best) ? id : best), null);
 }
 
 export async function calculateServiceAvailability({

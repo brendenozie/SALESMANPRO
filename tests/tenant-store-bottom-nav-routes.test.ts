@@ -45,11 +45,11 @@ const businessIntentTests = [
   { input: "food delivery", expectedBasePath: "restaurent", expectedCart: true },
 
   // Bookings variants
-  { input: "barbershop", expectedBasePath: "bookings", expectedCart: true },
-  { input: "barbershop store", expectedBasePath: "bookings", expectedCart: true },
-  { input: "salon bookings", expectedBasePath: "bookings", expectedCart: true },
-  { input: "drycleaning", expectedBasePath: "bookings", expectedCart: true },
-  { input: "booking & appointments", expectedBasePath: "bookings", expectedCart: true },
+  { input: "barbershop", expectedBasePath: "bookings", expectedCart: false },
+  { input: "barbershop store", expectedBasePath: "bookings", expectedCart: false },
+  { input: "salon bookings", expectedBasePath: "bookings", expectedCart: false },
+  { input: "drycleaning", expectedBasePath: "bookings", expectedCart: false },
+  { input: "booking & appointments", expectedBasePath: "bookings", expectedCart: false },
 
   // Courses variants
   { input: "educational & online courses", expectedBasePath: "courses", expectedCart: true },

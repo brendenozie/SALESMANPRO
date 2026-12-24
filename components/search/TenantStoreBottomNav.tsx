@@ -75,7 +75,8 @@ export const getStoreNavConfig = (identifier = ""): StoreNavConfig => {
     lowerId.includes("spa") ||
     lowerId.includes("scheduler")
   ) {
-    return { basePath: "bookings", shopLabel: "Services", ShopIcon: CalendarIcon, hasCart: true, shopPath: "products" };
+    // Appointments are booked one at a time, so there is no cart. "My booking" takes its place.
+    return { basePath: "bookings", shopLabel: "Services", ShopIcon: CalendarIcon, hasCart: false, shopPath: "products" };
   }
 
   // 5. Courses & Educational Learning (Directory is "courses")
@@ -554,6 +555,7 @@ export default function TenantStoreBottomNav() {
     { name: shopLabel, icon: ShopIcon, href: `${baseRoute}/${basePath}/${shopPath}` },
     { name: "Search", icon: MagnifyingGlassIcon, isAction: true },
     ...(hasCart ? [{ name: "Cart", icon: ShoppingCartIcon, href: `${baseRoute}/${basePath}/checkout`, badge: cartCount }] : []),
+    ...(basePath === "bookings" ? [{ name: "My booking", icon: DocumentTextIcon, href: `${baseRoute}/${basePath}/trackorder` }] : []),
     { name: "Account", icon: UserIcon, href: `${baseRoute}/${basePath}/profile` },
   ], [baseRoute, basePath, shopPath, shopLabel, ShopIcon, hasCart, cartCount]);
 

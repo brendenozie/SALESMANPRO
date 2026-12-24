@@ -26,7 +26,11 @@ import {
   LinkIcon,
 } from "@heroicons/react/24/outline";
 import { useStateContext } from "@/contexts/ContextProvider";
+import BookingDetailPanel from "@/components/admin/services/BookingDetailPanel";
 import POSCustomerSelector, { type POSCustomerRecord } from "@/components/pos/POSCustomerSelector";
+
+/** Today where this person is, not in UTC. */
+const localDate = () => new Date(Date.now() - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
 
 const Chart = dynamic(() => import("react-apexcharts"), { ssr: false });
 
@@ -73,6 +77,7 @@ export interface StaffAvailabilityRow {
   shiftMinutes?: number;
   utilizationPct?: number;
   hasConflict: boolean;
+  takesBookings?: boolean;
 }
 
 export interface BookingDashboardData {
@@ -110,6 +115,10 @@ export interface BookingDashboardData {
   pendingRequests?: BookingRow[];
   upcomingList?: BookingRow[];
   staffAvailability?: StaffAvailabilityRow[];
+  /** The business's own date today, YYYY-MM-DD. */
+  today?: string;
+  staffPerformance?: { id: string; name: string; bookings: number; completed: number; noShows: number; hours: number; revenue: number }[];
+  reports?: { cancellationRate: number; noShowRate: number; customers: number; returningCustomers: number; retentionRate: number; unassigned: number };
   topServices?: { name: string; count: number; revenue: number }[];
   channelBreakdown?: { channel: string; count: number }[];
   appointments?: {
@@ -321,6 +330,9 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
     topServices: props.topServices || [],
     channelBreakdown: props.channelBreakdown || [],
     appointments: props.appointments || [],
+    today: props.today,
+    staffPerformance: props.staffPerformance || [],
+    reports: props.reports,
     charts: props.charts || { bookingVolume: [], monthlyConversion: {} },
   });
 
@@ -332,8 +344,6 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
   const [searchQuery, setSearchQuery] = useState("");
   const [scheduleFilter, setScheduleFilter] = useState<"ALL" | "ACTIVE" | "COMPLETED" | "CANCELLED">("ALL");
   const [selectedBooking, setSelectedBooking] = useState<BookingRow | null>(null);
-  const [rescheduleDate, setRescheduleDate] = useState("");
-  const [rescheduleTime, setRescheduleTime] = useState("");
   const [payLinkResult, setPayLinkResult] = useState<{ payUrl: string; whatsAppUrl?: string } | null>(null);
   const [creatingPayLink, setCreatingPayLink] = useState(false);
 
@@ -349,7 +359,7 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
     customerEmail: "",
     serviceId: props.services?.[0]?.id || "",
     staffId: "",
-    bookingDate: new Date().toISOString().split("T")[0],
+    bookingDate: props.today || localDate(),
     startTime: "10:00",
     isWalkIn: false,
     notes: "",
@@ -445,7 +455,7 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
       customerEmail: b.customerEmail || "",
       serviceId: b.marketplaceListingId || servicesList[0]?.id || "",
       staffId: b.assignedStaffId || "",
-      bookingDate: new Date().toISOString().split("T")[0],
+      bookingDate: dashboard.today || localDate(),
       startTime: b.startTime || "10:00",
       isWalkIn: false,
       notes: `Rebooked from #${b.bookingReference}`,
@@ -542,6 +552,7 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          companyId,
           id: bookingId,
           status: nextStatus,
           ...(extra?.newDate ? { newDate: extra.newDate } : {}),
@@ -593,6 +604,8 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
   const staffAvailability = dashboard.staffAvailability || [];
   const topServices = dashboard.topServices || [];
   const upcomingList = dashboard.upcomingList || [];
+  const staffPerformance = dashboard.staffPerformance || [];
+  const reports = dashboard.reports;
 
   const getInlineActions = (status: string) => {
     if (PENDING_STATUSES.has(status)) {
@@ -650,6 +663,13 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
       ["Top Services", "Bookings", `Reconciled Revenue (${currency})`].map(esc).join(","),
       ...topServices.map((s) => [s.name, s.count, s.revenue].map(esc).join(",")),
       "",
+      ["Cancellation Rate (%)", reports?.cancellationRate ?? 0].map(esc).join(","),
+      ["No-Show Rate (%)", reports?.noShowRate ?? 0].map(esc).join(","),
+      ["Returning Customers (%)", reports?.retentionRate ?? 0].map(esc).join(","),
+      "",
+      ["Staff Performance", "Bookings", "Completed", "No-Shows", "Hours", `Received (${currency})`].map(esc).join(","),
+      ...staffPerformance.map((p) => [p.name, p.bookings, p.completed, p.noShows, p.hours, p.revenue].map(esc).join(",")),
+      "",
       ["Staff Availability Today", "Job Title", "Working Today", "On Leave", "Bookings", "Booked Minutes", "Shift Minutes", "Utilization (%)"].map(esc).join(","),
       ...staffAvailability.map((st) =>
         [st.name, st.jobTitle, st.isWorkingToday ? "Yes" : "No", st.onLeave ? "Yes" : "No", st.todayBookingsCount, st.bookedMinutes ?? 0, st.shiftMinutes ?? 0, st.utilizationPct ?? 0]
@@ -664,7 +684,7 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
     a.download = `booking-operations-${range}-${new Date().toISOString().split("T")[0]}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [range, stats, currency, topServices, staffAvailability]);
+  }, [range, stats, currency, topServices, staffAvailability, staffPerformance, reports]);
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors">
@@ -804,6 +824,17 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
             </div>
             <Link href={`/admin/${slug}/calendar`} className="text-xs font-semibold underline shrink-0">
               Resolve in Calendar
+            </Link>
+          </div>
+        )}
+
+        {(reports?.unassigned || 0) > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 text-sky-900 dark:text-sky-200 text-sm">
+            <span>
+              <strong>{reports!.unassigned}</strong> upcoming booking{reports!.unassigned === 1 ? " has" : "s have"} nobody assigned. Open one to choose who does it.
+            </span>
+            <Link href={`/admin/${slug}/settings?tab=booking-policies`} className="text-xs font-semibold underline shrink-0">
+              Assign automatically
             </Link>
           </div>
         )}
@@ -1015,8 +1046,6 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                               type="button"
                               onClick={() => {
                                 setSelectedBooking(b);
-                                setRescheduleDate(b.bookingDate);
-                                setRescheduleTime(b.startTime);
                               }}
                               className="font-semibold text-left hover:text-indigo-600 dark:hover:text-indigo-400 underline-offset-2 hover:underline"
                             >
@@ -1070,8 +1099,6 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                             onClick={() => {
                               setSelectedBooking(b);
                               setPayLinkResult(null);
-                              setRescheduleDate(b.bookingDate);
-                              setRescheduleTime(b.startTime);
                             }}
                             className="px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 transition"
                           >
@@ -1115,7 +1142,7 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
-                          <p className="text-sm font-semibold truncate">{req.customerName}</p>
+                          <button type="button" onClick={() => { setPayLinkResult(null); setSelectedBooking(req); }} className="block max-w-full truncate text-left text-sm font-semibold underline-offset-2 hover:underline">{req.customerName}</button>
                           <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                             {req.serviceName} · {req.bookingDate} at {req.startTime}
                           </p>
@@ -1247,6 +1274,59 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
           </div>
         </section>
 
+        {/* Staff performance and customer retention */}
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <h2 className="text-base font-bold mb-3">Staff Performance ({range})</h2>
+            {staffPerformance.length === 0 ? (
+              <p className="text-xs text-slate-500 dark:text-slate-400 py-4 text-center">No assigned bookings in this period.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[520px] text-sm">
+                  <thead className="text-left text-xs text-slate-500 dark:text-slate-400">
+                    <tr>
+                      <th className="py-2 font-medium">Name</th>
+                      <th className="py-2 text-right font-medium">Bookings</th>
+                      <th className="py-2 text-right font-medium">Completed</th>
+                      <th className="py-2 text-right font-medium">No-shows</th>
+                      <th className="py-2 text-right font-medium">Hours</th>
+                      <th className="py-2 text-right font-medium">Received</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {staffPerformance.map((p) => (
+                      <tr key={p.id} className="tabular-nums">
+                        <td className="py-2.5 font-medium">{p.name}</td>
+                        <td className="py-2.5 text-right">{p.bookings}</td>
+                        <td className="py-2.5 text-right">{p.completed}</td>
+                        <td className="py-2.5 text-right">{p.noShows}</td>
+                        <td className="py-2.5 text-right">{p.hours}</td>
+                        <td className="py-2.5 text-right font-semibold">{formatCurrency(p.revenue, currency)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
+            <h2 className="text-base font-bold mb-3">Customers ({range})</h2>
+            <dl className="space-y-3 text-sm">
+              {[
+                ["Customers who booked", reports?.customers ?? 0],
+                ["Came back", `${reports?.returningCustomers ?? 0} (${reports?.retentionRate ?? 0}%)`],
+                ["Cancelled or declined", `${reports?.cancellationRate ?? 0}%`],
+                ["Did not turn up", `${reports?.noShowRate ?? 0}%`],
+              ].map(([label, value]) => (
+                <div key={label} className="flex justify-between gap-4">
+                  <dt className="text-slate-600 dark:text-slate-400">{label}</dt>
+                  <dd className="font-semibold tabular-nums">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </section>
+
         {/* Top Services & Upcoming Appointments */}
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-sm">
@@ -1299,7 +1379,7 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                 {upcomingList.slice(0, 6).map((up) => (
                   <div key={up.id} className="py-2.5 flex items-center justify-between text-sm gap-3">
                     <div className="min-w-0">
-                      <p className="font-semibold truncate">{up.customerName}</p>
+                      <button type="button" onClick={() => { setPayLinkResult(null); setSelectedBooking(up); }} className="block max-w-full truncate text-left font-semibold underline-offset-2 hover:underline">{up.customerName}</button>
                       <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
                         {up.serviceName} · {up.assignedStaffName}
                       </p>
@@ -1332,7 +1412,7 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
           aria-modal="true"
           aria-labelledby="booking-detail-title"
         >
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-xl space-y-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 shadow-xl space-y-4">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h3 id="booking-detail-title" className="text-lg font-bold">
@@ -1352,39 +1432,16 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-3 text-xs bg-slate-50 dark:bg-slate-800/50 p-3.5 rounded-xl border border-slate-200 dark:border-slate-800">
-              <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Customer</span>
-                <span className="font-semibold text-sm">{selectedBooking.customerName}</span>
-                {selectedBooking.customerPhone && (
-                  <span className="block text-slate-500 dark:text-slate-400">{selectedBooking.customerPhone}</span>
-                )}
-              </div>
-              <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Assigned Staff</span>
-                <span className="font-semibold text-sm">{selectedBooking.assignedStaffName}</span>
-              </div>
-              <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Schedule</span>
-                <span className="font-semibold">
-                  {selectedBooking.bookingDate} at {selectedBooking.startTime} ({selectedBooking.durationMinutes}m)
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-500 dark:text-slate-400 block">Payment Reconciliation</span>
-                <span className="font-semibold">
-                  Collected {formatCurrency(selectedBooking.collectedAmount, currency)} /{" "}
-                  {formatCurrency(selectedBooking.totalAmount, currency)}
-                </span>
-              </div>
-            </div>
-
-            {selectedBooking.notes && (
-              <div className="text-xs p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-800">
-                <span className="font-semibold block mb-0.5">Notes:</span>
-                {selectedBooking.notes}
-              </div>
-            )}
+            <BookingDetailPanel
+              key={selectedBooking.id}
+              bookingId={selectedBooking.id}
+              companyId={companyId}
+              staffList={staffAvailability.filter((st) => st.takesBookings !== false)}
+              onChanged={(b) => {
+                setSelectedBooking((prev) => (prev ? { ...prev, status: b.status, bookingDate: String(b.bookingDate).slice(0, 10), startTime: b.startTime, outstandingAmount: b.balance?.due ?? prev.outstandingAmount, collectedAmount: b.balance?.paid ?? prev.collectedAmount } : prev));
+                fetchDashboard(range, true, true);
+              }}
+            />
 
             {/* Payment Collection & Pay Link */}
             {selectedBooking.outstandingAmount > 0 && !["CANCELLED", "REJECTED", "EXPIRED"].includes(selectedBooking.status) && (
@@ -1434,45 +1491,6 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                     </div>
                   </div>
                 )}
-              </div>
-            )}
-
-            {/* Reschedule Controls */}
-            {!["COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(selectedBooking.status) && (
-              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 space-y-2">
-                <p className="text-xs font-semibold">Reschedule Appointment</p>
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="date"
-                    value={rescheduleDate}
-                    onChange={(e) => setRescheduleDate(e.target.value)}
-                    className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
-                  />
-                  <input
-                    type="time"
-                    value={rescheduleTime}
-                    onChange={(e) => setRescheduleTime(e.target.value)}
-                    className="px-3 py-1.5 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent"
-                  />
-                </div>
-                <button
-                  type="button"
-                  disabled={actionBusyId === selectedBooking.id || !rescheduleDate || !rescheduleTime}
-                  onClick={() =>
-                    handleBookingTransition(
-                      selectedBooking.id,
-                      "CONFIRMED",
-                      {
-                        newDate: rescheduleDate,
-                        newStartTime: rescheduleTime,
-                        reason: "Rescheduled from Booking Command Center",
-                      }
-                    )
-                  }
-                  className="w-full py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition disabled:opacity-50"
-                >
-                  Save New Date &amp; Time
-                </button>
               </div>
             )}
 
@@ -1600,7 +1618,7 @@ export default function BookingAppointmentsDashboard(props: Props): JSX.Element 
                   className="w-full px-3 py-2 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                 >
                   <option value="">Any Available Staff</option>
-                  {staffAvailability.map((st) => (
+                  {staffAvailability.filter((st) => st.takesBookings !== false).map((st) => (
                     <option key={st.id} value={st.id}>
                       {st.name} ({st.jobTitle})
                     </option>

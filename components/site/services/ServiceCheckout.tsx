@@ -7,6 +7,7 @@ import { useSession } from 'next-auth/react';
 import { ArrowLeftIcon, CheckCircleIcon, ClockIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline';
 import { useStoreContext } from '@/contexts/StoreContext';
 import SlotPicker from './SlotPicker';
+import { useServiceLook } from './look';
 import { apiError, formatDay, formatMinutes, formatMoney, localDate, useServiceQuote, useStoreUrl, bookingRefused, newAttemptKey, UNSURE } from './useServiceBooking';
 
 interface PaymentMethod {
@@ -34,7 +35,8 @@ export default function ServiceCheckout({ paymentMethods = [] }: { paymentMethod
   const { storeFormData } = useStoreContext();
   const storeUrl = useStoreUrl();
   const companyId = storeFormData?.id;
-  const primary = storeFormData?.themeSettings?.primaryColor || '#4F46E5';
+  const look = useServiceLook();
+  const primary = look.primary;
 
   const serviceId = (params.get('listingId') || params.get('serviceId') || '').trim();
   const [tierId, setTierId] = useState(params.get('tierId') || '');
@@ -75,7 +77,7 @@ export default function ServiceCheckout({ paymentMethods = [] }: { paymentMethod
   const chosen = methods.some((m) => m.id === method) ? method : methods[0]?.id || '';
   const online = chosen !== 'cod';
 
-  const servicesLink = storeUrl('/service-provider/products');
+  const servicesLink = storeUrl(`${look.base}/products`);
   if (!serviceId || (quoteError && !quote)) {
     return (
       <Notice title="This service cannot be booked" text={quoteError || 'Choose a service first, then pick a time.'}>
@@ -187,7 +189,7 @@ export default function ServiceCheckout({ paymentMethods = [] }: { paymentMethod
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 text-gray-900 dark:text-gray-100 sm:px-6">
-      <h1 className="text-2xl font-bold sm:text-3xl">Book {quote?.name || 'your service'}</h1>
+      <h1 className={`text-2xl sm:text-3xl ${look.heading}`}>Book {quote?.name || 'your service'}</h1>
       <ol className="mt-4 flex flex-wrap gap-x-6 gap-y-2 text-sm">
         {STEPS.map((label, i) => (
           <li key={label} aria-current={i === step ? 'step' : undefined} className={i === step ? 'font-bold' : 'text-gray-500 dark:text-gray-400'}>
@@ -203,7 +205,7 @@ export default function ServiceCheckout({ paymentMethods = [] }: { paymentMethod
       )}
 
       <div className="mt-6 grid items-start gap-8 lg:grid-cols-[1fr_340px]">
-        <div className="min-w-0 rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900 sm:p-7">
+        <div className={`min-w-0 p-5 sm:p-7 ${look.card}`}>
           {step === 0 && (
             <div className="space-y-6">
               {quote && quote.packages.length > 0 && (
@@ -344,23 +346,23 @@ export default function ServiceCheckout({ paymentMethods = [] }: { paymentMethod
               <span />
             )}
             {step < 2 ? (
-              <button type="button" onClick={() => go(step + 1)} disabled={!quote} className="rounded-xl px-6 py-3 font-semibold text-white disabled:opacity-50" style={{ backgroundColor: primary }}>
+              <button type="button" onClick={() => go(step + 1)} disabled={!quote} className={`px-6 py-3 font-semibold text-white disabled:opacity-50 ${look.button}`} style={{ backgroundColor: primary }}>
                 Continue
               </button>
             ) : (
-              <button type="button" onClick={submit} disabled={sending || quoting || methods.length === 0} className="rounded-xl px-6 py-3 font-semibold text-white disabled:opacity-50" style={{ backgroundColor: primary }}>
+              <button type="button" onClick={submit} disabled={sending || quoting || methods.length === 0} className={`px-6 py-3 font-semibold text-white disabled:opacity-50 ${look.button}`} style={{ backgroundColor: primary }}>
                 {sending ? 'Booking…' : online ? `Book and pay ${money(quote?.total || 0)}` : quote?.terms.approvalNeeded ? 'Request booking' : 'Confirm booking'}
               </button>
             )}
           </div>
         </div>
 
-        <aside className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-24">
+        <aside className={`p-5 lg:sticky lg:top-28 ${look.card}`}>
           <h2 className="font-bold">Your booking</h2>
           {quote ? (
             <dl className="mt-3 space-y-2 text-sm">
               <Row label="Service" value={`${quote.name}${tierId ? ` (${tierId})` : ''}`} />
-              <Row label="Takes about" value={quote.turnaround ? `Ready in ${quote.turnaround}` : formatMinutes(quote.durationMinutes)} />
+              <Row label={quote.turnaround ? 'Ready in' : 'Takes about'} value={quote.turnaround ? quote.turnaround : formatMinutes(quote.durationMinutes)} />
               {slot.time && <Row label="When" value={`${formatDay(slot.date)}, ${slot.time}`} />}
               {quote.discount > 0 && <Row label="Discount" value={`- ${money(quote.discount)}`} />}
               {quote.tax > 0 && <Row label="Tax" value={money(quote.tax)} />}
@@ -407,6 +409,7 @@ function Notice({ title, text, children }: { title: string; text: string; childr
 /** Says what is true now. An online payment is only "confirmed" once the server says so. */
 function Confirmation({ result, companyName, primary, storeUrl }: { result: { booking: any; token: string | null; method: string }; companyName: string; primary: string; storeUrl: (path: string, query?: any) => string }) {
   const { booking, token } = result;
+  const look = useServiceLook();
   const [status, setStatus] = useState<string>(booking?.status || 'RECEIVED');
   const [checks, setChecks] = useState(0);
   const waiting = status === 'AWAITING_DEPOSIT';
@@ -443,7 +446,7 @@ function Confirmation({ result, companyName, primary, storeUrl }: { result: { bo
   return (
     <div className="mx-auto max-w-lg px-4 py-16 text-center text-gray-900 dark:text-gray-100" aria-live="polite">
       <Icon className={`mx-auto h-16 w-16 ${view.tone}`} aria-hidden />
-      <h1 className="mt-4 text-2xl font-bold sm:text-3xl">{view.title}</h1>
+      <h1 className={`mt-4 text-2xl sm:text-3xl ${look.heading}`}>{view.title}</h1>
       <p className="mt-2 text-gray-600 dark:text-gray-400">{view.text}</p>
       {booking && (
         <dl className="mt-6 space-y-2 rounded-2xl border border-gray-200 p-5 text-sm dark:border-gray-800">
@@ -454,7 +457,7 @@ function Confirmation({ result, companyName, primary, storeUrl }: { result: { bo
       )}
       <div className="mt-6 grid gap-3">
         {token && (
-          <Link href={storeUrl('/service-provider/trackorder', { token })} className="rounded-xl py-3 font-semibold text-white" style={{ backgroundColor: primary }}>
+          <Link href={storeUrl(`${look.base}/trackorder`, { token })} className={`py-3 font-semibold text-white ${look.button}`} style={{ backgroundColor: primary }}>
             View or change my booking
           </Link>
         )}

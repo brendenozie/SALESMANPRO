@@ -7,6 +7,7 @@ import { signIn, useSession } from 'next-auth/react';
 import { useParams } from 'next/navigation';
 import CustomerDownloadsPanel from '@/components/site/shared/CustomerDownloadsPanel';
 import { apiError, formatDay, formatMoney, localDate, useStoreUrl } from '@/components/site/services/useServiceBooking';
+import { useServiceLook } from '@/components/site/services/look';
 import { useStoreContext } from '@/contexts/StoreContext';
 
 const load = async (url: string) => {
@@ -24,7 +25,8 @@ export default function ProfilePage() {
   const { storeFormData } = useStoreContext();
   const storeUrl = useStoreUrl();
   const { data, error, isLoading, mutate } = useSWR(status === 'authenticated' && slug ? `/api/site/${encodeURIComponent(slug)}/me/bookings` : null, load);
-  const primary = storeFormData?.themeSettings?.primaryColor || '#4F46E5';
+  const look = useServiceLook();
+  const primary = look.primary;
 
   const upcoming = (data || []).filter((b) => OPEN.includes(b.status) && b.date >= localDate(-1));
   const past = (data || []).filter((b) => !upcoming.includes(b));
@@ -44,8 +46,8 @@ export default function ProfilePage() {
                 </p>
               </div>
               <div className="flex gap-4 text-sm font-semibold">
-                {b.token && <Link className="underline" href={storeUrl('/service-provider/trackorder', { token: b.token })}>Open</Link>}
-                {b.serviceId && !OPEN.includes(b.status) && <Link className="underline" href={storeUrl('/service-provider/checkout', { listingId: b.serviceId })}>Book again</Link>}
+                {b.token && <Link className="underline" href={storeUrl(`${look.base}/trackorder`, { token: b.token })}>Open</Link>}
+                {b.serviceId && !OPEN.includes(b.status) && <Link className="underline" href={storeUrl(`${look.base}/checkout`, { listingId: b.serviceId })}>Book again</Link>}
               </div>
             </li>
           ))}
@@ -55,13 +57,13 @@ export default function ProfilePage() {
 
   return (
     <main className="mx-auto min-h-[60vh] max-w-4xl px-4 py-12 text-gray-900 dark:text-gray-100 sm:px-6">
-      <h1 className="text-3xl font-bold">My bookings</h1>
+      <h1 className={`text-3xl ${look.heading}`}>My bookings</h1>
       {status === 'unauthenticated' ? (
         <div className="mt-6 rounded-2xl border border-gray-200 p-6 dark:border-gray-800">
           <p>Sign in to see all your bookings with {storeFormData?.name || 'this business'}, or open one booking with its reference.</p>
           <div className="mt-5 flex flex-wrap gap-3">
             <button type="button" onClick={() => signIn(undefined, { callbackUrl: window.location.href })} className="rounded-xl px-5 py-3 font-semibold text-white" style={{ backgroundColor: primary }}>Sign in</button>
-            <Link href={storeUrl('/service-provider/trackorder')} className="rounded-xl border border-gray-300 px-5 py-3 font-semibold dark:border-gray-700">Find a booking</Link>
+            <Link href={storeUrl(`${look.base}/trackorder`)} className="rounded-xl border border-gray-300 px-5 py-3 font-semibold dark:border-gray-700">Find a booking</Link>
           </div>
         </div>
       ) : isLoading || status === 'loading' ? (
@@ -74,7 +76,7 @@ export default function ProfilePage() {
         <>
           <p className="mt-1 text-gray-600 dark:text-gray-400">{session?.user?.name}</p>
           {data?.length === 0 && (
-            <p className="mt-6">You have no bookings here yet. <Link className="underline" href={storeUrl('/service-provider/products')}>See services</Link></p>
+            <p className="mt-6">You have no bookings here yet. <Link className="underline" href={storeUrl(`${look.base}/products`)}>See services</Link></p>
           )}
           {list('Upcoming', upcoming)}
           {list('Past', past)}

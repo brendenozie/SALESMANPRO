@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useStoreContext } from '@/contexts/StoreContext';
 import ServiceCard from './ServiceCard';
+import { useServiceLook } from './look';
 import { useStoreUrl } from './useServiceBooking';
 
 interface Props {
@@ -19,19 +20,21 @@ interface Props {
 export default function ServiceList({ services, categories, filters, page, pages, total, currency }: Props) {
   const { storeFormData } = useStoreContext();
   const storeUrl = useStoreUrl();
-  const primary = storeFormData?.themeSettings?.primaryColor || '#4F46E5';
-  const here = '/service-provider/products';
+  const look = useServiceLook();
+  const primary = look.primary;
+  const here = `${look.base}/products`;
   const query = (extra: Record<string, any>) => {
     const q: Record<string, any> = { ...filters, sort: filters.sort === 'newest' ? '' : filters.sort, ...extra };
     return Object.fromEntries(Object.entries(q).filter(([, v]) => v !== '' && v != null));
   };
-  const field = 'rounded-xl border border-gray-300 bg-white px-3.5 py-3 text-base text-gray-900 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100';
+  const field = `px-4 py-3 text-base text-gray-900 dark:text-gray-100 ${look.field}`;
   const filtered = Boolean(filters.search || filters.category);
 
   return (
-    <div className="min-h-[60vh] bg-gray-50 dark:bg-gray-950">
+    <div className={`min-h-[60vh] ${look.page}`}>
       <div className="mx-auto max-w-6xl px-4 py-10 text-gray-900 dark:text-gray-100 sm:px-6">
-        <h1 className="text-3xl font-bold">Services</h1>
+        <h1 className={`text-3xl sm:text-4xl ${look.heading}`}>{look.base === '/bookings' ? 'Book an appointment' : 'Services'}</h1>
+        {look.base === '/bookings' && <p className="mt-2 text-gray-600 dark:text-gray-400">Choose a service, then pick a time that suits you.</p>}
         <form action={storeUrl(here)} className="mt-6 flex flex-col gap-3 sm:flex-row">
           <label className="flex-1">
             <span className="sr-only">Search services</span>
@@ -54,13 +57,13 @@ export default function ServiceList({ services, categories, filters, page, pages
               <option value="priceDesc">Price: high to low</option>
             </select>
           </label>
-          <button type="submit" className="rounded-xl px-6 py-3 font-semibold text-white" style={{ backgroundColor: primary }}>Search</button>
+          <button type="submit" className={`px-6 py-3 font-semibold text-white ${look.button}`} style={{ backgroundColor: primary }}>Search</button>
         </form>
 
         {services.length === 0 ? (
           <div className="mt-10 rounded-2xl border border-dashed border-gray-300 p-10 text-center dark:border-gray-700">
             <p className="font-semibold">{filtered ? 'No services match your search.' : 'No services are listed yet.'}</p>
-            <Link href={storeUrl(filtered ? here : '/service-provider/contact')} className="mt-3 inline-block underline">
+            <Link href={storeUrl(filtered ? here : `${look.base}/contact`)} className="mt-3 inline-block underline">
               {filtered ? 'See all services' : `Contact ${storeFormData?.name || 'the business'}`}
             </Link>
           </div>

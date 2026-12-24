@@ -1,5 +1,6 @@
 import prisma from "@/server/db/prismadb";
 import { normalizePhoneNumber } from "@/lib/whatsapp/normalizePhone";
+import { SERVICE_BASE_SELECT } from "@/lib/services/storefrontBase";
 import { bookingTrackingUrl, deliverToCustomer } from "@/lib/services/bookingNotifier";
 
 export async function notifyCustomerJobCardStage(params: {
@@ -25,10 +26,10 @@ export async function notifyCustomerJobCardStage(params: {
 
   const company = await prisma.company.findUnique({
     where: { id: companyId },
-    select: { name: true, slug: true },
+    select: { name: true, slug: true, ...SERVICE_BASE_SELECT },
   });
   const companyName = company?.name || "Our Service Team";
-  const trackUrl = bookingTrackingUrl({ id: companyId, slug: company?.slug }, jobCard.jobNumber);
+  const trackUrl = bookingTrackingUrl({ ...company, id: companyId }, jobCard.jobNumber);
 
   let message = "";
   if (isReminder) {
