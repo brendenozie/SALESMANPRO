@@ -130,7 +130,7 @@ Database: optional fields on `Inquiry`, `OfferContract`, `TradeInAppraisal` and 
 | Staff roles; theme gate | 32 of 32; 53 of 53 |
 | Routes open to the public | 15 of 15, one after a repeat for the same reason |
 | Route access; destination links | 21 of 21; 9 of 9 |
-| Type check | Clean for the files in use. Errors remain in unused files and in older code outside this work |
+| Type check | Clean for the files in use. Errors remain in older code outside this work |
 
 **Failed, and not from this work**
 
