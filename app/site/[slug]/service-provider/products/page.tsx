@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation';
 import prisma from '@/server/db/prismadb';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { applyDestinationQueryFilters } from '@/lib/website-builder/apply-list-destination-filters';
-import { HIDDEN_LISTING_STATUSES } from '@/lib/tenant-product-service';
+import { notHidden } from '@/lib/marketplace/hiddenListings';
 import ServiceList from '@/components/site/services/ServiceList';
 
 export const revalidate = 60;
@@ -31,8 +31,9 @@ export default async function ServicesPage({ params, searchParams }: PageProps) 
   const sort = SORTS[sp.sort || ''] ? sp.sort! : 'newest';
   const page = Math.max(1, parseInt(sp.page || '1', 10) || 1);
 
-  const visible = { companyId: company.id, status: { notIn: HIDDEN_LISTING_STATUSES }, isAvailable: true };
-  const where: any = { ...visible, AND: [] as any[] };
+  // Services that are not taking bookings are listed too: their card says so.
+  const visible = { companyId: company.id, AND: [await notHidden(company.id)] as any[] };
+  const where: any = { ...visible, AND: [...visible.AND] };
   if (search) {
     where.AND.push({
       OR: ['name', 'description', 'category'].map((field) => ({ [field]: { contains: search, mode: 'insensitive' } })),

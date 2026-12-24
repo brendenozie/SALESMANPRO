@@ -25,8 +25,8 @@ export default function ServiceSite({ pageData, companyId }: { pageData: StoreFo
 
   // Use pageData for all content
   const siteData = pageData || storeFormData;
-  // Services switched off in the admin are not offered here.
-  const listings = (siteData?.marketplaceListings || []).filter((l) => l?.isAvailable !== false);
+  // Every service is listed. One that is not taking bookings says so instead of disappearing.
+  const listings = siteData?.marketplaceListings || [];
 
   // If there's any chance data is not yet loaded, guard early:
   if (!siteData) {

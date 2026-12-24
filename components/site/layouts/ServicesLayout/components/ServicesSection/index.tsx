@@ -266,18 +266,22 @@ export default function ServicesSpotlightDeck({
                     </div>
 
                     <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          openServiceDrawer(service, "book");
-                        }}
-                        style={{ backgroundColor: primaryColor }}
-                        className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
-                      >
-                        <CalendarDaysIcon className="w-4 h-4" />
-                        <span>Book Slot</span>
-                      </button>
+                      {service.isAvailable === false ? (
+                        <span className="text-xs font-medium text-gray-600 dark:text-gray-400">Not taking bookings</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openServiceDrawer(service, "book");
+                          }}
+                          style={{ backgroundColor: primaryColor }}
+                          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold text-white shadow-sm hover:opacity-90 active:scale-[0.98] transition-all"
+                        >
+                          <CalendarDaysIcon className="w-4 h-4" />
+                          <span>Book Slot</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"
