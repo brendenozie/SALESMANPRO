@@ -73,7 +73,7 @@ interface Appointment {
   service: string;
   date: string; // YYYY-MM-DD
   timeSlot: string;
-  status: 'PENDING' | 'CONFIRMED' | 'CANCELED' | 'COMPLETED';
+  status: string;
   notes?: string;
   createdAt: string;
 }
@@ -99,6 +99,8 @@ interface Invoice {
   patientId: string; // User ID
   patientName: string; // Should be current patient's name
   amount: number;
+  balance: number;
+  currency: string;
   date: string; // invoiceDate formatted as YYYY-MM-DD
   dueDate?: string; // dueDate formatted as YYYY-MM-DD
   status: 'PAID' | 'PENDING' | 'OVERDUE' | 'CANCELED';
@@ -157,7 +159,7 @@ interface Invoice {
         const response = await fetch(`${apiBaseUrl}/patient/profile?patientId=${currentPatientId}`, { credentials: 'include' });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.message || errorData.error || 'Failed to fetch patient profile');
+          throw new Error(errorData.message || errorData.message || 'Failed to fetch patient profile');
         }
         const json = await response.json();
         const data: PatientProfile = json?.data ?? json;
@@ -179,11 +181,11 @@ interface Invoice {
           method: 'PUT',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(editProfileData),
+          body: JSON.stringify({ name: editProfileData.name, phone: editProfileData.phone, profilePicture: editProfileData.profilePicture }),
         });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to update profile');
+          throw new Error(errorData.message || 'Failed to update profile');
         }
         setIsEditProfileModalOpen(false);
         fetchPatientProfile(); // Refresh profile data
@@ -208,7 +210,7 @@ interface Invoice {
         const response = await fetch(`${apiBaseUrl}/patient/appointments?${query.toString()}`, { credentials: 'include' });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.message || errorData.error || 'Failed to fetch appointments');
+          throw new Error(errorData.message || errorData.message || 'Failed to fetch appointments');
         }
         const json = await response.json();
         const data: Appointment[] = Array.isArray(json) ? json : (json?.data || []);
@@ -235,7 +237,7 @@ interface Invoice {
         });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to update appointment');
+          throw new Error(errorData.message || 'Failed to update appointment');
         }
         setIsEditApptModalOpen(false);
         fetchAppointments(); // Refresh appointments
@@ -259,7 +261,7 @@ interface Invoice {
         const response = await fetch(`${apiBaseUrl}/patient/prescriptions?${query.toString()}`, { credentials: 'include' });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.message || errorData.error || 'Failed to fetch prescriptions');
+          throw new Error(errorData.message || errorData.message || 'Failed to fetch prescriptions');
         }
         const json = await response.json();
         const data: Prescription[] = Array.isArray(json) ? json : (json?.data || []);
@@ -284,7 +286,7 @@ interface Invoice {
         const response = await fetch(`${apiBaseUrl}/patient/invoices?${query.toString()}`, { credentials: 'include' });
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.message || errorData.error || 'Failed to fetch invoices');
+          throw new Error(errorData.message || errorData.message || 'Failed to fetch invoices');
         }
         const json = await response.json();
         const data: Invoice[] = Array.isArray(json) ? json : (json?.data || []);
@@ -386,7 +388,7 @@ interface Invoice {
               </div>
               <div>
                 <label htmlFor="editProfileEmail" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Email</label>
-                <input type="email" id="editProfileEmail" value={editProfileData.email || ''} onChange={(e) => setEditProfileData({ ...editProfileData, email: e.target.value })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" required />
+                <input type="email" id="editProfileEmail" value={editProfileData.email || ''} readOnly className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" required />
               </div>
               <div>
                 <label htmlFor="editProfilePhone" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Phone</label>
@@ -496,24 +498,17 @@ interface Invoice {
         </div>
 
         <AnimatePresence>
-          <Modal isOpen={isEditApptModalOpen} onClose={() => setIsEditApptModalOpen(false)} title={`Update Appointment: ${selectedAppointment?.service || ''}`}>
+          <Modal isOpen={isEditApptModalOpen} onClose={() => setIsEditApptModalOpen(false)} title="Cancel appointment">
             <form onSubmit={(e) => { e.preventDefault(); handleUpdateAppointment(); }} className="space-y-4">
+              <p className="text-sm text-gray-700 dark:text-gray-300">Cancel your appointment on {selectedAppointment?.date} at {selectedAppointment?.timeSlot}?</p>
+              {error && <p role="alert" className="text-sm text-red-700 dark:text-red-300">{error}</p>}
               <div>
-                <label htmlFor="editApptStatus" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Status</label>
-                <select id="editApptStatus" value={editApptData.status || ''} onChange={(e) => setEditApptData({ ...editApptData, status: e.target.value as Appointment['status'] })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" required>
-                  <option value="PENDING">Pending</option>
-                  <option value="CONFIRMED">Confirmed</option>
-                  <option value="COMPLETED">Completed</option>
-                  <option value="CANCELED">Canceled</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="editApptNotes" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Notes (Optional)</label>
+                <label htmlFor="editApptNotes" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Reason (Optional)</label>
                 <textarea id="editApptNotes" rows={3} value={editApptData.notes || ''} onChange={(e) => setEditApptData({ ...editApptData, notes: e.target.value })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white"></textarea>
               </div>
               <div className="flex justify-end space-x-3">
                 <button type="button" onClick={() => setIsEditApptModalOpen(false)} className="px-4 py-2 rounded-md border border-gray-300 text-gray-700 dark:text-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">Cancel</button>
-                <button type="submit" className="px-4 py-2 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 transition-colors">Save Changes</button>
+                <button type="submit" className="px-4 py-2 rounded-md bg-indigo-600 text-white hover:bg-indigo-700 transition-colors">Cancel appointment</button>
               </div>
             </form>
           </Modal>
@@ -649,7 +644,7 @@ interface Invoice {
                   invoicesList.map(invoice => (
                     <tr key={invoice.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                       <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">{invoice.id}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${invoice.amount.toFixed(2)}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{invoice.currency} {invoice.amount.toFixed(2)}{invoice.balance > 0 && <span className="block text-xs">{invoice.currency} {invoice.balance.toFixed(2)} to pay</span>}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{invoice.date}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{invoice.dueDate || 'N/A'}</td>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -791,7 +786,7 @@ interface Invoice {
                   } else if (typeof value === 'boolean') {
                     displayValue = value ? 'Yes' : 'No';
                   } else if (typeof value === 'number') {
-                    displayValue = key.includes('price') || key.includes('revenue') || key.includes('amount') ? `$${value.toFixed(2)}` : value;
+                    displayValue = key.includes('price') || key.includes('revenue') || key.includes('amount') ? value.toFixed(2) : value;
                   } else if (typeof value === 'object' && value !== null) {
                     displayValue = JSON.stringify(value, null, 2); // Pretty print objects
                   } else if (key.includes('Date') && typeof value === 'string') {

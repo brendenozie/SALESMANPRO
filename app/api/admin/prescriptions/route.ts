@@ -9,6 +9,7 @@ import {
   resolveScopedCompanyId,
 } from "@/lib/healthcare/auth";
 
+import { findClinicPatient } from "@/lib/healthcare/patients";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -94,7 +95,7 @@ export const GET = withApiHandler(
 
 return formatResponse(true, enriched, "Prescriptions fetched successfully");
   },
-{ requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", doctorId: "doctor" } },
+{ requiredPermissions: ["healthcare.manage", "healthcare.pharmacy"], companyRecords: { patientId: "patient", doctorId: "doctor" } },
 );
 
       export const POST = withApiHandler(
@@ -129,17 +130,14 @@ if (!patientId || !doctorId || !medication || !dosage || !issuedDate) {
 }
 
 const [patientRecord, doctorRecord] = await Promise.all([
-  prisma.patient.findUnique({
-    where: { id: patientId },
-    select: { id: true, user: { select: { companyId: true } } },
-  }),
+  findClinicPatient(companyId, { patientId }),
   prisma.doctor.findUnique({
     where: { id: doctorId },
     select: { id: true, companyId: true },
   }),
 ]);
 
-if (!patientRecord || patientRecord.user?.companyId !== companyId) {
+if (!patientRecord) {
   return formatResponse(
     false,
     null,
@@ -167,7 +165,8 @@ const newPrescription = await prisma.prescription.create({
     issuedDate: new Date(issuedDate),
     expiryDate: expiryDate ? new Date(expiryDate) : undefined,
     notes,
-    status: status || "PENDING",
+    User: { connect: { id: patientRecord.userId } },
+    status: status === "ACTIVE" ? "ACTIVE" : "PENDING", // Dispensing has its own route
   },
   include: {
     patient: { select: { user: { select: { name: true } } } },

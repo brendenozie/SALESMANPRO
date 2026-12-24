@@ -25,7 +25,8 @@ const COMPANY_PATH: Record<string, (companyId: string) => object> = {
   eventRegistration: (companyId) => ({ event: { companyId } }),
   projectMember: (companyId) => ({ project: { companyId } }),
   leadTask: (companyId) => ({ lead: { companyId } }),
-  patient: (companyId) => ({ user: { companyId } }),
+  // Same rule as clinicPatientWhere in lib/healthcare/patients.ts.
+  patient: (companyId) => ({ OR: [{ user: { companyId } }, { appointments: { some: { companyId } } }] }),
   deliveryBid: (companyId) => ({ deliveryRequest: { companyId } }),
   user: (companyId) => ({
     OR: [{ companyId }, { staffProfile: { is: { companyId } } }, { salesAgentProfile: { some: { companyId } } },

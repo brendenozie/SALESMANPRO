@@ -1,6 +1,7 @@
 import { mayEditLogin } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
@@ -11,6 +12,9 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
 const DOCTOR_ADMIN_ROLES = ["ADMIN", "SUPER_ADMIN"];
+
+/** The list shows placeholders for empty values and the form sends them back. They are not data. */
+const real = (v: any) => (v === undefined || v === "N/A" || /^https:\/\/placehold\.co\//.test(String(v)) ? undefined : v);
 
 async function formatDoctorData(doctor: any) {
   const firstStaff = Array.isArray(doctor.StaffProfile)
@@ -27,6 +31,7 @@ async function formatDoctorData(doctor: any) {
       doctor.User?.profilePicture ||
       "https://placehold.co/100x100/A7F3D0/0D9488?text=DR",
     specialty: doctor.specialty || "N/A",
+    bio: doctor.bio || "",
     status: doctor.status,
     createdAt: doctor.createdAt
       ? new Date(doctor.createdAt).toLocaleDateString()
@@ -113,7 +118,11 @@ async function updateDoctor(
     jobTitle,
     department,
     employmentStatus,
+    bio,
   } = body;
+  if (status !== undefined && !["ACTIVE", "ON_LEAVE", "INACTIVE"].includes(status)) {
+    return formatResponse(false, null, "Invalid doctor status", 400);
+  }
 
   const doctor = await prisma.doctor.findUnique({
     where: { id },
@@ -130,17 +139,23 @@ async function updateDoctor(
     return formatResponse(false, null, "Forbidden: Cross-tenant access denied", 403);
   }
 
+  // An owner or administrator who also sees patients keeps control of their own sign-in.
+  const nextEmail = real(email) ? String(email).trim().toLowerCase() : undefined;
+  if (doctor.User && nextEmail && nextEmail !== String(doctor.User.email || "").toLowerCase() && !(await mayEditLogin(companyId, doctor.User, ["DOCTOR"]))) {
+    return formatResponse(false, null, "This person manages their own sign-in email", 403);
+  }
+
   try {
     if (doctor.userId) {
       await prisma.user.update({
         where: { id: doctor.userId },
-        data: { name, email, phone, profilePicture },
+        data: { name: real(name), email: nextEmail, phone: real(phone), profilePicture: real(profilePicture) },
       });
     }
 
     const updatedDoctor = await prisma.doctor.update({
       where: { id },
-      data: { specialty, status, phone, profilePicture },
+      data: { specialty: real(specialty), status, phone: real(phone), profilePicture: real(profilePicture), bio: bio === undefined ? undefined : String(bio).trim().slice(0, 600) || null },
       include: {
         User: true,
         StaffProfile: {
@@ -161,6 +176,7 @@ async function updateDoctor(
     try {
       const tenantId = doctor.companyId || companyId || id;
       await cacheDel(`tenant:${tenantId}:doctors:*`);
+      await revalidateCompanyCache(tenantId);
       await cacheDel(`admin:doctors:*`);
     } catch (e) { }
 
@@ -220,6 +236,7 @@ async function deleteDoctor(
     try {
       const tenantId = doctor.companyId || companyId || id;
       await cacheDel(`tenant:${tenantId}:doctors:*`);
+      await revalidateCompanyCache(tenantId);
       await cacheDel(`admin:doctors:*`);
     } catch (e) { }
 

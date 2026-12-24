@@ -42,8 +42,9 @@ export default async function ProductListPage({ params, searchParams }: PageProp
   if (!baseCompany) notFound();
 
   // Build filters
-  const where: any = { companyId: baseCompany.id };
-  if (search) where.title = { contains: search, mode: 'insensitive' };
+  // Same rule as HIDDEN_LISTING_STATUSES in lib/tenant-product-service.ts
+  const where: any = { companyId: baseCompany.id, status: { notIn: ["INACTIVE", "DRAFT", "Draft", "REJECTED"] } };
+  if (search) where.name = { contains: search, mode: 'insensitive' };
   if (categoryId) {
     if (/^[0-9a-fA-F]{24}$/.test(categoryId)) {
       where.productCategoryId = categoryId;
@@ -73,7 +74,10 @@ export default async function ProductListPage({ params, searchParams }: PageProp
       // include: { images: true }
     }),
     prisma.marketplaceListings.count({ where }),
-    prisma.productCategory.findMany({ orderBy: { name: 'asc' } }),
+    prisma.productCategory.findMany({
+      where: { marketplaceListings: { some: { companyId: baseCompany.id } } },
+      orderBy: { name: 'asc' },
+    }),
   ]);
 
   const products: Product[] = listings.map(p => ({
@@ -89,7 +93,7 @@ export default async function ProductListPage({ params, searchParams }: PageProp
 
   return (
     <div className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200">
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-4 pb-8 pt-32">
         <Section title="Products">
           <form method="get" className="flex flex-col lg:flex-row items-center justify-between mb-6 space-y-4 lg:space-y-0">
             <input
@@ -125,18 +129,18 @@ export default async function ProductListPage({ params, searchParams }: PageProp
 
           <div className="flex justify-center items-center space-x-2 mt-8">
             <Link
-              href={`/${slug}/products?page=${pageNum - 1}&search=${search}&category=${categoryId || ''}&sort=${sortOption}`}
+              href={`?page=${pageNum - 1}&search=${encodeURIComponent(search || '')}&category=${categoryId || ''}&sort=${sortOption}`}
               className={`px-3 py-1 border rounded ${pageNum <= 1 ? 'opacity-50 pointer-events-none' : ''}`}
             >Previous</Link>
             {Array.from({ length: totalPages }, (_, i) => (
               <Link
                 key={i}
-                href={`/${slug}/products?page=${i + 1}&search=${search}&category=${categoryId || ''}&sort=${sortOption}`}
+                href={`?page=${i + 1}&search=${encodeURIComponent(search || '')}&category=${categoryId || ''}&sort=${sortOption}`}
                 className={`px-3 py-1 border rounded ${i + 1 === pageNum ? 'bg-gray-200' : ''}`}
               >{i + 1}</Link>
             ))}
             <Link
-              href={`/${slug}/products?page=${pageNum + 1}&search=${search}&category=${categoryId || ''}&sort=${sortOption}`}
+              href={`?page=${pageNum + 1}&search=${encodeURIComponent(search || '')}&category=${categoryId || ''}&sort=${sortOption}`}
               className={`px-3 py-1 border rounded ${pageNum >= totalPages ? 'opacity-50 pointer-events-none' : ''}`}
             >Next</Link>
           </div>

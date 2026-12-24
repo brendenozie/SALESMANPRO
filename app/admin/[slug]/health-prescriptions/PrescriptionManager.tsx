@@ -25,7 +25,7 @@ interface Prescription {
   instructions?: string;
   issuedDate: string; // Format: YYYY-MM-DD
   expiryDate?: string; // Format: YYYY-MM-DD
-  status: 'PENDING' | 'DISPENSED' | 'EXPIRED'; // Matches Prisma enum
+  status: 'PENDING' | 'ACTIVE' | 'DISPENSED' | 'CANCELED' | 'EXPIRED'; // Matches Prisma enum
   notes?: string;
   createdAt: string; // Formatted date string
 }
@@ -95,6 +95,8 @@ interface ManagerProps {
   initialPatients: PatientOption[];
   initialDoctors: DoctorOption[];
   companyId: string;
+  /** False for pharmacists, who dispense but do not write prescriptions. */
+  canPrescribe: boolean;
 }
 
 // Utility function (from original file)
@@ -112,7 +114,8 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
   initialPrescriptions, 
   initialPatients, 
   initialDoctors, 
-  companyId 
+  companyId,
+  canPrescribe,
 }) => {
   // Initialize state with server-fetched data
   const [prescriptions, setPrescriptions] = useState<Prescription[]>(initialPrescriptions);
@@ -131,6 +134,10 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [selectedPrescription, setSelectedPrescription] = useState<Prescription | null>(null);
+  const [isDispenseOpen, setIsDispenseOpen] = useState(false);
+  const [dispenseError, setDispenseError] = useState<string | null>(null);
+  const [stock, setStock] = useState<Array<{ id: string; name: string; quantity: number }>>([]);
+  const [dispense, setDispense] = useState({ inventoryItemId: '', quantity: '1', generateInvoice: false, amount: '' });
 
   // Form State (copied from original)
   const [newPrescriptionData, setNewPrescriptionData] = useState({
@@ -159,7 +166,7 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
       
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch prescriptions');
+        throw new Error(errorData.message || 'Failed to fetch prescriptions');
       }
       const json = await response.json();
       const data: Prescription[] = Array.isArray(json) ? json : (json?.data || []);
@@ -234,7 +241,7 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to add prescription');
+        throw new Error(errorData.message || 'Failed to add prescription');
       }
 
       setIsAddModalOpen(false);
@@ -265,7 +272,7 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to update prescription');
+        throw new Error(errorData.message || 'Failed to update prescription');
       }
 
       setIsEditModalOpen(false);
@@ -273,6 +280,49 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
     } catch (e: any) {
       // console.error("Error updating prescription:", e);
       setError(e.message || "Failed to update prescription.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openDispense = async (rx: Prescription) => {
+    setSelectedPrescription(rx);
+    setDispense({ inventoryItemId: '', quantity: '1', generateInvoice: false, amount: '' });
+    setDispenseError(null);
+    setIsDispenseOpen(true);
+    try {
+      const res = await fetch(`${apiBaseUrl}/admin/health-inventory?companyId=${companyId}`, { credentials: 'include' });
+      const json = await res.json();
+      const rows = Array.isArray(json?.data) ? json.data : json?.data?.items || [];
+      setStock(rows.map((r: any) => ({ id: r.id, name: r.name || r.productName || 'Item', quantity: r.stock ?? r.quantity ?? 0 })));
+    } catch {
+      setStock([]);
+    }
+  };
+
+  const confirmDispense = async () => {
+    if (!selectedPrescription) return;
+    setDispenseError(null);
+    setLoading(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/admin/prescriptions/${selectedPrescription.id}/dispense`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyId,
+          inventoryItemId: dispense.inventoryItemId || undefined,
+          quantity: Number(dispense.quantity),
+          generateInvoice: dispense.generateInvoice,
+          amount: Number(dispense.amount) || 0,
+        }),
+      });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.message || 'The medication was not dispensed');
+      setIsDispenseOpen(false);
+      fetchPrescriptions();
+    } catch (e: any) {
+      setDispenseError(e.message);
     } finally {
       setLoading(false);
     }
@@ -292,7 +342,7 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to delete prescription');
+        throw new Error(errorData.message || 'Failed to delete prescription');
       }
 
       setIsDeleteConfirmOpen(false);
@@ -342,12 +392,12 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
                   <option value="DISPENSED">Dispensed</option>
                   <option value="EXPIRED">Expired</option>
                 </select>
-                <button
+                {canPrescribe && <button
                   onClick={handleAddPrescriptionClick}
                   className="flex items-center px-6 py-3 bg-gradient-to-r from-yellow-500 to-orange-600 text-white rounded-full font-bold shadow-md hover:from-yellow-600 hover:to-orange-700 transition-all duration-300"
                 >
                   <PlusCircleIcon className="w-5 h-5 mr-2" /> Add New Prescription
-                </button>
+                </button>}
               </div>
 
               {loading && (
@@ -358,7 +408,7 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
               )}
 
               {/* Prescription Table (Visual and Interactive) */}
-              {!loading && !error && (
+              {!loading && (
                 <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 rounded-xl overflow-hidden">
                 <thead className="bg-gray-50 dark:bg-gray-700">
@@ -419,7 +469,14 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
                             >
                               <EyeIcon className="w-5 h-5" />
                             </button>
-                            <button
+                            {['PENDING', 'ACTIVE'].includes(rx.status) && <button
+                              onClick={() => openDispense(rx)}
+                              className="rounded-full bg-green-700 px-3 py-1 text-xs font-semibold text-white hover:bg-green-800"
+                              aria-label={`Dispense ${rx.medication} for ${rx.patientName}`}
+                            >
+                              Dispense
+                            </button>}
+                            {canPrescribe && rx.status !== 'DISPENSED' && <><button
                               onClick={() => handleEdit(rx)}
                               className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-200 p-2 rounded-full hover:bg-indigo-50 dark:hover:bg-gray-700 transition-colors"
                               aria-label={`Edit prescription ${rx.id}`}
@@ -432,7 +489,7 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
                               aria-label={`Delete prescription ${rx.id}`}
                             >
                               <TrashIcon className="w-5 h-5" />
-                            </button>
+                            </button></>}
                           </div>
                         </td>
                       </tr>
@@ -445,6 +502,42 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
               
         </motion.div>  
           
+      {/* Dispense Modal */}
+      <AnimatePresence>
+        <Modal isOpen={isDispenseOpen} onClose={() => setIsDispenseOpen(false)} title="Dispense medication">
+          <form onSubmit={(e) => { e.preventDefault(); confirmDispense(); }} className="space-y-4">
+            <p className="text-sm text-gray-600 dark:text-gray-300">
+              <strong>{selectedPrescription?.medication}</strong>, {selectedPrescription?.dosage}, for {selectedPrescription?.patientName}
+            </p>
+            {dispenseError && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{dispenseError}</p>}
+            <div>
+              <label htmlFor="dispenseItem" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Take from stock</label>
+              <select id="dispenseItem" value={dispense.inventoryItemId} onChange={(e) => setDispense({ ...dispense, inventoryItemId: e.target.value })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                <option value="">Not from our stock</option>
+                {stock.map((i) => <option key={i.id} value={i.id} disabled={i.quantity < 1}>{i.name} ({i.quantity} left)</option>)}
+              </select>
+            </div>
+            <div>
+              <label htmlFor="dispenseQty" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Quantity</label>
+              <input id="dispenseQty" type="number" min="1" step="1" required value={dispense.quantity} onChange={(e) => setDispense({ ...dispense, quantity: e.target.value })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
+            </div>
+            <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+              <input type="checkbox" checked={dispense.generateInvoice} onChange={(e) => setDispense({ ...dispense, generateInvoice: e.target.checked })} />
+              Add an invoice for this medication
+            </label>
+            {dispense.generateInvoice && (
+              <div>
+                <label htmlFor="dispenseAmount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Amount to charge</label>
+                <input id="dispenseAmount" type="number" min="0.01" step="0.01" required value={dispense.amount} onChange={(e) => setDispense({ ...dispense, amount: e.target.value })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
+              </div>
+            )}
+            <div className="flex justify-end">
+              <button type="submit" disabled={loading} className="px-4 py-2 rounded-md bg-green-700 text-white hover:bg-green-800 disabled:opacity-50 transition-colors">Dispense</button>
+            </div>
+          </form>
+        </Modal>
+      </AnimatePresence>
+
       {/* Add Prescription Modal */}
       <AnimatePresence>
         <Modal isOpen={isAddModalOpen} onClose={() => setIsAddModalOpen(false)} title="Add New Prescription">
@@ -554,7 +647,7 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
                 required
               >
                 <option value="PENDING">Pending</option>
-                <option value="DISPENSED">Dispensed</option>
+                <option value="ACTIVE">Active</option>
                 <option value="EXPIRED">Expired</option>
               </select>
             </div>
@@ -686,7 +779,7 @@ export const PrescriptionManager: React.FC<ManagerProps> = ({
                 required
               >
                 <option value="PENDING">Pending</option>
-                <option value="DISPENSED">Dispensed</option>
+                <option value="ACTIVE">Active</option>
                 <option value="EXPIRED">Expired</option>
               </select>
             </div>

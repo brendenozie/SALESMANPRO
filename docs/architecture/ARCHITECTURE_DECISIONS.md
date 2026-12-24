@@ -275,3 +275,21 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: No commission, or a separate rate per store.
 - **Affects**: `lib/events/ticketSettlement.ts`, `lib/events/paymentReconciliation.ts`, the store and platform withdrawal screens.
 - **Migration**: None. Ticket orders from before `collectedBy` existed are not credited. Money in another currency than the balance is recorded as a `PaymentException` for the platform to settle.
+
+## ADR-031: Clinical work has a permission per job
+
+- **Date**: 2026-12-24
+- **Decision**: `healthcare.manage` still covers all clinical work. Three narrower permissions open one job each: `healthcare.triage` records and reads vitals, `healthcare.lab` processes and verifies lab orders, `healthcare.pharmacy` reads prescriptions and dispenses. `healthcare.view` is the front desk: queue, appointments and patient details, no clinical record.
+- **Reason**: Nurses, lab technicians and pharmacists held only `healthcare.view`, so every screen their role opened on refused them. Giving them `healthcare.manage` would have opened every patient's notes.
+- **Alternatives**: Checking job titles in the routes, which would put permissions outside `lib/rbac/`.
+- **Affects**: `lib/rbac/`, the clinic pages and `/api/admin` clinic routes. Notes sent by someone who may only triage are refused, not dropped.
+- **Migration**: Give existing nurse, lab and pharmacy staff the new role templates. Desktop sync still asks for `healthcare.manage` for clinical records.
+
+## ADR-032: A clinic's patient is registered there or has an appointment there
+
+- **Date**: 2026-12-24
+- **Decision**: `clinicPatientWhere` in `lib/healthcare/patients.ts` is the ownership rule for patients. A booking joins an account only when its owner is signed in, or when the account already belongs to that clinic as a customer. Any other email gets a new file holding just what was typed, with a placeholder sign-in address (`@guest.invalid`). The person finds those visits later by signing in with the same, verified email.
+- **Reason**: Matching on `user.companyId` hid patients who already had an account elsewhere, and linking by a typed email let anyone attach a visit to another person's account.
+- **Alternatives**: A patient record per clinic, separate from the account. Cleaner, but it means moving every clinical relation.
+- **Affects**: Booking, all clinical routes, `lib/auth/tenantRecords.ts`.
+- **Migration**: None. Do not send to `@guest.invalid` addresses; use the contact details on the appointment or patient.

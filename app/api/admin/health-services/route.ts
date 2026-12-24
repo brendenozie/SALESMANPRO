@@ -1,5 +1,6 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { ServiceStatus } from "@prisma/client";
@@ -93,6 +94,13 @@ async function handleCreateService(request: Request, context: { companyId?: stri
     );
   }
 
+  if (price !== undefined && !(Number(price) >= 0)) {
+    return formatResponse(false, null, "Please enter a valid price", 400);
+  }
+  if (status !== undefined && !["ACTIVE", "INACTIVE", "ARCHIVED"].includes(status)) {
+    return formatResponse(false, null, "Invalid service status", 400);
+  }
+
   try {
     const newService = await prisma.service.create({
       data: {
@@ -109,6 +117,7 @@ async function handleCreateService(request: Request, context: { companyId?: stri
 
     try {
       await cacheDel(`tenant:${companyId}:health-services:*`);
+      await revalidateCompanyCache(companyId);
       await cacheDel(`admin:health-services:*`);
     } catch (e) {}
 

@@ -26,5 +26,5 @@ export default async function AdminReportsPage({ params }: AdminReportsPageProps
     );
   }
 
-  return <AdminReportsClient companyId={company.id} />;
+  return <AdminReportsClient companyId={company.id} currency={company.currency || 'KES'} />;
 }

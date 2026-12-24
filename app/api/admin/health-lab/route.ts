@@ -1,12 +1,11 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import {
-  HEALTHCARE_CLINICAL_ROLES,
-  HEALTHCARE_STAFF_ROLES,
-  resolveScopedCompanyId,
-} from "@/lib/healthcare/auth";
+import { resolveScopedCompanyId } from "@/lib/healthcare/auth";
+import { ensureClinicPatient } from "@/lib/healthcare/patients";
+import { recordClinicalAccess } from "@/lib/healthcare/audit";
 
+import { randomBytes } from "crypto";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -79,7 +78,7 @@ export const GET = withApiHandler(
 
     return formatResponse(true, formatted, "Lab orders fetched successfully", 200);
   },
-  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", encounterId: "clinicalEncounter", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
+  { requiredPermissions: ["healthcare.manage", "healthcare.lab"], companyRecords: { patientId: "patient", encounterId: "clinicalEncounter", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
 );
 
 export const POST = withApiHandler(
@@ -118,21 +117,12 @@ export const POST = withApiHandler(
       );
     }
 
-    const patientRecord = patientId
-      ? await prisma.patient.findUnique({
-          where: { id: patientId },
-          select: { id: true, userId: true, user: { select: { companyId: true } } },
-        })
-      : await prisma.patient.findUnique({
-          where: { userId: patientUserId },
-          select: { id: true, userId: true, user: { select: { companyId: true } } },
-        });
-
-    if (!patientRecord || patientRecord.user?.companyId !== companyId) {
-      return formatResponse(false, null, "Forbidden: Patient not found in clinic", 403);
+    const patientRecord = await ensureClinicPatient(companyId, { patientId, patientUserId });
+    if (!patientRecord) {
+      return formatResponse(false, null, "Patient not found in clinic", 404);
     }
 
-    const sampleCode = `LAB-${Date.now().toString(36).toUpperCase()}`;
+    const sampleCode = `LAB-${Date.now().toString(36).toUpperCase()}${randomBytes(2).toString("hex").toUpperCase()}`;
 
     const created = await prisma.$transaction(async (tx) => {
       const order = await tx.labOrder.create({
@@ -176,7 +166,7 @@ export const POST = withApiHandler(
 
     return formatResponse(true, created, "Lab order created successfully", 201);
   },
-  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", encounterId: "clinicalEncounter", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
+  { requiredPermissions: ["healthcare.manage", "healthcare.lab"], companyRecords: { patientId: "patient", encounterId: "clinicalEncounter", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
 );
 
 export const PATCH = withApiHandler(
@@ -205,20 +195,12 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Invalid lab status", 400);
     }
 
-    // Verification gate: only clinical/admin roles can mark VERIFIED
-    if (status === "VERIFIED") {
-      const roleUpper = (context.user?.role || "").toUpperCase();
-      if (!["ADMIN", "SUPER_ADMIN", "DOCTOR", "STAFF", "STAFF_MEMBER"].includes(roleUpper)) {
-        return formatResponse(false, null, "Forbidden: Not authorized to verify lab results", 403);
-      }
-      if (!existing.results && !results) {
-        return formatResponse(
-          false,
-          null,
-          "Cannot verify lab order without recorded results",
-          400,
-        );
-      }
+    // A verified result is what the patient sees, so it is fixed once verified.
+    if (["VERIFIED", "CANCELED"].includes(existing.status)) {
+      return formatResponse(false, null, `This lab order is already ${existing.status.toLowerCase()}`, 409);
+    }
+    if (status === "VERIFIED" && !existing.results && !results) {
+      return formatResponse(false, null, "Cannot verify lab order without recorded results", 400);
     }
 
     const updated = await prisma.labOrder.update({
@@ -236,7 +218,8 @@ export const PATCH = withApiHandler(
       },
     });
 
+    if (status === "VERIFIED") await recordClinicalAccess(context, "LAB_RESULT_VERIFIED", { labOrderId: id, patientId: existing.patientId });
     return formatResponse(true, updated, "Lab order updated successfully", 200);
   },
-  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", encounterId: "clinicalEncounter", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
+  { requiredPermissions: ["healthcare.manage", "healthcare.lab"], companyRecords: { patientId: "patient", encounterId: "clinicalEncounter", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
 );

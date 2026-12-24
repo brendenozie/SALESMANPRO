@@ -7,6 +7,7 @@ import {
   resolveAuthorizedHealthcareCompany,
 } from "@/lib/healthcare/auth";
 
+import { AppointmentError, changeAppointment } from "@/lib/healthcare/appointments";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -130,10 +131,7 @@ async function getAppointment(
     serviceId: appointment.OrderItem[0]?.marketplaceListing?.id || null,
     servicePrice: appointment.OrderItem[0]?.marketplaceListing?.sellingPrice || 0,
     date: new Date(appointment.date).toISOString().split("T")[0],
-    time: new Date(appointment.date).toLocaleTimeString([], {
-      hour: "2-digit",
-      minute: "2-digit",
-    }),
+    time: new Date(appointment.date).toISOString().slice(11, 16),
   };
 
   try {
@@ -171,25 +169,15 @@ async function updateAppointment(
     return formatResponse(false, null, authCheck.error, authCheck.status);
   }
 
-  const updateData: any = {};
-  if (date && time) {
-    updateData.date = new Date(`${date}T${time}`);
-  } else if (date) {
-    updateData.date = new Date(date);
-  }
-  if (status) {
-    updateData.status = status;
-  }
-
-  const updatedAppointment = await prisma.appointment.update({
-    where: { id },
-    data: updateData,
-  });
-
+  let updatedAppointment;
   try {
-    await cacheDel(`tenant:${authCheck.data.company.id}:health-appointemnts:*`);
-    await cacheDel(`admin:health-appointemnts:*`);
-  } catch (e) { }
+    updatedAppointment = await changeAppointment({
+      id, scope: { companyId: authCheck.data.company.id }, by: "STAFF", status, date, time: time ? String(time).slice(0, 5) : undefined,
+    });
+  } catch (error) {
+    if (error instanceof AppointmentError) return formatResponse(false, null, error.message, error.status);
+    throw error;
+  }
 
   return formatResponse(
     true,

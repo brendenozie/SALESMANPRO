@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
 
+import { ensureClinicPatient } from "@/lib/healthcare/patients";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -50,7 +51,7 @@ async function postHandler(request: Request, context: any) {
   const authCtx = await authenticateDoctorRequest(request);
   if (authCtx.error) return authCtx.error;
   const doctorId = authCtx.doctor.id;
-  const companyId = context.companyId || context.user?.companyId || authCtx.doctor.companyId;
+  const companyId = authCtx.doctor.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "Doctor is not linked to a clinic", 400);
@@ -70,17 +71,8 @@ async function postHandler(request: Request, context: any) {
     );
   }
 
-  const patientRecord = patientId
-    ? await prisma.patient.findUnique({
-        where: { id: patientId },
-        select: { id: true, user: { select: { companyId: true, name: true } } },
-      })
-    : await prisma.patient.findUnique({
-        where: { userId: patientUserId },
-        select: { id: true, user: { select: { companyId: true, name: true } } },
-      });
-
-  if (!patientRecord || patientRecord.user?.companyId !== companyId) {
+  const patientRecord = await ensureClinicPatient(companyId, { patientId, patientUserId });
+  if (!patientRecord) {
     return formatResponse(
       false,
       null,

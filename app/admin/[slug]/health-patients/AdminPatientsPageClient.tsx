@@ -136,7 +136,7 @@ export default function AdminPatientsPageClient({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch patients');
+        throw new Error(errorData.message || 'Failed to fetch patients');
       }
       const data: Patient[] = (await response.json()).data;
       setPatients(data);
@@ -196,7 +196,7 @@ export default function AdminPatientsPageClient({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to add patient');
+        throw new Error(errorData.message || 'Failed to add patient');
       }
 
       setIsAddModalOpen(false);
@@ -228,7 +228,7 @@ export default function AdminPatientsPageClient({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to update patient');
+        throw new Error(errorData.message || 'Failed to update patient');
       }
 
       setIsEditModalOpen(false);
@@ -259,7 +259,7 @@ export default function AdminPatientsPageClient({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to delete patient');
+        throw new Error(errorData.message || 'Failed to delete patient');
       }
 
       setIsDeleteConfirmOpen(false);

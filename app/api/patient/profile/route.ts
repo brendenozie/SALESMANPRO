@@ -77,7 +77,10 @@ async function putHandler(request: Request) {
 
   const updateData: Record<string, any> = {};
   if (typeof name === "string") updateData.name = name;
-  if (typeof email === "string") updateData.email = email;
+  // The address signs the patient in and finds their bookings, so an unverified one is not accepted here.
+  if (typeof email === "string" && email.trim().toLowerCase() !== String(authCtx.user.email || "").toLowerCase()) {
+    return formatResponse(false, null, "Your sign-in email cannot be changed here", 400);
+  }
   if (typeof phone === "string") updateData.phone = phone;
   if (typeof profilePicture === "string") updateData.profilePicture = profilePicture;
 

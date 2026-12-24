@@ -2062,9 +2062,9 @@ registerEditableComponent({
   status: "FULLY_EDITABLE",
   capabilities: ["content", "presentation", "links"],
   properties: {
-    badgeText: { key: "badgeText", label: "Eyebrow / Badge", type: "text", group: "content", defaultValue: "✨ Telehealth Appointments Open" },
-    headline: { key: "headline", label: "Headline", type: "text", group: "content", defaultValue: "Compassionate, Patient-Centered Medical Care" },
-    subline: { key: "subline", label: "Subline", type: "text", group: "content", defaultValue: "Board-certified specialists and advanced diagnostic treatments" },
+    badgeText: { key: "badgeText", label: "Eyebrow / Badge", type: "text", group: "content", defaultValue: "" },
+    headline: { key: "headline", label: "Headline", type: "text", group: "content", defaultValue: "Care for you, and your family" },
+    subline: { key: "subline", label: "Subline", type: "text", group: "content", defaultValue: "Choose a service, pick a time that suits you and book online." },
     buttonText: { key: "buttonText", label: "Button Text", type: "text", group: "link", defaultValue: "Book Consultation" },
     ctaText: { key: "ctaText", label: "Button Text", type: "text", group: "link", defaultValue: "Book Consultation" },
     buttonLink: { key: "buttonLink", label: "Button Destination", type: "link", group: "link", defaultValue: "/book" },
@@ -2079,8 +2079,8 @@ registerEditableComponent({
   status: "FULLY_EDITABLE",
   capabilities: ["content", "links"],
   properties: {
-    title: { key: "title", label: "Specialties Title", type: "text", group: "content", defaultValue: "Our Medical Specialties" },
-    subtitle: { key: "subtitle", label: "Subtitle", type: "text", group: "content", defaultValue: "Comprehensive outpatient and inpatient healthcare" },
+    title: { key: "title", label: "Specialties Title", type: "text", group: "content", defaultValue: "Our services" },
+    subtitle: { key: "subtitle", label: "Subtitle", type: "text", group: "content", defaultValue: "See what each visit costs and how long it takes, then book online." },
   },
 });
 
@@ -2092,8 +2092,8 @@ registerEditableComponent({
   status: "FULLY_EDITABLE",
   capabilities: ["content", "social_proof"],
   properties: {
-    title: { key: "title", label: "Title", type: "text", group: "content", defaultValue: "Meet Our Senior Medical Practitioners" },
-    subtitle: { key: "subtitle", label: "Subtitle", type: "text", group: "content", defaultValue: "Dedicated clinicians committed to your holistic wellness" },
+    title: { key: "title", label: "Title", type: "text", group: "content", defaultValue: "Meet our doctors" },
+    subtitle: { key: "subtitle", label: "Subtitle", type: "text", group: "content", defaultValue: "Choose who you would like to see, and book a time that suits you." },
   },
 });
 

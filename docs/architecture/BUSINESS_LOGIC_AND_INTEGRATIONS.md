@@ -179,7 +179,12 @@ AI may propose content or actions. It is never the source of prices, stock or ba
 | Benefits and packages | `lib/benefits/`, `lib/packages/` | |
 | Subscriptions and limits | `lib/subscriptions/` | |
 | CRM and outreach | `lib/crm/`, `lib/outreach/` | |
-| Healthcare, nonprofit, automotive | `lib/healthcare/`, `lib/nonprofit/`, `lib/automotive/` | |
+| Clinic appointments | `lib/healthcare/appointments.ts` | The only place an `Appointment` is offered, booked, moved or changed, for the website, reception, queue, doctors and patients. `date` is the clinic's wall-clock time written as UTC |
+| Clinic messages | `lib/healthcare/appointmentNotifier.ts` | Saved with the change, sent, then retried by the cron worker. Never name the service or any clinical detail |
+| Clinic patients | `lib/healthcare/patients.ts` | Who is a clinic's patient, and which file a website booking joins (ADR-032) |
+| Clinic billing | `lib/healthcare/billing.ts`, `/api/admin/health-billing/[id]/payments` | An invoice becomes paid only through recorded payments. Nothing is charged |
+| Clinic website | `lib/healthcare/publicClinic.ts`, `components/site/healthcare/clinic.tsx` | Services, doctors, hours and contact details come from records; only the wording is edited in the builder |
+| Nonprofit, automotive | `lib/nonprofit/`, `lib/automotive/` | |
 | Documents and PDF | `lib/documents/`, `lib/pdf-editor/` | |
 
 ### Blog and content

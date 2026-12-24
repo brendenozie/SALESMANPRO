@@ -13,7 +13,7 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | Sales agents and staff | `app/agents/[slug]/` | Agent guard |
 | Client portal | `app/clients/[slug]/` | Layout |
 | School portal | `app/school/[slug]/` | School access |
-| Healthcare portals | `app/doctor/[slug]/`, `app/patient/[slug]/` | Layout |
+| Healthcare portals | `app/doctor/`, `app/patient/` (each sends the person to their own `[slug]` page) | Layout |
 | POS displays | `app/pos/cfd/`, `app/pos/kds/` | Layout |
 | Storefront and customer account | `app/site/[slug]/` (about 820 pages) | Public; account pages need a session |
 | Ghuba marketplace | `app/ghuba/` | Public browsing; seller, rider and orders need a session |
@@ -37,7 +37,8 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | Staff and agents | `app/api/agent/`, `app/api/staff/`, `app/api/attendance/` | Per handler |
 | School | `app/api/school/`, `app/api/teacher/`, `app/api/student/`, `app/api/parent/`, `app/api/lms/`, `app/api/learning/` | `resolveSchoolActorContext` or per handler |
 | Services | `app/api/services/`, `app/api/site/[slug]/me/bookings/` | `services.view` or `services.manage`; staff with `OWN_RECORDS` get only their own work. Public: `availability`, `quote`, `bookings` (POST), `bookings/public`, `queue/public` |
-| Healthcare and fitness | `app/api/doctor/`, `app/api/patient/`, `app/api/fitness/` | Per handler |
+| Healthcare | `app/api/admin/health-*/`, `app/api/admin/patients/`, `doctors/`, `prescriptions/`; `app/api/doctor/`, `app/api/patient/`; `app/api/site/[slug]/me/healthcare/` | `healthcare.*` permissions; the portals show a person's own records. Public: `app/api/site/[slug]/healthcare/booking/` |
+| Fitness | `app/api/fitness/` | Per handler |
 | Delivery | `app/api/rider/`, `app/api/driver/`, `app/api/logistics/` | Per handler |
 | Customer benefits | `app/api/benefits/`, `app/api/loyalty/`, `app/api/member/` | Per handler |
 | AI | `app/api/ai/` | `resolveAIAuth` |

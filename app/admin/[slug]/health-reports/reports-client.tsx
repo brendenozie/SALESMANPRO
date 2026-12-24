@@ -96,6 +96,8 @@ interface RawOrderItem {
 }
 interface SalesReportData {
   totalSales: number;
+  billed?: number;
+  outstanding?: number;
   totalProfit: number;
   salesByProduct: SalesByProduct[];
   salesByDoctor: SalesByDoctor[];
@@ -148,9 +150,10 @@ interface StaffPerformanceItem {
 
 interface AdminReportsClientProps {
   companyId: string;
+  currency: string;
 }
 
-export default function AdminReportsClient({ companyId }: AdminReportsClientProps) {
+export default function AdminReportsClient({ companyId, currency }: AdminReportsClientProps) {
   const [activeTab, setActiveTab] = useState('sales');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -455,19 +458,22 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
 
             {salesReportData && (
               <>
+                <p className="text-gray-700 dark:text-gray-300">
+                  Patient bills in this period: <strong>{currency} {(salesReportData.billed || 0).toFixed(2)}</strong> billed, <strong>{currency} {(salesReportData.outstanding || 0).toFixed(2)}</strong> still to be paid.
+                </p>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                   <motion.div className="bg-gradient-to-br from-green-400 to-green-600 text-white p-6 rounded-2xl shadow-lg flex items-center space-x-4">
                     <CurrencyDollarIcon className="w-10 h-10" />
                     <div>
-                      <p className="text-sm font-medium opacity-80">Total Sales</p>
-                      <p className="text-3xl font-bold">${salesReportData.totalSales.toFixed(2)}</p>
+                      <p className="text-sm font-medium opacity-80">Money received</p>
+                      <p className="text-3xl font-bold">{currency} {salesReportData.totalSales.toFixed(2)}</p>
                     </div>
                   </motion.div>
                   <motion.div className="bg-gradient-to-br from-teal-400 to-teal-600 text-white p-6 rounded-2xl shadow-lg flex items-center space-x-4">
                     <ChartBarIcon className="w-10 h-10" />
                     <div>
-                      <p className="text-sm font-medium opacity-80">Total Profit</p>
-                      <p className="text-3xl font-bold">${salesReportData.totalProfit.toFixed(2)}</p>
+                      <p className="text-sm font-medium opacity-80">Profit on products</p>
+                      <p className="text-3xl font-bold">{currency} {salesReportData.totalProfit.toFixed(2)}</p>
                     </div>
                   </motion.div>
                   <motion.div className="bg-gradient-to-br from-indigo-400 to-indigo-600 text-white p-6 rounded-2xl shadow-lg flex items-center space-x-4">
@@ -496,7 +502,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
                           salesReportData.dailySales.map(day => (
                             <tr key={day.date} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{day.date}</td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${day.revenue.toFixed(2)}</td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{currency} {day.revenue.toFixed(2)}</td>
                             </tr>
                           ))
                         )}
@@ -526,8 +532,8 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
                               <tr key={index} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{prod.name}</td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{prod.quantity}</td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${prod.revenue.toFixed(2)}</td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${prod.profit.toFixed(2)}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{currency} {prod.revenue.toFixed(2)}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{currency} {prod.profit.toFixed(2)}</td>
                               </tr>
                             ))
                           )}
@@ -554,7 +560,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
                             salesReportData.salesByDoctor.map((doc, index) => (
                               <tr key={index} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{doc.name}</td>
-                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${doc.revenue.toFixed(2)}</td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{currency} {doc.revenue.toFixed(2)}</td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{doc.appointments}</td>
                               </tr>
                             ))
@@ -583,7 +589,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
                           salesReportData.salesByPatient.map((pat, index) => (
                             <tr key={index} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{pat.name}</td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${pat.totalSpent.toFixed(2)}</td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{currency} {pat.totalSpent.toFixed(2)}</td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{pat.orderCount}</td>
                             </tr>
                           ))
@@ -619,7 +625,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
                             <tr key={item.id} className="hover:bg-gray-50 dark:hover:bg-gray-700">
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{item.productName}</td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{item.quantity}</td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${item.revenue.toFixed(2)}</td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{currency} {item.revenue.toFixed(2)}</td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{item.patientName}</td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{item.doctorName}</td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{item.appointmentDate}</td>
@@ -829,7 +835,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
                                   {appt.status.replace('_', ' ')}
                                 </span>
                               </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${appt.totalItemsRevenue.toFixed(2)}</td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{currency} {appt.totalItemsRevenue.toFixed(2)}</td>
                               <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                                 <button
                                   onClick={() => handleViewDetails(appt, `Appointment Details: ${appt.id}`)}
@@ -925,7 +931,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
                               {staff.type === 'Doctor' ? `${staff.totalAppointments || 0} (${staff.completedAppointments || 0})` : 'N/A'}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
-                              {staff.type === 'Doctor' ? `$${(staff.totalRevenueGenerated || 0).toFixed(2)}` : 'N/A'}
+                              {staff.type === 'Doctor' ? `${currency} ${(staff.totalRevenueGenerated || 0).toFixed(2)}` : 'N/A'}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                               <button
@@ -1025,7 +1031,7 @@ export default function AdminReportsClient({ companyId }: AdminReportsClientProp
                 } else if (typeof value === 'boolean') {
                   displayValue = value ? 'Yes' : 'No';
                 } else if (typeof value === 'number') {
-                  displayValue = key.includes('price') || key.includes('revenue') || key.includes('amount') ? `$${value.toFixed(2)}` : value;
+                  displayValue = key.includes('price') || key.includes('revenue') || key.includes('amount') ? `${currency} ${value.toFixed(2)}` : value;
                 } else if (typeof value === 'object' && value !== null) {
                   displayValue = JSON.stringify(value, null, 2);
                 }

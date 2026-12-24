@@ -15,6 +15,8 @@ import { useStoreContext } from '@/contexts/StoreContext';
 import { useSession, signOut } from 'next-auth/react';
 import { EditableElement } from '@/contexts/EditableContentContext';
 import StoreHeaderSearch from '@/components/search/StoreHeaderSearch';
+import { useClinicUrl } from '@/components/site/healthcare/clinic';
+import { goToSignIn } from '@/components/site/healthcare/signIn';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?w=${width}&q=${quality || 75}`;
@@ -22,12 +24,6 @@ const loader = ({ src, width, quality }: { src: string; width: number; quality?:
 const DEFAULT_NAME = "CareClinic";
 const DEFAULT_SLUG = "care-clinic";
 const DEFAULT_LOGO_URL = "/path/to/default-logo.png";
-const DEFAULT_CONTACT_EMAIL = "info@careclinic.com";
-const DEFAULT_CONTACT_PHONE = "+1 (555) 123-4567";
-const DEFAULT_SOCIAL_LINKS = [
-  { channel: 'facebook', url: 'https://facebook.com' },
-  { channel: 'instagram', url: 'https://instagram.com' },
-];
 const DEFAULT_PRIMARY_COLOR = '#0d9488'; // Clean Medical Teal
 const DEFAULT_SECONDARY_COLOR = '#0f766e';
 
@@ -41,24 +37,16 @@ export default function Header() {
   const { data: session } = useSession();
   const user = session?.user as { id?: string; role?: string; name?: string } | undefined;
 
-  const handleGoogleSignIn = () => {
-    const authUrl = new URL("https://auth.salesmanpro.store/signin");
-    authUrl.searchParams.set("callbackUrl", `${window.location.origin}`);
-    window.location.href = authUrl.toString();
-  };
-
-  const handleGoogleSignUp = () => {
-    const authUrl = new URL("https://auth.salesmanpro.store/signup");
-    authUrl.searchParams.set("callbackUrl", `${window.location.origin}`);
-    window.location.href = authUrl.toString();
-  };
+  const url = useClinicUrl();
+  const handleGoogleSignIn = () => goToSignIn('signin', url('/healthcare/profile'));
+  const handleGoogleSignUp = () => goToSignIn('signup', url('/healthcare/profile'));
 
   const handleUserAction = () => {
     if (!user) return handleGoogleSignIn();
     if (user.role?.toLowerCase() === "admin") {
       router.push("/dashboards");
     } else {
-      router.push(user.id ? `/patient/${user.id}` : `/site/${slug}/healthcare/profile`);
+      router.push(url('/healthcare/profile'));
     }
   };
 
@@ -75,9 +63,9 @@ export default function Header() {
     name = DEFAULT_NAME,
     slug = DEFAULT_SLUG,
     logoUrl = DEFAULT_LOGO_URL,
-    contactEmail = DEFAULT_CONTACT_EMAIL,
-    contactPhone = DEFAULT_CONTACT_PHONE,
-    socialLinks = DEFAULT_SOCIAL_LINKS,
+    contactEmail,
+    contactPhone,
+    socialLinks,
     themeSettings,
   } = storeFormData || {};
 
@@ -85,12 +73,12 @@ export default function Header() {
   const secondary = themeSettings?.secondaryColor || DEFAULT_SECONDARY_COLOR;
 
   const navItems = [
-    { label: 'Home', href: `/` },
-    { label: 'Services', href: `/#services` },
-    { label: 'Doctors', href: `/#doctors` },
-    { label: 'About', href: `/#about` },
-    { label: 'FAQs', href: `/#faqs` },
-    { label: 'Contact', href: `/#contact` },
+    { label: 'Home', href: url('/') },
+    { label: 'Services', href: url('/healthcare/services') },
+    { label: 'Doctors', href: url('/healthcare/doctors') },
+    { label: 'About', href: url('/healthcare/about') },
+    { label: 'Help', href: url('/healthcare/helpcenter') },
+    { label: 'Contact', href: url('/healthcare/contact') },
   ];
 
   useEffect(() => {
@@ -145,7 +133,7 @@ export default function Header() {
           </div>
 
           <div className="flex items-center space-x-4 text-slate-400 dark:text-slate-500">
-            {socialLinks.map((s) => (
+            {(socialLinks || []).map((s) => (
               <a
                 key={s.channel}
                 href={s.url}
@@ -165,7 +153,7 @@ export default function Header() {
 
         {/* BRAND IDENTITY LOGO */}
         <div
-          onClick={() => router.push(`/${slug}`)}
+          onClick={() => router.push(url('/'))}
           className="flex items-center space-x-2.5 cursor-pointer group z-10"
         >
           {logoUrl && logoUrl !== DEFAULT_LOGO_URL ? (
@@ -224,6 +212,12 @@ export default function Header() {
             </Link>
           ))}
 
+          <Link href={url('/healthcare/booking')} className="whitespace-nowrap rounded-xl px-4 py-2 text-white transition hover:brightness-110" style={{ backgroundColor: primary }}>
+            <EditableElement targetId="global.global.header.Header.main.bookText" componentKey="Header" elementKey="bookText" label="Booking Button" defaultValue="Book now" inline>
+              {(val) => <span>{val || 'Book now'}</span>}
+            </EditableElement>
+          </Link>
+
           {/* SPLIT SECURITY AUTH LAYOUT */}
           <div className="flex items-center space-x-3 ml-4 border-l border-slate-200/60 dark:border-slate-800 pl-6">
             <StoreHeaderSearch
@@ -240,8 +234,7 @@ export default function Header() {
                 </button>
                 <button
                   onClick={handleGoogleSignUp}
-                  className="px-4 py-2 rounded-xl text-xs font-bold text-white shadow-sm transition-all active:scale-[0.98] hover:brightness-105"
-                  style={{ backgroundColor: primary }}
+                  className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-900 transition-all"
                 >
                   Register
                 </button>
@@ -268,6 +261,7 @@ export default function Header() {
         {/* MOBILE INTERACTIVE TOGGLE */}
         <motion.button
           whileTap={{ scale: 0.95 }}
+          aria-label="Open menu"
           className="md:hidden p-2 rounded-xl bg-slate-100/80 dark:bg-slate-900/80 border border-slate-200/50 dark:border-slate-800/80"
           onClick={() => setMobileMenuOpen(true)}
         >
@@ -306,6 +300,9 @@ export default function Header() {
                   </button>
                 </div>
 
+                <Link href={url('/healthcare/booking')} onClick={() => setMobileMenuOpen(false)} className="mb-6 block rounded-xl py-3 text-center font-bold text-white" style={{ backgroundColor: primary }}>
+                  Book an appointment
+                </Link>
                 <nav className="flex flex-col space-y-4">
                   {navItems.map(({ label, href }) => (
                     <Link
@@ -344,13 +341,13 @@ export default function Header() {
                       onClick={() => { setMobileMenuOpen(false); handleUserAction(); }}
                       className="w-full py-3 rounded-xl font-bold text-sm text-slate-800 dark:text-slate-200 bg-slate-50 dark:bg-slate-900"
                     >
-                      Dashboard Profile
+                      My care
                     </button>
                     <button
                       onClick={() => { setMobileMenuOpen(false); handleSignOut(); }}
                       className="w-full py-2 font-bold text-xs text-rose-500 text-center"
                     >
-                      Logout Session
+                      Sign out
                     </button>
                   </>
                 )}

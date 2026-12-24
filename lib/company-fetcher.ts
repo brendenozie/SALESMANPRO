@@ -377,7 +377,13 @@ export function pageDataInclude() {
       select: { id: true, userId: true, bio: true, profilePicture: true, user: userSelect },
     },
     Expert: { take: 20, where: { user: { isNot: null } }, include: { user: userSelect } },
-    Doctor: { take: 20, where: { User: { isNot: null } }, include: { User: userSelect } },
+    // Doctors taking patients. No loginCode, phone or address: this reaches the browser.
+    Doctor: {
+      take: 20,
+      where: { User: { isNot: null }, status: "ACTIVE" as const },
+      orderBy: { createdAt: "asc" as const },
+      select: { id: true, specialty: true, bio: true, profilePicture: true, User: { select: { name: true, image: true, profilePicture: true } } },
+    },
     salesAgents: {
       take: 20,
       where: { user: { isNot: null } },
@@ -409,7 +415,7 @@ export function pageDataInclude() {
       orderBy: [{ isFeatured: "desc" }, { updatedAt: "desc" }],
       take: 12,
     },
-    services: { take: 30 },
+    services: { take: 30, where: { status: "ACTIVE" as const }, orderBy: { name: "asc" as const } },
     CoreValues: { take: 12 },
     CompanyLocation: { take: 20, include: { location: true } },
     Destination: { take: 20 },

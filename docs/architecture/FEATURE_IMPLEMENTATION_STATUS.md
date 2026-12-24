@@ -48,7 +48,8 @@
 | Events and ticketing | Implemented | `app/api/events/`, `lib/events/` | `tests/event-ticketing-workflows.test.ts` | Refunds are recorded, not sent to the gateway. No offline check-in. `EventTicket.requiresApproval` is stored but not used |
 | Finance and legal | Implemented | `lib/finance/` | `npm run test:finance-legal` | |
 | KRA eTIMS | Unverified | `lib/etims/` | | Needs live credentials to confirm |
-| Healthcare, travel, nonprofit, automotive | Unverified | `lib/healthcare/`, `lib/travel/`, `lib/nonprofit/`, `lib/automotive/` | | |
+| Healthcare and clinics | Implemented | `lib/healthcare/`, `app/admin/[slug]/health-*`, `app/site/[slug]/healthcare/` | `npm run test:healthcare` | No online payment of patient bills, telemedicine or insurance claims. Departments are a text field on staff. See `docs/healthcare-certification.md` |
+| Travel, nonprofit, automotive | Unverified | `lib/travel/`, `lib/nonprofit/`, `lib/automotive/` | | |
 
 ## Platform services
 

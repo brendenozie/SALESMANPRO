@@ -7,6 +7,7 @@ import { motion } from 'framer-motion';
 import { ArrowRightIcon, TagIcon } from '@heroicons/react/24/solid';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { EditableElement } from '@/contexts/EditableContentContext';
+import { EditorHint, useClinicUrl } from '@/components/site/healthcare/clinic';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number; }) => {
   return `${src}?w=${width}&q=${quality || 75}`;
@@ -24,36 +25,6 @@ const formatBlogDate = (isoString: string) => {
     return { day: '01', month: 'JAN', full: 'Date N/A' };
   }
 };
-
-const fallbackBlogs = [
-  {
-    id: 'fb-blog-1',
-    title: 'New Study on Heart Health: What You Need to Know',
-    excerpt: 'An in-depth look at recent research findings on cardiovascular wellness and practical tips to protect your heart.',
-    coverImage: 'https://images.unsplash.com/photo-1603512193164-9844f77c8e6b?q=80&w=2670&auto=format&fit=crop',
-    slug: 'new-study-heart-health',
-    publishedAt: '2026-05-12T10:00:00Z',
-    category: 'Cardiology'
-  },
-  {
-    id: 'fb-blog-2',
-    title: 'Navigating Your Prescriptions: A Quick Guide',
-    excerpt: 'Simple steps to help you understand your medications, dosage, and when to consult your doctor for refills.',
-    coverImage: 'https://images.unsplash.com/photo-1576091160550-fd419dba48e0?q=80&w=2070&auto=format&fit=crop',
-    slug: 'navigating-your-prescriptions',
-    publishedAt: '2026-06-02T10:00:00Z',
-    category: 'Pharmacy'
-  },
-  {
-    id: 'fb-blog-3',
-    title: 'The Importance of Mental Health Check-ups',
-    excerpt: 'Learn why regular mental health check-ins are just as vital as physical exams for your overall well-being.',
-    coverImage: 'https://images.unsplash.com/photo-1516574163900-e791b8f041de?q=80&w=2670&auto=format&fit=crop',
-    slug: 'mental-health-checkups',
-    publishedAt: '2026-06-18T10:00:00Z',
-    category: 'Wellness'
-  },
-];
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -79,9 +50,12 @@ export default function NewsSection() {
   
   const blogsToRender = storeFormData?.blogs && Array.isArray(storeFormData?.blogs) && storeFormData.blogs.length > 0
     ? storeFormData.blogs.slice(0, 3)
-    : fallbackBlogs;
+    : [];
     
-  const organizationSlug = storeFormData?.slug || 'care-clinic';
+  const url = useClinicUrl();
+  if (blogsToRender.length === 0) {
+    return <EditorHint>Articles you publish on your blog appear here. Visitors do not see this section until then.</EditorHint>;
+  }
 
   return (
     <section id="news" className="relative py-24 lg:py-36 bg-slate-50 dark:bg-slate-950 overflow-hidden">
@@ -115,7 +89,7 @@ export default function NewsSection() {
               componentKey="HealthTipsSections"
               elementKey="badge"
               label="Health Tips Badge"
-              defaultValue="Medical Journalism"
+              defaultValue="From the clinic"
               inline
             >
               {(val) => (
@@ -124,7 +98,7 @@ export default function NewsSection() {
                   style={{ color: primaryColor }}
                 >
                   <span className="w-1.5 h-1.5 rounded-full animate-ping" style={{ backgroundColor: primaryColor }} />
-                  {val || "Medical Journalism"}
+                  {val || "From the clinic"}
                 </span>
               )}
             </EditableElement>
@@ -134,7 +108,7 @@ export default function NewsSection() {
               componentKey="HealthTipsSections"
               elementKey="title"
               label="Health Tips Title"
-              defaultValue="Latest Clinical Insights"
+              defaultValue="Health advice and news"
             >
               {(val) => (
                 <h2 className="text-4xl md:text-5xl lg:text-6xl font-black text-slate-900 dark:text-white tracking-tight leading-[1.15]">
@@ -152,18 +126,18 @@ export default function NewsSection() {
               componentKey="HealthTipsSections"
               elementKey="description"
               label="Health Tips Description"
-              defaultValue="Stay fully informed with custom educational research, lifestyle adjustments, and professional notes from our resident medical board."
+              defaultValue="Articles written by our team."
             >
               {(val) => (
                 <p className="mt-4 text-base sm:text-lg font-medium text-slate-500 dark:text-slate-400 leading-relaxed">
-                  {val || "Stay fully informed with custom educational research, lifestyle adjustments, and professional notes from our resident medical board."}
+                  {val || "Articles written by our team."}
                 </p>
               )}
             </EditableElement>
           </div>
 
           <Link 
-            href={`/${organizationSlug}/blog`} 
+            href={url('/blog')} 
             className="hidden md:inline-flex items-center gap-3 px-6 py-3.5 rounded-2xl border border-slate-200 dark:border-slate-800 hover:bg-slate-900 dark:hover:bg-white hover:text-white dark:hover:text-slate-950 font-bold text-sm text-slate-700 dark:text-slate-300 bg-white dark:bg-slate-900 shadow-[0_4px_20px_rgba(15,23,42,0.01)] hover:shadow-lg transition-all duration-300"
           >
             <EditableElement
@@ -171,10 +145,10 @@ export default function NewsSection() {
               componentKey="HealthTipsSections"
               elementKey="libraryText"
               label="Library Link Text"
-              defaultValue="Browse Full Library"
+              defaultValue="See all articles"
               inline
             >
-              {(val) => <span>{val || "Browse Full Library"}</span>}
+              {(val) => <span>{val || "See all articles"}</span>}
             </EditableElement>
             <ArrowRightIcon className="w-4 h-4" />
           </Link>
@@ -210,7 +184,7 @@ export default function NewsSection() {
                     className="w-full h-full"
                   >
                     {(val) => (
-                      <Link href={`/${organizationSlug}/blog/${newsItem.slug}`} className="block h-full w-full">
+                      <Link href={url(`/blog/${newsItem.slug}`)} className="block h-full w-full">
                         <Image decoding="async"
                           src={val || newsItem.coverImage || "https://images.unsplash.com/photo-1603512193164-9844f77c8e6b?q=80&w=2670&auto=format&fit=crop"}
                           alt={newsItem.title || 'Medical Update'}
@@ -242,18 +216,18 @@ export default function NewsSection() {
                       componentKey="HealthTipsSections"
                       elementKey={`item${idx}_category`}
                       label={`Article ${idx + 1} Category`}
-                      defaultValue={(newsItem as any).category || 'Clinical Advisory'}
+                      defaultValue={(newsItem as any).category || 'Health'}
                       inline
                     >
                       {(val) => (
                         <span className="text-xs font-bold uppercase tracking-widest">
-                          {val || (newsItem as any).category || 'Clinical Advisory'}
+                          {val || (newsItem as any).category || 'Health'}
                         </span>
                       )}
                     </EditableElement>
                   </div>
 
-                  <Link href={`/${organizationSlug}/blog/${newsItem.slug}`} className="block mb-3">
+                  <Link href={url(`/blog/${newsItem.slug}`)} className="block mb-3">
                     <EditableElement
                       targetId={`healthcare.home.healthTips.item${idx}.title`}
                       componentKey="HealthTipsSections"
@@ -279,12 +253,12 @@ export default function NewsSection() {
                     componentKey="HealthTipsSections"
                     elementKey={`item${idx}_excerpt`}
                     label={`Article ${idx + 1} Excerpt`}
-                    defaultValue={newsItem.excerpt || 'Access the full documentation and scientific breakdown of this public statement.'}
+                    defaultValue={newsItem.excerpt || ''}
                     type="textarea"
                   >
                     {(val) => (
                       <p className="text-slate-500 dark:text-slate-400 text-sm font-medium leading-relaxed line-clamp-3 mb-8 flex-grow">
-                        {val || newsItem.excerpt || 'Access the full documentation and scientific breakdown of this public statement.'}
+                        {val || newsItem.excerpt || ''}
                       </p>
                     )}
                   </EditableElement>
@@ -292,7 +266,7 @@ export default function NewsSection() {
                   {/* ACTION TRIGGER BASELINE */}
                   <div className="pt-5 border-t border-slate-100 dark:border-slate-800/60 mt-auto">
                     <Link 
-                      href={`/${organizationSlug}/blog/${newsItem.slug}`} 
+                      href={url(`/blog/${newsItem.slug}`)} 
                       className="inline-flex items-center font-bold text-sm tracking-tight transition-all group/link"
                       style={{ color: primaryColor }}
                     >
@@ -301,12 +275,12 @@ export default function NewsSection() {
                         componentKey="HealthTipsSections"
                         elementKey={`item${idx}_readMore`}
                         label={`Article ${idx + 1} CTA`}
-                        defaultValue="Read Full Scientific Release"
+                        defaultValue="Read more"
                         inline
                       >
                         {(val) => (
                           <span className="group-hover/link:underline decoration-2 underline-offset-4">
-                            {val || "Read Full Scientific Release"}
+                            {val || "Read more"}
                           </span>
                         )}
                       </EditableElement>
@@ -322,11 +296,11 @@ export default function NewsSection() {
         {/* MOBILE FALLBACK BUTTON */}
         <div className="mt-14 text-center md:hidden">
           <Link 
-            href={`/${organizationSlug}/blog`} 
+            href={url('/blog')} 
             className="w-full inline-flex items-center justify-center py-4 rounded-2xl font-bold text-white shadow-lg transition-transform active:scale-[0.98]" 
             style={{ backgroundColor: primaryColor }}
           >
-            <span>Browse Full Library</span>
+            <span>See all articles</span>
             <ArrowRightIcon className="w-4 h-4 ml-2" />
           </Link>
         </div>

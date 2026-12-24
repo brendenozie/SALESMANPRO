@@ -13,6 +13,7 @@ interface DoctorModalProps {
     email: string;
     phone: string;
     status: "ACTIVE" | "ON_LEAVE" | "INACTIVE";
+    bio: string;
   }) => Promise<void> | void;
 }
 
@@ -22,6 +23,7 @@ function DoctorModal({ isOpen, onClose, onSubmit }: DoctorModalProps) {
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [status, setStatus] = useState<"ACTIVE" | "ON_LEAVE" | "INACTIVE">("ACTIVE");
+  const [bio, setBio] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -29,12 +31,13 @@ function DoctorModal({ isOpen, onClose, onSubmit }: DoctorModalProps) {
     if (!name.trim() || !email.trim()) return;
     setSubmitting(true);
     try {
-      await onSubmit?.({ name: name.trim(), specialty: specialty.trim(), email: email.trim(), phone: phone.trim(), status });
+      await onSubmit?.({ name: name.trim(), specialty: specialty.trim(), email: email.trim(), phone: phone.trim(), status, bio: bio.trim() });
       setName("");
       setSpecialty("");
       setEmail("");
       setPhone("");
       setStatus("ACTIVE");
+      setBio("");
     } finally {
       setSubmitting(false);
     }
@@ -172,6 +175,19 @@ function DoctorModal({ isOpen, onClose, onSubmit }: DoctorModalProps) {
                                shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/50 outline-none transition duration-150"
                   />
                 </div>
+              </div>
+
+              <div className="flex flex-col">
+                <label htmlFor="doctor-bio" className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-1">About this doctor</label>
+                <textarea
+                  id="doctor-bio"
+                  rows={3}
+                  maxLength={600}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Shown on your website. Who they see, languages, qualifications."
+                  className="p-3 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/50 outline-none transition duration-150"
+                />
               </div>
 
               {/* Status Dropdown */}

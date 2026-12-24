@@ -2,6 +2,8 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { HEALTHCARE_STAFF_ROLES, resolveScopedCompanyId } from "@/lib/healthcare/auth";
+import { businessNow } from "@/lib/services/bookingPolicies";
+import { AppointmentError, appointmentTime, changeAppointment, clinicPolicies } from "@/lib/healthcare/appointments";
 import { AppointmentStatus } from "@prisma/client";
 
 import { z } from "zod";
@@ -30,7 +32,9 @@ export const GET = withApiHandler(
     const dateParam = searchParams.get("date");
     const statusParam = searchParams.get("status") || "ALL";
 
-    const targetDate = dateParam ? new Date(`${dateParam}T00:00:00.000Z`) : new Date();
+    const company = dateParam ? null : await prisma.company.findUnique({ where: { id: companyId }, select: { serviceBookingPolicies: true } });
+    const targetDate = new Date(`${dateParam || businessNow(clinicPolicies(company?.serviceBookingPolicies)).date}T00:00:00.000Z`);
+    if (Number.isNaN(targetDate.getTime())) return formatResponse(false, null, "Invalid date", 400);
     const dayStart = new Date(targetDate);
     dayStart.setUTCHours(0, 0, 0, 0);
     const dayEnd = new Date(targetDate);
@@ -86,16 +90,14 @@ export const GET = withApiHandler(
         id: appt.id,
         patientId: appt.Patient?.id || null,
         patientUserId: appt.userId,
-        patientName: appt.user?.name || "Walk-in Patient",
-        patientPhone: appt.user?.phone || "N/A",
+        patientName: appt.contactName || appt.user?.name || "Walk-in Patient",
+        patientPhone: appt.contactPhone || appt.user?.phone || "N/A",
+        notes: appt.notes || "",
         doctorId: appt.doctorId,
         doctorName: appt.doctor?.User?.name || "Unassigned",
         service: appt.service || "General Consultation",
         date: new Date(appt.date).toISOString(),
-        time: new Date(appt.date).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
+        time: appointmentTime(appt.date),
         status: appt.status,
         hasTriage: Boolean(triage),
         triageLevel: triage?.triageLevel || null,
@@ -134,22 +136,13 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Invalid queue status", 400);
     }
 
-    const existing = await prisma.appointment.findUnique({
-      where: { id: appointmentId },
-      select: { id: true, companyId: true },
-    });
-
-    if (!existing || existing.companyId !== companyId) {
-      return formatResponse(false, null, "Forbidden: Appointment not found", 403);
+    try {
+      const updated = await changeAppointment({ id: appointmentId, scope: { companyId }, by: "STAFF", status, reason: body.reason });
+      return formatResponse(true, { id: updated.id, status: updated.status }, "Queue status updated", 200);
+    } catch (error) {
+      if (error instanceof AppointmentError) return formatResponse(false, null, error.message, error.status);
+      throw error;
     }
-
-    const updated = await prisma.appointment.update({
-      where: { id: appointmentId },
-      data: { status: status as AppointmentStatus },
-      select: { id: true, status: true },
-    });
-
-    return formatResponse(true, updated, "Queue status updated", 200);
   },
   { requiredPermissions: ["healthcare.view", "healthcare.manage"], companyRecords: { appointmentIds: "appointment", appointmentId: "appointment", patientId: "patient", doctorId: ["doctor", "user", "staffProfile"] } },
 );

@@ -85,9 +85,10 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, title, children }) => {
 interface ServiceManagerProps {
   initialServices: Service[];
   companyId: string;
+  currency: string;
 }
 
-export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialServices, companyId }) => {
+export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialServices, companyId, currency }) => {
   // Initialize state with the server-fetched data
   const [services, setServices] = useState<Service[]>(initialServices);
   const [searchTerm, setSearchTerm] = useState('');
@@ -127,7 +128,7 @@ export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialSer
       });
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch services');
+        throw new Error(errorData.message || 'Failed to fetch services');
       }
       const json = await response.json();
       const data: Service[] = Array.isArray(json) ? json : (json?.data || []);
@@ -190,7 +191,7 @@ export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialSer
   
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to add service');
+          throw new Error(errorData.message || 'Failed to add service');
         }
   
         setIsAddModalOpen(false);
@@ -221,7 +222,7 @@ export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialSer
   
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to update service');
+          throw new Error(errorData.message || 'Failed to update service');
         }
   
         setIsEditModalOpen(false);
@@ -248,7 +249,7 @@ export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialSer
   
         if (!response.ok) {
           const errorData = await response.json();
-          throw new Error(errorData.error || 'Failed to delete service');
+          throw new Error(errorData.message || 'Failed to delete service');
         }
   
         setIsDeleteConfirmOpen(false);
@@ -342,7 +343,7 @@ export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialSer
                   <tr key={service.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                     <td className="px-6 py-4 whitespace-nowrap"><div className="text-sm font-medium text-gray-900 dark:text-white">{service.name}</div></td>
                     <td className="px-6 py-4 max-w-xs truncate text-sm text-gray-500 dark:text-gray-400">{service.description}</td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">${service.price.toFixed(2)}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">{currency} {service.price.toFixed(2)}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{service.duration}</td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`px-2 inline-flex text-xs leading-5 font-semibold rounded-full ${getStatusColor(service.status)}`}>
@@ -393,7 +394,7 @@ export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialSer
                     ></textarea>
                   </div>
                   <div>
-                    <label htmlFor="newPrice" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Price ($)</label>
+                    <label htmlFor="newPrice" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Price ({currency})</label>
                     <input
                       type="number"
                       id="newPrice"
@@ -475,7 +476,7 @@ export const ServiceManagerClient: React.FC<ServiceManagerProps> = ({ initialSer
                     ></textarea>
                   </div>
                   <div>
-                    <label htmlFor="editPrice" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Price ($)</label>
+                    <label htmlFor="editPrice" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Price ({currency})</label>
                     <input
                       type="number"
                       id="editPrice"

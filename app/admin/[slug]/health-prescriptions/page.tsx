@@ -1,6 +1,7 @@
 import React from "react";
 import { PrescriptionManager } from "./PrescriptionManager";
 import { getAuthSession } from "@/lib/auth";
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import {
   getClinicDoctors,
@@ -23,6 +24,8 @@ export default async function AdminPrescriptionsPage({ params }: Props) {
   }
 
   const companyId = company.id;
+  const access = await resolveAuthorizationContext(session?.user as any, companyId);
+  const canPrescribe = hasAnyPermission(access, ["healthcare.manage"]);
 
   const [initialPrescriptions, initialPatients, initialDoctors] = await Promise.all([
     getClinicPrescriptions(companyId).catch(() => []),
@@ -45,6 +48,7 @@ export default async function AdminPrescriptionsPage({ params }: Props) {
           initialPatients={initialPatients}
           initialDoctors={initialDoctors}
           companyId={companyId}
+          canPrescribe={canPrescribe}
         />
       </div>
     </div>

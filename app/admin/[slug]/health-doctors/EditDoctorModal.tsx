@@ -13,6 +13,7 @@ interface Doctor {
   phone?: string;
   status: 'ACTIVE' | 'ON_LEAVE' | 'INACTIVE';
   profilePicture?: string;
+  bio?: string;
 }
 
 // Default placeholder data for demonstration
@@ -33,7 +34,7 @@ interface EditDoctorModalProps {
   onClose: () => void;
   // In a real app, you would pass the doctor object and the save handler
   doctorToEdit: Doctor | null;
-  onSave: (editedData: Doctor) => void; 
+  onSave: (editedData: Doctor) => void | Promise<void>; 
 }
 
 function EditDoctorModal({ isOpen, onClose, doctorToEdit, onSave }: EditDoctorModalProps) {
@@ -83,7 +84,7 @@ function EditDoctorModal({ isOpen, onClose, doctorToEdit, onSave }: EditDoctorMo
   };
   
   // Generic handler for input changes
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
     setEditedData(prev => ({
       ...prev,
       [e.target.id.replace('edit-', '')]: e.target.value
@@ -91,19 +92,16 @@ function EditDoctorModal({ isOpen, onClose, doctorToEdit, onSave }: EditDoctorMo
   };
 
   // Submission handler
-  const handleSubmit = (e: React.FormEvent) => {
+  // The parent closes this once the change is saved, and shows why when it is not.
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!editedData) return;
     setIsSaving(true);
-    
-    // Simulate API call delay
-    setTimeout(() => {
-        if (editedData) {
-        onSave(editedData);
-
-        setIsSaving(false);
-        onClose();
-      }
-    }, 800);
+    try {
+      await onSave(editedData);
+    } finally {
+      setIsSaving(false);
+    }
   };
   
   // Only for demonstration purposes, use MOCK_DOCTOR if the prop is missing
@@ -235,6 +233,19 @@ function EditDoctorModal({ isOpen, onClose, doctorToEdit, onSave }: EditDoctorMo
               </div>
             </div>
             
+            <div className="flex flex-col">
+              <label htmlFor="edit-bio" className="text-sm font-semibold text-gray-800 dark:text-gray-200 mb-1">About this doctor</label>
+              <textarea
+                  id="edit-bio"
+                  rows={3}
+                  maxLength={600}
+                  value={editedData?.bio || ''}
+                  onChange={handleChange}
+                  placeholder="Shown on your website. Who they see, languages, qualifications."
+                  className="p-3 w-full rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-white shadow-sm focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/50 outline-none transition duration-150"
+                />
+            </div>
+
             {/* Picture URL and Status Grid */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
               <div className="flex flex-col">

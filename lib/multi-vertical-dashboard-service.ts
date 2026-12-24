@@ -8,6 +8,8 @@
  * and header/cookie serialization bottlenecks in Next.js Server Components.
  */
 
+import { clinicPatientWhere } from "@/lib/healthcare/patients";
+import { balanceOf } from "@/lib/healthcare/billing";
 import prisma from "@/server/db/prismadb";
 import { isUnset } from "@/lib/isUnset";
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
@@ -2153,11 +2155,11 @@ export async function getHealthcareDashboardData(companyId: string) {
       select: { name: true, currency: true, slug: true },
     }).catch(() => null),
     prisma.patient.count({
-      where: { user: { companyId, status: "ACTIVE" } },
+      where: { AND: [clinicPatientWhere(companyId), { user: { status: "ACTIVE" } }] },
     }).catch(() => 0),
     prisma.patient.count({
       where: {
-        user: { companyId },
+        ...clinicPatientWhere(companyId),
         createdAt: { gte: monthStart },
       },
     }).catch(() => 0),
@@ -2226,7 +2228,7 @@ export async function getHealthcareDashboardData(companyId: string) {
         status: { in: ["PENDING", "PARTIALLY_PAID", "OVERDUE"] },
       },
       take: 200,
-      select: { id: true, amount: true, status: true, dueDate: true },
+      select: { id: true, amount: true, amountPaid: true, status: true, dueDate: true },
     }).catch(() => []),
     prisma.labOrder.groupBy({
       by: ["status"],
@@ -2323,7 +2325,7 @@ export async function getHealthcareDashboardData(companyId: string) {
   let outstandingBalance = 0;
   let overdueInvoicesCount = 0;
   for (const inv of unpaidInvoicesRaw) {
-    outstandingBalance += Number(inv.amount || 0);
+    outstandingBalance += balanceOf(inv);
     const isPastDue = inv.dueDate && new Date(inv.dueDate) < todayStart;
     if (inv.status === "OVERDUE" || isPastDue) overdueInvoicesCount++;
   }
@@ -2455,7 +2457,7 @@ export async function getHealthcareDashboardData(companyId: string) {
       service: a.service || "General Consultation",
       status: a.status,
       time: a.date
-        ? new Date(a.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        ? new Date(a.date).toISOString().slice(11, 16)
         : "Scheduled",
     })),
     practitioners: doctorsRaw.map((d) => ({
@@ -2472,7 +2474,7 @@ export async function getHealthcareDashboardData(companyId: string) {
       type: String(a.status || "SCHEDULED"),
       description: `${a.user?.name || "Patient"} — ${a.service || "Consultation"} (${a.doctor?.User?.name || "Unassigned"})`,
       time: a.date
-        ? new Date(a.date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        ? new Date(a.date).toISOString().slice(11, 16)
         : "Scheduled",
     })),
     charts: {

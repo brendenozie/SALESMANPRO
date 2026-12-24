@@ -3,7 +3,9 @@ import { notFound, redirect } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
-import HealthSettingsClient from "./HealthSettingsClient";
+import { clinicPolicies } from "@/lib/healthcare/appointments";
+import { hasOpeningHours, readOpeningHours, WEEK } from "@/lib/healthcare/openingHours";
+import HealthSettingsClient, { HealthSettings } from "./HealthSettingsClient";
 
 export default async function HealthSettingsPage({
   params,
@@ -30,23 +32,38 @@ export default async function HealthSettingsPage({
       contactEmail: true,
       contactPhone: true,
       openingHours: true,
-      AnalyticsConfig: { select: { isActive: true } },
+      serviceBookingPolicies: true,
       PaymentSettings: { select: { mpesaShortcode: true } },
     },
   });
 
-  const initialSettings = {
+  const saved = readOpeningHours(companyDetails?.openingHours);
+  const policies = clinicPolicies(companyDetails?.serviceBookingPolicies);
+  // Before a clinic saves its hours, bookings follow the general opening time, so start the form from that.
+  const none = !hasOpeningHours(saved);
+  const hours = Object.fromEntries(
+    WEEK.map((d, i) => {
+      const day = saved[d];
+      const times = day && day !== "closed" ? day : { open: policies.openTime, close: policies.closeTime };
+      return [d, { isOpen: none ? !policies.closedDays.includes(i) : Boolean(day && day !== "closed"), ...times }];
+    }),
+  ) as HealthSettings["hours"];
+
+  const initialSettings: HealthSettings = {
     clinicName: companyDetails?.name || company.name || "",
     clinicAddress: companyDetails?.address || "",
     clinicEmail: companyDetails?.contactEmail || "",
     contactPhone: companyDetails?.contactPhone || "",
-    openingHours:
-      typeof companyDetails?.openingHours === "string"
-        ? companyDetails.openingHours
-        : companyDetails?.openingHours
-          ? JSON.stringify(companyDetails.openingHours, null, 2)
-          : "",
-    notificationsEnabled: companyDetails?.AnalyticsConfig?.isActive || false,
+    hours,
+    booking: {
+      confirmationMode: policies.confirmationMode,
+      slotIntervalMinutes: policies.slotIntervalMinutes,
+      minNoticeMinutes: policies.minNoticeMinutes,
+      changeCutoffHours: policies.changeCutoffHours,
+      allowCustomerCancel: policies.allowCustomerCancel,
+      allowCustomerReschedule: policies.allowCustomerReschedule,
+      closedDates: policies.closedDates,
+    },
     mpesaShortcode: companyDetails?.PaymentSettings?.mpesaShortcode || "",
   };
 

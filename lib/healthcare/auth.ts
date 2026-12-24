@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { verifyAuth, VerifiedUser } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
+import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 
 /**
  * Roles permitted to access clinic administrative & operational endpoints.
@@ -141,8 +142,12 @@ export async function authenticateDoctorRequest(request: NextRequest | Request):
   // Look up the Doctor profile owned by this authenticated user
   const ownDoctor = await prisma.doctor.findFirst({
     where: { userId: auth.user.id },
-    select: { id: true, userId: true, companyId: true },
+    select: { id: true, userId: true, companyId: true, status: true },
   });
+
+  if (ownDoctor?.status === "INACTIVE" && !isPrivilegedRole(auth.user.role)) {
+    return { error: formatResponse(false, null, "Forbidden: This doctor account is inactive", 403) };
+  }
 
   if (ownDoctor) {
     // If caller passed a different doctorId, reject unless they are ADMIN/SUPER_ADMIN of the same company
@@ -177,11 +182,11 @@ export async function authenticateDoctorRequest(request: NextRequest | Request):
         error: formatResponse(false, null, "Doctor profile not found", 404),
       };
     }
-    if (
-      auth.user.role?.toUpperCase() !== "SUPER_ADMIN" &&
-      auth.user.companyId &&
-      targetDoctor.companyId !== auth.user.companyId
-    ) {
+    // An owner's token may carry no company, so ask whether they run this one instead of comparing.
+    const mayInspect =
+      Boolean(targetDoctor.companyId) &&
+      (await resolveAuthorizedCompany(auth.user as any, targetDoctor.companyId)).authorized;
+    if (!mayInspect) {
       return {
         error: formatResponse(false, null, "Forbidden: Cross-tenant doctor access denied", 403),
       };
@@ -214,34 +219,15 @@ export async function authenticatePatientRequest(request: NextRequest | Request)
     };
   }
 
+  // The portal is for a person's own records. Clinic staff read them through /api/admin, where the
+  // company and permissions are checked.
   const requestedPatientId = new URL(request.url).searchParams.get("patientId");
-  let targetUserId = auth.user.id;
-
   if (requestedPatientId && requestedPatientId !== auth.user.id) {
-    // Only clinic admins/doctors of the same company may query a specific patientId
-    const roleUpper = auth.user.role?.toUpperCase();
-    if (!roleUpper || !["ADMIN", "SUPER_ADMIN", "DOCTOR", "STAFF", "STAFF_MEMBER"].includes(roleUpper)) {
-      return {
-        error: formatResponse(false, null, "Forbidden: Cannot access another patient's records", 403),
-      };
-    }
-
-    const targetUser = await prisma.user.findUnique({
-      where: { id: requestedPatientId },
-      select: { id: true, companyId: true },
-    });
-    if (!targetUser) {
-      return {
-        error: formatResponse(false, null, "Patient user not found", 404),
-      };
-    }
-    if (roleUpper !== "SUPER_ADMIN" && auth.user.companyId && targetUser.companyId !== auth.user.companyId) {
-      return {
-        error: formatResponse(false, null, "Forbidden: Cross-tenant patient access denied", 403),
-      };
-    }
-    targetUserId = targetUser.id;
+    return {
+      error: formatResponse(false, null, "Forbidden: Cannot access another patient's records", 403),
+    };
   }
+  const targetUserId = auth.user.id;
 
   const patientRecord = await prisma.patient.findUnique({
     where: { userId: targetUserId },

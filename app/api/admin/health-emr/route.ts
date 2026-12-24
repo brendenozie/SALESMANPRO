@@ -1,18 +1,25 @@
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { HandlerContext, withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import {
-  HEALTHCARE_CLINICAL_ROLES,
-  HEALTHCARE_STAFF_ROLES,
-  resolveScopedCompanyId,
-} from "@/lib/healthcare/auth";
+import { resolveScopedCompanyId } from "@/lib/healthcare/auth";
+import { ensureClinicPatient, findClinicPatient } from "@/lib/healthcare/patients";
+import { recordClinicalAccess } from "@/lib/healthcare/audit";
+import { hasAnyPermission } from "@/lib/rbac";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
+const RECORDS = { patientId: "patient", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] };
+/** A nurse records and reads vitals. Notes, diagnoses and prescriptions need healthcare.manage. */
+const mayReadNotes = (context: HandlerContext) =>
+  Boolean(context.authContext && hasAnyPermission(context.authContext, ["healthcare.manage"]));
+const VITALS = {
+  id: true, patientId: true, appointmentId: true, triageLevel: true, bloodPressure: true, pulseRate: true, temperature: true,
+  respiratoryRate: true, oxygenSaturation: true, weightKg: true, heightCm: true, allergies: true, chiefComplaint: true, createdAt: true,
+};
 export const GET = withApiHandler(
-  async (request: Request, context: { companyId?: string }) => {
+  async (request: Request, context: HandlerContext) => {
     const { searchParams } = new URL(request.url);
     const scoped = resolveScopedCompanyId(context.companyId, searchParams.get("companyId"));
     if (scoped.error) return scoped.error;
@@ -21,28 +28,29 @@ export const GET = withApiHandler(
     const patientId = searchParams.get("patientId");
     const patientUserId = searchParams.get("patientUserId");
 
-    let resolvedPatientId = patientId;
-    if (!resolvedPatientId && patientUserId) {
-      const p = await prisma.patient.findUnique({
-        where: { userId: patientUserId },
-        select: { id: true, user: { select: { companyId: true } } },
-      });
-      if (p && p.user?.companyId === companyId) {
-        resolvedPatientId = p.id;
-      }
-    }
-
-    if (!resolvedPatientId) {
+    if (!patientId && !patientUserId) {
       return formatResponse(false, null, "patientId or patientUserId is required", 400);
     }
+    const patientRecord = await findClinicPatient(companyId, { patientId, patientUserId });
+    if (!patientRecord) {
+      return formatResponse(false, null, "Patient not found in clinic", 404);
+    }
+    const resolvedPatientId = patientRecord.id;
+    await recordClinicalAccess(context, "RECORD_VIEWED", { patientId: resolvedPatientId });
 
-    const patientRecord = await prisma.patient.findUnique({
-      where: { id: resolvedPatientId },
-      select: { id: true, user: { select: { companyId: true, name: true } } },
-    });
-
-    if (!patientRecord || patientRecord.user?.companyId !== companyId) {
-      return formatResponse(false, null, "Forbidden: Patient not found in clinic", 403);
+    if (!mayReadNotes(context)) {
+      const vitals = await prisma.clinicalEncounter.findMany({
+        take: 50,
+        where: { companyId, patientId: resolvedPatientId },
+        orderBy: { createdAt: "desc" },
+        select: VITALS,
+      });
+      return formatResponse(
+        true,
+        { patientId: resolvedPatientId, patientName: patientRecord.name || "Patient", encounters: vitals, diagnoses: [], prescriptions: [], vitalsOnly: true },
+        "Vitals fetched successfully",
+        200,
+      );
     }
 
     const [encounters, diagnoses, prescriptions] = await Promise.all([
@@ -69,7 +77,7 @@ export const GET = withApiHandler(
       true,
       {
         patientId: resolvedPatientId,
-        patientName: patientRecord.user?.name || "Patient",
+        patientName: patientRecord.name || "Patient",
         encounters,
         diagnoses: diagnoses.map((d) => ({
           id: d.id,
@@ -91,11 +99,11 @@ export const GET = withApiHandler(
       200,
     );
   },
-  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
+  { requiredPermissions: ["healthcare.manage", "healthcare.triage"], companyRecords: RECORDS },
 );
 
 export const POST = withApiHandler(
-  async (request: Request, context: { companyId?: string; user?: any }) => {
+  async (request: Request, context: HandlerContext) => {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
@@ -130,35 +138,24 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Unauthorized", 401);
     }
 
-    let resolvedPatientId = patientId;
-    if (!resolvedPatientId && patientUserId) {
-      let patient = await prisma.patient.findUnique({
-        where: { userId: patientUserId },
-        select: { id: true, user: { select: { companyId: true } } },
-      });
-      if (!patient) {
-        const user = await prisma.user.findUnique({
-          where: { id: patientUserId },
-          select: { id: true, companyId: true },
-        });
-        if (!user || user.companyId !== companyId) {
-          return formatResponse(false, null, "Forbidden: Patient not found in clinic", 403);
-        }
-        const createdPatient = await prisma.patient.create({
-          data: { userId: user.id },
-          select: { id: true },
-        });
-        resolvedPatientId = createdPatient.id;
-      } else {
-        if (patient.user?.companyId !== companyId) {
-          return formatResponse(false, null, "Forbidden: Patient not found in clinic", 403);
-        }
-        resolvedPatientId = patient.id;
+    if (!mayReadNotes(context) && [clinicalNotes, assessment, treatmentPlan].some((v) => String(v || "").trim())) {
+      return formatResponse(false, null, "Forbidden: Your role records triage and vitals only", 403);
+    }
+    if (!patientId && !patientUserId) {
+      return formatResponse(false, null, "patientId or patientUserId is required", 400);
+    }
+    const resolvedPatientId = (await ensureClinicPatient(companyId, { patientId, patientUserId }))?.id;
+    if (!resolvedPatientId) {
+      return formatResponse(false, null, "Patient not found in clinic", 404);
+    }
+    const readings = { pulseRate, temperature, respiratoryRate, oxygenSaturation, weightKg, heightCm };
+    for (const [name, value] of Object.entries(readings)) {
+      if (value !== undefined && value !== null && value !== "" && !(Number(value) > 0 && Number(value) < 1000)) {
+        return formatResponse(false, null, `Please enter a valid ${name}`, 400);
       }
     }
-
-    if (!resolvedPatientId) {
-      return formatResponse(false, null, "patientId or patientUserId is required", 400);
+    if (!["LOW", "NORMAL", "URGENT", "EMERGENCY"].includes(triageLevel)) {
+      return formatResponse(false, null, "Invalid triage level", 400);
     }
 
     const encounter = await prisma.clinicalEncounter.create({
@@ -191,9 +188,10 @@ export const POST = withApiHandler(
       },
     });
 
+    await recordClinicalAccess(context, "ENCOUNTER_RECORDED", { patientId: resolvedPatientId, encounterId: encounter.id });
     return formatResponse(true, encounter, "Clinical encounter recorded", 201);
   },
-  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
+  { requiredPermissions: ["healthcare.manage", "healthcare.triage"], companyRecords: RECORDS },
 );
 
 export const PATCH = withApiHandler(
@@ -216,7 +214,7 @@ export const PATCH = withApiHandler(
       where: { id },
     });
 
-    if (!existing || (context.companyId && existing.companyId !== context.companyId)) {
+    if (!existing || existing.companyId !== context.companyId) {
       return formatResponse(false, null, "Forbidden: Clinical encounter not found", 403);
     }
 
@@ -229,6 +227,8 @@ export const PATCH = withApiHandler(
       newNotes: clinicalNotes ?? existing.clinicalNotes ?? "",
       previousAssessment: existing.assessment || "",
       newAssessment: assessment ?? existing.assessment ?? "",
+      previousTreatmentPlan: existing.treatmentPlan || "",
+      newTreatmentPlan: treatmentPlan ?? existing.treatmentPlan ?? "",
     };
 
     const existingAmendments = Array.isArray(existing.amendments) ? existing.amendments : [];
@@ -244,7 +244,8 @@ export const PATCH = withApiHandler(
       },
     });
 
+    await recordClinicalAccess(context, "ENCOUNTER_AMENDED", { patientId: existing.patientId, encounterId: id });
     return formatResponse(true, updated, "Clinical amendment recorded", 200);
   },
-  { requiredPermissions: ["healthcare.manage"], companyRecords: { patientId: "patient", appointmentId: "appointment", doctorId: ["doctor", "user", "staffProfile"] } },
+  { requiredPermissions: ["healthcare.manage"], companyRecords: RECORDS },
 );

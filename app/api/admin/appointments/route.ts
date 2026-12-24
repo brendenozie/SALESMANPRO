@@ -5,6 +5,8 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { Prisma } from "@prisma/client";
 import { createAuthoritativeServiceBooking } from "@/lib/services/serviceLifecycle";
 import { HEALTHCARE_STAFF_ROLES } from "@/lib/healthcare/auth";
+import { AppointmentError, bookFromReception, isAppointmentStatus } from "@/lib/healthcare/appointments";
+import { ensureClinicPatient } from "@/lib/healthcare/patients";
 
 const isClinicWideStaff = (role?: string | null) =>
   ["ADMIN", "SUPER_ADMIN", "STAFF", "STAFF_MEMBER"].includes(String(role || "").toUpperCase());
@@ -55,7 +57,9 @@ function formatAppointmentData(appointment: any) {
 
   return {
     id: appointment.id,
-    patientName: appointment.user?.name ?? "N/A",
+    userId: appointment.userId,
+    patientName: appointment.contactName || (appointment.user?.name ?? "N/A"),
+    notes: appointment.notes ?? "",
     doctorId: appointment.doctorId,
     doctorName: appointment.doctor?.User?.name ?? "N/A",
     date:
@@ -75,7 +79,10 @@ function formatAppointmentData(appointment: any) {
 
 const baseSelect = {
   id: true,
+  userId: true,
   doctorId: true,
+  contactName: true,
+  notes: true,
   date: true,
   status: true,
   service: true,
@@ -100,6 +107,7 @@ export const GET = withApiHandler(async (request, context) => {
     Math.min(100, Number(searchParams.get("limit") || 20)),
   );
   const skip = (page - 1) * limit;
+  const order = searchParams.get("order") === "desc" ? ("desc" as const) : ("asc" as const);
 
   if (!companyId)
     return formatResponse(false, null, "Company identifier is required", 400);
@@ -108,7 +116,7 @@ export const GET = withApiHandler(async (request, context) => {
   }
 
   // Generate an explicit cache key for exact parameters
-  const cacheKey = `admin:appointments:${companyId}:list:${user.role}:${user.id}:${searchTerm || "none"}:${filterStatus || "all"}:${page}:${limit}`;
+  const cacheKey = `admin:appointments:${companyId}:list:${user.role}:${user.id}:${searchTerm || "none"}:${filterStatus || "all"}:${page}:${limit}:${order}`;
 
   try {
     const cachedData = await cacheGet<any>(cacheKey);
@@ -121,7 +129,7 @@ export const GET = withApiHandler(async (request, context) => {
       );
       response.headers.set(
         "Cache-Control",
-        "s-maxage=60, stale-while-revalidate=30",
+        "private, no-store",
       );
       return response;
     }
@@ -130,7 +138,7 @@ export const GET = withApiHandler(async (request, context) => {
   const where: any = { companyId };
 
   if (!isClinicWideStaff(user.role)) {
-    where.doctorId = user.id;
+    where.doctor = { userId: user.id };
   }
 
   if (filterStatus && filterStatus !== "All") {
@@ -140,6 +148,7 @@ export const GET = withApiHandler(async (request, context) => {
   if (searchTerm) {
     where.OR = [
       { user: { name: { contains: searchTerm, mode: "insensitive" } } },
+      { contactName: { contains: searchTerm, mode: "insensitive" } },
       {
         doctor: {
           User: { name: { contains: searchTerm, mode: "insensitive" } },
@@ -172,14 +181,14 @@ export const GET = withApiHandler(async (request, context) => {
           assignedStaff: { select: { user: { select: { name: true } } } },
           marketplaceListing: { select: { name: true } },
         },
-        orderBy: { bookingDate: "asc" },
+        orderBy: { bookingDate: order },
         take: limit,
       }),
       prisma.serviceBooking.count({ where: sbWhere }),
       prisma.appointment.findMany({
         where,
         select: baseSelect,
-        orderBy: { date: "asc" },
+        orderBy: { date: order },
         skip,
         take: limit,
       }),
@@ -189,7 +198,7 @@ export const GET = withApiHandler(async (request, context) => {
     const formatted = [
       ...serviceBookings.map(formatServiceBookingAsAppointment),
       ...appointments.map((a: any) => ({ ...formatAppointmentData(a), source: "LEGACY_APPOINTMENT" })),
-    ].sort((a, b) => a.date.localeCompare(b.date)).slice(0, limit);
+    ].sort((a, b) => (order === "desc" ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))).slice(0, limit);
 
     const total = sbTotal + legacyTotal;
     const responseData = {
@@ -209,7 +218,7 @@ export const GET = withApiHandler(async (request, context) => {
     );
     response.headers.set(
       "Cache-Control",
-      "s-maxage=60, stale-while-revalidate=30",
+      "private, no-store",
     );
     return response;
   } catch (error) {
@@ -234,14 +243,17 @@ export const POST = withApiHandler(async (request, context) => {
     const { userId, doctorId, service, date, time, status, companyId: requestedCompanyId } = body;
     const companyId = authorizedCompanyId || requestedCompanyId;
 
-    if (!userId || !doctorId || !date || !time || !status || !companyId) {
+    if (!userId || !date || !time || !companyId) {
       return formatResponse(false, null, "Required fields are missing", 400);
     }
     if (authorizedCompanyId && requestedCompanyId && requestedCompanyId !== authorizedCompanyId) {
       return formatResponse(false, null, "Forbidden: Cross-tenant appointment creation denied", 403);
     }
 
-    if (!isClinicWideStaff(user.role) && doctorId !== user.id) {
+    const ownDoctor = isClinicWideStaff(user.role)
+      ? null
+      : await prisma.doctor.findFirst({ where: { userId: user.id, companyId }, select: { id: true } });
+    if (!isClinicWideStaff(user.role) && (!ownDoctor || ![ownDoctor.id, user.id].includes(doctorId))) {
       return formatResponse(
         false,
         null,
@@ -264,46 +276,36 @@ export const POST = withApiHandler(async (request, context) => {
     // P2-3 Adapter: Route new appointments into authoritative ServiceBooking
     const [patientUser, staffProfile, consumer, doctorRecord, patientRecord] = await Promise.all([
       prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, phone: true } }),
-      prisma.staffProfile.findFirst({
+      !doctorId ? null : prisma.staffProfile.findFirst({
         where: { companyId, OR: [{ id: doctorId }, { userId: doctorId }] },
         select: { id: true, user: { select: { name: true } } },
       }),
       prisma.consumer.findFirst({ where: { userId }, select: { id: true } }),
-      prisma.doctor.findFirst({
+      !doctorId ? null : prisma.doctor.findFirst({
         where: { companyId, OR: [{ id: doctorId }, { userId: doctorId }] },
         select: { id: true, User: { select: { name: true } } },
       }),
-      prisma.patient.findUnique({ where: { userId }, select: { id: true } }),
+      ensureClinicPatient(companyId, { patientUserId: userId }),
     ]);
 
     if (doctorRecord || patientRecord) {
-      const createdAppointment = await prisma.appointment.create({
-        data: {
-          userId,
-          patientId: patientRecord?.id ?? null,
-          doctorId: doctorRecord?.id ?? null,
-          companyId,
-          date: appointmentDateTime,
-          status: status || "CONFIRMED",
-          service: service || "General Consultation",
-        },
-        select: baseSelect,
+      if (!patientRecord) return formatResponse(false, null, "Patient not found in this clinic", 404);
+      if (doctorId && !doctorRecord) return formatResponse(false, null, "Doctor not found in this clinic", 404);
+      if (status && !isAppointmentStatus(status)) return formatResponse(false, null, "Invalid appointment status", 400);
+      const created = await bookFromReception({
+        companyId,
+        person: patientRecord,
+        doctorId: doctorRecord?.id ?? null,
+        service,
+        date,
+        time: String(time).slice(0, 5),
+        status,
+        notes: body.notes,
       });
-
-      try {
-        await cacheDel(`tenant:${companyId}:appointments:*`);
-        await cacheDel(`tenant:${companyId}:healthcare:*`);
-        await cacheDel(`admin:appointments:*`);
-      } catch (e) {}
-
-      return formatResponse(
-        true,
-        formatAppointmentData(createdAppointment),
-        "Appointment recorded successfully",
-        201,
-      );
+      return formatResponse(true, formatAppointmentData(created), "Appointment recorded successfully", 201);
     }
 
+    if (!staffProfile) return formatResponse(false, null, "Patient not found in this clinic", 404);
     const { booking } = await createAuthoritativeServiceBooking({
       companyId,
       assignedStaffId: staffProfile?.id ?? null,
@@ -335,6 +337,7 @@ export const POST = withApiHandler(async (request, context) => {
       201,
     );
   } catch (error: any) {
+    if (error instanceof AppointmentError) return formatResponse(false, null, error.message, error.status);
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2002")
         return formatResponse(

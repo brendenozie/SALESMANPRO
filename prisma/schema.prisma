@@ -3349,11 +3349,25 @@ model Appointment {
   Patient   Patient? @relation(fields: [patientId], references: [id])
   patientId String?  @db.ObjectId
 
+  // Clinic appointments. `date` holds the clinic's wall-clock time written as UTC.
+  serviceId           String?   @db.ObjectId // Service booked, when it is a listed one
+  durationMinutes     Int?
+  contactName         String? // Who the visit is for, as typed when booking
+  contactEmail        String?
+  contactPhone        String?
+  notes               String?
+  cancellationReason  String?
+  customerUpdates     Json? // Messages owed to the patient, see lib/healthcare/appointmentNotifier.ts
+  customerUpdateDueAt DateTime?
+  remindersSent       String[]  @default([])
+
   @@index([userId])
   @@index([doctorId]) // Add index for efficient lookup by doctor
   @@index([companyId])
+  @@index([companyId, date])
   @@index([patientId])
   @@index([status])
+  @@index([customerUpdateDueAt])
 }
 
 model PropertyType {
@@ -9089,6 +9103,11 @@ model PatientInvoices {
   status      InvoiceStatus @default(PENDING)
   items       Json[] // Store an array of objects or strings for invoice line items
   notes       String?
+
+  appointmentId String?   @db.ObjectId
+  amountPaid    Float?    @default(0)
+  paidAt        DateTime? // When the balance reached zero
+  payments      Json[] // { id, amount, method, reference, receivedByUserId, at }
 
   createdAt          DateTime             @default(now())
   updatedAt          DateTime             @updatedAt

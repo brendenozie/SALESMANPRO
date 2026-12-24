@@ -4,6 +4,14 @@ Changes that alter how the system fits together, newest first. Not a release cha
 
 Format: **Change** → architectural impact. Affected docs.
 
+## 2026-12-24
+
+- **Clinic appointments have one lifecycle** → `lib/healthcare/appointments.ts`. The website, reception, queue, doctor and patient portals share opening hours, conflict checks, status rules and messages. New optional fields on `Appointment` and `PatientInvoices`: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE.
+- **Clinical roles have their own permissions** → `healthcare.triage`, `healthcare.lab` and `healthcare.pharmacy`, with Nurse, Laboratory Technician and Pharmacist role templates. Prescription, lab, referral, billing, staff, settings and report pages now ask for the permission of that work, where `healthcare.view` opened them all. A doctor without a staff role gets clinical access instead of a cashier's. AUTH, ADR-031.
+- **A clinic's patients include people who booked while signed in** → `clinicPatientWhere`. A website booking never joins an account the clinic does not already hold. AUTH, ADR-032.
+- **Patient bills are paid through recorded payments** → `/api/admin/health-billing/[id]/payments`. BUSINESS_LOGIC.
+- **The clinic website shows only the clinic's own facts** → sample doctors, ratings, certificates and contact details are gone from the theme and the starter data. The account page uses the new `/api/site/[slug]/me/healthcare`. ROUTES.
+
 ## 2026-12-23
 
 - **Paystack events settle by whose key signed them** → a store's own key covers that store's records only; platform purchases need the platform's key and use the recorded amounts. A new purpose sold by the platform must be added to `PLATFORM_PURPOSES` in the webhook. BUSINESS_LOGIC. `npm run test:paystack-signers`.

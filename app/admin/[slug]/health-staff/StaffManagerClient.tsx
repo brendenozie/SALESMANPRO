@@ -130,7 +130,7 @@ export const StaffManagerClient: React.FC<StaffManagerProps> = ({ initialStaff, 
       
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch staff members');
+        throw new Error(errorData.message || 'Failed to fetch staff members');
       }
       const json = await response.json();
       const data: Staff[] = Array.isArray(json) ? json : (json?.data || []);
@@ -200,7 +200,7 @@ export const StaffManagerClient: React.FC<StaffManagerProps> = ({ initialStaff, 
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to add staff member');
+        throw new Error(errorData.message || 'Failed to add staff member');
       }
 
       setIsAddModalOpen(false);
@@ -232,7 +232,7 @@ export const StaffManagerClient: React.FC<StaffManagerProps> = ({ initialStaff, 
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to update staff member');
+        throw new Error(errorData.message || 'Failed to update staff member');
       }
 
       setIsEditModalOpen(false);
@@ -263,7 +263,7 @@ export const StaffManagerClient: React.FC<StaffManagerProps> = ({ initialStaff, 
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to delete staff member');
+        throw new Error(errorData.message || 'Failed to delete staff member');
       }
 
       setIsDeleteConfirmOpen(false);

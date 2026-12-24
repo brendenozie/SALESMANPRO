@@ -6,7 +6,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   PlusCircleIcon, MagnifyingGlassIcon, EyeIcon,
-  XMarkIcon, UserIcon, PencilIcon, TrashIcon, CurrencyDollarIcon
+  XMarkIcon, UserIcon, PencilIcon, TrashIcon, BanknotesIcon
 } from '@heroicons/react/24/solid';
 import { Invoice, PatientOption } from './page';
 
@@ -65,7 +65,10 @@ interface BillingManagerProps {
   initialInvoices: Invoice[];
   initialPatients: PatientOption[];
   companyId: string;
+  currency: string;
 }
+
+const SETTLED = ['PAID', 'CANCELED', 'CANCELLED'];
 
 const getStatusColor = (status: Invoice['status']) => {
   switch (status) {
@@ -80,7 +83,8 @@ const getStatusColor = (status: Invoice['status']) => {
 export const BillingManagerClient: React.FC<BillingManagerProps> = ({ 
     initialInvoices, 
     initialPatients, 
-    companyId 
+    companyId,
+    currency,
 }) => {
   // State is initialized with data passed from the Server Component
   const [invoices, setInvoices] = useState<Invoice[]>(initialInvoices);
@@ -97,6 +101,10 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [isViewModalOpen, setIsViewModalOpen] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
+  const [isPaymentOpen, setIsPaymentOpen] = useState(false);
+  const [paymentError, setPaymentError] = useState<string | null>(null);
+  const [payment, setPayment] = useState({ amount: '', method: 'CASH', reference: '' });
+  const money = (value?: number) => `${currency} ${Number(value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   
   const [newInvoiceData, setNewInvoiceData] = useState({
@@ -118,7 +126,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
     try {
       const statusParam = filterStatus === 'All' ? '' : `&filterStatus=${filterStatus}`;
       const response = await fetch(
-        `${apiBaseUrl}/admin/billing/invoices?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`,
+        `${apiBaseUrl}/admin/health-billing?companyId=${companyId}&searchTerm=${encodeURIComponent(searchTerm)}${statusParam}`,
         {
           method: "GET",
           credentials: "include",
@@ -129,7 +137,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
       );
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to fetch invoices');
+        throw new Error(errorData.message || 'Failed to fetch invoices');
       }
       const json = await response.json();
       const data: Invoice[] = Array.isArray(json)
@@ -207,7 +215,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
         companyId,
       };
 
-      const response = await fetch(`${apiBaseUrl}/admin/billing/invoices`, {
+      const response = await fetch(`${apiBaseUrl}/admin/health-billing`, {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -218,7 +226,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to generate invoice');
+        throw new Error(errorData.message || 'Failed to generate invoice');
       }
 
       setIsAddModalOpen(false);
@@ -240,8 +248,12 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
     setError(null);
     try {
       const payload = {
-        ...editInvoiceData,
-        amountDue: editInvoiceData.amountDue ? parseFloat(editInvoiceData.amountDue.toString()) : undefined,
+        patientId: editInvoiceData.userId,
+        amount: editInvoiceData.amountDue ? parseFloat(editInvoiceData.amountDue.toString()) : undefined,
+        invoiceDate: editInvoiceData.issuedDate,
+        dueDate: editInvoiceData.dueDate,
+        notes: editInvoiceData.notes,
+        status: editInvoiceData.status,
         items: editItemsString.split(',').map(item => item.trim()).filter(item => item), // Convert string to array
       };
 
@@ -256,7 +268,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to update invoice');
+        throw new Error(errorData.message || 'Failed to update invoice');
       }
 
       setIsEditModalOpen(false);
@@ -264,6 +276,35 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
     } catch (e: any) {
       // console.error("Error updating invoice:", e);
       setError(e.message || "Failed to update invoice.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const openPayment = (invoice: Invoice) => {
+    setSelectedInvoice(invoice);
+    setPayment({ amount: String(invoice.balance), method: 'CASH', reference: '' });
+    setPaymentError(null);
+    setIsPaymentOpen(true);
+  };
+
+  const recordPayment = async () => {
+    if (!selectedInvoice) return;
+    setPaymentError(null);
+    setLoading(true);
+    try {
+      const response = await fetch(`${apiBaseUrl}/admin/health-billing/${selectedInvoice.id}/payments`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...payment, amount: Number(payment.amount), companyId }),
+      });
+      const json = await response.json();
+      if (!response.ok) throw new Error(json.message || 'The payment was not recorded');
+      setIsPaymentOpen(false);
+      fetchInvoices();
+    } catch (e: any) {
+      setPaymentError(e.message);
     } finally {
       setLoading(false);
     }
@@ -287,7 +328,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
 
       if (!response.ok) {
         const errorData = await response.json();
-        throw new Error(errorData.error || 'Failed to delete invoice');
+        throw new Error(errorData.message || 'Failed to delete invoice');
       }
 
       setIsDeleteConfirmOpen(false);
@@ -330,6 +371,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
                 <option value="All">All Statuses</option>
                 <option value="PAID">Paid</option>
                 <option value="PENDING">Pending</option>
+                <option value="PARTIALLY_PAID">Partially paid</option>
                 <option value="OVERDUE">Overdue</option>
                 <option value="CANCELED">Canceled</option>
               </select>
@@ -348,7 +390,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
               <div className="text-center py-8 text-red-600 dark:text-red-400">{error}</div>
             )}
         
-            {!loading && !error && (
+            {!loading && (
               <div className="overflow-x-auto">
                 <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700 rounded-xl overflow-hidden">
                   <thead className="bg-gray-50 dark:bg-gray-700">
@@ -375,7 +417,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
                       invoices.length > 0 && invoices.map((invoice) => (
                         <tr key={invoice.id} className="hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
                           <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm font-medium text-gray-900 dark:text-white">{invoice.id}</div>
+                            <div className="text-sm font-medium text-gray-900 dark:text-white" title={invoice.id}>{invoice.id.slice(-8).toUpperCase()}</div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap">
                             <div className="flex items-center">
@@ -384,8 +426,10 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
                             </div>
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
-                            <CurrencyDollarIcon className="inline-block w-4 h-4 mr-1 text-green-600 dark:text-green-400" />
-                            {invoice.amountDue?.toFixed(2)}
+                            {money(invoice.amountDue)}
+                            {invoice.balance > 0 && invoice.amountPaid > 0 && (
+                              <span className="block text-xs text-gray-500 dark:text-gray-400">{money(invoice.balance)} left</span>
+                            )}
                           </td>
                           <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">
                             {invoice.issuedDate || 'N/A'}
@@ -407,20 +451,30 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
                               >
                                 <EyeIcon className="w-5 h-5" />
                               </button>
-                              <button
+                              {invoice.balance > 0 && (
+                                <button
+                                  onClick={() => openPayment(invoice)}
+                                  className="text-green-700 hover:text-green-900 dark:text-green-400 dark:hover:text-green-200 p-2 rounded-full hover:bg-green-50 dark:hover:bg-gray-700 transition-colors"
+                                  aria-label={`Record a payment for ${invoice.userName}`}
+                                  title="Record payment"
+                                >
+                                  <BanknotesIcon className="w-5 h-5" />
+                                </button>
+                              )}
+                              {!SETTLED.includes(invoice.status) && <button
                                 onClick={() => handleEdit(invoice)}
                                 className="text-indigo-600 hover:text-indigo-900 dark:text-indigo-400 dark:hover:text-indigo-200 p-2 rounded-full hover:bg-indigo-50 dark:hover:bg-gray-700 transition-colors"
                                 aria-label={`Edit invoice ${invoice.id}`}
                               >
                                 <PencilIcon className="w-5 h-5" />
-                              </button>
-                              <button
+                              </button>}
+                              {!(invoice.amountPaid > 0) && <button
                                 onClick={() => handleDelete(invoice)}
                                 className="text-red-600 hover:text-red-900 dark:text-red-400 dark:hover:text-red-200 p-2 rounded-full hover:bg-red-50 dark:hover:bg-gray-700 transition-colors"
                                 aria-label={`Delete invoice ${invoice.id}`}
                               >
                                 <TrashIcon className="w-5 h-5" />
-                              </button>
+                              </button>}
                             </div>
                           </td>
                         </tr>
@@ -454,7 +508,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
               </select>
             </div>
             <div>
-              <label htmlFor="newAmount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Amount ($)</label>
+              <label htmlFor="newAmount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Amount ({currency})</label>
               <input
                 type="number"
                 id="newAmount"
@@ -519,9 +573,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
                 required
               >
                 <option value="PENDING">Pending</option>
-                <option value="PAID">Paid</option>
-                <option value="OVERDUE">Overdue</option>
-                <option value="CANCELED">Canceled</option>
+                <option value="DRAFT">Draft</option>
               </select>
             </div>
             <div className="flex justify-end space-x-3">
@@ -538,6 +590,38 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
               >
                 Generate Invoice
               </button>
+            </div>
+          </form>
+        </Modal>
+      </AnimatePresence>
+
+      {/* Record Payment Modal */}
+      <AnimatePresence>
+        <Modal isOpen={isPaymentOpen} onClose={() => setIsPaymentOpen(false)} title="Record payment">
+          <form onSubmit={(e) => { e.preventDefault(); recordPayment(); }} className="space-y-4">
+            <p className="text-sm text-gray-600 dark:text-gray-300">{selectedInvoice?.userName}: {money(selectedInvoice?.balance)} left to pay</p>
+            {paymentError && <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-700 dark:bg-red-950 dark:text-red-200">{paymentError}</p>}
+            <div>
+              <label htmlFor="payAmount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Amount received ({currency})</label>
+              <input id="payAmount" type="number" step="0.01" min="0.01" max={selectedInvoice?.balance} required value={payment.amount} onChange={(e) => setPayment({ ...payment, amount: e.target.value })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
+            </div>
+            <div>
+              <label htmlFor="payMethod" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Paid by</label>
+              <select id="payMethod" value={payment.method} onChange={(e) => setPayment({ ...payment, method: e.target.value })} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                <option value="CASH">Cash</option>
+                <option value="MPESA">M-Pesa</option>
+                <option value="CARD">Card</option>
+                <option value="BANK_TRANSFER">Bank transfer</option>
+                <option value="INSURANCE">Insurance</option>
+                <option value="CHEQUE">Cheque</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="payRef" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Reference (optional)</label>
+              <input id="payRef" value={payment.reference} onChange={(e) => setPayment({ ...payment, reference: e.target.value })} placeholder="M-Pesa code, receipt or claim number" className="mt-1 block w-full rounded-md border-gray-300 shadow-sm dark:bg-gray-700 dark:border-gray-600 dark:text-white" />
+            </div>
+            <div className="flex justify-end">
+              <button type="submit" disabled={loading} className="px-4 py-2 rounded-md bg-green-700 text-white hover:bg-green-800 disabled:opacity-50 transition-colors">Record payment</button>
             </div>
           </form>
         </Modal>
@@ -563,7 +647,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
               </select>
             </div>
             <div>
-              <label htmlFor="editAmount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Amount ($)</label>
+              <label htmlFor="editAmount" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Amount ({currency})</label>
               <input
                 type="number"
                 id="editAmount"
@@ -628,7 +712,7 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
                 required
               >
                 <option value="PENDING">Pending</option>
-                <option value="PAID">Paid</option>
+                {editInvoiceData.status === 'PARTIALLY_PAID' && <option value="PARTIALLY_PAID">Partially paid</option>}
                 <option value="OVERDUE">Overdue</option>
                 <option value="CANCELED">Canceled</option>
               </select>
@@ -684,7 +768,8 @@ export const BillingManagerClient: React.FC<BillingManagerProps> = ({
             <div className="space-y-4 text-gray-700 dark:text-gray-300">
               <p><strong>Invoice ID:</strong> {selectedInvoice.id}</p>
               <p><strong>Patient:</strong> {selectedInvoice.userName}</p>
-              <p><strong>Amount:</strong> <CurrencyDollarIcon className="inline-block w-4 h-4 mr-1 text-green-600 dark:text-green-400" />{selectedInvoice.amountDue.toFixed(2)}</p>
+              <p><strong>Amount:</strong> {money(selectedInvoice.amountDue)}</p>
+              <p><strong>Paid:</strong> {money(selectedInvoice.amountPaid)} <strong className="ml-3">Balance:</strong> {money(selectedInvoice.balance)}</p>
               <p><strong>Invoice Date:</strong> {selectedInvoice.issuedDate}</p>
               <p><strong>Due Date:</strong> {selectedInvoice.dueDate || 'N/A'}</p>
               <p><strong>Status:</strong> <span className={`px-2 py-1 rounded-full text-sm font-semibold ${getStatusColor(selectedInvoice.status)}`}>{selectedInvoice.status}</span></p>

@@ -4,6 +4,8 @@ import prisma from "@/server/db/prismadb"; // Adjust path as needed
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { authenticateDoctorRequest } from "@/lib/healthcare/auth";
+import { appointmentTime } from "@/lib/healthcare/appointments";
+import { isGuestEmail } from "@/lib/healthcare/patients";
 
 /**
  * Handler to fetch a list of appointments for a specific doctor,
@@ -34,7 +36,7 @@ async function getDoctorAppointments(request: Request) {
       }
       if (endDateParam) {
         const endDate = new Date(endDateParam);
-        endDate.setHours(23, 59, 59, 999);
+        endDate.setUTCHours(23, 59, 59, 999);
         whereClause.date.lte = endDate;
       }
     }
@@ -58,15 +60,15 @@ async function getDoctorAppointments(request: Request) {
     // 4. Format the Data
     const formattedAppointments = appointments.map((appt) => ({
       id: appt.id,
-      patientName: appt.user?.name || "N/A",
-      patientEmail: appt.user?.email || "N/A",
-      patientPhone: appt.user?.phone || "N/A",
+      patientName: appt.contactName || appt.user?.name || "N/A",
+      patientEmail: appt.contactEmail || (isGuestEmail(appt.user?.email) ? "N/A" : appt.user?.email) || "N/A",
+      patientPhone: appt.contactPhone || appt.user?.phone || "N/A",
       doctorName: appt.doctor?.User?.name || "N/A",
       service: appt.service || "N/A",
       date: appt.date ? new Date(appt.date).toISOString().split("T")[0] : "N/A",
-      timeSlot: (appt as any).timeSlot || "N/A",
+      timeSlot: appointmentTime(appt.date),
       status: appt.status,
-      notes: (appt as any).notes || "N/A",
+      notes: appt.notes || "",
       createdAt: appt.createdAt
         ? new Date(appt.createdAt).toLocaleDateString()
         : "N/A",
