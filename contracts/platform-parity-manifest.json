@@ -256,6 +256,12 @@
   ],
   "ghubaFlutterParityQueue": [
     {
+      "date": "2026-12-25",
+      "api": "/api/driver/deliveries (GET), /api/driver/deliveries/[deliveryId] (POST), /api/logistics/* , /api/site/[slug]/me/logistics (GET, PATCH)",
+      "change": "CONFIRM_DELIVERY needs proof.otpCode when needsPin is true, a real photo address or drawn signature otherwise, and payment when collectOnDelivery is set. A driver can only report driver steps. Deliveries of other people answer 404. Quotes may have quote null with needsQuote true. Tracking shows details and the PIN only with token, the account, or (without the PIN) the x-customer-phone header.",
+      "mobileAction": "Drivers: ask for the PIN and the payment before sending CONFIRM_DELIVERY, and show the error text. Customers: keep trackingToken from the booking and send it as token. Handle a missing quote by offering to ask for a price."
+    },
+    {
       "date": "2026-12-24",
       "api": "/api/ghuba/listings/[id] (GET)",
       "change": "The answer no longer carries buyingPrice, profitMargin, reconCost, inspectionSummary, lastServiceReminderAt or vin. A vehicle that is a draft, archived, or kept off Ghuba by its dealership answers 404.",

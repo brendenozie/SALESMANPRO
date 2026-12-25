@@ -6,6 +6,8 @@ import { assertTenantAssignees, invalidateLogisticsDashboardCache, lifecycleErro
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
+import { isShipment, notifyShipmentDriver, queueShipmentUpdate, sendSoon } from "@/lib/logistics/shipmentNotifier";
+import { DRIVER_BUSY } from "@/lib/logistics/deliveryStatusGroups";
 
 function json(data: any, status = 200) {
   return NextResponse.json(data, { status });
@@ -40,14 +42,23 @@ export const POST = withApiHandler(
       return parsed.response;
     }
 
-      const { riderId, vehicleId, routeId, driverProfileId, scheduledFor, note } = parsed.data;
 
       const delivery = await prisma.delivery.findFirst({
         where: { id: deliveryId, companyId },
+        include: { company: { select: { id: true, name: true, slug: true, category: true, variant: true, currency: true } } },
       });
 
       if (!delivery) {
         return json({ success: false, message: "Delivery not found" }, 404);
+      }
+
+      const { riderId, driverProfileId, note } = parsed.data;
+      // Changing only the vehicle keeps the driver, and the other way round.
+      const vehicleId = parsed.data.vehicleId === undefined ? delivery.vehicleId : parsed.data.vehicleId;
+      const routeId = parsed.data.routeId === undefined ? delivery.routeId : parsed.data.routeId;
+      const scheduledFor = parsed.data.scheduledFor;
+      if (!riderId && !driverProfileId && !delivery.riderId) {
+        return json({ success: false, message: "Choose a driver" }, 400);
       }
 
       // Validate the state machine BEFORE mutating anything (prevents half-applied assignments)
@@ -99,7 +110,20 @@ export const POST = withApiHandler(
           resolvedRiderId = driverRecord.user.id;
           resolvedRiderName = driverRecord.user.name;
         }
+      } else {
+        resolvedRiderId = delivery.riderId;
+        resolvedRiderName = delivery.riderName;
       }
+      // The driver's own record is what their workload and their screen are counted by.
+      const resolvedDriverId =
+        driverProfileId ||
+        (await prisma.transportDriver.findFirst({ where: { userId: resolvedRiderId || undefined, companyId }, select: { id: true } }))?.id ||
+        null;
+      const previousRiderId = delivery.riderId;
+      const isReassignment = Boolean(previousRiderId && previousRiderId !== resolvedRiderId);
+      const openJobs = resolvedRiderId
+        ? await prisma.delivery.count({ where: { companyId, riderId: resolvedRiderId, status: { in: DRIVER_BUSY }, id: { not: deliveryId } } })
+        : 0;
 
       await prisma.delivery.update({
         where: { id: deliveryId },
@@ -108,7 +132,7 @@ export const POST = withApiHandler(
           riderName: resolvedRiderName,
           vehicleId: vehicleId || null,
           routeId: routeId || null,
-          driverProfileId: driverProfileId || null,
+          driverProfileId: resolvedDriverId,
           scheduledFor: scheduledDate,
         },
       });
@@ -121,11 +145,23 @@ export const POST = withApiHandler(
         note: note || `Driver ${resolvedRiderName || "assigned"} allocated to delivery.`,
       });
 
+      const shipment = isShipment(delivery, delivery.company);
+      if (isReassignment && delivery.status === "DRIVER_ASSIGNED" && shipment) {
+        await prisma.delivery.update({ where: { id: deliveryId }, data: queueShipmentUpdate(updated, "DRIVER_ASSIGNED", delivery.company) });
+        sendSoon(deliveryId);
+      }
+      if (previousRiderId !== resolvedRiderId) {
+        const key = `assigned-${Date.now()}`;
+        void notifyShipmentDriver({ ...updated, riderId: resolvedRiderId }, delivery.company, { key, title: `New delivery: ${delivery.trackingNumber}`, message: `${delivery.pickupAddress || ""} to ${delivery.deliveryAddress || ""}` });
+        if (isReassignment) void notifyShipmentDriver({ ...updated, riderId: previousRiderId }, delivery.company, { key, title: `Reassigned: ${delivery.trackingNumber}`, message: "Someone else will do this delivery." });
+      }
+
       await invalidateLogisticsDashboardCache(companyId);
 
       return json({
         success: true,
-        message: "Driver and fleet assigned successfully",
+        openJobs,
+        message: openJobs > 0 ? `Assigned. ${resolvedRiderName || "This driver"} now has ${openJobs + 1} open deliveries.` : "Driver and fleet assigned successfully",
         data: updated,
       });
     } catch (error: any) {
@@ -137,5 +173,5 @@ export const POST = withApiHandler(
       );
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage"], companyRecords: { deliveryId: "delivery", vehicleId: "transportVehicle", routeId: "transportRoute", driverProfileId: "transportDriver" } }
 );

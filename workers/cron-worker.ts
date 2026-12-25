@@ -25,6 +25,7 @@ import { expireUnpaidHolds } from "../lib/services/serviceLifecycle";
 import { retryCustomerUpdates } from "../lib/services/bookingNotifier";
 import { retryAppointmentUpdates, sendAppointmentReminders, sendFollowUpReminders } from "../lib/healthcare/appointmentNotifier";
 import { retryOrderUpdates } from "../lib/restaurant/orderNotifier";
+import { retryShipmentUpdates } from "../lib/logistics/shipmentNotifier";
 import { expireTravelHolds } from "../lib/travel/bookings";
 import { retryTravelUpdates } from "../lib/travel/travelNotifications";
 import { scanAndSendTravelReminders } from "../lib/travel/travelReminderNotifier";
@@ -169,6 +170,10 @@ async function runTick(): Promise<void> {
       const { expired } = await expireUnpaidHolds();
       const updates = await retryCustomerUpdates();
       await retryOrderUpdates();
+      const shipments = await retryShipmentUpdates();
+      if (shipments.scanned > 0) {
+        console.log(`[CronWorker] ShipmentUpdates: due=${shipments.scanned}, sent=${shipments.sent}, failed=${shipments.failed}`);
+      }
       const trips = await expireTravelHolds();
       const tripUpdates = await retryTravelUpdates();
       if (trips.expired > 0 || tripUpdates.scanned > 0) {

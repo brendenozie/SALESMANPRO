@@ -11,6 +11,7 @@ import {
   TruckIcon,
 } from "@heroicons/react/24/solid";
 import { Testimonial } from "@/types/typings";
+import { useThemeContent } from "@/components/site/layouts/DeliveryLayout/logisticsSite";
 import {
   EditableElement,
   useEditableContent,
@@ -62,6 +63,9 @@ const DEFAULT_VISUAL =
 const DEFAULT_AVATAR =
   "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80";
 
+/** Reviews that came with the first version of this theme or its starting data. Nobody wrote them. */
+const isExample = (t: any) => /^(Kimani Ndegwa|Timothy Kimathi)$/.test(String(t?.authorName || t?.author || "")) || !(t?.quote || t?.content);
+
 export default function Testimonials({
   testimonials,
   storeFormData,
@@ -76,9 +80,11 @@ export default function Testimonials({
 
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f7941d";
 
-  const data =
-    testimonials?.length > 0
-      ? testimonials
+  const { hasOwn } = useThemeContent();
+  const real = (testimonials || []).filter((t) => !isExample(t));
+  const data: any[] =
+    real.length > 0
+      ? real
       : [
           {
             id: "1",
@@ -86,7 +92,6 @@ export default function Testimonials({
               "The precision in their dispatch and cold-chain logistics is unmatched. They don't just deliver freight—they give our supply chain total predictability.",
             authorName: "Kimani Ndegwa",
             authorTitle: "Head of Supply Chain • East Africa FMCG",
-            avatarUrl: "/avatar1.jpeg",
             rating: 5,
           },
           {
@@ -95,7 +100,6 @@ export default function Testimonials({
               "Outstanding execution! Their fleet team consistently hits tight commercial delivery windows with live milestone updates at every checkpoint.",
             authorName: "Timothy Kimathi",
             authorTitle: "Operations Director • Retail Distribution",
-            avatarUrl: "/avatar2.jpeg",
             rating: 5,
           },
         ];
@@ -120,9 +124,12 @@ export default function Testimonials({
 
   const badgeText = config?.badge || "Client Proof & Performance";
   const titleText = config?.title || "Trusted Across Every Mile";
-  const statValue = config?.statValue || "98.7%";
-  const statLabel = config?.statLabel || "On-Time Client Satisfaction Rate";
+  const statValue = config?.statValue || "Add a figure";
+  const statLabel = config?.statLabel || "What it measures";
+  const showStat = isEditorMode || Boolean(config?.statValue) || hasOwn("testimonials.statValue");
   const visualImage = config?.visualImage || DEFAULT_VISUAL;
+
+  if (!isEditorMode && real.length === 0) return null;
 
   return (
     <section
@@ -130,7 +137,7 @@ export default function Testimonials({
       aria-label="Client testimonials"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className="relative overflow-hidden bg-slate-50/80 py-16 sm:py-24 lg:py-32"
+      className="relative overflow-hidden bg-slate-50/80 dark:bg-slate-800/60 py-16 sm:py-24 lg:py-32"
     >
       {/* Subtle Technical Grid & Ambient Glow */}
       <div
@@ -144,7 +151,7 @@ export default function Testimonials({
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 right-0 -z-10 h-full w-1/2 translate-x-1/4 -skew-x-12 bg-white"
+        className="pointer-events-none absolute top-0 right-0 -z-10 h-full w-1/2 translate-x-1/4 -skew-x-12 bg-white dark:bg-slate-900"
       />
       <div
         aria-hidden="true"
@@ -202,7 +209,7 @@ export default function Testimonials({
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{ duration: 0.6 }}
-                className="relative aspect-[4/5] overflow-hidden rounded-2xl sm:rounded-3xl border-4 border-white bg-slate-200 shadow-2xl"
+                className="relative aspect-[4/5] overflow-hidden rounded-2xl sm:rounded-3xl border-4 border-white dark:border-slate-800 bg-slate-200 dark:bg-slate-700 shadow-2xl"
               >
                 <EditableElement
                   targetId="delivery.home.testimonials.visualImage"
@@ -238,6 +245,7 @@ export default function Testimonials({
               </motion.div>
 
               {/* Overflow-Safe Floating Performance Card */}
+              {showStat && (
               <motion.div
                 initial={{ opacity: 0, scale: 0.92 }}
                 whileInView={{ opacity: 1, scale: 1 }}
@@ -290,6 +298,7 @@ export default function Testimonials({
                   </div>
                 </div>
               </motion.div>
+              )}
             </div>
           </div>
 
@@ -337,7 +346,7 @@ export default function Testimonials({
                 type="text"
               >
                 {(val) => (
-                  <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 leading-[1.08]">
+                  <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 dark:text-white leading-[1.08]">
                     {val ? (
                       val
                     ) : (
@@ -363,7 +372,7 @@ export default function Testimonials({
                   exit="exit"
                   className="w-full"
                 >
-                  <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 lg:p-10 shadow-sm">
+                  <div className="relative overflow-hidden rounded-3xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-8 lg:p-10 shadow-sm">
                     {/* Decorative Quote Glyph */}
                     <svg
                       aria-hidden="true"
@@ -414,16 +423,16 @@ export default function Testimonials({
                       type="textarea"
                     >
                       {(val) => (
-                        <blockquote className="text-base sm:text-lg lg:text-xl font-medium leading-relaxed text-slate-800">
+                        <blockquote className="text-base sm:text-lg lg:text-xl font-medium leading-relaxed text-slate-800 dark:text-white">
                           &ldquo;{val || activeItem.quote}&rdquo;
                         </blockquote>
                       )}
                     </EditableElement>
 
                     {/* Author Footer */}
-                    <div className="mt-6 flex items-center gap-4 border-t border-slate-100 pt-5">
+                    <div className="mt-6 flex items-center gap-4 border-t border-slate-100 dark:border-slate-800 pt-5">
                       <div
-                        className="relative h-12 w-12 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-full bg-slate-100 ring-2 ring-offset-2"
+                        className="relative h-12 w-12 sm:h-14 sm:w-14 shrink-0 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 ring-2 ring-offset-2"
                         style={{ ["--tw-ring-color" as string]: primaryColor }}
                       >
                         <EditableElement
@@ -456,7 +465,7 @@ export default function Testimonials({
                           type="text"
                         >
                           {(val) => (
-                            <h3 className="truncate text-sm sm:text-base font-extrabold text-slate-950">
+                            <h3 className="truncate text-sm sm:text-base font-extrabold text-slate-950 dark:text-white">
                               {val || activeItem.authorName}
                             </h3>
                           )}
@@ -493,7 +502,7 @@ export default function Testimonials({
                   type="button"
                   onClick={() => paginate(-1)}
                   aria-label="Previous testimonial"
-                  className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-900 shadow-sm transition-all hover:border-slate-950 hover:bg-slate-950 hover:text-white active:scale-95"
+                  className="flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-sm transition-all hover:border-slate-950 hover:bg-slate-950 hover:text-white active:scale-95"
                 >
                   <ChevronLeftIcon className="h-5 w-5" />
                 </button>

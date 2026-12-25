@@ -4,6 +4,7 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
+import { visibleDeliveries } from "@/lib/logistics/staffAccess";
 
 export type TrackedStop = {
   id: string;
@@ -42,7 +43,8 @@ export default async function TrackingPage({ params }: PageProps) {
   if (!company) {
     return <div>Company not found</div>;
   }
-  await requireAdminPage(company, "logistics-tracking");
+  const access = await requireAdminPage(company, "logistics-tracking");
+  const own = visibleDeliveries({ authContext: access });
 
   const companyId = company.id;
   const assets: TrackedAsset[] = [];
@@ -52,6 +54,7 @@ export default async function TrackingPage({ params }: PageProps) {
       prisma.delivery.findMany({
         where: {
           companyId,
+          AND: [own],
           status: {
             in: [
               "DRIVER_EN_ROUTE_TO_PICKUP",
@@ -67,7 +70,8 @@ export default async function TrackingPage({ params }: PageProps) {
         include: {
           vehicle: true,
           rider: { select: { name: true } },
-          tracking: { orderBy: { recordedAt: "desc" }, take: 1 },
+          // The last step that came with a position. Steps recorded in the office have none.
+          tracking: { where: { NOT: { lat: 0, lng: 0 } }, orderBy: { recordedAt: "desc" }, take: 1 },
           stops: { orderBy: { sequence: "asc" } },
         },
       }),
@@ -112,7 +116,7 @@ export default async function TrackingPage({ params }: PageProps) {
       });
     }
 
-    if (assets.length === 0) {
+    if (assets.length === 0 && Object.keys(own).length === 0) {
       for (const veh of fleetVehicles) {
         const shift = veh.transportShifts?.[0];
         const isOnline = veh.status === "ACTIVE";

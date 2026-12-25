@@ -26,8 +26,38 @@ import DeliveryModal from './DeliveryModal';
 import RequestExternalRiderModal from '@/components/admin/deliveries/RequestExternalRiderModal';
 import DeliveryDetailsDrawer from '@/components/admin/deliveries/DeliveryDetailsDrawer';
 import StoreDeliverySettingsModal from '@/components/admin/deliveries/StoreDeliverySettingsModal';
+import ShipmentPanel from '@/components/admin/deliveries/ShipmentPanel';
+import { bucketOf } from '@/lib/logistics/deliveryStatusGroups';
+import { money, statusLabel, statusTone as statusColor } from '@/lib/logistics/shipmentView';
 
-type DeliveryStatus = 'PENDING' | 'INPROGRESS' | 'DELIVERED' | 'CANCELLED';
+const VALID_NEXT: Record<string, string[]> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['ON_HOLD', 'CANCELLED'],
+  SCHEDULED: ['ON_HOLD', 'CANCELLED'],
+  DRIVER_ASSIGNED: ['PICKED_UP', 'CANCELLED'],
+  ASSIGNED: ['INPROGRESS', 'CANCELLED'],
+  DRIVER_EN_ROUTE_TO_PICKUP: ['PICKED_UP', 'CANCELLED'],
+  ARRIVED_AT_PICKUP: ['PICKED_UP', 'CANCELLED'],
+  PICKED_UP: ['INPROGRESS', 'OUT_FOR_DELIVERY'],
+  INPROGRESS: ['OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED_DELIVERY'],
+  IN_TRANSIT: ['OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED_DELIVERY'],
+  ARRIVED_AT_DESTINATION: ['DELIVERED', 'FAILED_DELIVERY'],
+  OUT_FOR_DELIVERY: ['DELIVERED', 'FAILED_DELIVERY'],
+  FAILED_DELIVERY: ['RESCHEDULED', 'RETURNED', 'CANCELLED'],
+  ON_HOLD: ['CONFIRMED', 'CANCELLED'],
+  DELIVERED: ['COMPLETED'],
+};
+const FILTERS = [
+  { id: 'ALL', name: 'All' },
+  { id: 'awaiting_assignment', name: 'To arrange' },
+  { id: 'awaiting_pickup', name: 'To collect' },
+  { id: 'in_transit', name: 'On the way' },
+  { id: 'delivered', name: 'Delivered' },
+  { id: 'failed', name: 'Failed' },
+  { id: 'cancelled', name: 'Cancelled' },
+];
+
+type DeliveryStatus = string;
 
 interface Order {
   id: string;
@@ -64,39 +94,20 @@ interface Delivery {
   createdAt?: string;
 }
 
-const statusLabel = (status: DeliveryStatus) => {
-  switch (status) {
-    case 'PENDING':
-      return 'Pending';
-    case 'INPROGRESS':
-      return 'In Progress';
-    case 'DELIVERED':
-      return 'Delivered';
-    case 'CANCELLED':
-      return 'Cancelled';
-    default:
-      return status;
-  }
-};
-
-const statusColor = (status: DeliveryStatus) => {
-  switch (status) {
-    case 'DELIVERED':
-      return 'bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-500/25';
-    case 'INPROGRESS':
-      return 'bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-500/25';
-    case 'CANCELLED':
-      return 'bg-rose-50 dark:bg-rose-500/10 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-500/25';
-    default:
-      return 'bg-amber-50 dark:bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-500/25';
-  }
-};
+/** The steps a quick change may offer, so that no choice is refused afterwards. */
+const nextSteps = (status: string) =>
+  (VALID_NEXT[status] || []).filter((x) => x !== status);
 
 interface DeliveriesClientProps {
   companyId: string;
+  canManage?: boolean;
+  currency?: string;
 }
 
-export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
+export default function DeliveriesClient({ companyId, canManage = true, currency = 'KES' }: DeliveriesClientProps) {
+  const [openShipment, setOpenShipment] = useState<string | null>(null);
+  // A logistics booking has its own panel, with its price, messages and payment.
+  const openDelivery = (row: any) => (row.serviceType ? setOpenShipment(row.id) : setSelectedDrawerDelivery(row));
   const router = useRouter();
   const routeParams = useParams<{ slug?: string }>();
   const effectiveSlug = String(routeParams?.slug || companyId);
@@ -150,7 +161,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
     try {
       const query = new URLSearchParams({
         companyId,
-        ...(filter !== 'ALL' && { status: filter }),
+        ...(filter !== 'ALL' && { bucket: filter }),
       }).toString();
 
       const [dRes, rRes, oRes, mRes, jcRes] = await Promise.all([
@@ -265,7 +276,8 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
       });
 
       if (!res.ok) {
-        throw new Error();
+        const problem = await res.json().catch(() => ({}));
+        throw new Error(problem.message || 'Could not save dispatch.');
       }
 
       toast.success(editing ? 'Delivery updated' : 'Dispatch created');
@@ -273,8 +285,8 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
       setShowModal(false);
       setEditing(null);
       fetchData();
-    } catch {
-      toast.error('Could not save dispatch.');
+    } catch (e: any) {
+      toast.error(e?.message || 'Could not save dispatch.');
     } finally {
       setIsSubmitting(false);
     }
@@ -329,12 +341,12 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
         credentials: 'include',
       });
 
-      if (!res.ok) throw new Error();
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || 'Delete failed');
 
       toast.success('Deleted');
       fetchData();
-    } catch {
-      toast.error('Delete failed');
+    } catch (e: any) {
+      toast.error(e?.message || 'Delete failed');
     }
   };
 
@@ -378,9 +390,9 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
   const stats = useMemo(() => {
     return {
       total: deliveries.length,
-      active: deliveries.filter((x) => x.status === 'INPROGRESS').length,
-      pending: deliveries.filter((x) => x.status === 'PENDING').length,
-      done: deliveries.filter((x) => x.status === 'DELIVERED').length,
+      active: deliveries.filter((x) => bucketOf(x.status) === 'in_transit').length,
+      pending: deliveries.filter((x) => ['awaiting_assignment', 'awaiting_pickup'].includes(bucketOf(x.status))).length,
+      done: deliveries.filter((x) => bucketOf(x.status) === 'delivered').length,
     };
   }, [deliveries]);
 
@@ -399,7 +411,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
               </span>
             </div>
             <h1 className="text-2xl sm:text-4xl font-extrabold text-zinc-900 dark:text-white tracking-tight mt-1">
-              VelocityHub
+              Deliveries
             </h1>
           </div>
 
@@ -718,7 +730,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
           <div className="space-y-6">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-5">
               <SummaryCard
-                title="Total Fleet"
+                title="Shown"
                 value={stats.total}
                 icon={ArchiveBoxIcon}
                 color="bg-indigo-600 dark:bg-indigo-500"
@@ -756,7 +768,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
                 </div>
 
                 <div className="flex flex-wrap gap-1.5">
-                  {['ALL', 'PENDING', 'INPROGRESS', 'DELIVERED', 'CANCELLED'].map((x) => (
+                  {FILTERS.map(({ id: x, name }) => (
                     <button
                       key={x}
                       type="button"
@@ -767,7 +779,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
                           : 'bg-zinc-100 dark:bg-zinc-950 text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200 dark:hover:bg-zinc-800'
                       }`}
                     >
-                      {x}
+                      {name}
                     </button>
                   ))}
                 </div>
@@ -803,7 +815,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
                           <td className="px-5 py-4">
                             <button
                               type="button"
-                              onClick={() => setSelectedDrawerDelivery(row)}
+                              onClick={() => openDelivery(row)}
                               className="font-mono font-extrabold text-zinc-900 dark:text-white hover:text-indigo-600 dark:hover:text-indigo-400 transition flex items-center gap-1.5 group cursor-pointer"
                               title="View Waybill & Details"
                             >
@@ -822,17 +834,16 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
                                 {statusLabel(row.status)}
                               </span>
 
-                              <select
-                                value={row.status}
-                                onChange={(e) => handleQuickStatusChange(row.id, e.target.value)}
+                              {canManage && !(row as any).serviceType && nextSteps(row.status).length > 0 && <select
+                                value=""
+                                aria-label="Change status"
+                                onChange={(e) => e.target.value && handleQuickStatusChange(row.id, e.target.value)}
                                 className="text-[10px] font-bold bg-zinc-100 dark:bg-zinc-950 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200 dark:border-zinc-800 rounded-lg py-1 px-2 text-zinc-700 dark:text-zinc-300 cursor-pointer w-fit outline-none"
                                 title="Advance status"
                               >
-                                <option value="PENDING">Pending</option>
-                                <option value="INPROGRESS">In Progress</option>
-                                <option value="DELIVERED">Delivered</option>
-                                <option value="CANCELLED">Cancelled</option>
-                              </select>
+                                <option value="">Change status</option>
+                                {nextSteps(row.status).map((x) => <option key={x} value={x}>{statusLabel(x)}</option>)}
+                              </select>}
                             </div>
                           </td>
 
@@ -853,7 +864,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
                             <p className="font-semibold text-zinc-800 dark:text-zinc-200">
                               {row.riderName || 'Unassigned'}
                             </p>
-                            {(!row.riderName ||
+                            {canManage && bucketOf(row.status) === 'awaiting_assignment' && (!row.riderName ||
                               row.riderName === 'Unassigned' ||
                               row.status === 'PENDING') && (
                               <button
@@ -872,20 +883,21 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
                           </td>
 
                           <td className="px-5 py-4 font-mono font-extrabold tabular-nums text-emerald-600 dark:text-emerald-400">
-                            KES {Number(row.deliveryFee || 0).toLocaleString()}
+                            {money(row.deliveryFee, currency)}
                           </td>
 
                           <td className="px-5 py-4">
                             <div className="flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => setSelectedDrawerDelivery(row)}
+                                onClick={() => openDelivery(row)}
                                 className="p-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 dark:bg-zinc-950 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition cursor-pointer"
                                 title="View Details & Shipping Slip"
                               >
                                 <EyeIcon className="h-4 w-4" />
                               </button>
 
+                              {canManage && !(row as any).serviceType && <>
                               <button
                                 type="button"
                                 onClick={() => {
@@ -906,6 +918,7 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
                               >
                                 <TrashIcon className="h-4 w-4" />
                               </button>
+                              </>}
                             </div>
                           </td>
                         </tr>
@@ -1214,7 +1227,11 @@ export default function DeliveriesClient({ companyId }: DeliveriesClientProps) {
         prefillDelivery={selectedPrefillDelivery}
       />
 
+      <ShipmentPanel shipmentId={openShipment} currency={currency} canManage={canManage} onClose={() => setOpenShipment(null)} onChanged={fetchData} />
+
       <DeliveryDetailsDrawer
+        currency={currency}
+        canManage={canManage}
         isOpen={!!selectedDrawerDelivery}
         onClose={() => setSelectedDrawerDelivery(null)}
         delivery={selectedDrawerDelivery}

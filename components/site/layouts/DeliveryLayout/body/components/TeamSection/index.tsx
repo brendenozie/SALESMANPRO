@@ -12,6 +12,7 @@ import {
   CheckBadgeIcon,
 } from "@heroicons/react/24/outline";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import { useThemeContent } from "@/components/site/layouts/DeliveryLayout/logisticsSite";
 
 interface StoreFormData {
   name?: string;
@@ -31,7 +32,7 @@ interface SocialLinkProps {
   children: React.ReactNode;
 }
 
-const SocialBadge = ({ href = "#", label, primaryColor, children }: SocialLinkProps) => (
+const SocialBadge = ({ href, label, primaryColor, children }: SocialLinkProps) => !href ? null : (
   <a
     href={href}
     aria-label={label}
@@ -50,25 +51,32 @@ const SocialBadge = ({ href = "#", label, primaryColor, children }: SocialLinkPr
 export default function TeamSection({ storeFormData }: { storeFormData: StoreFormData }) {
   const media = resolveProductMedia({ imageUrl: storeFormData?.founderImage });
   const {
-    name = "Imevo",
+    name = "",
     founderImage,
-    founderName = "Peter Jabuya",
-    founderRole = "Chief Executive Officer",
-    founderQuote = "Efficient, Safe, and Reliable Services are the cornerstone of our operations. We respect the value of every minute and deliver within budget and schedule.",
+    founderName: ownFounder,
+    founderRole = "Founder",
+    founderQuote = "Tell your customers why you started this business and what they can count on.",
     themeSettings,
   } = storeFormData || {};
 
   const primaryColor = themeSettings?.primaryColor || "#f7941d";
+  const { isEditor, hasOwn, storeUrl } = useThemeContent();
+  const founderName = ownFounder || "Your Name";
+  const socials = ((storeFormData as any)?.socialLinks || []) as Array<{ channel?: any; url?: string }>;
+  const social = (name: RegExp) => socials.find((s) => name.test(String(s.channel?.name || s.channel || "")))?.url;
 
   // Split name cleanly for high-contrast typography without brittle stroke effects
   const nameParts = founderName?.trim().split(/\s+/) || [];
   const firstName = nameParts[0] || founderName;
   const lastName = nameParts.slice(1).join(" ");
 
+  // Nobody is introduced until the business says who leads it.
+  if (!isEditor && !ownFounder && !hasOwn("home.team.founderName")) return null;
+
   return (
     <section
       id="leadership"
-      className="relative overflow-hidden bg-slate-50/70 py-16 sm:py-24 lg:py-32"
+      className="relative overflow-hidden bg-slate-50/70 dark:bg-slate-800/60 py-16 sm:py-24 lg:py-32"
     >
       {/* Subtle Architectural Backdrop */}
       <div
@@ -109,17 +117,17 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
                 style={{ borderColor: `${primaryColor}33` }}
               />
 
-              <div className="group relative aspect-[4/5] overflow-hidden rounded-2xl sm:rounded-3xl border-4 border-white bg-slate-200 shadow-2xl">
+              <div className="group relative aspect-[4/5] overflow-hidden rounded-2xl sm:rounded-3xl border-4 border-white dark:border-slate-800 bg-slate-200 dark:bg-slate-700 shadow-2xl">
                 <EditableElement
                   targetId="home.team.founderImage"
                   field="imageUrl"
                   label="Founder Image"
                   type="image"
-                  defaultContent={founderImage || "/image77.png"}
+                  defaultContent={founderImage || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=800"}
                   className="block h-full w-full"
                 >
                   <Image
-                    src={media.thumbnailUrl || media.originalUrl || founderImage || "/image77.png"}
+                    src={media.thumbnailUrl || media.originalUrl || founderImage || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=800"}
                     alt={`${founderName} - ${founderRole} at ${name}`}
                     fill
                     sizes="(max-width: 768px) 92vw, (max-width: 1024px) 60vw, 38vw"
@@ -155,12 +163,12 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
-                    <SocialBadge label="LinkedIn Profile" primaryColor={primaryColor}>
+                    <SocialBadge label="LinkedIn Profile" href={social(/linkedin/i)} primaryColor={primaryColor}>
                       <svg className="h-4 w-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M19 3A2 2 0 0 1 21 5V19A2 2 0 0 1 19 21H5A2 2 0 0 1 3 19V5A2 2 0 0 1 5 3H19M18.5 18.5V13.2A3.26 3.26 0 0 0 15.24 9.94C14.39 9.94 13.4 10.46 12.92 11.24V10.13H10.13V18.5H12.92V13.57C12.92 12.8 13.54 12.17 14.31 12.17A1.4 1.4 0 0 1 15.71 13.57V18.5H18.5M6.88 8.56A1.68 1.68 0 0 0 8.56 6.88C8.56 5.95 7.81 5.19 6.88 5.19A1.69 1.69 0 0 0 5.19 6.88C5.19 7.81 5.95 8.56 6.88 8.56M8.27 18.5V10.13H5.5V18.5H8.27Z" />
                       </svg>
                     </SocialBadge>
-                    <SocialBadge label="X / Twitter Profile" primaryColor={primaryColor}>
+                    <SocialBadge label="X / Twitter Profile" href={social(/twitter|^x$/i)} primaryColor={primaryColor}>
                       <svg className="h-3.5 w-3.5 fill-current" viewBox="0 0 24 24" aria-hidden="true">
                         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
                       </svg>
@@ -202,7 +210,7 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
               </div>
 
               {/* Proportional Fluid Heading */}
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 leading-[1.08]">
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 dark:text-white leading-[1.08]">
                 <EditableElement
                   targetId="home.team.founderName"
                   field="founderName"
@@ -217,7 +225,7 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
                 </EditableElement>
               </h2>
 
-              <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-slate-500">
+              <p className="text-xs sm:text-sm font-bold uppercase tracking-[0.18em] text-slate-500 dark:text-slate-400">
                 <EditableElement
                   targetId="home.team.founderRole"
                   field="founderRole"
@@ -236,7 +244,7 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="relative rounded-2xl border border-slate-200/80 bg-white p-5 sm:p-7 shadow-sm"
+              className="relative rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 sm:p-7 shadow-sm"
             >
               <svg
                 aria-hidden="true"
@@ -248,7 +256,7 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
                 <path d="M14.017 21v-7.391c0-5.704 3.731-9.57 8.983-10.609l.995 2.151c-2.432.917-3.995 3.638-3.995 5.849h4v10h-9.983zm-14.017 0v-7.391c0-5.704 3.748-9.57 9-10.609l.996 2.151c-2.433.917-3.996 3.638-3.996 5.849h3.983v10h-9.983z" />
               </svg>
 
-              <blockquote className="text-base sm:text-lg lg:text-xl font-medium leading-relaxed text-slate-800">
+              <blockquote className="text-base sm:text-lg lg:text-xl font-medium leading-relaxed text-slate-800 dark:text-white">
                 <EditableElement
                   targetId="home.team.founderQuote"
                   field="founderQuote"
@@ -269,7 +277,7 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
               transition={{ delay: 0.2 }}
               className="grid grid-cols-1 gap-4 sm:grid-cols-2"
             >
-              <div className="flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 transition-shadow hover:shadow-md">
+              <div className="flex items-start gap-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-5 transition-shadow hover:shadow-md">
                 <div
                   className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
                   style={{ backgroundColor: `${primaryColor}18`, color: primaryColor }}
@@ -277,7 +285,7 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
                   <ShieldCheckIcon className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-950">
+                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-950 dark:text-white">
                     <EditableElement
                       targetId="home.team.pillar1.title"
                       field="title"
@@ -288,21 +296,21 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
                       Operational Discipline
                     </EditableElement>
                   </h3>
-                  <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-600">
+                  <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     <EditableElement
                       targetId="home.team.pillar1.description"
                       field="description"
                       label="Pillar #1 Description"
                       type="text"
-                      defaultContent="Guided by strict safety compliance, transparent SLA tracking, and client-first accountability on every dispatch."
+                      defaultContent="Every shipment has a record of who handled it and when."
                     >
-                      Guided by strict safety compliance, transparent SLA tracking, and client-first accountability on every dispatch.
+                      Every shipment has a record of who handled it and when.
                     </EditableElement>
                   </p>
                 </div>
               </div>
 
-              <div className="flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-white p-4 sm:p-5 transition-shadow hover:shadow-md">
+              <div className="flex items-start gap-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-slate-900 p-4 sm:p-5 transition-shadow hover:shadow-md">
                 <div
                   className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
                   style={{ backgroundColor: `${primaryColor}18`, color: primaryColor }}
@@ -310,26 +318,26 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
                   <TruckIcon className="h-5 w-5" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-950">
+                  <h3 className="text-sm font-extrabold uppercase tracking-wide text-slate-950 dark:text-white">
                     <EditableElement
                       targetId="home.team.pillar2.title"
                       field="title"
                       label="Pillar #2 Title"
                       type="text"
-                      defaultContent="Proven Fleet Expertise"
+                      defaultContent="The Right Vehicle"
                     >
-                      Proven Fleet Expertise
+                      The Right Vehicle
                     </EditableElement>
                   </h3>
-                  <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-600">
+                  <p className="mt-1.5 text-xs sm:text-sm leading-relaxed text-slate-600 dark:text-slate-300">
                     <EditableElement
                       targetId="home.team.pillar2.description"
                       field="description"
                       label="Pillar #2 Description"
                       type="text"
-                      defaultContent="Led by veteran transport specialists with decades of hands-on experience in regional freight and last-mile fulfillment."
+                      defaultContent="Drivers and vehicles are chosen to suit what you are sending."
                     >
-                      Led by veteran transport specialists with decades of hands-on experience in regional freight and last-mile fulfillment.
+                      Drivers and vehicles are chosen to suit what you are sending.
                     </EditableElement>
                   </p>
                 </div>
@@ -339,8 +347,8 @@ export default function TeamSection({ storeFormData }: { storeFormData: StoreFor
             {/* CTA Bar */}
             <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 pt-2">
               <Link
-                href="/delivery/aboutus#leadership"
-                className="group inline-flex h-12 sm:h-13 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-slate-950 px-7 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-slate-950/15 transition-all hover:bg-slate-800 active:scale-[0.99]"
+                href={storeUrl("/logistics/about")}
+                className="group inline-flex h-12 sm:h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-slate-950 px-7 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-slate-950/15 transition-all hover:bg-slate-800 active:scale-[0.99]"
               >
                 <EditableElement
                   targetId="home.team.ctaText"

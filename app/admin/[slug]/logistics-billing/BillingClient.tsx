@@ -15,7 +15,8 @@ import toast, { Toaster } from 'react-hot-toast';
 import jsPDF from 'jspdf';
 import { Invoice, BillingSummary } from './page';
 
-export default function BillingClient({ params }: { params: { companyId: string, billingData: Invoice[], summary?: BillingSummary } }) {
+export default function BillingClient({ params }: { params: { companyId: string, billingData: Invoice[], summary?: BillingSummary, currency?: string } }) {
+  const currency = params.currency || 'KES';
   const [invoices] = useState<Invoice[]>(params.billingData);
   const [search, setSearch] = useState('');
   const [payoutsOpen, setPayoutsOpen] = useState(false);
@@ -33,9 +34,9 @@ export default function BillingClient({ params }: { params: { companyId: string,
     doc.text(`Service Type: ${inv.serviceType}`, 20, 56);
     doc.text(`Status: ${inv.status}`, 20, 64);
     doc.text(`Due Date: ${new Date(inv.dueDate).toLocaleDateString()}`, 20, 72);
-    doc.text(`Tax: KES ${inv.tax.toLocaleString()}`, 20, 84);
+    doc.text(`Tax: ${currency} ${inv.tax.toLocaleString()}`, 20, 84);
     doc.setFontSize(14);
-    doc.text(`Total Amount: KES ${inv.amount.toLocaleString()}`, 20, 96);
+    doc.text(`Total Amount: ${currency} ${inv.amount.toLocaleString()}`, 20, 96);
     doc.save(`${inv.invoiceNumber}.pdf`);
     toast.success(`Downloaded ${inv.invoiceNumber}.pdf`);
   };
@@ -144,21 +145,21 @@ export default function BillingClient({ params }: { params: { companyId: string,
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
         <FinanceCard 
           label="Gross Revenue" 
-          value={`KES ${totalRevenue.toLocaleString()}`} 
+          value={`${currency} ${totalRevenue.toLocaleString()}`} 
           trend="Verified Ledger" 
           positive={true}
           icon={BanknotesIcon} 
         />
         <FinanceCard 
           label="Pending Receivables" 
-          value={`KES ${pendingAmount.toLocaleString()}`} 
+          value={`${currency} ${pendingAmount.toLocaleString()}`} 
           trend={`${invoices.filter(i => i.status === 'Pending' || i.status === 'Overdue').length} open`} 
           positive={pendingAmount === 0}
           icon={DocumentTextIcon} 
         />
         <FinanceCard 
           label="Fleet Fuel & Maint." 
-          value={`KES ${fuelAndMaintCost.toLocaleString()}`} 
+          value={`${currency} ${fuelAndMaintCost.toLocaleString()}`} 
           trend="Direct Ops Cost" 
           positive={false}
           icon={ArrowUpIcon} 
@@ -222,7 +223,7 @@ export default function BillingClient({ params }: { params: { companyId: string,
                     <p className="text-sm font-bold text-slate-600 dark:text-slate-300">{new Date(inv.dueDate).toLocaleDateString()}</p>
                   </td>
                   <td className="px-8 py-6 text-right">
-                    <p className="text-sm font-black text-slate-900 dark:text-white">KES {inv.amount.toLocaleString()}</p>
+                    <p className="text-sm font-black text-slate-900 dark:text-white">{currency} {inv.amount.toLocaleString()}</p>
                     <p className="text-[10px] font-medium text-slate-400">Incl. Taxes</p>
                   </td>
                   <td className="px-8 py-6 text-right">
@@ -259,7 +260,7 @@ export default function BillingClient({ params }: { params: { companyId: string,
                   <div key={order.id} className="py-3 flex items-center justify-between gap-4">
                     <div>
                       <p className="text-sm font-bold text-slate-900">{order.riderName} ({order.trackingNumber})</p>
-                      <p className="text-xs text-slate-500">Customer: {order.customerName} • Fee: KES {order.deliveryFee.toLocaleString()}</p>
+                      <p className="text-xs text-slate-500">Customer: {order.customerName} • Fee: {currency} {order.deliveryFee.toLocaleString()}</p>
                     </div>
                     <button
                       disabled={settlingOrderId === order.id}
@@ -305,7 +306,7 @@ function StatusBadge({ status }: { status: string }) {
     'Paid': 'bg-emerald-50 text-emerald-600',
     'Pending': 'bg-amber-50 text-amber-600',
     'Overdue': 'bg-rose-50 text-rose-600',
-    'Disputed': 'bg-slate-900 text-white',
+    'Cancelled': 'bg-slate-900 text-white',
   };
   return (
     <span className={`px-2.5 py-1 rounded-md text-[9px] font-black uppercase tracking-tighter ${styles[status]}`}>

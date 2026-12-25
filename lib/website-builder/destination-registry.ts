@@ -1194,7 +1194,11 @@ EXPLICIT_THEME_PROFILES["nonprofit@v1"] = buildEcommerceProfile("nonprofit@v1", 
 EXPLICIT_THEME_PROFILES["directory@v1"] = buildEcommerceProfile("directory@v1", "directory", "directory");
 EXPLICIT_THEME_PROFILES["directory-listings@v1"] = buildEcommerceProfile("directory-listings@v1", "directorylistings", "directory");
 EXPLICIT_THEME_PROFILES["marketplace@v1"] = buildEcommerceProfile("marketplace@v1", "marketplace", "marketplace");
-EXPLICIT_THEME_PROFILES["delivery@v1"] = buildEcommerceProfile("delivery@v1", "logistics", "logistics");
+{
+  // Lists open the services page. Baskets and categories have no place on a logistics website.
+  const logistics = buildEcommerceProfile("delivery@v1", "logistics", "logistics");
+  EXPLICIT_THEME_PROFILES["delivery@v1"] = { ...logistics, listRoutes: { ...logistics.listRoutes, PRODUCT_LIST: "/logistics/services", CATEGORY_LIST: "/logistics/services" } };
+}
 
 /**
  * Dynamically derives a fallback ThemeDestinationProfile from a TemplateDefinition's

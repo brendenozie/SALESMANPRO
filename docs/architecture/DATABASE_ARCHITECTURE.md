@@ -48,7 +48,8 @@ Never infer that a model is tenant-scoped; check it for `companyId`.
 | `Payment` | Payment record. `transactionId` is unique, which prevents double recording |
 | `Invoice` | Bill for a client, consumer or order |
 | `PosSession` | Cashier shift |
-| `Delivery` | Physical delivery linked to orders |
+| `Delivery` | Physical delivery linked to orders. A logistics booking also has `serviceType`, sender and recipient, `messages`, `customerUpdates` and `bookingKey`: write it only through `lib/logistics/` |
+| `StoreDeliveryConfig` | Rider marketplace settings, and a logistics business's services and rates in `logisticsSettings` |
 | `DeliveryRequest` | Rider dispatch request |
 
 Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quantity` and `InventoryItem.quantity`. `createOrder` updates all three together. Any other stock write must do the same.

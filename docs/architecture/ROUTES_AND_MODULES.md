@@ -39,7 +39,7 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | Services | `app/api/services/`, `app/api/site/[slug]/me/bookings/` | `services.view` or `services.manage`; staff with `OWN_RECORDS` get only their own work. Public: `availability`, `quote`, `bookings` (POST), `bookings/public`, `queue/public`, `app/api/site/[slug]/booking-info/` |
 | Healthcare | `app/api/admin/health-*/`, `app/api/admin/patients/`, `doctors/`, `prescriptions/`; `app/api/doctor/`, `app/api/patient/`; `app/api/site/[slug]/me/healthcare/` | `healthcare.*` permissions; the portals show a person's own records. Public: `app/api/site/[slug]/healthcare/booking/` |
 | Fitness | `app/api/fitness/` | Per handler |
-| Delivery | `app/api/rider/`, `app/api/driver/`, `app/api/logistics/` | Per handler |
+| Delivery | `app/api/rider/`, `app/api/driver/`, `app/api/logistics/`, `app/api/site/[slug]/logistics-info/`, `me/logistics/` | Per handler. Drivers reach only what is assigned to them |
 | Customer benefits | `app/api/benefits/`, `app/api/loyalty/`, `app/api/member/` | Per handler |
 | AI | `app/api/ai/` | `resolveAIAuth` |
 | Media, documents, PDF | `app/api/media/`, `app/api/documents/`, `app/api/pdf/` | Per handler |
@@ -67,7 +67,7 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | Car dealerships | `app/admin/[slug]/` `vehicles`, `inquiries`, `showings`, `offers` (deals) and `appointments` (workshop, rentals); storefront `app/site/[slug]/automotive/` with shared parts in `components/site/automotive/`; APIs `/api/admin/automotive/*`, `/api/site/[slug]/automotive/*`, `/api/site/[slug]/me/automotive` |
 | Fitness | `app/admin/[slug]/fitness-*/`; storefront `app/site/[slug]/fitness/`, with shared parts in `components/site/fitness/` and `components/site/layouts/FitnessLayout/shared.tsx`. `cart` and `checkout` show the plans, `categories` the programmes, `trackorder` the member's account | `app/api/admin/fitness-*/`, `trainers/`, `app/api/fitness/`; `app/api/site/[slug]/fitness/` and `me/fitness/` | `server/services/fitnessService.ts`, `lib/fitness/` |
 | Events | `app/admin/[slug]/manage-events/`, `manage-tickets/`, `manage-event-orders/`, `manage-attendees/`, `manage-check-in/`; storefront `app/site/[slug]/events/` | `app/api/events/`, `app/api/admin/events/`, `app/api/admin/event-orders/`, `app/api/admin/check-in/` | `lib/events/` |
-| Delivery | `app/admin/[slug]/deliveries/`, `app/admin/[slug]/deliveries-dispatch/` | `app/api/rider/`, `app/api/logistics/` | `lib/dispatch/`, `lib/logistics/` |
+| Delivery | `app/admin/[slug]/deliveries/` (a driver gets their own list), `deliveries-dispatch/`, `logistics-*/`; storefront `app/site/[slug]/logistics/`, with older addresses mapped in `lib/logistics/sitePages.ts` | `app/api/rider/`, `app/api/logistics/`, `app/api/admin/shipments/`, `logistics-settings/`, `deliveries/[deliveryId]/shipment/` | `lib/dispatch/`, `lib/logistics/` |
 | AI | `app/admin/[slug]/ai-studio/`, `app/admin/[slug]/ai-workforce/` | `app/api/ai/` | `lib/ai/` |
 | Benefits | `app/admin/[slug]/benefits/` | `app/api/benefits/` | `lib/benefits/` |
 | Email and campaigns | `app/admin/[slug]/email/`, `app/admin/[slug]/campaigns/` | `app/api/admin/campaigns/` | `lib/email/`, `lib/outreach/` |

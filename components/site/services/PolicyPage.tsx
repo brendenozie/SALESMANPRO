@@ -17,7 +17,7 @@ const PAGES: Record<Kind, { title: string; match: RegExp }> = {
 };
 
 /** Shows what the business itself has written. Nothing is made up when it has not written anything. */
-export default function PolicyPage({ kind, base: folder }: { kind: Kind; base?: '/bookings' | '/service-provider' | '/restaurent' | '/healthcare' | '/media' | '/travel' | '/automotive' | '/fitness' }) {
+export default function PolicyPage({ kind, base: folder }: { kind: Kind; base?: '/bookings' | '/service-provider' | '/restaurent' | '/healthcare' | '/media' | '/travel' | '/automotive' | '/fitness' | '/logistics' }) {
   const look = useServiceLook();
   const base = folder || look.base;
   const isRestaurant = base === '/restaurent';
@@ -26,6 +26,7 @@ export default function PolicyPage({ kind, base: folder }: { kind: Kind; base?: 
   const isTravel = base === '/travel';
   const isDealership = base === '/automotive';
   const isGym = base === '/fitness';
+  const isLogistics = base === '/logistics';
   const { storeFormData } = useStoreContext();
   const storeUrl = useStoreUrl();
   const store = (storeFormData || {}) as any;
@@ -36,7 +37,7 @@ export default function PolicyPage({ kind, base: folder }: { kind: Kind; base?: 
 
   return (
     <main className={`mx-auto min-h-[50vh] max-w-3xl px-4 ${isRestaurant || isClinic || isMedia || isTravel || isDealership || isGym ? 'pb-20 pt-36' : 'py-12'} text-gray-900 dark:text-gray-100 sm:px-6`}>
-      <h1 className={`text-3xl ${look.heading}`}>{isMedia && kind === 'travel' ? 'Delivery' : isTravel && kind === 'travel' ? 'Before you travel' : isDealership && kind === 'travel' ? 'Vehicle delivery' : isGym && kind === 'travel' ? 'Delivery' : isGym && kind === 'terms' ? 'Membership terms' : page.title}</h1>
+      <h1 className={`text-3xl ${look.heading}`}>{isLogistics && kind === 'travel' ? 'Delivery terms' : isMedia && kind === 'travel' ? 'Delivery' : isTravel && kind === 'travel' ? 'Before you travel' : isDealership && kind === 'travel' ? 'Vehicle delivery' : isGym && kind === 'travel' ? 'Delivery' : isGym && kind === 'terms' ? 'Membership terms' : page.title}</h1>
       {policies.map((p, i) => (
         <section key={p.id || i} className="mt-6">
           {p.title && <h2 className="text-xl font-bold">{p.title}</h2>}
@@ -60,7 +61,7 @@ export default function PolicyPage({ kind, base: folder }: { kind: Kind; base?: 
       )}
       {(kind === 'help' || kind === 'cancellation') && (
         <ul className="mt-8 space-y-3">
-          <li><Link href={storeUrl(`${base}/${isMedia ? 'dashboard' : isClinic ? 'profile' : 'trackorder'}`)} className={link}>{isMedia ? 'Your library and payments' : isRestaurant ? 'Follow your order' : isClinic ? 'See, move or cancel an appointment' : isTravel ? 'See, pay for or cancel a booking' : isDealership ? 'Follow your test drives, reservations and requests' : 'View, move or cancel a booking'}</Link></li>
+          <li><Link href={storeUrl(`${base}/${isMedia ? 'dashboard' : isClinic ? 'profile' : 'trackorder'}`)} className={link}>{isLogistics ? 'Track a shipment' : isMedia ? 'Your library and payments' : isRestaurant ? 'Follow your order' : isClinic ? 'See, move or cancel an appointment' : isTravel ? 'See, pay for or cancel a booking' : isDealership ? 'Follow your test drives, reservations and requests' : 'View, move or cancel a booking'}</Link></li>
           <li><Link href={storeUrl(`${base}/contact`)} className={link}>Contact {store.name || 'the business'}</Link></li>
           {kind === 'help' && <li><Link href={storeUrl(`${base}/returns`)} className={link}>Cancellations and refunds</Link></li>}
         </ul>

@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isUnset } from "@/lib/isUnset";
+import { visibleDeliveries } from "@/lib/logistics/staffAccess";
 
 // ======================================================
 // GET /api/admin/deliveries/orders
@@ -19,6 +20,11 @@ export const GET = withApiHandler(
           { success: false, message: "companyId required" },
           { status: 400 }
         );
+      }
+
+      // Drivers see their own deliveries, not the orders of every customer.
+      if (Object.keys(visibleDeliveries(context)).length > 0) {
+        return NextResponse.json({ success: true, data: { items: [], total: 0 } });
       }
 
       const { searchParams } = new URL(req.url);

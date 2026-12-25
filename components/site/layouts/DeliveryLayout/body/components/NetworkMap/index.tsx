@@ -14,6 +14,8 @@ import {
   ClockIcon,
 } from "@heroicons/react/24/outline";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import { money } from "@/lib/logistics/shipmentView";
+import { useLogisticsInfo, useThemeContent } from "@/components/site/layouts/DeliveryLayout/logisticsSite";
 
 interface RegionNode {
   id: string;
@@ -23,7 +25,9 @@ interface RegionNode {
   towns: string[];
 }
 
-const REGIONS: RegionNode[] = [
+/** Shown in the website builder until the business adds its zones under Services and rates. */
+
+const EXAMPLE_REGIONS: RegionNode[] = [
   {
     id: "nairobi",
     title: "Nairobi Metro",
@@ -139,24 +143,37 @@ export interface NetworkMapProps {
 }
 
 export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
-  const [activeRegionId, setActiveRegionId] = useState<string>(REGIONS[0].id);
-  const activeRegion =
-    REGIONS.find((r) => r.id === activeRegionId) || REGIONS[0];
+  const info = useLogisticsInfo();
+  const { isEditor, hasOwn, storeUrl } = useThemeContent();
+  const [activeRegionId, setActiveRegionId] = useState<string>("");
+  const own: RegionNode[] = (info?.zones || []).map((z) => ({
+    id: z.id,
+    title: z.name,
+    stats: z.fee !== null ? `From ${money(z.fee, info!.currency)}` : "Priced by distance",
+    slaWindow: z.timing,
+    towns: z.areas.length ? z.areas : [z.name],
+  }));
+  const REGIONS = own.length > 0 ? own : EXAMPLE_REGIONS;
+  const activeRegion = REGIONS.find((r) => r.id === activeRegionId) || REGIONS[0];
 
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f7941d";
 
-  const badgeText = config?.badge || "Active Distribution Network";
-  const titleText = config?.title || "Regional & Cross-Border Coverage";
+  const badgeText = config?.badge || "Where We Deliver";
+  const titleText = config?.title || "Areas We Cover";
   const quoteText =
     config?.quote ||
-    "From Nairobi's industrial hubs to major ports and East African border corridors, our scheduled fleet keeps every destination within reach.";
-  const fleetIdText = config?.fleetId || "IMV-NET-ALPHA";
-  const currentLoadText = config?.currentLoad || "78%";
+    "Find your area below. If it is not listed, ask us for a price.";
+  const fleetIdText = config?.fleetId || "Your reference";
+  const currentLoadText = config?.currentLoad || "0%";
+  // Figures about the fleet appear only when the business has typed them.
+  const showFleet = isEditor || Boolean(config?.fleetId || config?.currentLoad) || hasOwn("home.map.fleetId") || hasOwn("home.map.currentLoad");
+
+  if (!isEditor && own.length === 0) return null;
 
   return (
     <section
       id="network"
-      className="relative overflow-hidden bg-slate-50/80 py-16 sm:py-24 lg:py-32"
+      className="relative overflow-hidden bg-slate-50/80 dark:bg-slate-950 py-16 sm:py-24 lg:py-32"
     >
       {/* Subtle Technical Grid & Ambient Glow */}
       <div
@@ -214,13 +231,13 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
               type="text"
             >
               {(val) => (
-                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 leading-[1.08]">
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 dark:text-white leading-[1.08]">
                   {val ? (
                     val
                   ) : (
                     <>
-                      Regional &amp; Cross-Border{" "}
-                      <span style={{ color: primaryColor }}>Coverage</span>
+                      Areas We{" "}
+                      <span style={{ color: primaryColor }}>Cover</span>
                     </>
                   )}
                 </h2>
@@ -241,7 +258,7 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
               type="textarea"
             >
               {(val) => (
-                <p className="text-sm sm:text-base font-medium leading-relaxed text-slate-600">
+                <p className="text-sm sm:text-base font-medium leading-relaxed text-slate-600 dark:text-slate-300">
                   {val || quoteText}
                 </p>
               )}
@@ -272,7 +289,7 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
                   className={`group shrink-0 lg:shrink flex items-center justify-between gap-3.5 rounded-2xl border p-3.5 sm:p-4 text-left transition-all duration-200 ${
                     isSelected
                       ? "border-slate-950 bg-slate-950 text-white shadow-lg"
-                      : "border-slate-200/90 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50"
+                      : "border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
                 >
                   <div className="flex items-center gap-3.5 min-w-0">
@@ -302,7 +319,7 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
                         {(val) => (
                           <h3
                             className={`truncate text-sm sm:text-base font-extrabold tracking-tight ${
-                              isSelected ? "text-white" : "text-slate-900"
+                              isSelected ? "text-white" : "text-slate-900 dark:text-white"
                             }`}
                           >
                             {val || region.title}
@@ -321,7 +338,7 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
                         {(val) => (
                           <p
                             className={`mt-0.5 truncate text-[11px] font-bold uppercase tracking-wider ${
-                              isSelected ? "text-slate-300" : "text-slate-500"
+                              isSelected ? "text-slate-300" : "text-slate-500 dark:text-slate-400"
                             }`}
                           >
                             {val || region.stats}
@@ -345,7 +362,7 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
 
           {/* --- RIGHT: ACTIVE CORRIDOR HUB DISPLAY --- */}
           <div className="lg:col-span-8">
-            <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-slate-200/90 bg-white p-6 sm:p-8 lg:p-10 shadow-sm">
+            <div className="relative flex h-full flex-col justify-between overflow-hidden rounded-3xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 p-6 sm:p-8 lg:p-10 shadow-sm">
               {/* Subtle Route Topology Watermark */}
               <svg
                 aria-hidden="true"
@@ -359,16 +376,15 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
               </svg>
 
               {/* Top Corridor Status Header */}
-              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-5">
+              <div className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-5">
                 <div className="inline-flex items-center gap-2 rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-700">
-                  <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-                  <span>Corridor Active • Daily Dispatch</span>
+                  <span>{activeRegion.stats}</span>
                 </div>
 
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500">
+                {activeRegion.slaWindow && <div className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 dark:text-slate-400">
                   <ClockIcon className="h-4 w-4" style={{ color: primaryColor }} />
-                  <span>SLA Window: {activeRegion.slaWindow}</span>
-                </div>
+                  <span>{activeRegion.slaWindow}</span>
+                </div>}
               </div>
 
               {/* Animated Active Region Content */}
@@ -392,14 +408,14 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
                         type="text"
                       >
                         {(val) => (
-                          <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-950">
+                          <h3 className="text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-slate-950 dark:text-white">
                             {val || activeRegion.title}
                           </h3>
                         )}
                       </EditableElement>
 
                       <span className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                        {activeRegion.towns.length} Active Delivery Nodes
+                        {activeRegion.towns.length} {activeRegion.towns.length === 1 ? "area" : "areas"}
                       </span>
                     </div>
 
@@ -411,13 +427,13 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
                           initial={{ opacity: 0, y: 6 }}
                           animate={{ opacity: 1, y: 0 }}
                           transition={{ delay: idx * 0.025, duration: 0.2 }}
-                          className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 bg-slate-50/80 px-3.5 py-2.5 transition-colors hover:border-slate-300 hover:bg-white"
+                          className="flex items-center gap-2.5 rounded-xl border border-slate-200/70 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 px-3.5 py-2.5 transition-colors hover:border-slate-300 dark:hover:border-slate-500 hover:bg-white dark:hover:bg-slate-800"
                         >
                           <MapPinIcon
                             className="h-4 w-4 shrink-0"
                             style={{ color: primaryColor }}
                           />
-                          <span className="truncate text-xs sm:text-sm font-bold text-slate-800">
+                          <span className="truncate text-xs sm:text-sm font-bold text-slate-800 dark:text-white">
                             {town}
                           </span>
                         </motion.div>
@@ -428,8 +444,8 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
               </div>
 
               {/* Telemetry & Quick Quote Footer */}
-              <div className="relative z-10 flex flex-col justify-between gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
-                <div className="flex flex-wrap items-center gap-6">
+              <div className="relative z-10 flex flex-col justify-between gap-4 border-t border-slate-100 dark:border-slate-800 pt-5 sm:flex-row sm:items-center">
+                {!showFleet ? <span /> : <div className="flex flex-wrap items-center gap-6">
                   <div>
                     <span className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
                       Network Grid ID
@@ -443,7 +459,7 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
                       type="text"
                     >
                       {(val) => (
-                        <span className="font-mono text-xs sm:text-sm font-extrabold text-slate-950">
+                        <span className="font-mono text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white">
                           {val || fleetIdText}
                         </span>
                       )}
@@ -455,7 +471,7 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
                       Fleet Utilization
                     </span>
                     <div className="mt-1 flex items-center gap-2">
-                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200">
+                      <div className="h-1.5 w-16 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-700">
                         <div
                           className="h-full rounded-full"
                           style={{
@@ -473,17 +489,17 @@ export function NetworkMap({ storeFormData, config }: NetworkMapProps) {
                         type="text"
                       >
                         {(val) => (
-                          <span className="text-xs font-extrabold tabular-nums text-slate-950">
+                          <span className="text-xs font-extrabold tabular-nums text-slate-950 dark:text-white">
                             {val || currentLoadText}
                           </span>
                         )}
                       </EditableElement>
                     </div>
                   </div>
-                </div>
+                </div>}
 
                 <Link
-                  href="#booking"
+                  href={storeUrl("/logistics/book")}
                   className="group inline-flex h-11 items-center justify-center gap-2 rounded-full bg-slate-950 px-5 text-xs font-extrabold uppercase tracking-wider text-white transition-all hover:opacity-90 active:scale-[0.99]"
                 >
                   <TruckIcon

@@ -159,6 +159,10 @@ export async function getLogisticsControlCentreData(
   };
 
   const scope = { companyId };
+  // DeliveryTracking.deliveryId is stored as text and Delivery.id as an ObjectId, so the database cannot filter one
+  // by the other: `delivery: { companyId }` matches nothing. The company's delivery ids are looked up first.
+  const idsOf = async (where: object, take: number) =>
+    (await prisma.delivery.findMany({ where: { ...scope, ...where }, select: { id: true }, orderBy: { createdAt: "desc" }, take })).map((d) => d.id);
 
   const [
     company,
@@ -197,12 +201,13 @@ export async function getLogisticsControlCentreData(
     // A delivery's completion moment is recorded as a DeliveryTracking event (Delivery has no deliveredAt).
     safe(
       "operations",
-      prisma.deliveryTracking.findMany({
-        where: { status: { in: DELIVERED }, recordedAt: { gte: todayStart, lte: todayEnd }, delivery: scope },
-        select: { deliveryId: true },
-        distinct: ["deliveryId"],
-        take: 5000,
-      })
+      idsOf({ status: { in: DELIVERED } }, 5000).then((ids) =>
+        prisma.deliveryTracking.findMany({
+          where: { status: { in: DELIVERED }, recordedAt: { gte: todayStart, lte: todayEnd }, deliveryId: { in: ids } },
+          select: { deliveryId: true },
+          distinct: ["deliveryId"],
+        })
+      )
     ),
     safe(
       "operations",
@@ -355,12 +360,12 @@ export async function getLogisticsControlCentreData(
     ),
     safe(
       "activity",
-      prisma.deliveryTracking.findMany({
-        where: { delivery: scope },
+      idsOf({}, 1000).then((ids) => prisma.deliveryTracking.findMany({
+        where: { deliveryId: { in: ids } },
         select: { id: true, status: true, note: true, recordedAt: true, delivery: { select: { trackingNumber: true } } },
         orderBy: { recordedAt: "desc" },
         take: 10,
-      })
+      }))
     ),
     safe(
       "marketplace",

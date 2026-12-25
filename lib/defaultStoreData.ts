@@ -3690,21 +3690,14 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           order: 1,
         },
       ],
-      testimonials: [
-        {
-          authorName: "Sarah L.",
-          quote:
-            "Their delivery service is fast and reliable. They helped us meet tight deadlines consistently.",
-          rating: 5,
-        },
-      ],
+      testimonials: [],
       heroSlides: [
         {
           imageUrl: getSampleImageUrl("delivery-logistics"),
           headline: "Streamline Your Deliveries Today",
           subline: "Get a free quote for our delivery and logistics services.",
           ctaText: "Get Quote",
-          ctaLink: "/contact",
+          ctaLink: "/logistics/book",
           id: "",
           companyId: "",
           price: null,
@@ -3717,10 +3710,7 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           textColor: null,
           videoLink: null,
           type: "image",
-          stats: [{
-            label: "Over 10,000 deliveries completed with a 95% satisfaction rate!",
-            value: null,
-          }]
+          stats: []
         },
       ],
       pricingTiers: [
@@ -3737,11 +3727,7 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           features: ["Delivery within 1-2 business days"],
         },
       ],
-      metrics: [
-        { label: "Deliveries Completed", value: 10000 },
-        { label: "Average Delivery Time", value: 3 },
-        { label: "Customer Satisfaction", value: 95 },
-      ],
+      metrics: [],
       seo: {
         id: "",
         title: "Delivery & Logistics | Fast and Reliable Delivery Solutions",
@@ -3755,18 +3741,8 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
           "business logistics",
         ],
       },
-      stats: [
-        { label: "Deliveries Completed", value: 10000 },
-        { label: "Average Delivery Time", value: "3 days" },
-        { label: "Customer Satisfaction", value: "95%" },
-      ],
-      awards: [
-        { name: "Best Delivery Service 2024", iconUrl: "/icons/award.svg" },
-        {
-          name: "Top 10 Logistics Companies 2024",
-          iconUrl: "/icons/award.svg",
-        },
-      ],
+      stats: [],
+      awards: [],
       policies: [
         {
           type: PolicyType.CANCELLATION,
@@ -3791,28 +3767,7 @@ export function getCategoryDefaultData(category: string, variant?: string): Part
       sectionTitle: "Delivery & Logistics",
       sectionDescription:
         "Our delivery and logistics services provide efficient and secure transportation solutions to meet your business needs, ensuring timely deliveries and customer satisfaction.",
-      partnerLogos: [
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand A",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand B",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand C",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand D",
-        },
-        {
-          src: "https://img.icons8.com/?size=100&id=118466&format=png&color=000000",
-          alt: "Brand E",
-        },
-      ],
+      partnerLogos: [],
     }),
 
     "Bike Store": withOverrides({

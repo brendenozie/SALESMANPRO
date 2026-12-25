@@ -15,6 +15,8 @@ import {
   SparklesIcon
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
+import { Words } from "@/components/site/logistics/ui";
+import { ownText, useThemeContent } from "@/components/site/layouts/DeliveryLayout/logisticsSite";
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?w=${width}&q=${quality || 75}`;
@@ -23,25 +25,26 @@ export default function AboutUsPage() {
   const { storeFormData } = useStoreContext();
 
   const {
-    name = "Imevo",
-    description = "Imevo Limited was founded on the principle of top-notch management and subordinate excellence. Our staff are more than employees; they are logistics architects dedicated to delivering on the client's every wish.",
+    name = "",
+    description = "",
     themeSettings,
     heroSlides = [],
     bannerUrl,
-    sectionSubtitle,
-    sectionDescription,
-    sectionTitle,
   } = storeFormData || {};
+  const sectionSubtitle = ownText(storeFormData?.sectionSubtitle);
+  const sectionDescription = ownText(storeFormData?.sectionDescription);
+  const sectionTitle = ownText(storeFormData?.sectionTitle);
 
   const primaryColor = themeSettings?.primaryColor || "#f7941d";
+  const { isEditor, hasOwn } = useThemeContent();
 
   // Masonry Image Logic
   const images = useMemo(() => {
     const slideImgs = heroSlides.map((s: any) => s.imageUrl).filter(Boolean);
     return {
-      main: bannerUrl || slideImgs[0] || "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-      sub1: slideImgs[0] || slideImgs[1] || bannerUrl  || "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
-      sub2: slideImgs[1] || slideImgs[2] || bannerUrl || "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=800&q=80",
+      main: bannerUrl || slideImgs[0] || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=800&q=80",
+      sub1: slideImgs[0] || slideImgs[1] || bannerUrl  || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=800&q=80",
+      sub2: slideImgs[1] || slideImgs[2] || bannerUrl || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=800&q=80",
     };
   }, [heroSlides, bannerUrl]);
 
@@ -105,6 +108,7 @@ export default function AboutUsPage() {
               </div>
 
               {/* Experience Badge */}
+              {(isEditor || hasOwn("logistics.about.years")) && (
               <motion.div 
                 initial={{ scale: 0, rotate: -20 }}
                 animate={{ scale: 1, rotate: 0 }}
@@ -113,10 +117,11 @@ export default function AboutUsPage() {
               >
                 <div className="w-40 h-40 rounded-2xl bg-slate-950 flex flex-col items-center justify-center text-white text-center shadow-2xl border-[12px] border-white rotate-3 hover:rotate-0 transition-transform duration-300">
                   <AcademicCapIcon className="mb-1 w-8 h-8" style={{ color: primaryColor }} />
-                  <span className="text-4xl font-black italic leading-none">20+</span>
+                  <span className="text-4xl font-black italic leading-none"><Words id="about.years">Years</Words></span>
                   <span className="text-[10px] font-bold uppercase tracking-widest mt-1">Years of <br/> Mastery</span>
                 </div>
               </motion.div>
+              )}
             </div>
 
             {/* Right Side: The Editorial Content */}
@@ -149,7 +154,7 @@ export default function AboutUsPage() {
                 )}
 
                 <p className="text-slate-600 leading-relaxed text-xl font-medium italic border-l-4 pl-6" style={{ borderColor: primaryColor }}>
-                  {sectionDescription || `"We leverage over two decades of expertise to deliver a competitive advantage that moves your business beyond boundaries."`}
+                  {sectionDescription || <Words id="about.quote" long>We move what matters to you, and tell you where it is.</Words>}
                 </p>
 
                 <p className="text-slate-500 leading-relaxed text-base">
@@ -180,7 +185,7 @@ export default function AboutUsPage() {
               </div>
               <h3 className="text-3xl font-black text-white uppercase tracking-tight mb-4">Our Mission</h3>
               <p className="text-slate-400 leading-relaxed text-lg">
-                To architect seamless supply chains and logistical pathways that empower businesses to scale globally without friction. We don't just move cargo; we propel commerce forward with precision and dedication.
+                <Words id="about.mission" long>To collect on time, handle every shipment with care, and hand it to the right person.</Words>
               </p>
             </motion.div>
 
@@ -197,7 +202,7 @@ export default function AboutUsPage() {
               </div>
               <h3 className="text-3xl font-black text-white uppercase tracking-tight mb-4">Our Vision</h3>
               <p className="text-slate-400 leading-relaxed text-lg">
-                To be the undisputed benchmark of excellence in global logistics. We envision a connected world where distance is no longer a barrier, driven by our innovative technology and unparalleled operational mastery.
+                <Words id="about.vision" long>Sending something should be as simple as asking a friend you trust.</Words>
               </p>
             </motion.div>
 
@@ -214,18 +219,18 @@ export default function AboutUsPage() {
               The Pillars of Our <span style={{ color: primaryColor }}>Success</span>
             </h2>
             <p className="text-slate-500 text-lg">
-              Everything we do is built upon a foundation of core principles that ensure we consistently over-deliver on our promises.
+              <Words id="about.valuesIntro" long>What you can expect from us on every shipment.</Words>
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {[
-              { icon: ShieldCheckIcon, title: "Uncompromising Security", desc: "Your assets are guarded by industry-leading security protocols at every single touchpoint." },
-              { icon: ClockIcon, title: "Precision Timing", desc: "In our industry, seconds matter. We pride ourselves on clockwork execution and zero delays." },
-              { icon: GlobeAltIcon, title: "Global Reach", desc: "A vast, interconnected network that bridges continents and eliminates geographic limitations." },
-              { icon: CheckCircleIcon, title: "Absolute Reliability", desc: "We make promises, and we keep them. Period. No excuses, just seamless execution." },
-              { icon: UserGroupIcon, title: "Client-Centric Approach", desc: "Your goals become our goals. We align our strategies entirely with your business objectives." },
-              { icon: SparklesIcon, title: "Continuous Innovation", desc: "Always adopting the latest technologies to streamline processes and cut costs for our partners." },
+              { icon: ShieldCheckIcon, title: "Safe handover", desc: "Your shipment is released against a PIN that only you and your recipient have." },
+              { icon: ClockIcon, title: "A clear plan", desc: "You know the planned day, and hear from us if it changes." },
+              { icon: GlobeAltIcon, title: "Followed online", desc: "Every step from pickup to delivery is recorded for you to see." },
+              { icon: CheckCircleIcon, title: "One agreed price", desc: "You see the full price before you confirm." },
+              { icon: UserGroupIcon, title: "People who answer", desc: "Write to us about any shipment, and we reply." },
+              { icon: SparklesIcon, title: "Put right", desc: "If a delivery fails, we contact you to arrange the next step." },
             ].map((value, idx) => (
               <motion.div 
                 key={idx}
@@ -238,8 +243,8 @@ export default function AboutUsPage() {
                 <div className="w-12 h-12 rounded-full flex items-center justify-center mb-6 group-hover:scale-110 transition-transform" style={{ backgroundColor: `${primaryColor}1A` }}>
                   <value.icon className="w-6 h-6" style={{ color: primaryColor }} />
                 </div>
-                <h4 className="text-xl font-bold text-slate-900 mb-3">{value.title}</h4>
-                <p className="text-slate-500 leading-relaxed text-sm">{value.desc}</p>
+                <h4 className="text-xl font-bold text-slate-900 mb-3"><Words id={`about.values.${idx}.title`}>{value.title}</Words></h4>
+                <p className="text-slate-500 leading-relaxed text-sm"><Words id={`about.values.${idx}.desc`} long>{value.desc}</Words></p>
               </motion.div>
             ))}
           </div>

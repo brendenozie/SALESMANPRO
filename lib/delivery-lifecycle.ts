@@ -4,6 +4,8 @@ import { DeliveryStatus } from "@prisma/client";
 import { invalidateLogisticsDashboardCache } from "@/lib/logistics/tenantGuards";
 import { isRestaurantCompany } from "@/lib/restaurant/orderPolicies";
 import { transitionRestaurantOrder, type OrderAction } from "@/lib/restaurant/orderLifecycle";
+import { isShipment, notifyShipmentTeam, queueShipmentUpdate, sendSoon, teamNoticeFor } from "@/lib/logistics/shipmentNotifier";
+import { failureReason as reasonLabel, isRealProof, PIN_PENDING } from "@/lib/logistics/shipmentView";
 
 export const VALID_DELIVERY_TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]> = {
   DRAFT: ['REQUESTED', 'QUOTED', 'PENDING_PAYMENT', 'CANCELLED'],
@@ -13,11 +15,11 @@ export const VALID_DELIVERY_TRANSITIONS: Record<DeliveryStatus, DeliveryStatus[]
   PENDING_PAYMENT: ['CONFIRMED', 'CANCELLED', 'FAILED'],
   CONFIRMED: ['SCHEDULED', 'DRIVER_ASSIGNED', 'ASSIGNED', 'CANCELLED', 'ON_HOLD'],
   SCHEDULED: ['DRIVER_ASSIGNED', 'ASSIGNED', 'CANCELLED', 'RESCHEDULED', 'ON_HOLD'],
-  DRIVER_ASSIGNED: ['DRIVER_EN_ROUTE_TO_PICKUP', 'ARRIVED_AT_PICKUP', 'PICKED_UP', 'RESCHEDULED', 'CANCELLED'],
-  ASSIGNED: ['DRIVER_EN_ROUTE_TO_PICKUP', 'ARRIVED_AT_PICKUP', 'PICKED_UP', 'INPROGRESS', 'RESCHEDULED', 'CANCELLED'],
+  DRIVER_ASSIGNED: ['DRIVER_EN_ROUTE_TO_PICKUP', 'ARRIVED_AT_PICKUP', 'PICKED_UP', 'FAILED_PICKUP', 'RESCHEDULED', 'CANCELLED', 'ON_HOLD'],
+  ASSIGNED: ['DRIVER_EN_ROUTE_TO_PICKUP', 'ARRIVED_AT_PICKUP', 'PICKED_UP', 'INPROGRESS', 'FAILED_PICKUP', 'RESCHEDULED', 'CANCELLED', 'ON_HOLD'],
   DRIVER_EN_ROUTE_TO_PICKUP: ['ARRIVED_AT_PICKUP', 'PICKED_UP', 'FAILED_PICKUP', 'CANCELLED'],
   ARRIVED_AT_PICKUP: ['ORDER_COLLECTED', 'PICKED_UP', 'FAILED_PICKUP', 'CANCELLED'],
-  PICKED_UP: ['IN_TRANSIT', 'INPROGRESS', 'ARRIVED_AT_DESTINATION', 'OUT_FOR_DELIVERY', 'RETURNED', 'ON_HOLD'],
+  PICKED_UP: ['IN_TRANSIT', 'INPROGRESS', 'ARRIVED_AT_DESTINATION', 'OUT_FOR_DELIVERY', 'FAILED_DELIVERY', 'RETURNED', 'ON_HOLD'],
   IN_TRANSIT: ['ARRIVED_AT_DROPOFF', 'ARRIVED_AT_DESTINATION', 'OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED_DELIVERY', 'RETURNED', 'ON_HOLD'],
   INPROGRESS: ['IN_TRANSIT', 'OUT_FOR_DELIVERY', 'DELIVERED', 'COMPLETED', 'FAILED_DELIVERY', 'RETURNED'],
   ARRIVED_AT_DESTINATION: ['OUT_FOR_DELIVERY', 'DELIVERED', 'FAILED_DELIVERY'],
@@ -54,6 +56,8 @@ export interface StatusTransitionPayload {
   lng?: number;
   locationName?: string;
   failureReason?: string;
+  /** Extra words for the customer's message, for example why it was cancelled. */
+  customerNote?: string;
   signatureUrl?: string;
   imageUrl?: string;
   otpCode?: string;
@@ -61,6 +65,8 @@ export interface StatusTransitionPayload {
   recipientPhone?: string;
   forceOverride?: boolean;
   skipProofCheck?: boolean;
+  /** The person handing over must prove it: a PIN that was only issued does not count as proof. */
+  requirePin?: boolean;
   proof?: {
     type?: string;
     signatureUrl?: string;
@@ -79,6 +85,39 @@ export function isValidTransition(currentStatus: DeliveryStatus, nextStatus: Del
 }
 
 export const isValidDeliveryTransition = isValidTransition;
+
+/** What the linked order shows at each delivery step. */
+export const ORDER_STATE_FOR: Partial<Record<DeliveryStatus, { status: string; deliveryStatus: string }>> = {
+  CONFIRMED: { status: 'PROCESSING', deliveryStatus: 'Confirmed' },
+  SCHEDULED: { status: 'PROCESSING', deliveryStatus: 'Scheduled' },
+  DRIVER_ASSIGNED: { status: 'PROCESSING', deliveryStatus: 'Driver Assigned' },
+  ASSIGNED: { status: 'PROCESSING', deliveryStatus: 'Assigned' },
+  DRIVER_EN_ROUTE_TO_PICKUP: { status: 'PROCESSING', deliveryStatus: 'Driver En Route' },
+  ARRIVED_AT_PICKUP: { status: 'PROCESSING', deliveryStatus: 'At Pickup' },
+  PICKED_UP: { status: 'SHIPPED', deliveryStatus: 'Picked Up' },
+  IN_TRANSIT: { status: 'SHIPPED', deliveryStatus: 'In Transit' },
+  INPROGRESS: { status: 'SHIPPED', deliveryStatus: 'In Progress' },
+  ARRIVED_AT_DESTINATION: { status: 'SHIPPED', deliveryStatus: 'Arrived at Destination' },
+  OUT_FOR_DELIVERY: { status: 'OUT_FOR_DELIVERY', deliveryStatus: 'Out For Delivery' },
+  DELIVERED: { status: 'COMPLETED', deliveryStatus: 'Delivered' },
+  COMPLETED: { status: 'COMPLETED', deliveryStatus: 'Completed' },
+  FAILED: { status: 'FAILED', deliveryStatus: 'Failed' },
+  FAILED_PICKUP: { status: 'FAILED', deliveryStatus: 'Pickup Failed' },
+  FAILED_DELIVERY: { status: 'FAILED', deliveryStatus: 'Delivery Failed' },
+  CANCELLED: { status: 'CANCELLED', deliveryStatus: 'Cancelled' },
+  // OrderStatus has no RETURNED or ON_HOLD: writing them failed the whole change.
+  RETURNED: { status: 'FAILED', deliveryStatus: 'Returned' },
+  ON_HOLD: { status: 'PROCESSING', deliveryStatus: 'On Hold' },
+  SEARCHING_FOR_RIDER: { status: 'PROCESSING', deliveryStatus: 'Searching for Rider' },
+  OFFERED: { status: 'PROCESSING', deliveryStatus: 'Offered to Rider' },
+  BIDDING: { status: 'PROCESSING', deliveryStatus: 'Bidding Open' },
+  RIDER_ASSIGNED: { status: 'PROCESSING', deliveryStatus: 'Rider Assigned' },
+  RIDER_EN_ROUTE_TO_PICKUP: { status: 'PROCESSING', deliveryStatus: 'Rider En Route' },
+  ORDER_COLLECTED: { status: 'SHIPPED', deliveryStatus: 'Order Collected' },
+  ARRIVED_AT_DROPOFF: { status: 'OUT_FOR_DELIVERY', deliveryStatus: 'Arrived at Dropoff' },
+  EXPIRED: { status: 'PENDING', deliveryStatus: 'Request Expired' },
+  DISPUTED: { status: 'DISPUTED', deliveryStatus: 'Disputed' },
+};
 
 /** What a delivery step means for the restaurant order it carries. */
 function restaurantActionFor(status: DeliveryStatus): OrderAction | null {
@@ -123,8 +162,9 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     where: { id: deliveryId },
     include: {
       CustomerOrders: { include: { Company: { select: { category: true, variant: true } } } },
+      company: { select: { id: true, name: true, slug: true, category: true, variant: true, currency: true } },
       stops: true,
-      proofs: { take: 1 },
+      proofs: true,
     },
   });
 
@@ -139,6 +179,12 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     );
   }
 
+  const shipment = isShipment(currentDelivery, currentDelivery.company);
+  // A second tap on the same button must not record a second handover or tell the customer twice.
+  if (shipment && currentDelivery.status === nextStatus && !["DRIVER_ASSIGNED", "ASSIGNED"].includes(nextStatus)) {
+    return currentDelivery;
+  }
+
   // Enforce Proof of Delivery on completion/delivery (unless returning or already has proof)
   const isCompletionTransition = nextStatus === "DELIVERED" || nextStatus === "COMPLETED";
   const isFromReturn = currentDelivery.status === "RETURNED" || currentDelivery.status === "DELIVERED";
@@ -149,7 +195,11 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     !payload.forceOverride
   ) {
     const hasIncomingProof = Boolean(signatureUrl || imageUrl || otpCode || recipientName);
-    const hasExistingProof = currentDelivery.proofs.length > 0;
+    const waitingForPin = currentDelivery.proofs.some((p) => p.otpCode && p.notes === PIN_PENDING);
+    if (payload.requirePin && waitingForPin) {
+      throw new Error("Proof of delivery: ask the recipient for the handover PIN to complete this delivery");
+    }
+    const hasExistingProof = payload.requirePin ? currentDelivery.proofs.some((p) => isRealProof(p)) : currentDelivery.proofs.length > 0;
     if (!hasIncomingProof && !hasExistingProof) {
       throw new Error(
         `Proof of delivery (signature, photo, OTP, or recipient name) is required to mark delivery as ${nextStatus}`
@@ -167,8 +217,14 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
     const updateData: any = {
       status: nextStatus,
     };
+    // Someone else may have moved it since it was read above.
+    const latest = await tx.delivery.findUnique({ where: { id: deliveryId }, select: { status: true } });
+    if (latest && latest.status !== currentDelivery.status && !payload.forceOverride && !isValidTransition(latest.status, nextStatus)) {
+      throw new Error(`Invalid delivery status transition from ${latest.status} to ${nextStatus}`);
+    }
 
-    if (note) updateData.notes = note;
+    // A shipment's own notes hold what the customer wrote. Its history is in the tracking events.
+    if (note && !shipment) updateData.notes = note;
     if (nextStatus === "COMPLETED" || nextStatus === "DELIVERED") {
       // Only mark PENDING or ARRIVED stops as DELIVERED; preserve FAILED/SKIPPED stops
       await tx.deliveryStop.updateMany({
@@ -188,41 +244,21 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
       data: updateData,
     });
 
+    if (shipment && currentDelivery.status !== nextStatus) {
+      const detail = failureReason ? reasonLabel(failureReason) : payload.customerNote;
+      const queued = queueShipmentUpdate(updatedDelivery, nextStatus, currentDelivery.company, detail);
+      if (Object.keys(queued).length > 0) await tx.delivery.update({ where: { id: deliveryId }, data: queued });
+      if (nextStatus === "CANCELLED" && otherOrderIds.length > 0) {
+        await tx.invoice.updateMany({
+          where: { orderId: { in: otherOrderIds }, companyId: currentDelivery.companyId, status: { notIn: ["PAID", "CANCELLED"] } },
+          data: { status: "CANCELLED", amountDue: 0 },
+        });
+      }
+    }
+
     // 2. Synchronize connected CustomerOrders
     if (otherOrderIds.length > 0) {
-      const orderStatusMap: Partial<Record<DeliveryStatus, { status: string; deliveryStatus: string }>> = {
-        CONFIRMED: { status: 'PROCESSING', deliveryStatus: 'Confirmed' },
-        SCHEDULED: { status: 'PROCESSING', deliveryStatus: 'Scheduled' },
-        DRIVER_ASSIGNED: { status: 'PROCESSING', deliveryStatus: 'Driver Assigned' },
-        ASSIGNED: { status: 'PROCESSING', deliveryStatus: 'Assigned' },
-        DRIVER_EN_ROUTE_TO_PICKUP: { status: 'PROCESSING', deliveryStatus: 'Driver En Route' },
-        ARRIVED_AT_PICKUP: { status: 'PROCESSING', deliveryStatus: 'At Pickup' },
-        PICKED_UP: { status: 'SHIPPED', deliveryStatus: 'Picked Up' },
-        IN_TRANSIT: { status: 'SHIPPED', deliveryStatus: 'In Transit' },
-        INPROGRESS: { status: 'SHIPPED', deliveryStatus: 'In Progress' },
-        ARRIVED_AT_DESTINATION: { status: 'SHIPPED', deliveryStatus: 'Arrived at Destination' },
-        OUT_FOR_DELIVERY: { status: 'OUT_FOR_DELIVERY', deliveryStatus: 'Out For Delivery' },
-        DELIVERED: { status: 'COMPLETED', deliveryStatus: 'Delivered' },
-        COMPLETED: { status: 'COMPLETED', deliveryStatus: 'Completed' },
-        FAILED: { status: 'FAILED', deliveryStatus: 'Failed' },
-        FAILED_PICKUP: { status: 'FAILED', deliveryStatus: 'Pickup Failed' },
-        FAILED_DELIVERY: { status: 'FAILED', deliveryStatus: 'Delivery Failed' },
-        CANCELLED: { status: 'CANCELLED', deliveryStatus: 'Cancelled' },
-        // OrderStatus has no RETURNED or ON_HOLD: writing them failed the whole change.
-        RETURNED: { status: 'FAILED', deliveryStatus: 'Returned' },
-        ON_HOLD: { status: 'PROCESSING', deliveryStatus: 'On Hold' },
-        SEARCHING_FOR_RIDER: { status: 'PROCESSING', deliveryStatus: 'Searching for Rider' },
-        OFFERED: { status: 'PROCESSING', deliveryStatus: 'Offered to Rider' },
-        BIDDING: { status: 'PROCESSING', deliveryStatus: 'Bidding Open' },
-        RIDER_ASSIGNED: { status: 'PROCESSING', deliveryStatus: 'Rider Assigned' },
-        RIDER_EN_ROUTE_TO_PICKUP: { status: 'PROCESSING', deliveryStatus: 'Rider En Route' },
-        ORDER_COLLECTED: { status: 'SHIPPED', deliveryStatus: 'Order Collected' },
-        ARRIVED_AT_DROPOFF: { status: 'OUT_FOR_DELIVERY', deliveryStatus: 'Arrived at Dropoff' },
-        EXPIRED: { status: 'PENDING', deliveryStatus: 'Request Expired' },
-        DISPUTED: { status: 'DISPUTED', deliveryStatus: 'Disputed' },
-      };
-
-      const mapped = orderStatusMap[nextStatus];
+      const mapped = ORDER_STATE_FOR[nextStatus];
       if (mapped) {
         await tx.customerOrder.updateMany({
           where: { id: { in: otherOrderIds } },
@@ -293,6 +329,20 @@ export async function transitionDeliveryStatus(payload: StatusTransitionPayload)
         reason: failureReason || note || "Delivery unsuccessful",
         customerNote: orderAction === "DISPATCH" ? `${rider}${code?.otpCode ? ` Give them code ${code.otpCode} when they arrive.` : ""}`.trim() : undefined,
       }).catch((e) => console.warn("[delivery] Restaurant order not updated:", e?.message || e));
+    }
+  }
+
+  if (shipment && currentDelivery.status !== nextStatus) {
+    sendSoon(deliveryId);
+    const notice = teamNoticeFor(nextStatus, updatedDelivery, actorName || "A driver", failureReason || payload.customerNote);
+    if (notice) {
+      const paid = nextStatus === "CANCELLED" && currentDelivery.CustomerOrders.some((o) => o.paymentStatus === "COMPLETED");
+      void notifyShipmentTeam(updatedDelivery, currentDelivery.company, {
+        ...notice,
+        message: paid ? `${notice.message} It was already paid, so the customer is owed a refund.` : notice.message,
+        key: `${nextStatus}-${Date.now()}`,
+        exceptUserId: actorId,
+      });
     }
   }
 

@@ -136,6 +136,12 @@ export const ADMIN_ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "delivery", anyOf: ["logistics.view", "logistics.manage"], label: "Delivery" },
   { prefix: "riders", anyOf: ["logistics.view", "logistics.manage"], label: "Riders" },
   { prefix: "logistics-", anyOf: ["logistics.view", "logistics.manage"], label: "Logistics" },
+  // Drivers hold logistics.view for their own work. Money, rates, results and colleagues' details are for managers.
+  { prefix: "logistics-billing", anyOf: ["logistics.manage", "finance.view"], label: "Logistics Billing" },
+  { prefix: "logistics-reports", anyOf: ["logistics.manage", "reports.finance"], label: "Logistics Reports" },
+  { prefix: "logistics-drivers", anyOf: ["logistics.manage"], label: "Drivers" },
+  { prefix: "logistics-settings", anyOf: ["logistics.manage"], label: "Services & Rates" },
+  { prefix: "deliveries-dispatch", anyOf: ["logistics.manage", "orders.view"], label: "Dispatch" },
   { prefix: "store-transport-", anyOf: ["logistics.view", "logistics.manage"], label: "Store Transport" },
   { prefix: "transport-", anyOf: ["logistics.view", "logistics.manage", "school.manage"], label: "Transport Fleet" },
 
@@ -852,6 +858,8 @@ export const STAFF_API_POLICIES: Array<{ label: string; anyOf: PermissionId[]; p
     label: "Deliveries",
     anyOf: ["logistics.view", "logistics.manage", "orders.process", "settings.store"],
     paths: [
+      "deliveries/[deliveryId]/assign",
+      "deliveries/[deliveryId]/shipment",
       "deliveries/[deliveryId]/notify-customer",
       "deliveries/[deliveryId]",
       "deliveries/[deliveryId]/status",
@@ -867,6 +875,7 @@ export const STAFF_API_POLICIES: Array<{ label: string; anyOf: PermissionId[]; p
       "delivery-vehicles/[vehicleId]",
       "delivery-vehicles",
       "store-delivery-config",
+      "logistics-settings",
       "shipments",
       "tracking",
     ],

@@ -8971,6 +8971,12 @@ export const getCategoryMenus = (
         minTier: "Ghuba Starter",
       },
       {
+        label: "Services & Rates",
+        href: `/admin/${adminSlug}/logistics-settings`,
+        icon: Cog6ToothIcon,
+        minTier: "Ghuba Starter",
+      },
+      {
         label: "Tracking & Status",
         href: `/admin/${adminSlug}/logistics-tracking`,
         icon: EyeIcon,
@@ -9272,75 +9278,12 @@ export const getCategoryMenus = (
     ]),
 
     STORE_DRIVER: filterTiers([
-      { label: "Dashboard", href: `/admin/${adminSlug}`, icon: HomeIcon },
-
-      // Deliveries
-      {
-        label: "Assigned Deliveries",
-        href: `/admin/${adminSlug}/deliveries`,
-        icon: CubeIcon,
-      },
-      {
-        label: "Today's Deliveries",
-        href: `/admin/${adminSlug}/deliveries`,
-        icon: ClockIcon,
-      },
-      {
-        label: "Delivery History",
-        href: `/admin/${adminSlug}/deliveries`,
-        icon: CalendarIcon,
-      },
-
-      // Orders
-      {
-        label: "Order Details",
-        href: `/admin/${adminSlug}/orders`,
-        icon: ClipboardDocumentListIcon,
-      },
-      {
-        label: "Proof of Delivery",
-        href: `/admin/${adminSlug}/deliveries-dispatch`,
-        icon: CameraIcon,
-      },
-
-      // Navigation
-      { label: "Live Map", href: `/admin/${adminSlug}/logistics-routes`, icon: MapIcon },
-      {
-        label: "Route Optimization",
-        href: `/admin/${adminSlug}/logistics-routes`,
-        icon: ArrowsRightLeftIcon,
-      },
-
-      // Vehicle
-      {
-        label: "Vehicle Status",
-        href: `/admin/${adminSlug}/deliveries-vehicles`,
-        icon: TruckIcon,
-      },
-      {
-        label: "Fuel & Mileage",
-        href: `/admin/${adminSlug}/store-transport-fuel-logs`,
-        icon: BoltIcon,
-      },
-
-      // Earnings & Performance
-      {
-        label: "Earnings",
-        href: `/admin/${adminSlug}/companyPaymentsDashboard`,
-        icon: BanknotesIcon,
-      },
-      {
-        label: "Performance",
-        href: `/admin/${adminSlug}/staff-performance-reviews`,
-        icon: ChartBarIcon,
-      },
-
-      // Profile
-      {
-        label: "My Profile",
-        href: `/admin/${adminSlug}/settings`,
-        icon: UserCircleIcon,
-      },
+      // Only pages a driver may open. Dispatch, payments, reviews and settings are for managers.
+      { label: "My Deliveries", href: `/admin/${adminSlug}`, icon: CubeIcon },
+      { label: "Order Details", href: `/admin/${adminSlug}/orders`, icon: ClipboardDocumentListIcon },
+      { label: "Live Map", href: `/admin/${adminSlug}/logistics-tracking`, icon: MapIcon },
+      { label: "Vehicle Status", href: `/admin/${adminSlug}/deliveries-vehicles`, icon: TruckIcon },
+      { label: "Fuel & Mileage", href: `/admin/${adminSlug}/store-transport-fuel-logs`, icon: BoltIcon },
       {
         label: "Notifications",
         href: `/admin/${adminSlug}/notifications`,

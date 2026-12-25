@@ -6,6 +6,12 @@ Format: **Change** → architectural impact. Affected docs.
 
 ## 2026-12-25
 
+- **Logistics bookings have one service** → `lib/logistics/shipments.ts` books, quotes, approves, cancels and settles them for the website, the admin and drivers. New optional fields on `Delivery` and `StoreDeliveryConfig`, with two indexes: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE, ADR-039. `npm run test:logistics`. Reference: `docs/logistics.md`.
+- **A shipment is paid through `syncAuthoritativePayment`** → which calls `afterShipmentPayment`. M-Pesa payments for shipments are matched for the first time, and card payments use the business's own account and are checked for the amount. BUSINESS_LOGIC.
+- **A handover PIN that was only issued is no longer proof of delivery** → `requirePin` in `transitionDeliveryStatus`, set for drivers and riders. Shop and restaurant deliveries completed by managers are unchanged. AUTH.
+- **Drivers have a real working screen** → `components/admin/StoreDriverDashboard.tsx`, also shown at `/deliveries` to staff who see only their own records. The simulated position and placeholder signature are gone. ROUTES.
+- **The logistics website shows only the business's own content** → services and zones from `/api/site/[slug]/logistics-info`; the product grid, basket and categories lead to the services page. ROUTES.
+
 - **Barbershop and Dry Cleaning use the booking engine too** → their home pages share `components/site/services/themeKit.tsx`, drawn with each theme's `skin.ts`. In `ThemeSectionContainer`, a saved `sec-<id>` now matches the section with exactly that id first. Reference: `docs/booking-appointments.md`.
 
 ## 2026-12-24

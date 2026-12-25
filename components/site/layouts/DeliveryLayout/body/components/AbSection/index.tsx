@@ -14,6 +14,7 @@ import {
   SparklesIcon,
 } from "@heroicons/react/24/outline";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import { ownText, useThemeContent } from "@/components/site/layouts/DeliveryLayout/logisticsSite";
 
 interface HeroSlide {
   imageUrl?: string;
@@ -36,39 +37,42 @@ interface StoreFormData {
 const FEATURES = [
   {
     icon: CheckCircleIcon,
-    label: "99.4% On-Time Delivery",
-    detail: "SLA-backed dispatch & route precision",
+    label: "Prices before you book",
+    detail: "See what a delivery costs, or ask us for a price",
   },
   {
     icon: GlobeAltIcon,
-    label: "Regional & Global Reach",
-    detail: "Cross-border freight & last-mile hubs",
+    label: "Follow it online",
+    detail: "Each step from pickup to handover is recorded",
   },
   {
     icon: ShieldCheckIcon,
-    label: "Insured Chain of Custody",
-    detail: "Tamper-evident handling at every node",
+    label: "Handover by PIN",
+    detail: "Your parcel is released only to the right person",
   },
   {
     icon: ClockIcon,
-    label: "24/7 Live Telemetry",
-    detail: "Real-time GPS & milestone alerts",
+    label: "Updates as it moves",
+    detail: "We message you when something changes",
   },
 ];
 
 export default function AbSection({ storeFormData }: { storeFormData: StoreFormData }) {
   const {
-    name = "Imevo",
+    name = "",
     description,
     themeSettings,
     heroSlides = [],
     bannerUrl,
-    sectionSubtitle,
-    sectionDescription,
-    sectionTitle,
   } = storeFormData || {};
+  const sectionSubtitle = ownText(storeFormData?.sectionSubtitle);
+  const sectionDescription = ownText(storeFormData?.sectionDescription);
+  const sectionTitle = ownText(storeFormData?.sectionTitle);
 
   const primaryColor = themeSettings?.primaryColor || "#f7941d";
+  const { isEditor, storeUrl, hasOwn } = useThemeContent();
+  // Years in business are the owner's to state.
+  const showYears = isEditor || hasOwn("home.about.badgeYears");
 
   // Logistics-specific fallbacks + distinct indexing so sub1 & sub2 never duplicate
   const images = useMemo(() => {
@@ -89,7 +93,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
   return (
     <section
       id="about"
-      className="relative overflow-hidden bg-white py-16 sm:py-24 lg:py-32"
+      className="relative overflow-hidden bg-white dark:bg-slate-950 py-16 sm:py-24 lg:py-32"
     >
       {/* Subtle Technical Grid & Ambient Glow */}
       <div
@@ -103,7 +107,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 right-0 -z-10 h-full w-1/2 translate-x-1/4 -skew-x-12 bg-slate-50/90"
+        className="pointer-events-none absolute top-0 right-0 -z-10 h-full w-1/2 translate-x-1/4 -skew-x-12 bg-slate-50/90 dark:bg-slate-800/60"
       />
       <div
         aria-hidden="true"
@@ -131,7 +135,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true, amount: 0.2 }}
                   transition={{ duration: 0.6 }}
-                  className="group relative col-span-8 overflow-hidden rounded-2xl sm:rounded-3xl border-4 border-white bg-slate-100 shadow-xl aspect-[4/5]"
+                  className="group relative col-span-8 overflow-hidden rounded-2xl sm:rounded-3xl border-4 border-white dark:border-slate-800 bg-slate-100 dark:bg-slate-800 shadow-xl aspect-[4/5]"
                 >
                   <EditableElement
                     targetId="home.about.mainImage"
@@ -156,7 +160,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
                       style={{ backgroundColor: primaryColor }}
                     />
                     <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-white">
-                      Active Fleet Hub
+                      {name || "Our team"}
                     </span>
                   </div>
                 </motion.div>
@@ -168,7 +172,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.2 }}
                     transition={{ duration: 0.6, delay: 0.15 }}
-                    className="group relative flex-1 overflow-hidden rounded-2xl border-4 border-white bg-slate-100 shadow-lg aspect-square"
+                    className="group relative flex-1 overflow-hidden rounded-2xl border-4 border-white dark:border-slate-800 bg-slate-100 dark:bg-slate-800 shadow-lg aspect-square"
                   >
                     <EditableElement
                       targetId="home.about.subImage1"
@@ -193,7 +197,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
                     whileInView={{ opacity: 1, y: 0 }}
                     viewport={{ once: true, amount: 0.2 }}
                     transition={{ duration: 0.6, delay: 0.3 }}
-                    className="group relative flex-1 overflow-hidden rounded-2xl border-4 border-white bg-slate-100 shadow-lg aspect-square"
+                    className="group relative flex-1 overflow-hidden rounded-2xl border-4 border-white dark:border-slate-800 bg-slate-100 dark:bg-slate-800 shadow-lg aspect-square"
                   >
                     <EditableElement
                       targetId="home.about.subImage2"
@@ -216,7 +220,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
               </div>
 
               {/* Proportional Floating Experience Card */}
-              <motion.div
+              {showYears && <motion.div
                 initial={{ opacity: 0, scale: 0.9 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true, amount: 0.2 }}
@@ -265,7 +269,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
                     </EditableElement>
                   </div>
                 </div>
-              </motion.div>
+              </motion.div>}
             </div>
           </div>
 
@@ -296,21 +300,21 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
                     field="subtitle"
                     label="About Subtitle"
                     type="text"
-                    defaultContent={sectionSubtitle || "Established 2019 • Trusted Freight Partner"}
+                    defaultContent={sectionSubtitle || "About Us"}
                   >
-                    {sectionSubtitle || "Established 2019 • Trusted Freight Partner"}
+                    {sectionSubtitle || "About Us"}
                   </EditableElement>
                 </span>
               </motion.div>
 
               {/* Proportional Fluid Heading */}
-              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 leading-[1.08]">
+              <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 dark:text-white leading-[1.08]">
                 <EditableElement
                   targetId="home.about.title"
                   field="title"
                   label="About Title"
                   type="text"
-                  defaultContent={sectionTitle || "Moving Commerce Beyond Boundaries"}
+                  defaultContent={sectionTitle || "Moving What Matters"}
                 >
                   {sectionTitle ? (
                     sectionTitle
@@ -327,7 +331,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
 
               {/* Value Proposition Callout */}
               <blockquote
-                className="border-l-4 pl-4 sm:pl-5 text-base sm:text-lg font-semibold leading-relaxed text-slate-800"
+                className="border-l-4 pl-4 sm:pl-5 text-base sm:text-lg font-semibold leading-relaxed text-slate-800 dark:text-white"
                 style={{ borderColor: primaryColor }}
               >
                 <EditableElement
@@ -337,16 +341,16 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
                   type="text"
                   defaultContent={
                     sectionDescription ||
-                    "We combine two decades of supply chain leadership with real-time fleet visibility to turn delivery speed into your competitive edge."
+                    "From one parcel to a full load: you see the price first, and follow it all the way."
                   }
                 >
                   {sectionDescription ||
-                    "We combine two decades of supply chain leadership with real-time fleet visibility to turn delivery speed into your competitive edge."}
+                    "From one parcel to a full load: you see the price first, and follow it all the way."}
                 </EditableElement>
               </blockquote>
 
               {/* Supporting Body Copy */}
-              <p className="text-sm sm:text-base leading-relaxed text-slate-600">
+              <p className="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
                 <EditableElement
                   targetId="home.about.description"
                   field="description"
@@ -368,7 +372,7 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
               {FEATURES.map((item, i) => (
                 <div
                   key={item.label}
-                  className="group flex items-start gap-3.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 sm:p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:bg-white hover:shadow-md"
+                  className="group flex items-start gap-3.5 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 p-3.5 sm:p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 dark:hover:border-slate-500 hover:bg-white dark:hover:bg-slate-800 hover:shadow-md"
                 >
                   <div
                     className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105"
@@ -385,11 +389,11 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
                       defaultContent={item.label}
                       inline
                     >
-                      <h3 className="text-xs sm:text-sm font-bold text-slate-900">
+                      <h3 className="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">
                         {item.label}
                       </h3>
                     </EditableElement>
-                    <p className="mt-0.5 text-xs text-slate-500 leading-snug">
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400 leading-snug">
                       {item.detail}
                     </p>
                   </div>
@@ -398,10 +402,10 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
             </div>
 
             {/* Action Bar: Primary Story CTA + Secondary Quote/Track Action */}
-            <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-5 pt-4 border-t border-slate-100">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-3.5 sm:gap-5 pt-4 border-t border-slate-100 dark:border-slate-800">
               <Link
-                href="/delivery/aboutus"
-                className="group inline-flex h-12 sm:h-13 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-slate-950 px-7 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-slate-950/15 transition-all hover:bg-slate-800 active:scale-[0.99]"
+                href={storeUrl("/logistics/about")}
+                className="group inline-flex h-12 sm:h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full bg-slate-950 px-7 text-xs sm:text-sm font-bold uppercase tracking-wider text-white shadow-lg shadow-slate-950/15 transition-all hover:bg-slate-800 active:scale-[0.99]"
               >
                 <EditableElement
                   targetId="home.about.ctaText"
@@ -416,11 +420,11 @@ export default function AbSection({ storeFormData }: { storeFormData: StoreFormD
               </Link>
 
               <Link
-                href="/delivery/services"
-                className="inline-flex h-12 sm:h-13 w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-6 text-xs sm:text-sm font-bold text-slate-800 transition-colors hover:border-slate-300 hover:bg-slate-50"
+                href={storeUrl("/logistics/services")}
+                className="inline-flex h-12 sm:h-12 w-full sm:w-auto items-center justify-center gap-2 rounded-full border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-6 text-xs sm:text-sm font-bold text-slate-800 dark:text-white transition-colors hover:border-slate-300 dark:hover:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <SparklesIcon className="h-4 w-4" style={{ color: primaryColor }} />
-                <span>View Fleet & Services</span>
+                <span>See Services</span>
               </Link>
             </div>
           </div>

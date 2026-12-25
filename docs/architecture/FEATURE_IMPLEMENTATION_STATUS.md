@@ -40,6 +40,7 @@
 | Blog and content | Implemented | `lib/blog/`, `app/site/[slug]/blog/` | `npm run test:blog` (passed 2026-12-23) | Report: [blog-content-certification](../blog-content-certification.md) |
 | Services and bookings | Implemented | `lib/services/` | `npm run test:services` (passed 2026-12-23) | Coexists with older booking models |
 | Booking & Appointments websites (hub, salon, barbershop, dry cleaning), admin and staff | Implemented | `docs/booking-appointments.md` | `npm run test:bookings` (passed 2026-12-25) | Live gateways and message delivery not tried |
+| Delivery & Logistics: website, bookings, dispatch, drivers, tracking, payments | Implemented | `lib/logistics/`, `docs/logistics.md` | `npm run test:logistics` (passed 2026-12-25) | Live gateways and message delivery not tried. No warehouse screens: transfers between locations are not recorded |
 | School management | Implemented | `lib/school/`, `app/school/` | | |
 | Online courses | Implemented | `lib/lms/`, `lib/education/` | | |
 | Adaptive learning | Unverified | `lib/learning-engine/` | | |

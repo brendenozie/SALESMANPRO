@@ -1,920 +1,258 @@
-"use client";
+'use client';
 
-import React, { useState, useEffect } from "react";
-import { useParams, useRouter, useSearchParams } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
-import {
-  TruckIcon,
-  MapPinIcon,
-  ArchiveBoxIcon,
-  CreditCardIcon,
-  CheckCircleIcon,
-  ArrowRightIcon,
-  ArrowLeftIcon,
-  ShieldCheckIcon,
-  ClockIcon,
-  CurrencyDollarIcon,
-  SparklesIcon,
-} from "@heroicons/react/24/outline";
-import toast, { Toaster } from "react-hot-toast";
+import React, { Suspense, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useSession } from 'next-auth/react';
+import { ArrowLeftIcon, ArrowRightIcon, CheckCircleIcon } from '@heroicons/react/24/outline';
+import AddressInput, { type PickedAddress } from '@/components/site/shared/AddressInput';
+import { useLogisticsInfo } from '@/components/site/layouts/DeliveryLayout/logisticsSite';
+import { useStoreUrl } from '@/components/site/services/useServiceBooking';
+import { card, field, label, LogisticsPage, Problem, quiet, solid, useBrand, Words } from '@/components/site/logistics/ui';
+import { money } from '@/lib/logistics/shipmentView';
 
-export default function LogisticsBookingPage() {
-  const params = useParams();
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const slug = (params?.slug as string) || "";
+type Price = { quote: any | null; currency: string; lines: Array<{ label: string; amount: number }>; message: string | null; zone: { name: string; timing: string } | null };
+const STEPS = ['Addresses', 'What you send', 'Your details'];
+const PACKAGES = [['document', 'Documents'], ['small', 'Small parcel'], ['medium', 'Medium parcel'], ['large', 'Large parcel (needs a van)'], ['bulk', 'Bulk goods (needs a truck)']] as const;
+
+function BookingPage() {
+  const { slug, primary, store } = useBrand();
+  const storeUrl = useStoreUrl();
+  const query = useSearchParams();
+  const { data: session } = useSession();
+  const info = useLogisticsInfo();
+  const top = useRef<HTMLDivElement>(null);
 
   const [step, setStep] = useState(1);
-  const [loadingQuote, setLoadingQuote] = useState(false);
-  const [bookingInProgress, setBookingInProgress] = useState(false);
-
-  // Form states
-  const [pickup, setPickup] = useState({
-    address: searchParams.get("pickup") || "",
-    contactName: "",
-    contactPhone: "",
-    notes: "",
-  });
-
-  const [dropoff, setDropoff] = useState({
-    address: searchParams.get("dropoff") || "",
-    contactName: "",
-    contactPhone: "",
-    notes: "",
-    scheduledAt: "",
-  });
-
-  const [packageInfo, setPackageInfo] = useState({
-    description: "Carton / Goods",
-    packageType: "box",
-    weightKg: searchParams.get("weight") || "5",
-    isFragile: false,
-    requiresColdChain: false,
-    declaredValue: "",
-    notes: "",
-  });
-
-  const [serviceType, setServiceType] = useState<
-    "STANDARD" | "EXPRESS" | "SAME_DAY" | "BULK" | "COLD_CHAIN" | "RESIDENTIAL_MOVING" | "OFFICE_RELOCATION"
-  >((searchParams.get("service") as any) || "STANDARD");
-  const isMovingService = serviceType === "RESIDENTIAL_MOVING" || serviceType === "OFFICE_RELOCATION";
-
-  const [movingDetails, setMovingDetails] = useState({
-    propertyType: "APARTMENT" as "STUDIO" | "APARTMENT" | "HOUSE" | "OFFICE" | "WAREHOUSE",
-    roomsCount: 2,
-    originFloor: 0,
-    destinationFloor: 0,
-    originHasElevator: false,
-    destinationHasElevator: false,
-    crewSize: 3,
-    packingService: false,
-    assemblyService: false,
-    heavyItemsCount: 0,
-    storageDays: 0,
-    accessNotes: "",
-    inventory: [
-      { item: "Sofa / Couch", qty: 1, room: "Living Room" },
-      { item: "Bed & Mattress", qty: 1, room: "Bedroom" },
-    ] as { item: string; qty: number; room: string }[],
-  });
-  const [newItemName, setNewItemName] = useState("");
-  const [newItemQty, setNewItemQty] = useState(1);
-  const [newItemRoom, setNewItemRoom] = useState("Living Room");
-
-  const [paymentMethod, setPaymentMethod] = useState("CASH_ON_DELIVERY");
-
-  const [customer, setCustomer] = useState({
-    name: "",
-    email: "",
-    phone: "",
-  });
-
-  const [quote, setQuote] = useState<any | null>(null);
-  const [bookingResult, setBookingResult] = useState<any | null>(null);
-
-  // Fetch server-side quote whenever addresses/specs change
-  const fetchQuote = async () => {
-    if (!pickup.address.trim() || !dropoff.address.trim()) return;
-    setLoadingQuote(true);
-    try {
-      const res = await fetch("/api/logistics/quote", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companySlug: slug,
-          pickupAddress: pickup.address,
-          dropoffAddress: dropoff.address,
-          weightKg: Number(packageInfo.weightKg) || 1,
-          serviceType,
-          isFragile: packageInfo.isFragile,
-          requiresColdChain: packageInfo.requiresColdChain,
-          declaredValue: packageInfo.declaredValue ? Number(packageInfo.declaredValue) : 0,
-          movingDetails: isMovingService
-            ? {
-                ...movingDetails,
-                inventoryItemsCount: movingDetails.inventory.reduce((sum, i) => sum + i.qty, 0),
-              }
-            : undefined,
-        }),
-      });
-      const data = await res.json();
-      if (res.ok && data.quote) {
-        setQuote(data.quote);
-      }
-    } catch (e) {
-      console.error("Failed to calculate quote:", e);
-    } finally {
-      setLoadingQuote(false);
-    }
-  };
+  const [from, setFrom] = useState<PickedAddress>({ address: '', placeKey: '' });
+  const [to, setTo] = useState<PickedAddress>({ address: '', placeKey: '' });
+  const [service, setService] = useState((query.get('service') || '').toUpperCase());
+  const [f, setF] = useState<Record<string, string>>({ weightKg: '', packageType: 'medium', quantity: '1' });
+  const [flags, setFlags] = useState({ isFragile: false, requiresColdChain: false, isInsured: false });
+  const [move, setMove] = useState({ propertyType: 'APARTMENT', roomsCount: '2', crewSize: '3', originFloor: '0', destinationFloor: '0', originHasElevator: false, destinationHasElevator: false, packingService: false, assemblyService: false, heavyItemsCount: '0', storageDays: '0', accessNotes: '', list: '' });
+  const [pay, setPay] = useState<'CASH_ON_DELIVERY' | 'ONLINE' | ''>('');
+  const [price, setPrice] = useState<Price | null>(null);
+  const [pricing, setPricing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<any | null>(null);
+  const [key] = useState(() => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : String(Math.random()).slice(2)));
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   useEffect(() => {
-    if (pickup.address && dropoff.address) {
-      const timer = setTimeout(() => {
-        fetchQuote();
-      }, 500);
-      return () => clearTimeout(timer);
-    }
-  }, [pickup.address, dropoff.address, packageInfo.weightKg, serviceType, packageInfo.isFragile, packageInfo.requiresColdChain, movingDetails]);
-
-  const handleNextFromStep1 = () => {
-    if (!pickup.address.trim() || !dropoff.address.trim()) {
-      toast.error("Please enter both pickup and dropoff addresses");
-      return;
-    }
-    fetchQuote();
-    setStep(2);
-  };
-
-  const handleNextFromStep2 = () => {
-    if (!packageInfo.weightKg || Number(packageInfo.weightKg) <= 0) {
-      toast.error("Please provide a valid package weight");
-      return;
-    }
-    fetchQuote();
-    setStep(3);
-  };
-
-  const handleNextFromStep3 = () => {
-    setStep(4);
-  };
-
-  const handleConfirmBooking = async () => {
-    if (!customer.name.trim() || (!customer.phone.trim() && !customer.email.trim())) {
-      toast.error("Please provide your contact name and phone number");
-      return;
-    }
-
-    setBookingInProgress(true);
     try {
-      const res = await fetch("/api/logistics/book", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          companySlug: slug,
-          customer,
-          pickup,
-          dropoff,
-          packageInfo,
-          movingDetails: isMovingService ? movingDetails : undefined,
-          serviceType,
-          paymentMethod,
-        }),
-      });
+      const draft = JSON.parse(sessionStorage.getItem('logistics-draft') || 'null');
+      if (draft?.from) { setFrom(draft.from); setTo(draft.to); setF((x) => ({ ...x, weightKg: String(draft.weightKg || '') })); }
+      sessionStorage.removeItem('logistics-draft');
+    } catch { /* Start with an empty form. */ }
+    // Older links carry the addresses.
+    if (query.get('pickup')) setFrom({ address: query.get('pickup')!, placeKey: '' });
+    if (query.get('dropoff')) setTo({ address: query.get('dropoff')!, placeKey: '' });
+    if (query.get('weight')) setF((x) => ({ ...x, weightKg: query.get('weight')! }));
+  }, [query]);
+  useEffect(() => { if (session?.user) setF((x) => ({ ...x, name: x.name ?? session.user?.name ?? '', email: x.email ?? session.user?.email ?? '' })); }, [session]);
+  useEffect(() => {
+    if (!info) return;
+    if (!info.services.some((s) => s.id === service)) setService(info.services[0]?.id || '');
+    setPay((p) => p || (info.payment.onDelivery ? 'CASH_ON_DELIVERY' : info.payment.online.length ? 'ONLINE' : ''));
+  }, [info, service]);
 
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Failed to complete delivery booking");
-      }
+  const [saved, setSaved] = useState<Array<{ id: string; name: string; address: string }>>([]);
+  useEffect(() => {
+    if (!session?.user) return;
+    fetch('/api/site/addresses').then((r) => (r.ok ? r.json() : [])).then((rows) => setSaved((Array.isArray(rows) ? rows : []).map((a: any) => ({ id: a.id, name: a.label || a.name || 'Saved', address: a.address || [a.street, a.city].filter(Boolean).join(', ') })).filter((a: any) => a.address).slice(0, 6))).catch(() => {});
+  }, [session]);
+  const pickSaved = (use: (a: PickedAddress) => void) => saved.length > 0 && <div className="mt-2 flex flex-wrap gap-2">{saved.map((a) => <button key={a.id} type="button" title={a.address} onClick={() => use({ address: a.address, placeKey: '' })} className="rounded-full border border-slate-300 px-3 py-1 text-xs font-bold dark:border-slate-700">{a.name}</button>)}</div>;
 
-      setBookingResult(data);
-      setStep(5);
-      toast.success("Delivery booked successfully!");
+  const chosen = info?.services.find((s) => s.id === service);
+  const moving = Boolean(chosen?.moving);
+  const body = () => ({
+    companySlug: slug, serviceType: service, paymentMethod: pay || 'CASH_ON_DELIVERY', idempotencyKey: key,
+    customer: { name: f.name, phone: f.phone, email: f.email },
+    pickup: { ...from, contactName: f.senderName, contactPhone: f.senderPhone, notes: f.pickupNotes },
+    dropoff: { ...to, contactName: f.recipientName, contactPhone: f.recipientPhone, notes: f.instructions, scheduledAt: f.date },
+    packageInfo: { description: f.description, packageType: f.packageType, weightKg: moving ? 1 : Number(f.weightKg), quantity: Number(f.quantity) || 1, dimensionsCm: f.dimensions, declaredValue: Number(f.value) || 0, notes: f.notes, ...flags },
+    movingDetails: moving ? { ...move, inventory: move.list.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => { const m = /^(\d+)\s*[x×]?\s*(.+)$/i.exec(l); return { item: m ? m[2] : l, qty: m ? Number(m[1]) : 1, room: '' }; }) } : undefined,
+  });
+
+  // Counted up to ask for the price again after a lost connection.
+  const [tries, setTries] = useState(0);
+  const [noPrice, setNoPrice] = useState(false);
+  const ready = Boolean(from.address.trim() && to.address.trim() && service && (moving || Number(f.weightKg) > 0));
+  useEffect(() => {
+    if (!ready || !slug || done) return;
+    setPricing(true); setNoPrice(false);
+    let current = true;
+    const t = setTimeout(async () => {
+      try {
+        const res = await fetch('/api/logistics/quote', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body()) });
+        const json = await res.json();
+        if (!current) return;
+        if (!res.ok) { setPrice(null); setError(json.error || null); } else { setPrice(json); setError(null); }
+      } catch { if (current) { setPrice(null); setNoPrice(true); } } finally { if (current) setPricing(false); }
+    }, 500);
+    return () => { current = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, slug, from, to, service, f.weightKg, f.packageType, f.value, flags, move, tries]);
+
+  const go = (n: number) => { setError(null); setStep(n); top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (step < 3) return go(step + 1);
+    setSaving(true); setError(null);
+    try {
+      const res = await fetch('/api/logistics/book', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body()) });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || 'Your booking could not be saved. Please try again.');
+      setDone(json);
+      top.current?.scrollIntoView({ block: 'start' });
     } catch (err: any) {
-      toast.error(err.message || "An error occurred while booking");
+      setError(err.message === 'Failed to fetch' ? 'No connection. Nothing was booked. Please try again.' : err.message);
     } finally {
-      setBookingInProgress(false);
+      setSaving(false);
     }
   };
+
+  const text = (k: string, name: string, extra: React.InputHTMLAttributes<HTMLInputElement> = {}) => <div><label className={label} htmlFor={`b-${k}`}>{name}</label><input id={`b-${k}`} value={f[k] || ''} onChange={set(k)} className={field} {...extra} /></div>;
+  const tick = (on: boolean, change: (v: boolean) => void, name: string) => <label className="flex cursor-pointer items-center gap-3 rounded-2xl border border-slate-300 px-4 py-3 text-sm font-medium dark:border-slate-700"><input type="checkbox" checked={on} onChange={(e) => change(e.target.checked)} className="h-4 w-4 rounded border-slate-400" />{name}</label>;
+
+  if (done) {
+    const track = storeUrl('/logistics/trackorder', { tracking: done.trackingNumber, ...(done.trackingToken ? { token: done.trackingToken } : {}) });
+    const checkout = storeUrl('/logistics/checkout', { tracking: done.trackingNumber, ...(done.trackingToken ? { token: done.trackingToken } : {}) });
+    const mustPay = done.status === 'PENDING_PAYMENT';
+    return (
+      <LogisticsPage id="booked" title={mustPay ? 'One more step' : done.status === 'REQUESTED' ? 'Request received' : 'Booking confirmed'}>
+        <div ref={top} className={`${card} p-6 sm:p-10`}>
+          <CheckCircleIcon className="h-12 w-12 text-emerald-600 dark:text-emerald-400" />
+          <p className="mt-4 text-base">{mustPay ? `Your booking is saved. Pay ${money(done.total, done.currency)} to confirm it.` : done.needsQuote ? 'We will send you a price. Nothing is charged until you accept it.' : done.status === 'REQUESTED' ? 'We will check your booking and confirm it shortly.' : `We will collect your shipment and keep you informed. You pay ${money(done.total, done.currency)} on delivery.`}</p>
+          <p className="mt-6 text-sm text-slate-600 dark:text-slate-300">Your tracking number</p>
+          <p className="font-mono text-2xl font-black">{done.trackingNumber}</p>
+          <div className="mt-8 flex flex-col gap-3 sm:flex-row">
+            {mustPay && <Link href={checkout} className={solid} style={{ backgroundColor: primary }}>Pay now</Link>}
+            <Link href={track} className={mustPay ? quiet : solid} style={mustPay ? undefined : { backgroundColor: primary }}>Follow this shipment</Link>
+          </div>
+        </div>
+      </LogisticsPage>
+    );
+  }
+  if (info === null) return <LogisticsPage id="book" title="Book a delivery"><Problem>Booking is not available right now. Please try again in a moment, or <Link href={storeUrl('/logistics/contact')} className="font-bold underline">contact us</Link>.</Problem></LogisticsPage>;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#07090E] text-slate-900 dark:text-slate-200 py-16 px-4 sm:px-6 lg:px-8 font-sans transition-colors">
-      <Toaster position="top-center" />
-      <div className="max-w-3xl mx-auto space-y-10">
-        {/* Header */}
-        <div className="text-center space-y-3">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/20 text-cyan-700 dark:text-cyan-400 text-xs font-bold uppercase tracking-widest">
-            <SparklesIcon className="w-4 h-4" /> Seamless Freight & Parcel Booking
-          </div>
-          <h1 className="text-4xl sm:text-5xl font-black text-slate-900 dark:text-white tracking-tight">
-            Schedule a Delivery
-          </h1>
-          <p className="text-slate-600 dark:text-slate-400 text-sm max-w-lg mx-auto">
-            Book professional dispatch with automated server-side quote calculation, tracking milestones, and verified delivery evidence.
-          </p>
-        </div>
+    <LogisticsPage id="book" title="Book a delivery" intro="Tell us what to collect and where it goes. You see the price before you confirm." wide>
+      <div ref={top} className="scroll-mt-28" />
+      <div className="grid items-start gap-6 lg:grid-cols-[1fr_320px]">
+        <form onSubmit={submit} className={`${card} p-5 sm:p-8`}>
+          <ol className="mb-7 flex gap-2 text-sm">
+            {STEPS.map((name, i) => <li key={name} aria-current={step === i + 1 ? 'step' : undefined} className={`flex-1 border-t-4 pt-2 font-bold ${step >= i + 1 ? '' : 'border-slate-200 text-slate-500 dark:border-slate-700 dark:text-slate-400'}`} style={step >= i + 1 ? { borderColor: primary } : undefined}>{i + 1}. {name}</li>)}
+          </ol>
 
-        {/* Step Progress Indicator */}
-        <div className="flex items-center justify-between relative max-w-md mx-auto px-4">
-          <div className="absolute top-1/2 left-8 right-8 -translate-y-1/2 h-0.5 bg-white/10 -z-10" />
-          {[1, 2, 3, 4].map((s) => (
-            <div
-              key={s}
-              className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs transition-all ${
-                step === s
-                  ? "bg-cyan-500 text-black shadow-[0_0_15px_rgba(6,182,212,0.6)]"
-                  : step > s
-                  ? "bg-emerald-500 text-white"
-                  : "bg-slate-900 border border-white/20 text-slate-500"
-              }`}
-            >
-              {step > s ? <CheckCircleIcon className="w-5 h-5" /> : s}
+          {step === 1 && (
+            <div className="space-y-6">
+              <fieldset>
+                <legend className={label}>Service</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(info?.services || []).map((s) => (
+                    <label key={s.id} className={`cursor-pointer rounded-2xl border-2 p-4 ${service === s.id ? '' : 'border-slate-200 dark:border-slate-700'}`} style={service === s.id ? { borderColor: primary } : undefined}>
+                      <input type="radio" name="service" value={s.id} checked={service === s.id} onChange={() => setService(s.id)} className="sr-only" />
+                      <span className="block font-bold">{s.name}</span>
+                      <span className="block text-sm text-slate-600 dark:text-slate-300">{[s.timing, s.description].filter(Boolean).join('. ')}</span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              <div><label className={label} htmlFor="b-from">Pick up from</label><AddressInput id="b-from" slug={slug} value={from} onChange={setFrom} required className={field} placeholder="Building, street, area" />{pickSaved(setFrom)}</div>
+              <div className="grid gap-4 sm:grid-cols-2">{text('senderName', 'Who hands it over? (optional)')}{text('senderPhone', 'Their phone (optional)', { type: 'tel' })}</div>
+              <div><label className={label} htmlFor="b-to">Deliver to</label><AddressInput id="b-to" slug={slug} value={to} onChange={setTo} required className={field} placeholder="Building, street, area" />{pickSaved(setTo)}</div>
+              <div className="grid gap-4 sm:grid-cols-2">{text('recipientName', 'Who receives it?', { required: !moving })}{text('recipientPhone', 'Their phone', { type: 'tel', required: !moving, placeholder: '0712 345 678' })}</div>
+              {text('instructions', 'Delivery instructions (optional)', { maxLength: 500, placeholder: 'Gate code, floor, landmark' })}
             </div>
-          ))}
-        </div>
+          )}
 
-        {/* Card Body with Progressive Disclosure */}
-        <div className="bg-slate-900/60 border border-white/10 rounded-3xl p-6 sm:p-10 shadow-2xl backdrop-blur-xl">
-          <AnimatePresence mode="wait">
-            {/* STEP 1: ROUTE & WAYPOINTS */}
-            {step === 1 && (
-              <motion.div
-                key="step1"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="space-y-6"
-              >
-                <div className="border-b border-white/5 pb-4">
-                  <h3 className="text-xl font-black text-white flex items-center gap-2">
-                    <MapPinIcon className="w-6 h-6 text-cyan-400" /> 1. Pickup & Destination
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Provide the pickup point and delivery destination addresses.
-                  </p>
-                </div>
+          {step === 2 && !moving && (
+            <div className="space-y-5">
+              {text('description', 'What are you sending?', { required: true, maxLength: 300, placeholder: 'Two boxes of books' })}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div><label className={label} htmlFor="b-size">Size</label><select id="b-size" value={f.packageType} onChange={set('packageType')} className={field}>{PACKAGES.map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></div>
+                {text('weightKg', 'Total weight in kg', { type: 'number', min: 0.1, step: 'any', required: true, inputMode: 'decimal' })}
+                {text('quantity', 'Number of pieces', { type: 'number', min: 1 })}
+                {text('dimensions', 'Size in cm (optional)', { placeholder: '40 x 30 x 20' })}
+              </div>
+              {text('value', `Value of the goods in ${info?.currency || ''} (optional)`, { type: 'number', min: 0 })}
+              <div className="grid gap-2 sm:grid-cols-3">
+                {tick(flags.isFragile, (v) => setFlags({ ...flags, isFragile: v }), 'Fragile')}
+                {tick(flags.requiresColdChain, (v) => setFlags({ ...flags, requiresColdChain: v }), 'Keep it cold')}
+                {tick(flags.isInsured, (v) => setFlags({ ...flags, isInsured: v }), 'Insure it')}
+              </div>
+              {flags.isInsured && !(Number(f.value) > 0) && <p className="text-sm text-amber-800 dark:text-amber-300">Enter the value of the goods to insure them.</p>}
+              {text('notes', 'Anything else we should know? (optional)', { maxLength: 1000 })}
+              {text('date', 'Preferred pickup date (optional)', { type: 'date', min: new Date().toISOString().slice(0, 10) })}
+            </div>
+          )}
+          {step === 2 && moving && (
+            <div className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-3">
+                <div><label className={label} htmlFor="b-prop">Property</label><select id="b-prop" value={move.propertyType} onChange={(e) => setMove({ ...move, propertyType: e.target.value })} className={field}><option value="STUDIO">Studio</option><option value="APARTMENT">Apartment</option><option value="HOUSE">House</option><option value="OFFICE">Office</option><option value="WAREHOUSE">Warehouse</option></select></div>
+                {([['roomsCount', 'Rooms', 1], ['crewSize', 'Movers', 2], ['originFloor', 'Floor now', 0], ['destinationFloor', 'New floor', 0], ['heavyItemsCount', 'Heavy items', 0], ['storageDays', 'Days in storage', 0]] as const).map(([k, name, min]) => <div key={k}><label className={label} htmlFor={`b-${k}`}>{name}</label><input id={`b-${k}`} type="number" min={min} required value={move[k]} onChange={(e) => setMove({ ...move, [k]: e.target.value })} className={field} /></div>)}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {tick(move.originHasElevator, (v) => setMove({ ...move, originHasElevator: v }), 'Lift where you are now')}
+                {tick(move.destinationHasElevator, (v) => setMove({ ...move, destinationHasElevator: v }), 'Lift at the new place')}
+                {tick(move.packingService, (v) => setMove({ ...move, packingService: v }), 'Pack for me')}
+                {tick(move.assemblyService, (v) => setMove({ ...move, assemblyService: v }), 'Take apart and rebuild furniture')}
+              </div>
+              <div><label className={label} htmlFor="b-list">What is moving? One item on each line</label><textarea id="b-list" rows={5} value={move.list} onChange={(e) => setMove({ ...move, list: e.target.value })} placeholder={'2 beds\n1 fridge\n12 boxes'} className={field} /></div>
+              <div><label className={label} htmlFor="b-access">Parking and access (optional)</label><input id="b-access" maxLength={500} value={move.accessNotes} onChange={(e) => setMove({ ...move, accessNotes: e.target.value })} className={field} /></div>
+              {text('date', 'Moving date', { type: 'date', required: true, min: new Date().toISOString().slice(0, 10) })}
+            </div>
+          )}
 
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                      Pickup Address *
-                    </label>
-                    <input
-                      type="text"
-                      value={pickup.address}
-                      onChange={(e) => setPickup({ ...pickup, address: e.target.value })}
-                      placeholder="e.g. 104 Industrial Way, Gate 3, Nairobi"
-                      className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm focus:outline-none focus:border-cyan-500"
-                    />
+          {step === 3 && (
+            <div className="space-y-5">
+              <div className="grid gap-4 sm:grid-cols-2">
+                {text('name', 'Your name', { required: true, autoComplete: 'name' })}
+                {text('phone', 'Your phone', { type: 'tel', required: true, autoComplete: 'tel', placeholder: '0712 345 678' })}
+              </div>
+              {text('email', 'Your email (optional)', { type: 'email', autoComplete: 'email' })}
+              {price?.quote && info && (
+                <fieldset>
+                  <legend className={label}>How will you pay?</legend>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {info.payment.onDelivery && <label className={`cursor-pointer rounded-2xl border-2 p-4 ${pay === 'CASH_ON_DELIVERY' ? '' : 'border-slate-200 dark:border-slate-700'}`} style={pay === 'CASH_ON_DELIVERY' ? { borderColor: primary } : undefined}><input type="radio" name="pay" className="sr-only" checked={pay === 'CASH_ON_DELIVERY'} onChange={() => setPay('CASH_ON_DELIVERY')} /><span className="block font-bold">On delivery</span><span className="block text-sm text-slate-600 dark:text-slate-300">Pay the driver at the handover.</span></label>}
+                    {info.payment.online.length > 0 && <label className={`cursor-pointer rounded-2xl border-2 p-4 ${pay === 'ONLINE' ? '' : 'border-slate-200 dark:border-slate-700'}`} style={pay === 'ONLINE' ? { borderColor: primary } : undefined}><input type="radio" name="pay" className="sr-only" checked={pay === 'ONLINE'} onChange={() => setPay('ONLINE')} /><span className="block font-bold">Now, online</span><span className="block text-sm text-slate-600 dark:text-slate-300">{info.payment.online.map((m) => (m === 'MPESA' ? 'M-Pesa' : 'card')).join(' or ')}.</span></label>}
                   </div>
+                </fieldset>
+              )}
+              <p className="text-sm text-slate-600 dark:text-slate-300">By booking you accept our <Link href={storeUrl('/logistics/termsofservice')} className="font-bold underline">terms</Link> and <Link href={storeUrl('/logistics/privacypolicy')} className="font-bold underline">privacy policy</Link>.</p>
+            </div>
+          )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                        Pickup Contact Name
-                      </label>
-                      <input
-                        type="text"
-                        value={pickup.contactName}
-                        onChange={(e) => setPickup({ ...pickup, contactName: e.target.value })}
-                        placeholder="Sender name"
-                        className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm focus:outline-none focus:border-cyan-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                        Pickup Contact Phone
-                      </label>
-                      <input
-                        type="text"
-                        value={pickup.contactPhone}
-                        onChange={(e) => setPickup({ ...pickup, contactPhone: e.target.value })}
-                        placeholder="+254 700 000 000"
-                        className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm focus:outline-none focus:border-cyan-500"
-                      />
-                    </div>
-                  </div>
+          <div className="mt-7 space-y-4">
+            <Problem>{error}</Problem>
+            <div className="flex gap-3">
+              {step > 1 && <button type="button" onClick={() => go(step - 1)} className={quiet}><ArrowLeftIcon className="h-4 w-4" /> Back</button>}
+              <button disabled={saving || !service || (step === 3 && (pricing || !price || (Boolean(price.quote) && !pay)))} className={`${solid} flex-1`} style={{ backgroundColor: primary }}>
+                {saving ? 'Saving…' : step < 3 ? 'Continue' : price && !price.quote ? 'Ask for a price' : pay === 'ONLINE' ? 'Book and pay' : 'Book this delivery'} {step < 3 && <ArrowRightIcon className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+        </form>
 
-                  <div className="pt-2">
-                    <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                      Delivery Destination Address *
-                    </label>
-                    <input
-                      type="text"
-                      value={dropoff.address}
-                      onChange={(e) => setDropoff({ ...dropoff, address: e.target.value })}
-                      placeholder="e.g. 52 Commercial Street, Suite 400"
-                      className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-4 text-white text-sm focus:outline-none focus:border-cyan-500"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                        Recipient Name
-                      </label>
-                      <input
-                        type="text"
-                        value={dropoff.contactName}
-                        onChange={(e) => setDropoff({ ...dropoff, contactName: e.target.value })}
-                        placeholder="Receiver name"
-                        className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm focus:outline-none focus:border-cyan-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                        Recipient Phone
-                      </label>
-                      <input
-                        type="text"
-                        value={dropoff.contactPhone}
-                        onChange={(e) => setDropoff({ ...dropoff, contactPhone: e.target.value })}
-                        placeholder="+254 711 000 000"
-                        className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm focus:outline-none focus:border-cyan-500"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={handleNextFromStep1}
-                  className="w-full py-5 bg-cyan-500 hover:bg-cyan-400 text-black font-black text-sm uppercase tracking-wider rounded-2xl transition-all flex items-center justify-center gap-2 mt-6 shadow-xl"
-                >
-                  Continue to Package Specs <ArrowRightIcon className="w-4 h-4" />
-                </button>
-              </motion.div>
-            )}
-
-            {/* STEP 2: PACKAGE DETAILS & SERVICE */}
-            {step === 2 && (
-              <motion.div
-                key="step2"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="space-y-6"
-              >
-                <div className="border-b border-white/5 pb-4">
-                  <h3 className="text-xl font-black text-white flex items-center gap-2">
-                    <ArchiveBoxIcon className="w-6 h-6 text-cyan-400" /> 2. Cargo & Service Speed
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Select delivery tier and declare cargo specifications.
-                  </p>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                      Service Type & Tier
-                    </label>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {(
-                        [
-                          { id: "STANDARD", desc: "Next-day / Eco" },
-                          { id: "EXPRESS", desc: "Priority Dispatch" },
-                          { id: "SAME_DAY", desc: "Within 4 Hours" },
-                          { id: "COLD_CHAIN", desc: "Temperature Control" },
-                          { id: "RESIDENTIAL_MOVING", desc: "Home & Apartment Move" },
-                          { id: "OFFICE_RELOCATION", desc: "Commercial / Office Move" },
-                        ] as const
-                      ).map((st) => (
-                        <button
-                          key={st.id}
-                          type="button"
-                          onClick={() => setServiceType(st.id)}
-                          className={`p-4 rounded-2xl border text-left transition-all ${
-                            serviceType === st.id
-                              ? "bg-cyan-500/20 border-cyan-500 text-white shadow-lg"
-                              : "bg-slate-950 border-white/10 text-slate-400 hover:text-white"
-                          }`}
-                        >
-                          <span className="block text-xs font-black uppercase tracking-wider">
-                            {st.id.replace(/_/g, " ")}
-                          </span>
-                          <span className="text-[10px] text-slate-400 mt-1 block">
-                            {st.desc}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {isMovingService ? (
-                    <div className="space-y-5 bg-slate-950/70 border border-cyan-500/20 rounded-2xl p-5">
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                        <div>
-                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
-                            Property Type
-                          </label>
-                          <select
-                            value={movingDetails.propertyType}
-                            onChange={(e) => setMovingDetails({ ...movingDetails, propertyType: e.target.value as any })}
-                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"
-                          >
-                            <option value="STUDIO">Studio / Bedsitter</option>
-                            <option value="APARTMENT">Apartment</option>
-                            <option value="HOUSE">House / Villa</option>
-                            <option value="OFFICE">Office</option>
-                            <option value="WAREHOUSE">Warehouse</option>
-                          </select>
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
-                            Rooms / Zones
-                          </label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={30}
-                            value={movingDetails.roomsCount}
-                            onChange={(e) => setMovingDetails({ ...movingDetails, roomsCount: Math.max(1, Number(e.target.value) || 1) })}
-                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
-                            Moving Crew Size
-                          </label>
-                          <input
-                            type="number"
-                            min={2}
-                            max={15}
-                            value={movingDetails.crewSize}
-                            onChange={(e) => setMovingDetails({ ...movingDetails, crewSize: Math.max(2, Number(e.target.value) || 2) })}
-                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2.5 text-xs text-white"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div>
-                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
-                            Origin Floor
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={movingDetails.originFloor}
-                            onChange={(e) => setMovingDetails({ ...movingDetails, originFloor: Math.max(0, Number(e.target.value) || 0) })}
-                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
-                          />
-                        </div>
-                        <div>
-                          <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block mb-1.5">
-                            Dest. Floor
-                          </label>
-                          <input
-                            type="number"
-                            min={0}
-                            value={movingDetails.destinationFloor}
-                            onChange={(e) => setMovingDetails({ ...movingDetails, destinationFloor: Math.max(0, Number(e.target.value) || 0) })}
-                            className="w-full bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
-                          />
-                        </div>
-                        <label className="flex items-center gap-2 text-xs text-slate-300 pt-5">
-                          <input
-                            type="checkbox"
-                            checked={movingDetails.originHasElevator}
-                            onChange={(e) => setMovingDetails({ ...movingDetails, originHasElevator: e.target.checked })}
-                          />
-                          Origin Lift
-                        </label>
-                        <label className="flex items-center gap-2 text-xs text-slate-300 pt-5">
-                          <input
-                            type="checkbox"
-                            checked={movingDetails.destinationHasElevator}
-                            onChange={(e) => setMovingDetails({ ...movingDetails, destinationHasElevator: e.target.checked })}
-                          />
-                          Dest. Lift
-                        </label>
-                      </div>
-
-                      <div className="flex flex-wrap gap-3">
-                        <label className="flex items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-white/10 text-xs">
-                          <input
-                            type="checkbox"
-                            checked={movingDetails.packingService}
-                            onChange={(e) => setMovingDetails({ ...movingDetails, packingService: e.target.checked })}
-                          />
-                          Full Packing & Boxes
-                        </label>
-                        <label className="flex items-center gap-2 bg-slate-900 px-3 py-2 rounded-xl border border-white/10 text-xs">
-                          <input
-                            type="checkbox"
-                            checked={movingDetails.assemblyService}
-                            onChange={(e) => setMovingDetails({ ...movingDetails, assemblyService: e.target.checked })}
-                          />
-                          Furniture Disassembly & Assembly
-                        </label>
-                      </div>
-
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block">
-                          Moving Inventory ({movingDetails.inventory.length} items)
-                        </label>
-                        <div className="flex flex-wrap gap-2">
-                          <input
-                            type="text"
-                            value={newItemName}
-                            onChange={(e) => setNewItemName(e.target.value)}
-                            placeholder="Item (e.g. Fridge, Dining Table)"
-                            className="flex-1 min-w-[140px] bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
-                          />
-                          <input
-                            type="number"
-                            min={1}
-                            value={newItemQty}
-                            onChange={(e) => setNewItemQty(Math.max(1, Number(e.target.value) || 1))}
-                            className="w-16 bg-slate-900 border border-white/10 rounded-xl px-2 py-2 text-xs text-white"
-                          />
-                          <input
-                            type="text"
-                            value={newItemRoom}
-                            onChange={(e) => setNewItemRoom(e.target.value)}
-                            placeholder="Room"
-                            className="w-28 bg-slate-900 border border-white/10 rounded-xl px-3 py-2 text-xs text-white"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (!newItemName.trim()) return;
-                              setMovingDetails({
-                                ...movingDetails,
-                                inventory: [...movingDetails.inventory, { item: newItemName.trim(), qty: newItemQty, room: newItemRoom.trim() || "General" }],
-                              });
-                              setNewItemName("");
-                              setNewItemQty(1);
-                            }}
-                            className="px-4 py-2 bg-cyan-500 text-black font-black text-xs rounded-xl"
-                          >
-                            + Add
-                          </button>
-                        </div>
-                        <div className="flex flex-wrap gap-2 pt-1">
-                          {movingDetails.inventory.map((inv, idx) => (
-                            <span
-                              key={`${inv.item}-${idx}`}
-                              className="inline-flex items-center gap-2 px-3 py-1 bg-slate-900 border border-white/10 rounded-full text-[11px] text-slate-300"
-                            >
-                              {inv.qty}x {inv.item} ({inv.room})
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setMovingDetails({
-                                    ...movingDetails,
-                                    inventory: movingDetails.inventory.filter((_, i) => i !== idx),
-                                  })
-                                }
-                                className="text-rose-400 hover:text-rose-300 font-bold"
-                              >
-                                ×
-                              </button>
-                            </span>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                        Cargo Weight (KG) *
-                      </label>
-                      <input
-                        type="number"
-                        min="0.5"
-                        step="0.5"
-                        value={packageInfo.weightKg}
-                        onChange={(e) => setPackageInfo({ ...packageInfo, weightKg: e.target.value })}
-                        className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm focus:outline-none focus:border-cyan-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                        Cargo Description
-                      </label>
-                      <input
-                        type="text"
-                        value={packageInfo.description}
-                        onChange={(e) => setPackageInfo({ ...packageInfo, description: e.target.value })}
-                        placeholder="e.g. Electronics, Documents, Parts"
-                        className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm focus:outline-none focus:border-cyan-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-4 pt-2">
-                    <label className="flex items-center gap-2 cursor-pointer bg-slate-950 px-4 py-3 rounded-2xl border border-white/10">
-                      <input
-                        type="checkbox"
-                        checked={packageInfo.isFragile}
-                        onChange={(e) => setPackageInfo({ ...packageInfo, isFragile: e.target.checked })}
-                        className="rounded text-cyan-500 focus:ring-0"
-                      />
-                      <span className="text-xs font-bold text-slate-300">Fragile Goods Handling</span>
-                    </label>
-
-                    <label className="flex items-center gap-2 cursor-pointer bg-slate-950 px-4 py-3 rounded-2xl border border-white/10">
-                      <input
-                        type="checkbox"
-                        checked={packageInfo.requiresColdChain}
-                        onChange={(e) => setPackageInfo({ ...packageInfo, requiresColdChain: e.target.checked })}
-                        className="rounded text-cyan-500 focus:ring-0"
-                      />
-                      <span className="text-xs font-bold text-slate-300">Refrigerated / Cold Storage</span>
-                    </label>
-                  </div>
-                </div>
-
-                <div className="flex gap-4 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setStep(1)}
-                    className="w-1/3 py-5 bg-white/5 hover:bg-white/10 text-white font-bold text-xs uppercase tracking-wider rounded-2xl transition-all"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNextFromStep2}
-                    className="w-2/3 py-5 bg-cyan-500 hover:bg-cyan-400 text-black font-black text-sm uppercase tracking-wider rounded-2xl transition-all flex items-center justify-center gap-2 shadow-xl"
-                  >
-                    Review Quote Breakdown <ArrowRightIcon className="w-4 h-4" />
-                  </button>
-                </div>
-              </motion.div>
-            )}
-
-            {/* STEP 3: QUOTE BREAKDOWN */}
-            {step === 3 && (
-              <motion.div
-                key="step3"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="space-y-6"
-              >
-                <div className="border-b border-white/5 pb-4">
-                  <h3 className="text-xl font-black text-white flex items-center gap-2">
-                    <CurrencyDollarIcon className="w-6 h-6 text-emerald-400" /> 3. Guaranteed Price Quote
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Computed server-side based on route distance, weight, and handling surcharge.
-                  </p>
-                </div>
-
-                {loadingQuote ? (
-                  <div className="py-12 text-center text-slate-400">
-                    <ClockIcon className="w-8 h-8 animate-spin mx-auto mb-2 text-cyan-400" />
-                    <p className="text-xs">Calculating optimal route & pricing...</p>
-                  </div>
-                ) : quote ? (
-                  <div className="space-y-4">
-                    <div className="bg-slate-950 border border-white/10 rounded-2xl p-6 space-y-3">
-                      <div className="flex justify-between text-xs text-slate-400">
-                        <span>Base Dispatch Fee</span>
-                        <span className="font-mono text-white">${quote.baseFee.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between text-xs text-slate-400">
-                        <span>Estimated Route Distance ({quote.estimatedDistanceKm} KM)</span>
-                        <span className="font-mono text-white">${quote.distanceFee.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between text-xs text-slate-400">
-                        <span>Weight Charge ({packageInfo.weightKg} KG)</span>
-                        <span className="font-mono text-white">${quote.weightFee.toFixed(2)}</span>
-                      </div>
-                      {quote.surcharges > 0 && (
-                        <div className="flex justify-between text-xs text-slate-400">
-                          <span>Special Handling Surcharge</span>
-                          <span className="font-mono text-white">${quote.surcharges.toFixed(2)}</span>
-                        </div>
-                      )}
-                      <div className="flex justify-between text-xs text-slate-400">
-                        <span>VAT / Taxes (16%)</span>
-                        <span className="font-mono text-white">${quote.tax.toFixed(2)}</span>
-                      </div>
-                      <div className="border-t border-white/10 pt-4 flex justify-between items-center">
-                        <span className="text-sm font-black text-white uppercase tracking-wider">
-                          Total Payable
-                        </span>
-                        <span className="text-3xl font-black text-emerald-400 font-mono">
-                          ${quote.total.toFixed(2)}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <div className="bg-white/5 border border-white/5 p-4 rounded-2xl">
-                        <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                          Transit Estimate
-                        </p>
-                        <p className="text-lg font-black text-white mt-1">
-                          ~{quote.estimatedTimeMins} Minutes
-                        </p>
-                      </div>
-                      <div className="bg-white/5 border border-white/5 p-4 rounded-2xl">
-                        <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">
-                          Assigned Priority
-                        </p>
-                        <p className="text-lg font-black text-cyan-400 mt-1 uppercase">
-                          {serviceType}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-xs text-rose-400">Could not calculate quote. Check addresses.</p>
-                )}
-
-                <div className="flex gap-4 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setStep(2)}
-                    className="w-1/3 py-5 bg-white/5 hover:bg-white/10 text-white font-bold text-xs uppercase tracking-wider rounded-2xl transition-all"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNextFromStep3}
-                    className="w-2/3 py-5 bg-cyan-500 hover:bg-cyan-400 text-black font-black text-sm uppercase tracking-wider rounded-2xl transition-all flex items-center justify-center gap-2 shadow-xl"
-                  >
-                    Proceed to Customer Details <ArrowRightIcon className="w-4 h-4" />
-                  </button>
-                </div>
-              </motion.div>
-            )}
-
-            {/* STEP 4: CONTACT & PAYMENT SELECTION */}
-            {step === 4 && (
-              <motion.div
-                key="step4"
-                initial={{ opacity: 0, x: -10 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 10 }}
-                className="space-y-6"
-              >
-                <div className="border-b border-white/5 pb-4">
-                  <h3 className="text-xl font-black text-white flex items-center gap-2">
-                    <CreditCardIcon className="w-6 h-6 text-cyan-400" /> 4. Customer Contact & Payment
-                  </h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Enter booking contact info and select payment option.
-                  </p>
-                </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                      Your Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      value={customer.name}
-                      onChange={(e) => setCustomer({ ...customer, name: e.target.value })}
-                      placeholder="Jane Doe"
-                      className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm focus:outline-none focus:border-cyan-500"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                        Phone Number *
-                      </label>
-                      <input
-                        type="text"
-                        value={customer.phone}
-                        onChange={(e) => setCustomer({ ...customer, phone: e.target.value })}
-                        placeholder="+254 700 000 000"
-                        className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm focus:outline-none focus:border-cyan-500"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                        Email Address (for Receipt)
-                      </label>
-                      <input
-                        type="email"
-                        value={customer.email}
-                        onChange={(e) => setCustomer({ ...customer, email: e.target.value })}
-                        placeholder="jane@example.com"
-                        className="w-full bg-slate-950 border border-white/10 rounded-2xl px-5 py-3.5 text-white text-sm focus:outline-none focus:border-cyan-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="text-xs font-black uppercase tracking-widest text-slate-400 block mb-2">
-                      Payment Terms
-                    </label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                      {[
-                        { id: "CASH_ON_DELIVERY", label: "Pay on Delivery (Cash / POS)", desc: "Settle with driver upon handover" },
-                        { id: "PESAPAL", label: "Instant Online Payment", desc: "M-Pesa, Visa, Mastercard via PesaPal" },
-                      ].map((pm) => (
-                        <button
-                          key={pm.id}
-                          type="button"
-                          onClick={() => setPaymentMethod(pm.id)}
-                          className={`p-4 rounded-2xl border text-left transition-all ${
-                            paymentMethod === pm.id
-                              ? "bg-cyan-500/20 border-cyan-500 text-white"
-                              : "bg-slate-950 border-white/10 text-slate-400"
-                          }`}
-                        >
-                          <span className="block text-xs font-black uppercase">{pm.label}</span>
-                          <span className="text-[10px] text-slate-400 mt-1 block">{pm.desc}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex gap-4 pt-4">
-                  <button
-                    type="button"
-                    onClick={() => setStep(3)}
-                    className="w-1/3 py-5 bg-white/5 hover:bg-white/10 text-white font-bold text-xs uppercase tracking-wider rounded-2xl transition-all"
-                  >
-                    Back
-                  </button>
-                  <button
-                    type="button"
-                    disabled={bookingInProgress}
-                    onClick={handleConfirmBooking}
-                    className="w-2/3 py-5 bg-emerald-500 hover:bg-emerald-400 text-black font-black text-sm uppercase tracking-wider rounded-2xl transition-all flex items-center justify-center gap-2 shadow-2xl disabled:opacity-50"
-                  >
-                    {bookingInProgress ? "Booking Delivery..." : "Confirm & Authorize Dispatch"}
-                  </button>
-                </div>
-              </motion.div>
-            )}
-
-            {/* STEP 5: SUCCESS CONFIRMATION */}
-            {step === 5 && bookingResult && (
-              <motion.div
-                key="step5"
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                className="text-center py-8 space-y-6"
-              >
-                <div className="w-20 h-20 bg-emerald-500/10 border border-emerald-500/30 rounded-full flex items-center justify-center mx-auto text-emerald-400">
-                  <CheckCircleIcon className="w-10 h-10" />
-                </div>
-
-                <div>
-                  <h3 className="text-3xl font-black text-white">Delivery Confirmed!</h3>
-                  <p className="text-xs text-slate-400 mt-1">
-                    Your dispatch order has been created and assigned to the operations hub.
-                  </p>
-                </div>
-
-                <div className="bg-slate-950 border border-white/10 rounded-2xl p-6 max-w-md mx-auto space-y-3">
-                  <div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 block">
-                      Consignment Tracking #
-                    </span>
-                    <p className="text-2xl font-black text-cyan-400 font-mono mt-1">
-                      {bookingResult.trackingNumber}
-                    </p>
-                  </div>
-                  <div>
-                    <span className="text-[10px] font-black uppercase tracking-widest text-slate-500 block">
-                      Order Reference
-                    </span>
-                    <p className="text-sm font-bold text-white font-mono">
-                      {bookingResult.orderNumber}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row gap-4 justify-center pt-4">
-                  <button
-                    onClick={() =>
-                      router.push(
-                        `/site/${slug}/logistics/trackorder?tracking=${bookingResult.trackingNumber}`
-                      )
-                    }
-                    className="px-8 py-4 bg-cyan-500 hover:bg-cyan-400 text-black font-black text-xs uppercase tracking-wider rounded-xl transition-all"
-                  >
-                    Track Live Consignment
-                  </button>
-                  <button
-                    onClick={() => router.push(`/site/${slug}/logistics/profile`)}
-                    className="px-8 py-4 bg-white/5 hover:bg-white/10 text-white font-bold text-xs uppercase tracking-wider rounded-xl border border-white/10 transition-all"
-                  >
-                    View My Deliveries
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
+        <aside className={`${card} p-5 sm:p-6 lg:sticky lg:top-28`} aria-live="polite">
+          <h2 className="font-black uppercase"><Words id="book.priceTitle">Your price</Words></h2>
+          {!ready ? <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Add both addresses{moving ? '' : ' and the weight'} to see it.</p> : noPrice ? <div className="mt-3 space-y-3 text-sm"><p className="text-slate-600 dark:text-slate-300">We could not work out the price. Check your connection.</p><button type="button" onClick={() => setTries((n) => n + 1)} className={quiet}>Try again</button></div> : pricing && !price ? <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Working it out…</p> : price?.quote ? (
+            <>
+              <dl className="mt-4 space-y-2 text-sm">{price.lines.map((l) => <div key={l.label} className="flex justify-between gap-3 text-slate-600 dark:text-slate-300"><dt>{l.label}</dt><dd className="tabular-nums">{money(l.amount, price.currency)}</dd></div>)}</dl>
+              <p className="mt-4 flex items-baseline justify-between border-t border-slate-200 pt-4 dark:border-slate-700"><span className="font-bold">Total</span><span className={`text-2xl font-black tabular-nums ${pricing ? 'opacity-50' : ''}`}>{money(price.quote.total, price.currency)}</span></p>
+              {price.zone?.timing && <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{price.zone.name}: {price.zone.timing}</p>}
+            </>
+          ) : <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">{price?.message}</p>}
+          {store.contactPhone && <p className="mt-5 border-t border-slate-200 pt-4 text-sm dark:border-slate-700">Questions? <a href={`tel:${store.contactPhone}`} className="font-bold underline">{store.contactPhone}</a></p>}
+        </aside>
       </div>
-    </div>
+    </LogisticsPage>
   );
+}
+
+export default function Page() {
+  return <Suspense fallback={null}><BookingPage /></Suspense>;
 }

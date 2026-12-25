@@ -19,6 +19,9 @@ import {
   ExclamationCircleIcon,
 } from "@heroicons/react/24/outline";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import AddressInput, { type PickedAddress } from "@/components/site/shared/AddressInput";
+import { money } from "@/lib/logistics/shipmentView";
+import { useLogisticsInfo, useThemeContent } from "@/components/site/layouts/DeliveryLayout/logisticsSite";
 
 export interface BookingSectionProps {
   storeFormData?: any;
@@ -53,18 +56,22 @@ export function BookingSection({
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f7941d";
   const slug = storeFormData?.slug || "";
   const sId = sectionId || "booking";
+  const info = useLogisticsInfo();
+  const { storeUrl } = useThemeContent();
 
-  const badgeText = config?.badge || "Instant Dispatch & Tracking";
-  const titleText = config?.title || "Streamline Your Supply Chain";
+  const badgeText = config?.badge || "Price, Book, Track";
+  const titleText = config?.title || "Send Something Today";
   const descriptionText =
     config?.description ||
-    "Calculate transparent route estimates, track active consignments in real time, or connect directly with our 24/7 dispatch desk.";
-  const buttonText = config?.buttonText || "Calculate Route Quote";
+    "See what a delivery costs, follow one that is on its way, or talk to us.";
+  const buttonText = config?.buttonText || "See the price";
 
   // Form State
-  const [pickupAddress, setPickupAddress] = useState("");
-  const [dropoffAddress, setDropoffAddress] = useState("");
-  const [weightKg, setWeightKg] = useState("10");
+  const [from, setFrom] = useState<PickedAddress>({ address: "", placeKey: "" });
+  const [to, setTo] = useState<PickedAddress>({ address: "", placeKey: "" });
+  const pickupAddress = from.address;
+  const dropoffAddress = to.address;
+  const [weightKg, setWeightKg] = useState("5");
   const [serviceType, setServiceType] = useState("STANDARD");
   const [trackingCode, setTrackingCode] = useState("");
 
@@ -72,6 +79,7 @@ export function BookingSection({
   const [loadingQuote, setLoadingQuote] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
   const [quoteResult, setQuoteResult] = useState<QuoteResult | null>(null);
+  const [askForPrice, setAskForPrice] = useState<string | null>(null);
 
   const tabs = [
     {
@@ -96,6 +104,10 @@ export function BookingSection({
 
   const handleFieldChange = (setter: (val: string) => void) => (val: string) => {
     setter(val);
+    changed();
+  };
+  const changed = () => {
+    if (askForPrice) setAskForPrice(null);
     if (quoteResult) setQuoteResult(null);
     if (quoteError) setQuoteError(null);
   };
@@ -118,6 +130,8 @@ export function BookingSection({
           companySlug: slug,
           pickupAddress: pickupAddress.trim(),
           dropoffAddress: dropoffAddress.trim(),
+          pickupPlaceKey: from.placeKey || undefined,
+          dropoffPlaceKey: to.placeKey || undefined,
           weightKg: Math.max(0.1, Number(weightKg) || 1),
           serviceType,
         }),
@@ -125,6 +139,8 @@ export function BookingSection({
       const data = await res.json();
       if (res.ok && data.quote) {
         setQuoteResult(data.quote);
+      } else if (res.ok && data.needsQuote) {
+        setAskForPrice(data.message);
       } else {
         setQuoteError(data.error || "Unable to calculate quote for this route.");
       }
@@ -139,27 +155,20 @@ export function BookingSection({
   const handleTrackSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!trackingCode.trim()) return;
-    const targetUrl = slug
-      ? `/site/${slug}/logistics/trackorder?tracking=${encodeURIComponent(trackingCode.trim())}`
-      : `/logistics/trackorder?tracking=${encodeURIComponent(trackingCode.trim())}`;
-    router.push(targetUrl);
+    router.push(storeUrl("/logistics/trackorder", { tracking: trackingCode.trim() }));
   };
 
   const handleProceedToBook = () => {
-    const query = new URLSearchParams({
-      pickup: pickupAddress.trim(),
-      dropoff: dropoffAddress.trim(),
-      weight: weightKg,
-      service: serviceType,
-    });
-    const targetUrl = slug
-      ? `/site/${slug}/logistics/book?${query.toString()}`
-      : `/logistics/book?${query.toString()}`;
-    router.push(targetUrl);
+    // Kept for this visit only, so that addresses do not end up in the page's address.
+    try {
+      sessionStorage.setItem("logistics-draft", JSON.stringify({ from, to, weightKg, serviceType }));
+    } catch { /* The form can be filled in again. */ }
+    router.push(storeUrl("/logistics/book", { service: serviceType }));
   };
 
-  const bookBaseUrl = slug ? `/site/${slug}/logistics/book` : "/logistics/book";
-  const contactUrl = slug ? `/site/${slug}/contact` : "/contact";
+  const bookBaseUrl = storeUrl("/logistics/book");
+  const contactUrl = storeUrl("/logistics/contact");
+  const services = (info?.services || []).filter((s) => !s.moving);
 
   return (
     <section
@@ -242,9 +251,9 @@ export function BookingSection({
                       val
                     ) : (
                       <>
-                        Streamline{" "}
+                        Send Something{" "}
                         <span style={{ color: primaryColor }}>
-                          Your Supply Chain
+                          Today
                         </span>
                       </>
                     )}
@@ -286,20 +295,20 @@ export function BookingSection({
               {[
                 {
                   icon: ClockIcon,
-                  title: "Under 60-Sec Rate Estimates",
-                  desc: "Distance-based pricing with zero hidden surcharges",
+                  title: "The full price first",
+                  desc: "You see every charge before you book",
                 },
                 {
                   icon: TruckIcon,
-                  title: "Live GPS Telemetry",
-                  desc: "Milestone notifications from pickup to proof-of-delivery",
+                  title: "Messages as it moves",
+                  desc: "From pickup to handover",
                 },
                 {
                   icon: ShieldCheckIcon,
-                  title: "Goods-in-Transit Protection",
-                  desc: "Verified drivers and insured chain-of-custody",
+                  title: "Released by PIN",
+                  desc: "Only the right person receives your parcel",
                 },
-              ].map((item) => (
+              ].map((item, i) => (
                 <div
                   key={item.title}
                   className="flex items-start gap-3.5 rounded-2xl border border-white/10 bg-white/[0.03] p-4"
@@ -311,12 +320,12 @@ export function BookingSection({
                     <item.icon className="h-5 w-5" />
                   </div>
                   <div>
-                    <h3 className="text-xs sm:text-sm font-bold text-white">
-                      {item.title}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-slate-400 leading-snug">
-                      {item.desc}
-                    </p>
+                    <EditableElement targetId={`delivery.home.${sId}.points.${i}.title`} componentKey="BookingSection" elementKey={`points.${i}.title`} label={`Point ${i + 1} Title`} defaultValue={item.title}>
+                      {(val) => <h3 className="text-xs sm:text-sm font-bold text-white">{val || item.title}</h3>}
+                    </EditableElement>
+                    <EditableElement targetId={`delivery.home.${sId}.points.${i}.desc`} componentKey="BookingSection" elementKey={`points.${i}.desc`} label={`Point ${i + 1} Text`} defaultValue={item.desc}>
+                      {(val) => <p className="mt-0.5 text-xs text-slate-400 leading-snug">{val || item.desc}</p>}
+                    </EditableElement>
                   </div>
                 </div>
               ))}
@@ -398,24 +407,14 @@ export function BookingSection({
                       className="space-y-5"
                     >
                       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                        <InputField
-                          icon={<MapPinIcon className="h-4 w-4" />}
-                          label="Pickup Location"
-                          placeholder="e.g. Industrial Area, Nairobi"
-                          value={pickupAddress}
-                          onChange={handleFieldChange(setPickupAddress)}
-                          primaryColor={primaryColor}
-                          required
-                        />
-                        <InputField
-                          icon={<MapPinIcon className="h-4 w-4" />}
-                          label="Destination"
-                          placeholder="e.g. Westlands, Delta Corner"
-                          value={dropoffAddress}
-                          onChange={handleFieldChange(setDropoffAddress)}
-                          primaryColor={primaryColor}
-                          required
-                        />
+                        <div className="space-y-1.5">
+                          <label htmlFor="bk-from" className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Pick up from</label>
+                          <AddressInput id="bk-from" slug={slug} value={from} onChange={(next) => { setFrom(next); changed(); }} required placeholder="Building, street, area" className="h-12 w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 text-xs sm:text-sm font-medium text-white placeholder:text-slate-500 focus:border-white/40 focus:outline-none" />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label htmlFor="bk-to" className="block text-[11px] font-bold uppercase tracking-wider text-slate-400">Deliver to</label>
+                          <AddressInput id="bk-to" slug={slug} value={to} onChange={(next) => { setTo(next); changed(); }} required placeholder="Building, street, area" className="h-12 w-full rounded-xl border border-white/10 bg-slate-950/70 px-4 text-xs sm:text-sm font-medium text-white placeholder:text-slate-500 focus:border-white/40 focus:outline-none" />
+                        </div>
                         <InputField
                           icon={<ScaleIcon className="h-4 w-4" />}
                           label="Cargo Weight (KG)"
@@ -439,10 +438,8 @@ export function BookingSection({
                               }
                               className="h-12 w-full appearance-none rounded-xl border border-white/10 bg-slate-950/70 px-4 pr-10 text-xs sm:text-sm font-semibold text-white outline-none transition-colors focus:border-white/30"
                             >
-                              <option value="STANDARD">Standard Dispatch</option>
-                              <option value="EXPRESS">Express Courier</option>
-                              <option value="SAME_DAY">Same-Day Urgent</option>
-                              <option value="COLD_CHAIN">Cold-Chain Refrigerated</option>
+                              {services.length === 0 && <option value="STANDARD">Standard</option>}
+                              {services.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
                             </select>
                             <ChevronDownIcon className="pointer-events-none absolute right-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                           </div>
@@ -460,6 +457,12 @@ export function BookingSection({
                         </div>
                       )}
 
+                      {askForPrice && (
+                        <div role="status" className="space-y-4 rounded-2xl border border-white/15 bg-slate-950/80 p-5">
+                          <p className="text-sm text-slate-200">{askForPrice}</p>
+                          <button type="button" onClick={handleProceedToBook} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-emerald-500 px-6 text-xs font-extrabold uppercase tracking-wider text-slate-950 hover:bg-emerald-400">Ask for a price <ArrowRightIcon className="h-4 w-4" /></button>
+                        </div>
+                      )}
                       {/* Calculated Quote Breakdown Card */}
                       {quoteResult ? (
                         <motion.div
@@ -470,18 +473,17 @@ export function BookingSection({
                           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-4">
                             <div>
                               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                                Estimated Dispatch Fee
+                                Price, tax included
                               </p>
                               <p
                                 className="mt-0.5 text-3xl sm:text-4xl font-black tabular-nums"
                                 style={{ color: primaryColor }}
                               >
-                                {quoteResult.currency || "$"}
-                                {Number(quoteResult.total).toFixed(2)}
+                                {money(quoteResult.total, quoteResult.currency)}
                               </p>
                             </div>
 
-                            <div className="flex gap-4 text-right">
+                            {(quoteResult as any).distanceSource === "COORDINATES" && <div className="flex gap-4 text-right">
                               <div className="rounded-xl bg-white/5 px-3.5 py-2">
                                 <span className="block text-[10px] font-bold uppercase tracking-wider text-slate-400">
                                   Distance
@@ -498,7 +500,7 @@ export function BookingSection({
                                   ~{quoteResult.estimatedTimeMins} mins
                                 </span>
                               </div>
-                            </div>
+                            </div>}
                           </div>
 
                           <div className="flex flex-col sm:flex-row gap-3">
@@ -524,12 +526,12 @@ export function BookingSection({
                         <button
                           type="submit"
                           disabled={loadingQuote}
-                          className="inline-flex h-13 w-full items-center justify-center gap-2.5 rounded-xl px-6 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
+                          className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl px-6 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99] disabled:opacity-60"
                           style={{ backgroundColor: primaryColor }}
                         >
                           <span>
                             {loadingQuote
-                              ? "Calculating Optimal Route..."
+                              ? "Working out the price..."
                               : buttonText}
                           </span>
                           <PaperAirplaneIcon className="h-4 w-4" />
@@ -558,10 +560,10 @@ export function BookingSection({
                         </div>
                         <div>
                           <h3 className="text-lg sm:text-xl font-black text-white">
-                            Live Consignment Tracking
+                            Track a Shipment
                           </h3>
                           <p className="mt-1 text-xs sm:text-sm text-slate-400 leading-relaxed">
-                            Enter your waybill or consignment ID to view live GPS location, driver status, and delivery milestones.
+                            Enter the number from your confirmation to see where it is.
                           </p>
                         </div>
                       </div>
@@ -571,25 +573,25 @@ export function BookingSection({
                           htmlFor="consignment-id"
                           className="block text-[11px] font-bold uppercase tracking-wider text-slate-400"
                         >
-                          Consignment / Tracking ID
+                          Tracking number
                         </label>
                         <input
                           id="consignment-id"
                           type="text"
                           value={trackingCode}
                           onChange={(e) => setTrackingCode(e.target.value)}
-                          placeholder="e.g. TRK-990-221-X"
-                          className="h-13 w-full rounded-xl border border-white/15 bg-slate-950/80 px-4 text-sm sm:text-base font-mono font-bold tracking-widest text-white placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-600 outline-none transition-colors focus:border-white/40"
+                          placeholder="TRK-"
+                          className="h-12 w-full rounded-xl border border-white/15 bg-slate-950/80 px-4 text-sm sm:text-base font-mono font-bold tracking-widest text-white placeholder:font-sans placeholder:font-normal placeholder:tracking-normal placeholder:text-slate-600 outline-none transition-colors focus:border-white/40"
                         />
                       </div>
 
                       <button
                         type="submit"
                         disabled={!trackingCode.trim()}
-                        className="inline-flex h-13 w-full items-center justify-center gap-2.5 rounded-xl px-6 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-12 w-full items-center justify-center gap-2.5 rounded-xl px-6 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-40"
                         style={{ backgroundColor: primaryColor }}
                       >
-                        <span>Locate Consignment Now</span>
+                        <span>Track</span>
                         <ArrowRightIcon className="h-4 w-4" />
                       </button>
                     </motion.form>
@@ -613,15 +615,11 @@ export function BookingSection({
                           <PhoneArrowUpRightIcon className="h-6 w-6" />
                         </div>
                         <div>
-                          <div className="inline-flex items-center gap-2 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                            Dispatchers Online 24/7
-                          </div>
                           <h3 className="mt-1.5 text-lg sm:text-xl font-black text-white">
-                            Dedicated Operations Desk
+                            Talk to Us
                           </h3>
                           <p className="mt-1 text-xs sm:text-sm text-slate-400 leading-relaxed">
-                            Coordinate multi-drop manifests, dedicated commercial trucks, customs documentation, or urgent route diversions.
+                            Regular runs, large loads or a question about a shipment: write to us and we will reply.
                           </p>
                         </div>
                       </div>
@@ -631,14 +629,14 @@ export function BookingSection({
                           href={contactUrl}
                           className="inline-flex h-12 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 text-xs font-extrabold uppercase tracking-wider text-white transition-colors hover:bg-white/10"
                         >
-                          <span>Send Dispatch Inquiry</span>
+                          <span>Write to us</span>
                         </Link>
                         <Link
                           href={bookBaseUrl}
                           className="inline-flex h-12 items-center justify-center gap-2 rounded-xl px-5 text-xs font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110"
                           style={{ backgroundColor: primaryColor }}
                         >
-                          <span>Book Dedicated Fleet</span>
+                          <span>Book a delivery</span>
                           <ArrowRightIcon className="h-4 w-4" />
                         </Link>
                       </div>

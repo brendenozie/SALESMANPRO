@@ -17,6 +17,10 @@ interface DeliveryRouteMapProps {
   dropoffAddress?: string;
   riderName?: string;
   isLive?: boolean;
+  /** Draw only what is known: no assumed places and no assumed rider position. */
+  knownOnly?: boolean;
+  /** When the rider's phone last reported a position. */
+  riderSeenAt?: string | null;
 }
 
 // Default reference coordinates (Nairobi CBD)
@@ -206,14 +210,23 @@ export default function DeliveryRouteMap({
   dropoffAddress,
   riderName,
   isLive = true,
+  knownOnly = false,
+  riderSeenAt,
 }: DeliveryRouteMapProps) {
+  if (knownOnly && (!pickupCoords || !dropoffCoords)) {
+    return (
+      <p className="rounded-2xl border border-dashed border-slate-300 p-6 text-center text-xs text-slate-600 dark:border-slate-700 dark:text-slate-300">
+        No map: these addresses have no exact position.
+      </p>
+    );
+  }
   const pickup = pickupCoords || DEFAULT_PICKUP;
   const dropoff = dropoffCoords || DEFAULT_DROPOFF;
 
   // Fallback simulated position along route if rider is assigned and in-transit but coords are not yet streamed
   const effectiveRider =
     riderCoords ||
-    (isLive
+    (isLive && !knownOnly
       ? {
           lat: pickup.lat + (dropoff.lat - pickup.lat) * 0.45,
           lng: pickup.lng + (dropoff.lng - pickup.lng) * 0.45,
@@ -233,8 +246,14 @@ export default function DeliveryRouteMap({
 
       {/* Floating GPS Status Pill */}
       <div className="absolute top-3 left-3 z-[400] bg-slate-900/85 backdrop-blur-md text-white px-3 py-1.5 rounded-full flex items-center gap-2 shadow-lg border border-white/10 text-[11px] font-bold">
-        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span>Route Telematics Active</span>
+        {!knownOnly && <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>}
+        <span>
+          {!knownOnly
+            ? "Route Telematics Active"
+            : effectiveRider && riderSeenAt
+              ? `Rider last seen ${new Date(riderSeenAt).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+              : "Planned route"}
+        </span>
       </div>
     </div>
   );

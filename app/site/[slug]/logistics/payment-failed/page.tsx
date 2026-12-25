@@ -1,28 +1,27 @@
-// app/payment-failed/page.tsx
-import React from "react";
-import Link from "next/link";
+'use client';
 
-interface FailedPageProps {
-  searchParams: Promise<{ orderId?: string }>;
+import React, { Suspense } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useStoreUrl } from '@/components/site/services/useServiceBooking';
+import { card, LogisticsPage, solid, useBrand } from '@/components/site/logistics/ui';
+
+/** Where a gateway may send the customer back. The address proves nothing, so this points to the booking's true state. */
+function PaymentReturn() {
+  const query = useSearchParams();
+  const storeUrl = useStoreUrl();
+  const { primary } = useBrand();
+  const tracking = query.get('tracking') || query.get('trackingNumber') || '';
+  return (
+    <LogisticsPage id="paymentFailed" title="Payment not completed">
+      <div className={`${card} p-7`}>
+        <p>The payment did not go through. You can try again from your booking.</p>
+        <Link href={storeUrl('/logistics/checkout', tracking ? { tracking } : undefined)} className={`${solid} mt-5`} style={{ backgroundColor: primary }}>Try again</Link>
+      </div>
+    </LogisticsPage>
+  );
 }
 
-export default async function PaymentFailedPage({ searchParams }: FailedPageProps) {
-  const { orderId } = await searchParams;
-
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-red-50 p-6">
-      <div className="bg-white rounded-lg shadow-lg p-8 max-w-md text-center">
-        <h1 className="text-3xl font-bold text-red-700 mb-4">Payment Failed</h1>
-        <p className="text-gray-700 mb-6">
-          Oops! Something went wrong{orderId ? ` with Order #${orderId}` : ""}. 
-          Your card was not charged.
-        </p>
-        <Link href={`/checkout?orderId=${orderId}`}>
-          <a className="inline-block bg-red-600 text-white px-6 py-2 rounded hover:bg-red-700 transition">
-            Retry Payment
-          </a>
-        </Link>
-      </div>
-    </div>
-  );
+export default function Page() {
+  return <Suspense fallback={null}><PaymentReturn /></Suspense>;
 }

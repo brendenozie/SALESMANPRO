@@ -2,172 +2,80 @@ import { NextRequest, NextResponse } from "next/server";
 import { getAuthSession } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { getOrderViewer } from "@/lib/orders/orderViewer";
+import { bucketOf } from "@/lib/logistics/deliveryStatusGroups";
+import { findLogisticsCompany } from "@/lib/logistics/shipments";
+import { shipmentsOf } from "@/lib/logistics/customerShipments";
+import { CUSTOMER_CANCELLABLE, CUSTOMER_CHANGEABLE, isRealProof, statusLabel } from "@/lib/logistics/shipmentView";
+import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 
-export async function GET(
-  req: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
-) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
+/** A signed-in customer's shipments with this business. */
+export async function GET(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
+  const ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
+  if (!rateLimit(ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
     return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
   }
-
   try {
     const session = await getAuthSession();
-    if (!session?.user?.id) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
+    const viewer = await getOrderViewer(session?.user as any);
+    if (!session?.user || !viewer) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    const company = await findLogisticsCompany((await params).slug);
+    if (!company) return NextResponse.json({ error: "Store not found" }, { status: 404 });
 
-    const { slug } = await params;
-    const company = await prisma.company.findFirst({
-      where: {
-        OR: [{ slug }, { domain: slug }],
-      },
-      select: { id: true, name: true, currency: true },
+    const [deliveries, savedAddresses] = await Promise.all([
+      prisma.delivery.findMany({
+        where: { companyId: company.id, ...shipmentsOf(viewer) },
+        include: {
+          CustomerOrders: { take: 1, select: { id: true, paymentOption: true, paymentStatus: true, invoices: { take: 1, select: { invoiceNumber: true, status: true } } } },
+          rider: { select: { name: true } },
+          vehicle: { select: { registration: true } },
+          tracking: { orderBy: { recordedAt: "desc" }, take: 20 },
+          proofs: { orderBy: { createdAt: "desc" } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 200,
+      }),
+      prisma.address.findMany({ where: { userId: viewer.id }, take: 20 }).catch(() => []),
+    ]);
+
+    const rows = deliveries.map((d) => {
+      const bucket = bucketOf(d.status);
+      const order = d.CustomerOrders[0];
+      const proof = d.proofs.find((p) => isRealProof(p));
+      const deliveredAt = d.tracking.find((t) => t.status === "DELIVERED")?.recordedAt ?? null;
+      return {
+        id: d.id, trackingNumber: d.trackingNumber, token: buildSignedTrackingToken(company.id, d.trackingNumber),
+        status: d.status, statusLabel: statusLabel(d.status), bucket,
+        pickupAddress: d.pickupAddress, deliveryAddress: d.deliveryAddress,
+        senderName: d.senderName, senderPhone: d.senderPhone, recipientName: d.recipientName, recipientPhone: d.recipientPhone,
+        packageDescription: d.packageDescription, packageWeightKg: d.packageWeightKg || d.weightKg, serviceType: d.serviceType,
+        fee: d.totalAmount, paid: order?.paymentStatus === "COMPLETED", paymentStatus: order?.paymentStatus || null, paymentOption: order?.paymentOption || null,
+        invoiceNumber: order?.invoices?.[0]?.invoiceNumber || null,
+        scheduledFor: d.scheduledFor, createdAt: d.createdAt, deliveredAt,
+        driver: d.rider?.name || d.riderName || null, vehicle: d.vehicle?.registration || null, latestTracking: d.tracking[0] ? { status: d.tracking[0].status, at: d.tracking[0].recordedAt } : null,
+        orderNumber: order?.id || null, hasProof: bucket === "delivered" && Boolean(proof), proofRecipient: bucket === "delivered" ? proof?.recipientName || null : null,
+        canCancel: CUSTOMER_CANCELLABLE.includes(d.status), canReschedule: CUSTOMER_CHANGEABLE.includes(d.status),
+      };
     });
-
-    if (!company) {
-      return NextResponse.json({ error: "Store not found" }, { status: 404 });
-    }
-
-    const userId = session.user.id;
-    const userEmail = session.user.email;
-
-    // Find consumer record
-    const consumer = await prisma.consumer.findFirst({
-      where: {
-        companyId: company.id,
-        OR: [
-          { userId },
-          ...(userEmail ? [{ user: { email: userEmail } }] : []),
-        ],
-      },
-      select: { id: true },
-    });
-
-    // Query all deliveries for this user
-    const deliveries = await prisma.delivery.findMany({
-      where: {
-        companyId: company.id,
-        OR: [
-          ...(consumer ? [{ consumerId: consumer.id }] : []),
-          ...(userEmail ? [{ customerEmail: userEmail }] : []),
-          {
-            CustomerOrders: {
-              some: {
-                OR: [
-                  ...(consumer ? [{ consumerId: consumer.id }] : []),
-                  ...(userEmail ? [{ email: userEmail }] : []),
-                ],
-              },
-            },
-          },
-        ],
-      },
-      include: {
-        CustomerOrders: {
-          select: {
-            id: true,
-            totalPrice: true,
-            status: true,
-            paymentOption: true,
-          },
-        },
-        rider: {
-          select: {
-            name: true,
-            phone: true,
-          },
-        },
-        vehicle: {
-          select: {
-            model: true,
-            registration: true,
-          },
-        },
-        tracking: {
-          orderBy: { recordedAt: "desc" },
-          take: 1,
-        },
-        proofs: {
-          orderBy: { createdAt: "desc" },
-          take: 1,
-        },
-      },
-      orderBy: { createdAt: "desc" },
-    });
-
-    const activeStatuses = [
-      "REQUESTED",
-      "QUOTED",
-      "PENDING_PAYMENT",
-      "CONFIRMED",
-      "SCHEDULED",
-      "DRIVER_ASSIGNED",
-      "DRIVER_EN_ROUTE_TO_PICKUP",
-      "ARRIVED_AT_PICKUP",
-      "PICKED_UP",
-      "IN_TRANSIT",
-      "ARRIVED_AT_DESTINATION",
-      "OUT_FOR_DELIVERY",
-    ];
-
-    const activeDeliveries = deliveries.filter((d) => activeStatuses.includes(d.status));
-    const completedDeliveries = deliveries.filter((d) => !activeStatuses.includes(d.status));
-
-    const totalSpent = deliveries.reduce((acc, curr) => acc + (curr.totalAmount || curr.deliveryFee || 0), 0);
-
+    const closed = ["delivered", "cancelled", "returned"];
+    const active = rows.filter((r) => !closed.includes(r.bucket));
+    const done = rows.filter((r) => closed.includes(r.bucket));
     return NextResponse.json({
       success: true,
-      currency: company.currency || "USD",
-      user: {
-        id: session.user.id,
-        name: session.user.name,
-        email: session.user.email,
-        image: session.user.image,
-      },
+      currency: company.currency || "KES",
+      user: { id: viewer.id, name: session.user.name, email: session.user.email, image: session.user.image },
       stats: {
-        activeCount: activeDeliveries.length,
-        completedCount: completedDeliveries.length,
-        totalDeliveries: deliveries.length,
-        totalSpent,
+        activeCount: active.length,
+        completedCount: rows.filter((r) => r.bucket === "delivered").length,
+        totalDeliveries: rows.length,
+        totalSpent: rows.filter((r) => r.paid).reduce((sum, r) => sum + Number(r.fee || 0), 0),
       },
-      activeDeliveries: activeDeliveries.map((d) => ({
-        id: d.id,
-        trackingNumber: d.trackingNumber,
-        status: d.status,
-        pickupAddress: d.pickupAddress,
-        deliveryAddress: d.deliveryAddress,
-        packageDescription: d.packageDescription,
-        packageWeightKg: d.packageWeightKg || d.weightKg,
-        fee: d.totalAmount || d.deliveryFee,
-        scheduledFor: d.scheduledFor,
-        createdAt: d.createdAt,
-        driver: d.rider?.name || null,
-        vehicle: d.vehicle?.registration || null,
-        latestTracking: d.tracking?.[0] || null,
-        orderNumber: d.CustomerOrders?.[0]?.id || null,
-      })),
-      completedDeliveries: completedDeliveries.map((d) => ({
-        id: d.id,
-        trackingNumber: d.trackingNumber,
-        status: d.status,
-        pickupAddress: d.pickupAddress,
-        deliveryAddress: d.deliveryAddress,
-        packageDescription: d.packageDescription,
-        fee: d.totalAmount || d.deliveryFee,
-        deliveredAt: d.scheduledFor || d.createdAt,
-        hasProof: d.proofs.length > 0,
-        proofRecipient: d.proofs[0]?.recipientName || null,
-        proofSignatureUrl: d.proofs[0]?.signatureUrl || null,
-      })),
-      savedAddresses: [],
+      activeDeliveries: active,
+      completedDeliveries: done,
+      savedAddresses,
     });
-  } catch (error: any) {
-    console.error("Error fetching customer logistics data:", error);
-    return NextResponse.json(
-      { error: "Failed to load customer profile" },
-      { status: 500 }
-    );
+  } catch (error) {
+    console.error("[ME_LOGISTICS_ERROR]", error);
+    return NextResponse.json({ error: "Failed to load customer profile" }, { status: 500 });
   }
 }

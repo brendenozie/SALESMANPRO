@@ -1,4 +1,5 @@
-import { mayBypassHandoverPin, visibleDeliveries } from "@/lib/logistics/staffAccess";
+import { visibleDeliveries, withoutPin } from "@/lib/logistics/staffAccess";
+import { isRealProof, PIN_PENDING } from "@/lib/logistics/shipmentView";
 import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
@@ -55,10 +56,12 @@ export const GET = withApiHandler(
         return json({ success: false, message: "Delivery not found" }, 404);
       }
 
-      if (!mayBypassHandoverPin(context)) {
-        for (const proof of (delivery as any).proofs || []) proof.otpCode = null;
-      }
-      return json({ success: true, data: delivery });
+      const pin = (delivery as any).proofs?.find((p: any) => p.otpCode && p.notes === PIN_PENDING)?.otpCode || null;
+      const shown: any = withoutPin(context, delivery as any);
+      return json({
+        success: true,
+        data: { ...shown, handoverOtp: shown === delivery ? pin : null, hasPin: Boolean(pin), proof: shown.proofs?.find((p: any) => isRealProof(p)) || null },
+      });
     } catch (error) {
       console.error("[DELIVERY_GET_ID]", error);
       return json({ success: false, message: "Failed to fetch delivery" }, 500);
@@ -124,6 +127,9 @@ export const PATCH = withApiHandler(
           }
           numericFields[key] = n;
         }
+      }
+      if (existingDelivery.serviceType && numericFields.deliveryFee !== undefined && numericFields.deliveryFee !== existingDelivery.deliveryFee) {
+        return json({ success: false, message: "Send the customer a new price instead of changing the fee here" }, 409);
       }
       let scheduledFor: Date | null | undefined;
       if (body.scheduledFor !== undefined) {
