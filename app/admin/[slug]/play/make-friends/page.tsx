@@ -38,25 +38,25 @@ interface FriendActivityItem {
 
 const CARD_THEMES = [
   {
-    wellBg: "bg-rose-100",
+    wellBg: "bg-rose-100 dark:bg-rose-900/40",
     iconColor: "text-rose-500",
-    borderBottom: "border-b-rose-200",
+    borderBottom: "border-b-rose-200 dark:border-b-rose-900",
     hoverRing: "hover:ring-rose-200",
     badgeText: "Sharing & Care",
     Icon: HiHeart,
   },
   {
-    wellBg: "bg-amber-100",
+    wellBg: "bg-amber-100 dark:bg-amber-900/40",
     iconColor: "text-amber-500",
-    borderBottom: "border-b-amber-200",
+    borderBottom: "border-b-amber-200 dark:border-b-amber-900",
     hoverRing: "hover:ring-amber-200",
     badgeText: "Warm Greetings",
     Icon: HiHandRaised,
   },
   {
-    wellBg: "bg-violet-100",
-    iconColor: "text-violet-600",
-    borderBottom: "border-b-violet-200",
+    wellBg: "bg-violet-100 dark:bg-violet-900/40",
+    iconColor: "text-violet-600 dark:text-violet-400",
+    borderBottom: "border-b-violet-200 dark:border-b-violet-900",
     hoverRing: "hover:ring-violet-200",
     badgeText: "Teamwork Play",
     Icon: HiPuzzlePiece,
@@ -102,28 +102,28 @@ const MOOD_OPTIONS = [
     label: "Happy",
     emoji: "😊",
     reply: "That is wonderful! Share your bright smile with a friend today.",
-    bg: "bg-amber-50 border-amber-200 text-amber-800",
+    bg: "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-200",
   },
   {
     id: "excited",
     label: "Excited",
     emoji: "🤩",
     reply: "Yay! Let's channel that awesome energy into playing together.",
-    bg: "bg-emerald-50 border-emerald-200 text-emerald-800",
+    bg: "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200",
   },
   {
     id: "calm",
     label: "Calm & Kind",
     emoji: "😌",
     reply: "Feeling peaceful helps us listen carefully and be great helpers.",
-    bg: "bg-sky-50 border-sky-200 text-sky-800",
+    bg: "bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-900 text-sky-800 dark:text-sky-200",
   },
   {
     id: "shy",
     label: "A Little Shy",
     emoji: "🙈",
     reply: "That is completely okay! Even a small wave is a great way to say hi.",
-    bg: "bg-violet-50 border-violet-200 text-violet-800",
+    bg: "bg-violet-50 dark:bg-violet-950/40 border-violet-200 dark:border-violet-900 text-violet-800 dark:text-violet-200",
   },
 ];
 
@@ -258,7 +258,7 @@ export default function MakeFriendsPage() {
   const activeMoodObj = MOOD_OPTIONS.find((m) => m.id === selectedMood);
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8">
       {/* Persistent Sticker Album Dock */}
       <StickerAlbumModal schoolSlug={effectiveSlug} />
 
@@ -267,30 +267,30 @@ export default function MakeFriendsPage() {
         <nav className="flex items-center justify-between gap-4">
           <Link
             href={slug ? `/admin/${slug}/play` : "/play"}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 transition active:scale-95"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 dark:border-slate-800 transition active:scale-95"
           >
-            <HiArrowLeft className="w-4 h-4 text-slate-500" />
+            <HiArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <span>Back to Play Hub</span>
           </Link>
 
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold shadow-sm">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] dark:bg-slate-950 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-extrabold shadow-sm">
             <HiStar className="w-4 h-4 text-amber-400" />
             <span>{stars} Stars</span>
           </div>
         </nav>
 
         {/* Friendship Hub Hero Header */}
-        <header className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <header className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-4 sm:gap-5">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-violet-100 border-2 border-violet-200 flex items-center justify-center text-violet-600 shrink-0">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-violet-100 dark:bg-violet-900/40 border-2 border-violet-200 dark:border-violet-900 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0">
               <HiUserGroup className="w-9 h-9 sm:w-10 sm:h-10" />
             </div>
 
             <div>
-              <h1 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
                 Meet &amp; Make Friends
               </h1>
-              <p className="text-sm sm:text-base text-slate-500 font-medium mt-1">
+              <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium mt-1">
                 Practice kindness, sharing, and cheerful greetings with classmates
               </p>
             </div>
@@ -307,7 +307,7 @@ export default function MakeFriendsPage() {
           <div className="flex items-center justify-between px-1">
             <h2
               id="friendship-activities-heading"
-              className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight"
+              className="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight"
             >
               Friendship Adventures
             </h2>
@@ -321,12 +321,12 @@ export default function MakeFriendsPage() {
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="h-56 rounded-3xl bg-white border border-slate-200/80 p-6 animate-pulse flex flex-col justify-between"
+                  className="h-56 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 animate-pulse flex flex-col justify-between"
                 >
-                  <div className="w-16 h-16 rounded-2xl bg-slate-100" />
+                  <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800" />
                   <div className="space-y-2">
-                    <div className="h-5 w-3/4 rounded-lg bg-slate-100" />
-                    <div className="h-4 w-full rounded-lg bg-slate-100" />
+                    <div className="h-5 w-3/4 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                    <div className="h-4 w-full rounded-lg bg-slate-100 dark:bg-slate-800" />
                   </div>
                 </div>
               ))}
@@ -340,7 +340,7 @@ export default function MakeFriendsPage() {
                     key={activity.id}
                     type="button"
                     onClick={() => handleActivitySelect(activity)}
-                    className={`group bg-white rounded-3xl p-6 text-left border border-slate-200/80 border-b-4 ${activity.theme.borderBottom} shadow-sm hover:shadow-md hover:-translate-y-1 active:translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between focus:outline-none focus:ring-4 ${activity.theme.hoverRing}`}
+                    className={`group bg-white dark:bg-slate-900 rounded-3xl p-6 text-left border border-slate-200/80 dark:border-slate-800 border-b-4 ${activity.theme.borderBottom} shadow-sm hover:shadow-md hover:-translate-y-1 active:translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between focus:outline-none focus:ring-4 ${activity.theme.hoverRing}`}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div
@@ -353,7 +353,7 @@ export default function MakeFriendsPage() {
                         )}
                       </div>
 
-                      <div className="w-10 h-10 rounded-full bg-slate-100 group-hover:bg-[#5B46E8] text-slate-400 group-hover:text-white flex items-center justify-center transition-colors">
+                      <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 group-hover:bg-[#5B46E8] text-slate-400 group-hover:text-white flex items-center justify-center transition-colors">
                         <HiPlay className="w-5 h-5 translate-x-0.5" />
                       </div>
                     </div>
@@ -362,10 +362,10 @@ export default function MakeFriendsPage() {
                       <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
                         {activity.theme.badgeText}
                       </span>
-                      <h3 className="text-xl font-black text-slate-800 group-hover:text-[#5B46E8] transition-colors leading-snug mt-0.5">
+                      <h3 className="text-xl font-black text-slate-800 dark:text-slate-100 group-hover:text-[#5B46E8] transition-colors leading-snug mt-0.5">
                         {activity.title}
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1.5 leading-relaxed">
+                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1.5 leading-relaxed">
                         {activity.description}
                       </p>
                     </div>
@@ -379,28 +379,28 @@ export default function MakeFriendsPage() {
         {/* Interactive Daily Feelings & Kindness Check-In */}
         <section
           aria-labelledby="feelings-checkin-heading"
-          className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-4"
+          className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5">
-              <div className="w-10 h-10 rounded-2xl bg-amber-100 text-amber-500 flex items-center justify-center">
+              <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-500 flex items-center justify-center">
                 <HiFaceSmile className="w-6 h-6" />
               </div>
               <div>
                 <h2
                   id="feelings-checkin-heading"
-                  className="text-base sm:text-lg font-black text-slate-900"
+                  className="text-base sm:text-lg font-black text-slate-900 dark:text-white"
                 >
                   Daily Feelings Check-In
                 </h2>
-                <p className="text-xs font-medium text-slate-500">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   Tap how your heart feels right now to earn +1 Kindness Star
                 </p>
               </div>
             </div>
 
             {moodStarClaimed && (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-extrabold">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">
                 <HiCheckCircle className="w-4 h-4 text-emerald-500" />
                 <span>+1 Kindness Star Earned</span>
               </span>
@@ -418,11 +418,11 @@ export default function MakeFriendsPage() {
                   className={`p-4 rounded-2xl border transition-all flex flex-col items-center justify-center gap-1.5 cursor-pointer ${
                     isSelected
                       ? "bg-[#ECE8FF] border-[#5B46E8] border-b-4 border-b-[#5B46E8] -translate-y-0.5 shadow-sm"
-                      : "bg-[#F8F9FA] border-slate-200/90 border-b-4 border-b-slate-200 hover:bg-white hover:-translate-y-0.5"
+                      : "bg-[#F8F9FA] dark:bg-slate-950 border-slate-200/90 dark:border-slate-800 border-b-4 border-b-slate-200 dark:border-b-slate-800 hover:bg-white dark:hover:bg-slate-800 hover:-translate-y-0.5"
                   }`}
                 >
                   <span className="text-3xl select-none">{mood.emoji}</span>
-                  <span className="text-xs sm:text-sm font-extrabold text-slate-800">
+                  <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">
                     {mood.label}
                   </span>
                 </button>

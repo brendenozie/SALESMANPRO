@@ -666,8 +666,6 @@ export async function mapStudentReportToDocumentData(
   const maxMarks = (reportData.subjects.length || 1) * 100;
   const totalScoreMarks = reportData.subjects.reduce((sum, s) => sum + s.averageScore, 0);
 
-  const present = Math.max(0, 70 - (reportData.totalAbsences || 0));
-
   return {
     documentType: "STUDENT_REPORT",
     templateId,
@@ -699,10 +697,10 @@ export async function mapStudentReportToDocumentData(
       overallGrade: reportData.overallLetterGrade,
       classRank: reportData.classRank,
       attendance: {
-        presentDays: present,
-        absentDays: reportData.totalAbsences || 0,
-        totalDays: 70,
-        attendanceRate: Math.round((present / 70) * 100),
+        presentDays: reportData.attendance.present,
+        absentDays: reportData.attendance.absent,
+        totalDays: reportData.attendance.total,
+        attendanceRate: reportData.attendance.total ? Math.round((reportData.attendance.present / reportData.attendance.total) * 100) : 0,
       },
       classTeacherComment: "Shows keen intellect and active academic participation.",
       principalComment: reportData.principalComment || "Commendable term result. Recommended to maintain this standard.",

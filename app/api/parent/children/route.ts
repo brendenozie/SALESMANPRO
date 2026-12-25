@@ -1,6 +1,9 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { scoreToCbcRating } from "@/lib/school/cbcEngine";
+import { RELEASED_GRADES } from "@/lib/school/portalAccess";
+import { markPercent, registerSummary } from "@/lib/school/portalData";
 import { cacheGet, cacheSet } from "@/lib/cache";
 
 const getHandler = async (request: Request, context: any) => {
@@ -37,11 +40,9 @@ const getHandler = async (request: Request, context: any) => {
       include: {
         children: {
           include: {
-            AttendanceRecord: {
-              select: { status: true },
-            },
             Grade: {
-              select: { gradeValue: true },
+              where: RELEASED_GRADES,
+              select: { score: true, maxScore: true },
             },
             StudentAcademicLevel: {
               orderBy: { assignedAt: "desc" },
@@ -84,34 +85,14 @@ const getHandler = async (request: Request, context: any) => {
     }
 
     // 2. Map and Calculate Statistics for each child
+    const registers = new Map(
+      await Promise.all(parentData.children.map(async (c) => [c.id, await registerSummary(c.id, c.companyId || parentData.companyId || "")] as const)),
+    );
     const childrenProfiles = parentData.children.map((student) => {
-      // Attendance percentage
-      const totalAttendance = student.AttendanceRecord.length;
-      const presentCount = student.AttendanceRecord.filter(
-        (r) => r.status === "PRESENT",
-      ).length;
-      const attendanceRate =
-        totalAttendance > 0
-          ? Math.round((presentCount / totalAttendance) * 100)
-          : 100;
-
-      // Average Grade
-      const gradeValues = student.Grade.map((g) => g.gradeValue).filter(
-        (v) => typeof v === "number" && v !== null,
-      ) as number[];
-      const avgNumeric =
-        gradeValues.length > 0
-          ? gradeValues.reduce((a, b) => a + b, 0) / gradeValues.length
-          : null;
-
-      const getLetterGrade = (num: number | null) => {
-        if (num === null) return "N/A";
-        if (num >= 90) return "A";
-        if (num >= 80) return "B";
-        if (num >= 70) return "C";
-        if (num >= 60) return "D";
-        return "F";
-      };
+      // Null while the school has not taken a register this term.
+      const attendanceRate = registers.get(student.id)?.rate ?? null;
+      const percents = student.Grade.map((g) => markPercent(g.score, g.maxScore));
+      const average = percents.length ? percents.reduce((a, b) => a + b, 0) / percents.length : null;
 
       // Pending assignments
       const allAssignmentIds = student.enrolledCourses.flatMap((ec) =>
@@ -125,11 +106,12 @@ const getHandler = async (request: Request, context: any) => {
       ).length;
 
       // Age calculation
-      let age = 0;
-      if (student.dateOfBirth) {
-        const birth = new Date(student.dateOfBirth);
-        age = new Date().getFullYear() - birth.getFullYear();
-      }
+      const birth = student.dateOfBirth ? new Date(student.dateOfBirth) : null;
+      const now = new Date();
+      const age =
+        birth && !Number.isNaN(birth.getTime())
+          ? now.getFullYear() - birth.getFullYear() - (now < new Date(now.getFullYear(), birth.getMonth(), birth.getDate()) ? 1 : 0)
+          : null;
 
       return {
         id: student.id,
@@ -144,7 +126,7 @@ const getHandler = async (request: Request, context: any) => {
         schoolName: student.Company?.name || "School",
         profileImageUrl: student.profilePicture || null,
         attendance: attendanceRate,
-        avgGrade: getLetterGrade(avgNumeric),
+        avgGrade: average === null ? "N/A" : scoreToCbcRating(average).code,
         pendingAssignments: pendingCount,
         lastActivity:
           student.updatedAt?.toISOString() || new Date().toISOString(),
@@ -154,13 +136,10 @@ const getHandler = async (request: Request, context: any) => {
     // 3. Aggregate Global Family Stats
     const familyStats = {
       totalChildren: childrenProfiles.length,
-      avgFamilyAttendance:
-        childrenProfiles.length > 0
-          ? Math.round(
-              childrenProfiles.reduce((acc, curr) => acc + curr.attendance, 0) /
-                childrenProfiles.length,
-            )
-          : 0,
+      avgFamilyAttendance: (() => {
+        const rates = childrenProfiles.map((c) => c.attendance).filter((r): r is number => r !== null);
+        return rates.length ? Math.round(rates.reduce((a, b) => a + b, 0) / rates.length) : null;
+      })(),
       totalFamilyPending: childrenProfiles.reduce(
         (acc, curr) => acc + curr.pendingAssignments,
         0,

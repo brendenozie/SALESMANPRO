@@ -16,6 +16,7 @@ import prisma from "@/server/db/prismadb";
 import { generateDocument } from "@/lib/documents/engine";
 import { createZipArchive, ZipFileInput } from "@/lib/documents/zipArchive";
 import { bulkGenerateReportCards } from "@/lib/school/schoolService";
+import { schoolDocumentRefusal } from "@/lib/school/documentAccess";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
@@ -55,9 +56,13 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: "Classroom stream not found." }, { status: 404 });
     }
 
-    const companyId = classroom.companyId || requestedCompanyId || session?.user?.companyId;
-    if (!companyId) {
+    const companyId = classroom.companyId;
+    if (!companyId || (requestedCompanyId && requestedCompanyId !== companyId)) {
       return NextResponse.json({ error: "Unable to resolve school tenant." }, { status: 400 });
+    }
+    const refusal = await schoolDocumentRefusal("CLASS_BROADSHEET", classroomId, session?.user, companyId);
+    if (refusal) {
+      return NextResponse.json({ error: refusal.message }, { status: refusal.status });
     }
 
     // 2. Resolve Term

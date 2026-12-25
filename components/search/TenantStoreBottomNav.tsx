@@ -505,6 +505,8 @@ export default function TenantStoreBottomNav() {
 
   // 1. Explicit merchant opt-out check
   const isExplicitlyDisabled = 
+    // A school sells nothing: no shop, basket or customer account.
+    (storeFormData as any)?.isSchool ||
     storeFormData?.hideBottomNav || 
     storeFormData?.themeSettings?.hideBottomNav;
 

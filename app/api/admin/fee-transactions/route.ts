@@ -90,7 +90,7 @@ export const GET = withApiHandler(async (request: NextRequest, context) => {
       transactionCount: transactions.length,
     },
   }, "Transactions retrieved successfully", 200);
-}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { studentId: "student", studentFeeRecordId: "studentFeeRecord" } });
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { studentId: "student", studentFeeRecordId: "studentFeeRecord" } });
 
 // POST /api/admin/fee-transactions
 export const POST = withApiHandler(async (request: NextRequest, context) => {

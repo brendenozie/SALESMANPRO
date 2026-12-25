@@ -1,17 +1,16 @@
 // app/api/teacher/courses/[courseId]/events/route.ts
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
+import { findForeignLink, writableFields } from "@/lib/auth/tenantRecords";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-export const GET = withApiHandler(async (request: Request, { params }: { params: { courseId: string } }) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+export const GET = withTeacherApi(async (request: Request, context) => {
+  const { params } = context;
 
   const { courseId } = params;
     if (!isValidObjectId(courseId)) {
@@ -43,7 +42,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
 
     const events = await prisma.event.findMany({
       take: 200,
-      where: { targetCourseIds: { has: courseId } },
+      where: { companyId: context.companyId, targetCourseIds: { has: courseId } },
       orderBy: { startDateTime: 'asc' },
     });
 
@@ -53,24 +52,23 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
       endDateTime: event.endDateTime?.toISOString() || null,
     }));
 
-    return formatResponse(true, { course: { id: course.id, title: course.title, academicLevelId: academicLevel.id, academicLevelName: academicLevel.name }, events });
+    return formatResponse(true, { course: { id: course.id, title: course.title, academicLevelId: academicLevel.id, academicLevelName: academicLevel.name }, events: formattedEvents });
   } catch (error: any) {
     console.error('Error fetching course events:', error);
     return formatResponse(false, null, "Failed to fetch events", 500);
   }
 });
 
-export const POST = withApiHandler(async (request: Request, context: any) => {
-  const companyId = context.companyId || context.user?.companyId;
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+export const POST = withTeacherApi(async (request: Request, context: any) => {
+  const { companyId } = context;
 
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const { id, title, startDateTime, endDateTime, eventType, eventStatus, organizerId, courseIdFromRoute } = body;
+  const { id, title, startDateTime, endDateTime, eventType, eventStatus } = body;
+  const courseId = context.params.courseId;
 
-  if (!title || !startDateTime || !eventType || !eventStatus || !organizerId || !companyId || !courseIdFromRoute) {
+  if (!title || !startDateTime || !eventType || !eventStatus) {
     return formatResponse(false, null, 'Missing required event data', 400);
   }
 
@@ -78,15 +76,19 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     const parsedStart = new Date(startDateTime);
     const parsedEnd = endDateTime ? new Date(endDateTime) : null;
 
-    const finalTargetCourseIds = Array.from(new Set([...(body.targetCourseIds || []), courseIdFromRoute]));
+    const finalTargetCourseIds = Array.from(new Set([...(body.targetCourseIds || []), courseId]));
 
-    const eventData = { ...body, startDateTime: parsedStart, endDateTime: parsedEnd, targetCourseIds: finalTargetCourseIds };
+    if (isNaN(parsedStart.getTime()) || (parsedEnd && !(parsedEnd > parsedStart))) return formatResponse(false, null, 'The event must end after it starts.', 400);
+    if (await findForeignLink(companyId, { course: finalTargetCourseIds })) return formatResponse(false, null, 'Course not found', 404);
+    if (id && !(await prisma.event.findFirst({ where: { id, companyId, ...(context.scope ? { organizerId: context.teacher.userId } : {}) }, select: { id: true } }))) return formatResponse(false, null, 'Event not found', 404);
+
+    const eventData: any = { ...writableFields('event', body), startDateTime: parsedStart, endDateTime: parsedEnd, targetCourseIds: finalTargetCourseIds };
 
     let event;
     if (id) {
       event = await prisma.event.update({ where: { id }, data: { ...eventData, updatedAt: new Date() } });
     } else {
-      event = await prisma.event.create({ data: eventData });
+      event = await prisma.event.create({ data: { ...eventData, companyId, organizerId: context.teacher.userId } });
     }
 
     return formatResponse(true, { ...event, startDateTime: event.startDateTime.toISOString(), endDateTime: event.endDateTime?.toISOString() || null });

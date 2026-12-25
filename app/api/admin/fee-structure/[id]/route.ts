@@ -130,6 +130,6 @@ async function handleDeleteFeeStructure(
   return formatResponse(true, null, "Fee structure deleted successfully", 200);
 }
 
-export const GET = withApiHandler(handleGetFeeStructure);
-export const PUT = withApiHandler(handlePutFeeStructure);
-export const DELETE = withApiHandler(handleDeleteFeeStructure);
+export const GET = withApiHandler(handleGetFeeStructure, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { id: "feeStructure" } });
+export const PUT = withApiHandler(handlePutFeeStructure, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "feeStructure" } });
+export const DELETE = withApiHandler(handleDeleteFeeStructure, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "feeStructure" } });

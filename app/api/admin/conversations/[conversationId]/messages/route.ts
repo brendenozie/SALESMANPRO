@@ -2,6 +2,8 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { conversationAccess } from "@/lib/auth/conversationAccess";
+import { notifyFamilyOfReply } from "@/lib/school/communication";
 import { VerifiedUser } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -27,19 +29,10 @@ const VALID_MESSAGE_TYPES = [
 // Helper: Invalidate conversation list caches when messages alter unread counts or lastMessageAt
 async function invalidateConversationListCache(
   companyId: string,
-  participantUserIds: string[],
+  _participantUserIds: string[],
 ) {
   try {
-    const keysToDelete = [
-      ...participantUserIds.flatMap((userId) => [
-        `admin:conversations:${companyId}:user:${userId}:archived:false`,
-        `admin:conversations:${companyId}:user:${userId}:archived:true`,
-      ]),
-      `admin:conversations:${companyId}:user:all:archived:false`,
-      `admin:conversations:${companyId}:user:all:archived:true`,
-    ];
-
-    await Promise.all(keysToDelete.map((key) => cacheDel(key)));
+    await cacheDel(`admin:conversations:${companyId}:*`);
   } catch (e) {
     console.error("Conversation list cache invalidation error:", e);
   }
@@ -53,11 +46,6 @@ export const GET = withApiHandler(
     if (!currentUser) {
       return formatResponse(false, null, "Unauthorized", 401);
     }
-
-    // Check Admin Status
-    const isAdmin =
-      currentUser.role === "ADMIN" ||
-      currentUser.role?.toLowerCase() === "admin";
 
     const userId = currentUser.id;
 
@@ -73,6 +61,11 @@ export const GET = withApiHandler(
       100,
     );
     const cursor = searchParams.get("cursor");
+
+    // The conversation must be the caller's own, or belong to the business they run. Checked before anything is read, cached or not.
+    if (!(await conversationAccess(currentUser, conversationId))) {
+      return formatResponse(false, null, "Access denied. User is not a participant.", 403);
+    }
 
     // 1️⃣ Check Cache for Message History
     const cacheKey = `admin:messages:${conversationId}:cursor:${cursor || "initial"}:limit:${limit}`;
@@ -103,15 +96,6 @@ export const GET = withApiHandler(
         include: { sender: { select: { id: true, name: true, email: true } } },
       }),
     ]);
-
-    if (!participant && !isAdmin) {
-      return formatResponse(
-        false,
-        null,
-        "Access denied. User is not a participant.",
-        403,
-      );
-    }
 
     // 3️⃣ Mark Unread Messages as Read
     if (
@@ -191,7 +175,6 @@ export const POST = withApiHandler(
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
     const {
-      senderId: rawSenderId,
       content,
       messageType = "TEXT",
       attachmentUrls = [],
@@ -201,7 +184,8 @@ export const POST = withApiHandler(
       recipientPhone,
     } = body;
 
-    const senderId = rawSenderId || context.user?.id;
+    // Always the person signed in. A name sent by the page is not proof of who is writing.
+    const senderId = context.user?.id;
 
     if (!senderId || !content) {
       return formatResponse(
@@ -443,6 +427,9 @@ export const POST = withApiHandler(
         deliveryErrors: deliveryErrors.length ? deliveryErrors : undefined,
         createdAt: message.createdAt ? message.createdAt.toISOString() : null,
       };
+
+      // A parent who wrote to the school hears about the answer.
+      void notifyFamilyOfReply({ conversationId: message.conversationId, messageId: message.id, senderId, content: message.content }).catch(() => {});
 
       return formatResponse(
         true,

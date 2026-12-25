@@ -47,8 +47,8 @@ const defaultScenarios: Record<string, ScenarioItem> = {
     scenario:
       "You and your classmate both want to play with the red fire truck at the same time in the play corner. What is the kindest thing to do?",
     icon: "🚒",
-    accentBg: "bg-rose-100",
-    accentBorder: "border-rose-200",
+    accentBg: "bg-rose-100 dark:bg-rose-900/40",
+    accentBorder: "border-rose-200 dark:border-rose-900",
     options: [
       {
         text: "Take turns: You drive for 3 minutes, then your friend drives!",
@@ -80,8 +80,8 @@ const defaultScenarios: Record<string, ScenarioItem> = {
     scenario:
       "A new pupil just joined your class! They are standing by the door holding their backpack and looking a little shy. What should you do?",
     icon: "👋",
-    accentBg: "bg-amber-100",
-    accentBorder: "border-amber-200",
+    accentBg: "bg-amber-100 dark:bg-amber-900/40",
+    accentBorder: "border-amber-200 dark:border-amber-900",
     options: [
       {
         text: "Smile, wave your hand, and say: 'Hello! Come sit next to me!'",
@@ -113,8 +113,8 @@ const defaultScenarios: Record<string, ScenarioItem> = {
     scenario:
       "You are building a tall tower with colorful blocks. A friend walks over and asks, 'Can I play with you?' What can you say?",
     icon: "🏰",
-    accentBg: "bg-violet-100",
-    accentBorder: "border-violet-200",
+    accentBg: "bg-violet-100 dark:bg-violet-900/40",
+    accentBorder: "border-violet-200 dark:border-violet-900",
     options: [
       {
         text: "'Yes! Can you help me build the tallest bridge for our tower?'",
@@ -147,19 +147,19 @@ const REFLECTION_FEELINGS = [
     id: "happy",
     label: "Happy & Warm",
     emoji: "😊",
-    wellBg: "bg-rose-100",
+    wellBg: "bg-rose-100 dark:bg-rose-900/40",
   },
   {
     id: "proud",
     label: "Proud of Kindness",
     emoji: "🌟",
-    wellBg: "bg-amber-100",
+    wellBg: "bg-amber-100 dark:bg-amber-900/40",
   },
   {
     id: "friend",
     label: "Like a Great Friend",
     emoji: "🤝",
-    wellBg: "bg-violet-100",
+    wellBg: "bg-violet-100 dark:bg-violet-900/40",
   },
 ];
 
@@ -273,8 +273,8 @@ export default function FriendActivityViewPage() {
                 icon:
                   (matched.activityType as { icon?: string } | undefined)
                     ?.icon || "🤝",
-                accentBg: "bg-violet-100",
-                accentBorder: "border-violet-200",
+                accentBg: "bg-violet-100 dark:bg-violet-900/40",
+                accentBorder: "border-violet-200 dark:border-violet-900",
                 options: Array.isArray(content.options)
                   ? content.options.map((opt: unknown) =>
                       typeof opt === "string"
@@ -384,12 +384,12 @@ export default function FriendActivityViewPage() {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm text-center space-y-3 max-w-sm w-full">
-          <div className="w-14 h-14 rounded-2xl bg-violet-100 text-violet-600 flex items-center justify-center mx-auto animate-pulse">
+      <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3 max-w-sm w-full">
+          <div className="w-14 h-14 rounded-2xl bg-violet-100 dark:bg-violet-900/40 text-violet-600 dark:text-violet-400 flex items-center justify-center mx-auto animate-pulse">
             <HiHeart className="w-7 h-7" />
           </div>
-          <p className="text-base font-black text-slate-800">
+          <p className="text-base font-black text-slate-800 dark:text-slate-100">
             Opening friendship story...
           </p>
         </div>
@@ -398,7 +398,7 @@ export default function FriendActivityViewPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans px-4 py-6 sm:px-8 sm:py-8 flex flex-col justify-between">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans px-4 py-6 sm:px-8 sm:py-8 flex flex-col justify-between">
       {/* Persistent Sticker Album Dock */}
       <StickerAlbumModal schoolSlug={effectiveSlug} />
 
@@ -411,20 +411,20 @@ export default function FriendActivityViewPage() {
                 ? `/admin/${slug}/play/make-friends`
                 : "/play/make-friends"
             }
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 transition active:scale-95"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 dark:border-slate-800 transition active:scale-95"
           >
-            <HiArrowLeft className="w-4 h-4 text-slate-500" />
+            <HiArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <span>All Friend Stories</span>
           </Link>
 
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold shadow-sm">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] dark:bg-slate-950 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-extrabold shadow-sm">
             <HiStar className="w-4 h-4 text-amber-400" />
             <span>{stars} Stars</span>
           </div>
         </nav>
 
         {/* 3-Step Visual Progress Tracker */}
-        <div className="bg-white rounded-2xl px-5 py-3.5 border border-slate-200/80 shadow-2xs flex items-center justify-between gap-2">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl px-5 py-3.5 border border-slate-200/80 dark:border-slate-800 shadow-2xs flex items-center justify-between gap-2">
           {[
             { step: 1, label: "1. Story" },
             { step: 2, label: "2. Kind Choice" },
@@ -438,14 +438,14 @@ export default function FriendActivityViewPage() {
                     className={`w-7 h-7 rounded-full text-xs font-black flex items-center justify-center transition-colors ${
                       active
                         ? "bg-[#5B46E8] text-white"
-                        : "bg-slate-100 text-slate-400"
+                        : "bg-slate-100 dark:bg-slate-800 text-slate-400"
                     }`}
                   >
                     {currentStep > item.step ? "✓" : item.step}
                   </span>
                   <span
                     className={`text-xs sm:text-sm font-extrabold ${
-                      active ? "text-slate-800" : "text-slate-400"
+                      active ? "text-slate-800 dark:text-slate-100" : "text-slate-400"
                     }`}
                   >
                     {item.label}
@@ -454,7 +454,7 @@ export default function FriendActivityViewPage() {
                 {idx < 2 && (
                   <div
                     className={`h-1 flex-1 rounded-full mx-1 transition-colors ${
-                      currentStep > item.step ? "bg-[#5B46E8]" : "bg-slate-100"
+                      currentStep > item.step ? "bg-[#5B46E8]" : "bg-slate-100 dark:bg-slate-800"
                     }`}
                   />
                 )}
@@ -464,7 +464,7 @@ export default function FriendActivityViewPage() {
         </div>
 
         {/* Scenario Story Card */}
-        <header className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm space-y-5">
+        <header className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
               <div
@@ -476,7 +476,7 @@ export default function FriendActivityViewPage() {
                 <span className="text-xs font-extrabold uppercase tracking-wider text-[#5B46E8]">
                   Friendship Story
                 </span>
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-0.5">
+                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight mt-0.5">
                   {currentScenario.title}
                 </h1>
               </div>
@@ -490,8 +490,8 @@ export default function FriendActivityViewPage() {
             </div>
           </div>
 
-          <div className="bg-[#F8F9FA] rounded-2xl p-5 sm:p-6 border border-slate-200/80">
-            <p className="text-base sm:text-xl font-bold text-slate-700 leading-relaxed">
+          <div className="bg-[#F8F9FA] dark:bg-slate-950 rounded-2xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800">
+            <p className="text-base sm:text-xl font-bold text-slate-700 dark:text-slate-200 leading-relaxed">
               &ldquo;{currentScenario.scenario}&rdquo;
             </p>
           </div>
@@ -503,7 +503,7 @@ export default function FriendActivityViewPage() {
             <div className="flex items-center justify-between px-1">
               <h2
                 id="choices-heading"
-                className="text-lg sm:text-xl font-black text-slate-800"
+                className="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100"
               >
                 What would you do?
               </h2>
@@ -518,18 +518,18 @@ export default function FriendActivityViewPage() {
                   key={idx}
                   type="button"
                   onClick={() => handleSelectOption(opt)}
-                  className="group bg-white rounded-3xl p-5 text-left border border-slate-200/80 border-b-4 border-b-slate-200 hover:border-[#7C5DFA] hover:border-b-[#5B46E8] shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0.5 transition-all duration-150 cursor-pointer flex items-center justify-between gap-4"
+                  className="group bg-white dark:bg-slate-900 rounded-3xl p-5 text-left border border-slate-200/80 dark:border-slate-800 border-b-4 border-b-slate-200 dark:border-b-slate-800 hover:border-[#7C5DFA] hover:border-b-[#5B46E8] shadow-sm hover:shadow-md hover:-translate-y-0.5 active:translate-y-0.5 transition-all duration-150 cursor-pointer flex items-center justify-between gap-4"
                 >
                   <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 rounded-2xl bg-[#F8F9FA] group-hover:bg-[#ECE8FF] flex items-center justify-center text-2xl shrink-0 transition-colors select-none">
+                    <div className="w-12 h-12 rounded-2xl bg-[#F8F9FA] dark:bg-slate-950 group-hover:bg-[#ECE8FF] flex items-center justify-center text-2xl shrink-0 transition-colors select-none">
                       {opt.emoji || "🤝"}
                     </div>
-                    <span className="text-base sm:text-lg font-extrabold text-slate-800 group-hover:text-[#5B46E8] transition-colors leading-snug">
+                    <span className="text-base sm:text-lg font-extrabold text-slate-800 dark:text-slate-100 group-hover:text-[#5B46E8] transition-colors leading-snug">
                       {opt.text}
                     </span>
                   </div>
 
-                  <div className="w-9 h-9 rounded-full bg-slate-100 group-hover:bg-[#5B46E8] text-slate-400 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                  <div className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 group-hover:bg-[#5B46E8] text-slate-400 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
                     <HiArrowRight className="w-4 h-4" />
                   </div>
                 </button>
@@ -545,8 +545,8 @@ export default function FriendActivityViewPage() {
             <div
               className={`rounded-3xl p-6 border-2 ${
                 selectedOption.isPositive
-                  ? "bg-emerald-50 border-emerald-200 text-emerald-950"
-                  : "bg-amber-50 border-amber-200 text-amber-950"
+                  ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-900 text-emerald-950"
+                  : "bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900 text-amber-950"
               } space-y-3`}
             >
               <div className="flex items-start justify-between gap-3">
@@ -579,7 +579,7 @@ export default function FriendActivityViewPage() {
                 <button
                   type="button"
                   onClick={() => setSelectedOption(null)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 hover:bg-white text-slate-700 text-xs font-extrabold border border-slate-200/80 transition cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 dark:bg-slate-900/80 hover:bg-white dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-extrabold border border-slate-200/80 dark:border-slate-800 transition cursor-pointer shrink-0"
                 >
                   <HiArrowPath className="w-3.5 h-3.5" />
                   <span>Change Choice</span>
@@ -593,12 +593,12 @@ export default function FriendActivityViewPage() {
 
             {/* Heart Reflection Picker (shown once a positive choice is made, or lets child reflect) */}
             {selectedOption.isPositive ? (
-              <div className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-4">
+              <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-4">
                 <div className="text-center space-y-1">
                   <span className="text-xs font-extrabold uppercase tracking-wider text-[#5B46E8]">
                     Final Step • Earn +2 Stars
                   </span>
-                  <h3 className="text-lg sm:text-xl font-black text-slate-900">
+                  <h3 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
                     {currentScenario.reflection}
                   </h3>
                 </div>
@@ -609,14 +609,14 @@ export default function FriendActivityViewPage() {
                       key={feel.id}
                       type="button"
                       onClick={() => handleCompleteAndSave(feel.label)}
-                      className="p-4 rounded-2xl bg-[#F8F9FA] hover:bg-[#ECE8FF] border border-slate-200 border-b-4 border-b-slate-200 hover:border-[#7C5DFA] hover:border-b-[#5B46E8] transition-all flex flex-col items-center justify-center gap-2 cursor-pointer active:translate-y-0.5"
+                      className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-slate-950 hover:bg-[#ECE8FF] border border-slate-200 dark:border-slate-800 border-b-4 border-b-slate-200 dark:border-b-slate-800 hover:border-[#7C5DFA] hover:border-b-[#5B46E8] transition-all flex flex-col items-center justify-center gap-2 cursor-pointer active:translate-y-0.5"
                     >
                       <div
                         className={`w-12 h-12 rounded-2xl ${feel.wellBg} flex items-center justify-center text-2xl select-none`}
                       >
                         {feel.emoji}
                       </div>
-                      <span className="text-sm font-extrabold text-slate-800">
+                      <span className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
                         {feel.label}
                       </span>
                     </button>
@@ -640,13 +640,13 @@ export default function FriendActivityViewPage() {
 
         {/* STAGE 3: Celebration & Next Adventure */}
         {isCompleted && (
-          <section className="bg-white rounded-3xl p-7 sm:p-10 border border-slate-200/80 border-b-4 border-b-amber-300 shadow-sm text-center space-y-5">
-            <div className="w-20 h-20 rounded-3xl bg-[#FFFBEB] border-2 border-amber-200 flex items-center justify-center mx-auto text-amber-400">
+          <section className="bg-white dark:bg-slate-900 rounded-3xl p-7 sm:p-10 border border-slate-200/80 dark:border-slate-800 border-b-4 border-b-amber-300 shadow-sm text-center space-y-5">
+            <div className="w-20 h-20 rounded-3xl bg-[#FFFBEB] dark:bg-slate-950 border-2 border-amber-200 dark:border-amber-900 flex items-center justify-center mx-auto text-amber-400">
               <HiSparkles className="w-11 h-11" />
             </div>
 
             <div className="space-y-2 max-w-lg mx-auto">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black">
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-xs font-black">
                 <HiStar className="w-4 h-4 text-amber-500" />
                 <span>
                   +2 Friendship Stars Earned{" "}
@@ -654,12 +654,12 @@ export default function FriendActivityViewPage() {
                 </span>
               </div>
 
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                 You Are a Wonderful Friend!
               </h2>
-              <p className="text-sm sm:text-base text-slate-500 font-medium">
+              <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium">
                 You felt{" "}
-                <strong className="text-slate-800">{reflectionResponse}</strong>{" "}
+                <strong className="text-slate-800 dark:text-slate-100">{reflectionResponse}</strong>{" "}
                 after making a kind choice in &ldquo;{currentScenario.title}
                 &rdquo;.
               </p>
@@ -669,7 +669,7 @@ export default function FriendActivityViewPage() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 font-bold text-xs sm:text-sm transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700/80 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm transition cursor-pointer"
               >
                 <HiArrowPath className="w-4 h-4" />
                 <span>Play Again</span>
@@ -678,7 +678,7 @@ export default function FriendActivityViewPage() {
               <button
                 type="button"
                 onClick={handleOpenCertificate}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 text-[#5B46E8] font-extrabold text-xs sm:text-sm transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-[#5B46E8] font-extrabold text-xs sm:text-sm transition cursor-pointer"
               >
                 <HiAcademicCap className="w-4 h-4" />
                 <span>Kindness Diploma</span>

@@ -1,7 +1,8 @@
 import { NextRequest } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { assertSchoolRole, resolveSchoolActorContext } from "@/lib/school/schoolAuthContext";
+import prisma from "@/server/db/prismadb";
+import { assertSchoolRole, assertTeacherCourseAccess, resolveSchoolActorContext } from "@/lib/school/schoolAuthContext";
 import { amendGradeWithAudit } from "@/lib/school/assessmentPolicyService";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -27,6 +28,11 @@ export const POST = withApiHandler(async (request: NextRequest) => {
   });
 
   assertSchoolRole(ctx, ["SCHOOL_ADMIN", "TEACHER"], "amend student grades");
+
+  const grade = await prisma.grade.findFirst({ where: { id: body.gradeId, companyId: ctx.companyId }, select: { courseId: true, maxScore: true } });
+  if (!grade) return formatResponse(false, null, "Mark not found.", 404);
+  assertTeacherCourseAccess(ctx, grade.courseId);
+  if (body.newScore > (grade.maxScore || 100)) return formatResponse(false, null, `The mark cannot be above ${grade.maxScore || 100}.`, 400);
 
   const result = await amendGradeWithAudit({
     companyId: ctx.companyId,

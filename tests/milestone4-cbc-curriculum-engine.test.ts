@@ -226,8 +226,8 @@ async function runMilestone4Tests() {
     );
 
     assert(
-      reportCard.attendanceSummary.totalDaysHeld === 4 && reportCard.attendanceSummary.daysAttended === 3,
-      `Attendance summary aggregated correctly (3 Present out of 4 days, Rate: ${reportCard.attendanceSummary.attendanceRate}%)`,
+      reportCard.attendanceSummary.totalDaysHeld === 4 && reportCard.attendanceSummary.daysAttended === 4 && reportCard.attendanceSummary.daysLate === 1,
+      `Attendance summary aggregated correctly (4 days attended out of 4, one of them late, Rate: ${reportCard.attendanceSummary.attendanceRate}%)`,
     );
 
     assert(

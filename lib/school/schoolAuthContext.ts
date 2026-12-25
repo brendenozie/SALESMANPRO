@@ -20,6 +20,8 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { AIPlatformError } from "@/lib/ai/types";
+import { authorizeStudent, authorizeTeacher, schoolStaffAccess, teacherScope } from "@/lib/school/portalAccess";
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
 
 export class SchoolAuthorizationError extends AIPlatformError {
   constructor(message: string, statusCode = 403, details?: unknown) {
@@ -200,8 +202,13 @@ export async function resolveSchoolActorContext(
       if (!student.loginCode || student.loginCode !== headerStudentCode?.trim()) {
         throw new AIPlatformError("UNAUTHORIZED_STUDENT", "Invalid student login code.", 403);
       }
-    } else if (headerStudentCode && student.loginCode && student.loginCode !== headerStudentCode.trim()) {
-      throw new AIPlatformError("UNAUTHORIZED_STUDENT", "Invalid student login code.", 403);
+    } else if (headerStudentCode?.trim()) {
+      if (student.loginCode !== headerStudentCode.trim()) {
+        throw new AIPlatformError("UNAUTHORIZED_STUDENT", "Invalid student login code.", 403);
+      }
+    } else if (!(await authorizeStudent(sessionUser, student.id)).ok) {
+      // Being signed in is not enough: the id must be the caller's own record, their child's, or a pupil of their school.
+      throw new AIPlatformError("UNAUTHORIZED_STUDENT", "You are not authorized to use this student's records.", 403);
     }
 
     return {
@@ -263,8 +270,13 @@ export async function resolveSchoolActorContext(
       if (!parent.loginCode || parent.loginCode !== headerParentCode?.trim()) {
         throw new AIPlatformError("UNAUTHORIZED_PARENT", "Invalid parent login code.", 403);
       }
-    } else if (headerParentCode && parent.loginCode && parent.loginCode !== headerParentCode.trim()) {
-      throw new AIPlatformError("UNAUTHORIZED_PARENT", "Invalid parent login code.", 403);
+    } else if (headerParentCode?.trim()) {
+      if (parent.loginCode !== headerParentCode.trim()) {
+        throw new AIPlatformError("UNAUTHORIZED_PARENT", "Invalid parent login code.", 403);
+      }
+    } else if (parent.userId !== sessionUser.id) {
+      const mayAct = (await schoolStaffAccess(sessionUser, company.id, ["school.manage"])) && !(await teacherScope(sessionUser, company.id));
+      if (!mayAct) throw new AIPlatformError("UNAUTHORIZED_PARENT", "You are not authorized to use this parent's records.", 403);
     }
 
     return {
@@ -327,8 +339,12 @@ export async function resolveSchoolActorContext(
       if (!educator.loginCode || educator.loginCode !== headerEducatorCode?.trim()) {
         throw new AIPlatformError("UNAUTHORIZED_EDUCATOR", "Invalid educator login code.", 403);
       }
-    } else if (headerEducatorCode && educator.loginCode && educator.loginCode !== headerEducatorCode.trim()) {
-      throw new AIPlatformError("UNAUTHORIZED_EDUCATOR", "Invalid educator login code.", 403);
+    } else if (headerEducatorCode?.trim()) {
+      if (educator.loginCode !== headerEducatorCode.trim()) {
+        throw new AIPlatformError("UNAUTHORIZED_EDUCATOR", "Invalid educator login code.", 403);
+      }
+    } else if (!(await authorizeTeacher(sessionUser, educator.id)).ok) {
+      throw new AIPlatformError("UNAUTHORIZED_EDUCATOR", "You are not authorized to act as this educator.", 403);
     }
 
     const courseIds = Array.from(
@@ -472,55 +488,38 @@ export async function resolveSchoolActorContext(
     );
   }
 
-  const isVerifiedAdminOrStaff =
+  // Rights come from the role held in this school. An administrator of another business has none here.
+  const staffAuth = activeStaffForCompany ? await resolveAuthorizationContext({ id: dbUser.id }, company.id) : null;
+  const staffMay = (...permissions: any[]) => Boolean(staffAuth?.authorized && hasAnyPermission(staffAuth, permissions));
+  const isTeacher = Boolean(educatorRecord) || (dbUser.role === "EDUCATOR" && dbUser.companyId === company.id);
+  const isSchoolAdmin =
     isSuperAdmin ||
     isCompanyOwner ||
-    dbUser.role === "ADMIN" ||
+    (["ADMIN", "HEADTEACHER"].includes(String(dbUser.role)) && dbUser.companyId === company.id) ||
     Boolean(headTeacherRecord) ||
-    Boolean(activeStaffForCompany);
+    (isTeacher ? staffMay("staff.edit") : staffMay("school.manage"));
+  const isFinance =
+    staffMay("finance.view", "finance.transactions") ||
+    Boolean(
+      activeStaffForCompany &&
+      dbUser.userRoles?.some((ur) => ur.role?.companyId === company!.id && /finance|account|bursar/i.test(ur.role?.name || "")),
+    );
 
-  // Determine exact school role:
-  // Evaluate studentRecord -> STUDENT and parentRecord -> PARENT BEFORE headerRoleHint
-  // so headerRoleHint can NEVER escalate a student or parent to SCHOOL_ADMIN, TEACHER, or FINANCE.
-  let resolvedRole: SchoolActorRole = "SCHOOL_ADMIN";
-  if (studentRecord && !isVerifiedAdminOrStaff && !educatorRecord) {
-    resolvedRole = "STUDENT";
-  } else if (parentRecord && !isVerifiedAdminOrStaff && !educatorRecord) {
-    resolvedRole = "PARENT";
-  } else if (
-    ["STUDENT", "SENIOR", "JUNIOR", "SOPHOMORE", "FRESHMAN"].includes(String(dbUser.role || "").toUpperCase()) &&
-    !isVerifiedAdminOrStaff
-  ) {
-    resolvedRole = "STUDENT";
-  } else if (dbUser.role === "PARENT" && !isVerifiedAdminOrStaff) {
-    resolvedRole = "PARENT";
-  } else if (
-    headerRoleHint &&
-    (isVerifiedAdminOrStaff || Boolean(educatorRecord)) &&
-    ["SCHOOL_ADMIN", "TEACHER", "FINANCE", "STUDENT", "PARENT", "STAFF"].includes(headerRoleHint)
-  ) {
-    if (
-      (headerRoleHint === "SCHOOL_ADMIN" || headerRoleHint === "FINANCE" || headerRoleHint === "STAFF") &&
-      !isVerifiedAdminOrStaff
-    ) {
-      resolvedRole = "TEACHER";
-    } else {
-      resolvedRole = headerRoleHint;
-    }
-  } else if (educatorRecord && !isVerifiedAdminOrStaff) {
-    resolvedRole = "TEACHER";
-  } else if (
-    dbUser.userRoles?.some(
-      (ur) =>
-        ur.role?.name?.toLowerCase().includes("finance") ||
-        ur.role?.name?.toLowerCase().includes("account") ||
-        ur.role?.name?.toLowerCase().includes("bursar"),
-    )
-  ) {
-    resolvedRole = "FINANCE";
-  } else if (dbUser.role === "EDUCATOR") {
-    resolvedRole = "TEACHER";
+  // Every role this person really holds here, the strongest first. The hint picks among them and never adds one.
+  const heldRoles: SchoolActorRole[] = [
+    ...(isSchoolAdmin ? (["SCHOOL_ADMIN"] as const) : []),
+    ...(isTeacher ? (["TEACHER"] as const) : []),
+    ...(isFinance ? (["FINANCE"] as const) : []),
+    ...(activeStaffForCompany ? (["STAFF"] as const) : []),
+    ...(studentRecord ? (["STUDENT"] as const) : []),
+    ...(parentRecord ? (["PARENT"] as const) : []),
+  ];
+  if (!heldRoles.length) {
+    throw new AIPlatformError("CROSS_TENANT_FORBIDDEN", "Access denied: You do not have a role in this school.", 403);
   }
+  const mayPreview = isSchoolAdmin && ["TEACHER", "FINANCE", "STAFF", "STUDENT", "PARENT"].includes(String(headerRoleHint));
+  const resolvedRole: SchoolActorRole =
+    headerRoleHint && (heldRoles.includes(headerRoleHint) || mayPreview) ? headerRoleHint : heldRoles[0];
 
   const safetyProfileMap: Record<SchoolActorRole, SchoolActorContext["safetyProfile"]> = {
     SCHOOL_ADMIN: "SCHOOL_ADMIN",
@@ -585,7 +584,7 @@ export async function resolveSchoolActorContext(
     }
   }
 
-  const staffRoleStr = String(activeStaffForCompany?.staffRole || "").toLowerCase();
+  const staffRoleStr = String(activeStaffForCompany ? `${activeStaffForCompany.jobTitle} ${activeStaffForCompany.position || ""}` : "").toLowerCase();
   const rolePermissionsMap: Record<SchoolActorRole, string[]> = {
     SCHOOL_ADMIN: [
       "school.manage",
@@ -620,11 +619,7 @@ export async function resolveSchoolActorContext(
 
   const availableRoles: SchoolActorRole[] = Array.from(
     new Set<SchoolActorRole>([
-      ...(isSuperAdmin || isCompanyOwner || dbUser.role === "ADMIN" || headTeacherRecord ? ["SCHOOL_ADMIN" as const] : []),
-      ...(educatorRecord || dbUser.role === "EDUCATOR" ? ["TEACHER" as const] : []),
-      ...(studentRecord ? ["STUDENT" as const] : []),
-      ...(parentRecord ? ["PARENT" as const] : []),
-      ...(activeStaffForCompany ? ["STAFF" as const] : []),
+      ...heldRoles,
       resolvedRole,
     ])
   );
@@ -684,7 +679,7 @@ export function assertSchoolRole(
 
 /**
  * Asserts that a teacher has access to the specified course (or is SCHOOL_ADMIN).
- * If the teacher has explicit course assignments, verifies membership.
+ * A teacher with no assigned courses reaches none.
  */
 export function assertTeacherCourseAccess(
   ctx: SchoolActorContext,
@@ -694,7 +689,6 @@ export function assertTeacherCourseAccess(
   if (
     ctx.role === "TEACHER" &&
     courseId &&
-    ctx.assignedCourseIds.length > 0 &&
     !ctx.assignedCourseIds.includes(courseId)
   ) {
     throw new AIPlatformError(

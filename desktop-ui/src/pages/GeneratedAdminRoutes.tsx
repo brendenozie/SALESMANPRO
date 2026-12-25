@@ -703,11 +703,11 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/parentchildren" element={<SmartAdminComponentHost Component={LazyMod_198} arrayProps={["initialData"]} />} />
       <Route path="/admin/:slug/parentchildren/:studentId/academics" element={<SmartAdminComponentHost Component={LazyMod_199} arrayProps={["enrolledClasses"]} />} />
       <Route path="/admin/:slug/parentchildren/:studentId/assignments" element={<SmartAdminComponentHost Component={LazyMod_200} arrayProps={["enrolledClasses"]} />} />
-      <Route path="/admin/:slug/parentchildren/:studentId/attendance" element={<SmartAdminComponentHost Component={LazyMod_201} arrayProps={["enrolledClasses"]} />} />
+      <Route path="/admin/:slug/parentchildren/:studentId/attendance" element={<SmartAdminComponentHost Component={LazyMod_201} />} />
       <Route path="/admin/:slug/parentchildren/:studentId/parentassignment" element={<SmartAdminComponentHost Component={LazyMod_202} />} />
       <Route path="/admin/:slug/parentchildren/:studentId/parentschedule" element={<SmartAdminComponentHost Component={LazyMod_203} />} />
       <Route path="/admin/:slug/parentchildren/:studentId/schedule" element={<SmartAdminComponentHost Component={LazyMod_204} arrayProps={["enrolledClasses"]} />} />
-      <Route path="/admin/:slug/parentgrades" element={<SmartAdminComponentHost Component={LazyMod_205} arrayProps={["initialData"]} />} />
+      <Route path="/admin/:slug/parentgrades" element={<SmartAdminComponentHost Component={LazyMod_205} />} />
       <Route path="/admin/:slug/parentmessages" element={<SmartAdminComponentHost Component={LazyMod_206} />} />
       <Route path="/admin/:slug/parentresources" element={<SmartAdminComponentHost Component={LazyMod_207} />} />
       <Route path="/admin/:slug/parents" element={<SmartAdminComponentHost Component={LazyMod_208} arrayProps={["initialParents"]} />} />
@@ -826,7 +826,7 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/targets" element={<SmartAdminComponentHost Component={LazyMod_315} />} />
       <Route path="/admin/:slug/tasks" element={<SmartAdminComponentHost Component={LazyMod_316} arrayProps={["tasksData"]} />} />
       <Route path="/admin/:slug/tasks/:id" element={<SmartAdminComponentHost Component={LazyMod_317} />} />
-      <Route path="/admin/:slug/teacherassignments" element={<SmartAdminComponentHost Component={LazyMod_318} arrayProps={["assignmentData"]} />} />
+      <Route path="/admin/:slug/teacherassignments" element={<SmartAdminComponentHost Component={LazyMod_318} arrayProps={["courses","classrooms"]} />} />
       <Route path="/admin/:slug/teacherattendance" element={<SmartAdminComponentHost Component={LazyMod_319} />} />
       <Route path="/admin/:slug/teacherclasslist" element={<SmartAdminComponentHost Component={LazyMod_320} arrayProps={["assignedAcademicLevels"]} objectProps={["themeSettings"]} />} />
       <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/class-announcements" element={<SmartAdminComponentHost Component={LazyMod_321} arrayProps={["initialAnnouncements", "allAcademicLevels", "allCourses", "allEducators", "allStudents", "allDepartments", "allParents", "allAuthors"]} objectProps={["announcementData"]} />} />
@@ -841,9 +841,9 @@ export function renderGeneratedAdminRoutes() {
       <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/manage-students" element={<SmartAdminComponentHost Component={LazyMod_330} arrayProps={["students"]} />} />
       <Route path="/admin/:slug/teacherclasslist/:academicLevelId/:classId/upload-resources" element={<SmartAdminComponentHost Component={LazyMod_331} />} />
       <Route path="/admin/:slug/teachergrades" element={<SmartAdminComponentHost Component={LazyMod_332} />} />
-      <Route path="/admin/:slug/teachermaterials" element={<SmartAdminComponentHost Component={LazyMod_333} arrayProps={["materialData"]} />} />
+      <Route path="/admin/:slug/teachermaterials" element={<SmartAdminComponentHost Component={LazyMod_333} arrayProps={["courses"]} />} />
       <Route path="/admin/:slug/teacherschedule" element={<SmartAdminComponentHost Component={LazyMod_334} arrayProps={["initialEvents"]} />} />
-      <Route path="/admin/:slug/teacherstudents" element={<SmartAdminComponentHost Component={LazyMod_335} objectProps={["initialRosters"]} />} />
+      <Route path="/admin/:slug/teacherstudents" element={<SmartAdminComponentHost Component={LazyMod_335} />} />
       <Route path="/admin/:slug/teachersubjectlist" element={<SmartAdminComponentHost Component={LazyMod_336} arrayProps={["teacherClasses"]} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/attendance-report" element={<SmartAdminComponentHost Component={LazyMod_337} />} />
       <Route path="/admin/:slug/teachersubjectlist/:courseId/course-curriculum" element={<SmartAdminComponentHost Component={LazyMod_338} arrayProps={["initialModules"]} />} />

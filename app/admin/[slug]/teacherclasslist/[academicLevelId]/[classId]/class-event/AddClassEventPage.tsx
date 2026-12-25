@@ -148,7 +148,7 @@ export default function AddClassEventPage({
         const data: EventData[] = (await res.json()).data;
         setEvents(data.sort((a, b) => new Date(a.startDateTime).getTime() - new Date(b.startDateTime).getTime())); // Sort by upcoming
       } else {
-        const errorData = (await res.json()).data;
+        const errorData = await res.json();
         setError(errorData.message || "Failed to fetch events.");
       }
     } catch (err: any) {
@@ -267,7 +267,7 @@ export default function AddClassEventPage({
         setShowFormModal(false);
         setEditingEvent(null);
       } else {
-        const errorData = (await res.json()).data ;
+        const errorData = await res.json();
         setError(errorData.message || `Failed to ${method === 'POST' ? 'create' : 'update'} event.`);
       }
     } catch (err: any) {
@@ -286,7 +286,7 @@ export default function AddClassEventPage({
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/teacher/events/${eventId}`, {
+      const res = await fetch(`${apiBaseUrl}/teacher/class-events/${eventId}`, {
         credentials: 'include',
         method: 'DELETE',
       });
@@ -294,7 +294,7 @@ export default function AddClassEventPage({
       if (res.ok) {
         await fetchEvents();
       } else {
-        const errorData = (await res.json()).data;
+        const errorData = await res.json();
         setError(errorData.message || "Failed to delete event.");
       }
     } catch (err: any) {
@@ -308,7 +308,7 @@ export default function AddClassEventPage({
     setIsLoading(true);
     setError(null);
     try {
-      const res = await fetch(`${apiBaseUrl}/teacher/events/${eventId}`, {
+      const res = await fetch(`${apiBaseUrl}/teacher/class-events/${eventId}`, {
         method: 'PATCH',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -318,7 +318,7 @@ export default function AddClassEventPage({
       if (res.ok) {
         await fetchEvents();
       } else {
-        const errorData = (await res.json()).data;
+        const errorData = await res.json();
         setError(errorData.message || "Failed to update event status.");
       }
     } catch (err: any) {
@@ -336,77 +336,77 @@ export default function AddClassEventPage({
   // Helper for status badge color
   const getStatusColor = (status: EventData['eventStatus']) => {
     switch (status) {
-      case 'SCHEDULED': return 'bg-green-100 text-green-800';
-      case 'COMPLETED': return 'bg-blue-100 text-blue-800';
-      case 'POSTPONED': return 'bg-yellow-100 text-yellow-800';
-      case 'CANCELLED': return 'bg-red-100 text-red-800';
-      default: return 'bg-gray-100 text-gray-800';
+      case 'SCHEDULED': return 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200';
+      case 'COMPLETED': return 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200';
+      case 'POSTPONED': return 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-200';
+      case 'CANCELLED': return 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200';
+      default: return 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100';
     }
   };
 
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 dark:bg-slate-950 min-h-screen font-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
             Class Calendar & Events
-            <span className="ml-2 text-teal-600 text-base sm:text-xl">🗓️</span>
+            <span className="ml-2 text-teal-600 dark:text-teal-400 text-base sm:text-xl">🗓️</span>
           </h1>
-          <p className="text-sm text-gray-600 mt-1">Manage and publish class events and holidays.</p>
+          <p className="text-sm text-gray-600 dark:text-slate-300 mt-1">Manage and publish class events and holidays.</p>
         </div>
-        <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+        <div className="bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-200 px-4 py-2 rounded-lg shadow-sm border border-gray-200 dark:border-slate-800 text-sm font-medium flex items-center gap-2">
+          <CalendarDaysIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
           <span>{today}</span>
         </div>
       </div>
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-blue-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-blue-50 dark:bg-blue-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <SparklesIcon className="h-7 w-7 text-blue-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <SparklesIcon className="h-7 w-7 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Total Events</p>
-              <h2 className="text-3xl font-bold text-gray-800">{events.length}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Total Events</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{events.length}</h2>
             </div>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-green-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-green-50 dark:bg-green-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <CheckCircleIcon className="h-7 w-7 text-green-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <CheckCircleIcon className="h-7 w-7 text-green-600 dark:text-green-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Scheduled Events</p>
-              <h2 className="text-3xl font-bold text-gray-800">{events.filter(e => e.eventStatus === 'SCHEDULED' && new Date(e.endDateTime || e.startDateTime) >= new Date()).length}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Scheduled Events</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{events.filter(e => e.eventStatus === 'SCHEDULED' && new Date(e.endDateTime || e.startDateTime) >= new Date()).length}</h2>
             </div>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-yellow-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-yellow-50 dark:bg-yellow-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <ExclamationTriangleIcon className="h-7 w-7 text-yellow-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <ExclamationTriangleIcon className="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Postponed/Cancelled</p>
-              <h2 className="text-3xl font-bold text-gray-800">{events.filter(e => e.eventStatus === 'POSTPONED' || e.eventStatus === 'CANCELLED').length}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Postponed/Cancelled</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{events.filter(e => e.eventStatus === 'POSTPONED' || e.eventStatus === 'CANCELLED').length}</h2>
             </div>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-purple-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-purple-50 dark:bg-purple-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <TagIcon className="h-7 w-7 text-purple-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <TagIcon className="h-7 w-7 text-purple-600 dark:text-purple-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Unique Event Types</p>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Unique Event Types</p>
               <div className="flex flex-wrap gap-x-3 gap-y-1 mt-1">
                 {uniqueEventTypes.map(type => (
-                  <span key={type} className="text-xs font-semibold bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">
+                  <span key={type} className="text-xs font-semibold bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200 px-2 py-0.5 rounded-full">
                     {type.replace(/_/g, ' ')}
                   </span>
                 ))}
@@ -419,26 +419,26 @@ export default function AddClassEventPage({
       {/* Calendar View and Upcoming Events */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Calendar Grid */}
-        <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
+        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 p-6">
           <div className="flex items-center justify-between mb-4">
             <button
               onClick={() => navigateMonth(-1)}
-              className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition"
+              className="p-2 rounded-full bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 transition"
               title="Previous Month"
             >
-              <ArrowLeftIcon className="h-5 w-5 text-gray-600" />
+              <ArrowLeftIcon className="h-5 w-5 text-gray-600 dark:text-slate-300" />
             </button>
-            <h2 className="text-xl font-bold text-gray-800">{getMonthName(currentMonth)}</h2>
+            <h2 className="text-xl font-bold text-gray-800 dark:text-slate-100">{getMonthName(currentMonth)}</h2>
             <button
               onClick={() => navigateMonth(1)}
-              className="p-2 rounded-full bg-gray-100 hover:bg-gray-200 transition"
+              className="p-2 rounded-full bg-gray-100 dark:bg-slate-800 hover:bg-gray-200 dark:hover:bg-slate-700 transition"
               title="Next Month"
             >
-              <ArrowRightIcon className="h-5 w-5 text-gray-600" />
+              <ArrowRightIcon className="h-5 w-5 text-gray-600 dark:text-slate-300" />
             </button>
           </div>
 
-          <div className="grid grid-cols-7 text-center text-sm font-medium text-gray-600 gap-1 mb-2">
+          <div className="grid grid-cols-7 text-center text-sm font-medium text-gray-600 dark:text-slate-300 gap-1 mb-2">
             {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
               <div key={day} className="py-2">{day}</div>
             ))}
@@ -448,9 +448,9 @@ export default function AddClassEventPage({
               <div
                 key={index}
                 className={`py-2 rounded-md transition-colors
-                  ${day.isCurrentMonth ? 'text-gray-900' : 'text-gray-400'}
-                  ${day.isToday ? 'bg-indigo-100 font-bold border border-indigo-300' : 'hover:bg-gray-50'}
-                  ${day.hasEvent ? 'bg-blue-100 border border-blue-300 font-semibold' : ''}
+                  ${day.isCurrentMonth ? 'text-gray-900 dark:text-white' : 'text-gray-400'}
+                  ${day.isToday ? 'bg-indigo-100 dark:bg-indigo-900/40 font-bold border border-indigo-300' : 'hover:bg-gray-50 dark:hover:bg-slate-800'}
+                  ${day.hasEvent ? 'bg-blue-100 dark:bg-blue-900/40 border border-blue-300 font-semibold' : ''}
                 `}
                 title={day.hasEvent ? `Events on ${new Date(day.date).toLocaleDateString()}` : ''}
               >
@@ -458,40 +458,40 @@ export default function AddClassEventPage({
               </div>
             ))}
           </div>
-          <p className="text-xs text-gray-500 mt-4 text-center">
-            <span className="inline-block w-3 h-3 rounded-full bg-indigo-100 border border-indigo-300 mr-1"></span> Today
-            <span className="inline-block w-3 h-3 rounded-full bg-blue-100 border border-blue-300 ml-3 mr-1"></span> Event Day
+          <p className="text-xs text-gray-500 dark:text-slate-400 mt-4 text-center">
+            <span className="inline-block w-3 h-3 rounded-full bg-indigo-100 dark:bg-indigo-900/40 border border-indigo-300 mr-1"></span> Today
+            <span className="inline-block w-3 h-3 rounded-full bg-blue-100 dark:bg-blue-900/40 border border-blue-300 ml-3 mr-1"></span> Event Day
           </p>
         </div>
 
         {/* Upcoming Events List */}
-        <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
-          <h3 className="text-xl font-semibold mb-5 text-gray-800 flex items-center gap-2">
+        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 p-6">
+          <h3 className="text-xl font-semibold mb-5 text-gray-800 dark:text-slate-100 flex items-center gap-2">
             <CalendarDaysIcon className="h-5 w-5 text-purple-500" /> Upcoming Events This Month
           </h3>
-          <ul className="space-y-3 text-sm text-gray-700">
+          <ul className="space-y-3 text-sm text-gray-700 dark:text-slate-200">
             {upcomingEvents.length > 0 ? (
               upcomingEvents.map((event) => (
-                <li key={event.id} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg border border-gray-100">
+                <li key={event.id} className="flex items-start gap-3 p-3 bg-gray-50 dark:bg-slate-950 rounded-lg border border-gray-100 dark:border-slate-800">
                   <div className="flex-shrink-0">
-                    <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+                    <CalendarDaysIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                   </div>
                   <div className="flex-grow">
-                    <p className="font-semibold text-gray-800">{event.title}</p>
-                    <p className="text-xs text-gray-600 flex items-center gap-1">
+                    <p className="font-semibold text-gray-800 dark:text-slate-100">{event.title}</p>
+                    <p className="text-xs text-gray-600 dark:text-slate-300 flex items-center gap-1">
                       <ClockIcon className="h-4 w-4" /> {new Date(event.startDateTime).toLocaleDateString()}
                       {event.endDateTime && ` - ${new Date(event.endDateTime).toLocaleDateString()}`}
                       {new Date(event.startDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       {event.endDateTime && ` - ${new Date(event.endDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
                     </p>
-                    <p className="text-xs text-gray-500 flex items-center gap-1 mt-0.5">
+                    <p className="text-xs text-gray-500 dark:text-slate-400 flex items-center gap-1 mt-0.5">
                       <MapPinIcon className="h-4 w-4" /> {event.location || 'Online'}
-                      <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs">{event.eventType.replace(/_/g, ' ')}</span>
+                      <span className="ml-2 px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 text-xs">{event.eventType.replace(/_/g, ' ')}</span>
                     </p>                   </div>
                 </li>
               ))
             ) : (
-              <li className="text-center text-gray-500 py-4">No upcoming events this month.</li>
+              <li className="text-center text-gray-500 dark:text-slate-400 py-4">No upcoming events this month.</li>
             )}
           </ul>
           {/* You might want a "View All Events" link here that navigates to the filtered table below */}
@@ -499,9 +499,9 @@ export default function AddClassEventPage({
       </div>
 
       {/* Events List Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 p-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-          <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-slate-100 flex items-center gap-2">
             <SparklesIcon className="h-5 w-5 text-indigo-500" /> All Events
           </h3>
           <button
@@ -515,7 +515,7 @@ export default function AddClassEventPage({
 
         {/* Loading and Error Indicators */}
         {isLoading && (
-          <div className="flex items-center justify-center py-4 text-blue-700 font-medium text-lg">
+          <div className="flex items-center justify-center py-4 text-blue-700 dark:text-blue-300 font-medium text-lg">
             <svg className="animate-spin -ml-1 mr-3 h-6 w-6 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -524,12 +524,12 @@ export default function AddClassEventPage({
           </div>
         )}
         {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-6 py-4 rounded-xl relative shadow-md mb-6 flex items-center justify-between">
+          <div className="bg-red-100 dark:bg-red-900/40 border border-red-400 text-red-700 dark:text-red-300 px-6 py-4 rounded-xl relative shadow-md mb-6 flex items-center justify-between">
             <div>
               <strong className="font-bold">Error!</strong>
               <span className="block sm:inline ml-2">{error}</span>
             </div>
-            <button onClick={() => setError(null)} className="text-red-500 hover:text-red-800 focus:outline-none">
+            <button onClick={() => setError(null)} className="text-red-500 hover:text-red-800 dark:hover:text-red-200 focus:outline-none">
               <XMarkIcon className="h-6 w-6" />
             </button>
           </div>
@@ -546,7 +546,7 @@ export default function AddClassEventPage({
               placeholder="Search by title, description, or location..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500
+              className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-slate-700 rounded-md leading-5 bg-white dark:bg-slate-900 placeholder-gray-500
                          focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             />
           </div>
@@ -554,7 +554,7 @@ export default function AddClassEventPage({
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Types</option>
               {uniqueEventTypes.map(type => (
@@ -566,7 +566,7 @@ export default function AddClassEventPage({
             <select
               value={filterAudience}
               onChange={(e) => setFilterAudience(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Audiences</option>
               {uniqueAudiences.map(audience => (
@@ -578,7 +578,7 @@ export default function AddClassEventPage({
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Statuses</option>
               {uniqueStatuses.map(status => (
@@ -591,44 +591,44 @@ export default function AddClassEventPage({
         {/* Events Table */}
         <div className="overflow-x-auto">
           {filteredEvents.length === 0 && !isLoading && (
-            <div className="text-center py-10 text-gray-500">
+            <div className="text-center py-10 text-gray-500 dark:text-slate-400">
               No events found matching your criteria.
             </div>
           )}
           {filteredEvents.length > 0 && (
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
+              <thead className="bg-gray-50 dark:bg-slate-950">
                 <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Event Title</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Date & Time</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Location</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Type</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Audience</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Event Title</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Date & Time</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Location</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Type</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Audience</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Status</th>
                   <th scope="col" className="relative px-6 py-3">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                 {filteredEvents.map((event) => (
                   <tr key={event.id}>
-                    <td className="px-6 py-4 text-sm font-medium text-gray-900">
+                    <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-white">
                       <div>
                         {event.title}
-                        <p className="text-xs text-gray-500 mt-1">{event.summary}</p>
+                        <p className="text-xs text-gray-500 dark:text-slate-400 mt-1">{event.summary}</p>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       {new Date(event.startDateTime).toLocaleDateString()}
                       {event.endDateTime && ` - ${new Date(event.endDateTime).toLocaleDateString()}`}
                       <br />
-                      <span className="text-xs text-gray-600">
+                      <span className="text-xs text-gray-600 dark:text-slate-300">
                         {new Date(event.startDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                         {event.endDateTime && ` - ${new Date(event.endDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       <div className="flex items-center gap-1">
                         <MapPinIcon className="h-4 w-4 text-gray-400" />
                         {event.location || 'Online'}
@@ -639,18 +639,18 @@ export default function AddClassEventPage({
                         </a>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-xs font-semibold">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 text-xs font-semibold">
                         {event.eventType.replace(/_/g, ' ')}
                       </span>
                       {event.isPaid && (
-                        <span className="ml-1 px-2 py-0.5 rounded-full bg-green-100 text-green-800 text-xs font-semibold flex items-center gap-1">
+                        <span className="ml-1 px-2 py-0.5 rounded-full bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 text-xs font-semibold flex items-center gap-1">
                           <CurrencyDollarIcon className="h-3 w-3" /> {event.price?.toFixed(2)}
                         </span>
                       )}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-xs font-semibold">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
+                      <span className="px-2 py-0.5 rounded-full bg-purple-100 dark:bg-purple-900/40 text-purple-800 dark:text-purple-200 text-xs font-semibold">
                         {event.audience.replace(/_/g, ' ')}
                       </span>
                       {/* Display specific targets if audience is not ALL */}
@@ -694,7 +694,7 @@ export default function AddClassEventPage({
                       <div className="flex items-center justify-end space-x-2">
                         <button
                           onClick={() => { setShowFormModal(true); setEditingEvent(event); setError(null); }}
-                          className="text-indigo-600 hover:text-indigo-900 flex items-center"
+                          className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-200 flex items-center"
                           title="Edit Event"
                         >
                           <PencilIcon className="h-4 w-4" />
@@ -702,7 +702,7 @@ export default function AddClassEventPage({
                         {event.eventStatus === 'SCHEDULED' && (
                           <button
                             onClick={() => updateEventStatus(event.id, 'CANCELLED')}
-                            className="text-red-600 hover:text-red-800 flex items-center"
+                            className="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-200 flex items-center"
                             title="Cancel Event"
                           >
                             <XMarkIcon className="h-4 w-4" />
@@ -711,7 +711,7 @@ export default function AddClassEventPage({
                         {(event.eventStatus === 'POSTPONED' || event.eventStatus === 'CANCELLED') && (
                           <button
                             onClick={() => updateEventStatus(event.id, 'SCHEDULED')}
-                            className="text-green-600 hover:text-green-800 flex items-center"
+                            className="text-green-600 dark:text-green-400 hover:text-green-800 dark:hover:text-green-200 flex items-center"
                             title="Reschedule Event"
                           >
                             <ArrowPathIcon className="h-4 w-4" />
@@ -719,7 +719,7 @@ export default function AddClassEventPage({
                         )}
                         <button
                           onClick={() => handleDeleteEvent(event.id)}
-                          className="text-gray-400 hover:text-gray-600 flex items-center"
+                          className="text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 flex items-center"
                           title="Delete Event"
                         >
                           <TrashIcon className="h-4 w-4" />

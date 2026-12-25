@@ -39,21 +39,21 @@ const initialAppointments: Appointment[] = [
 ];
 
 const statusMap: Record<AppointmentStatus, { color: string; icon: React.ElementType }> = {
-  Confirmed: { color: 'bg-indigo-100 text-indigo-700 border-indigo-500', icon: CheckCircleIcon },
-  Pending: { color: 'bg-amber-100 text-amber-700 border-amber-500', icon: MinusCircleIcon },
-  Completed: { color: 'bg-green-100 text-green-700 border-green-500', icon: CheckCircleIcon },
-  Cancelled: { color: 'bg-red-100 text-red-700 border-red-500', icon: XCircleIcon },
+  Confirmed: { color: 'bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 border-indigo-500', icon: CheckCircleIcon },
+  Pending: { color: 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-500', icon: MinusCircleIcon },
+  Completed: { color: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300 border-green-500', icon: CheckCircleIcon },
+  Cancelled: { color: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300 border-red-500', icon: XCircleIcon },
 };
 
 // --- HELPER COMPONENTS ---
 
 const MetricCard: React.FC<{ title: string; value: string | number; icon: React.ElementType; accent: string }> = ({ title, value, icon: Icon, accent }) => (
-    <div className="p-5 bg-white rounded-2xl shadow-md border-b-4 border-gray-100 transition hover:shadow-lg">
+    <div className="p-5 bg-white dark:bg-slate-900 rounded-2xl shadow-md border-b-4 border-gray-100 dark:border-slate-800 transition hover:shadow-lg">
       <div className="flex items-center gap-3 mb-2">
         <Icon className={`w-6 h-6 ${accent}`} />
-        <p className="text-sm font-medium text-gray-500">{title}</p>
+        <p className="text-sm font-medium text-gray-500 dark:text-slate-400">{title}</p>
       </div>
-      <p className="text-3xl font-bold text-gray-900">{value}</p>
+      <p className="text-3xl font-bold text-gray-900 dark:text-white">{value}</p>
     </div>
 );
 
@@ -61,21 +61,21 @@ const AppointmentCard: React.FC<{ appointment: Appointment }> = ({ appointment }
   const { color, icon: StatusIcon } = statusMap[appointment.status];
 
   return (
-    <div className={`p-5 bg-white rounded-xl shadow-lg transition duration-200 hover:shadow-xl border-l-4 ${statusMap[appointment.status].color.split(' ')[2].replace('border-', 'border-')}`}>
+    <div className={`p-5 bg-white dark:bg-slate-900 rounded-xl shadow-lg transition duration-200 hover:shadow-xl border-l-4 ${statusMap[appointment.status].color.split(' ')[2].replace('border-', 'border-')}`}>
       <div className="flex items-start justify-between">
         <div className="flex flex-col">
-          <p className="text-xs font-semibold uppercase text-gray-500 tracking-wider flex items-center gap-1">
+          <p className="text-xs font-semibold uppercase text-gray-500 dark:text-slate-400 tracking-wider flex items-center gap-1">
             <ClockIcon className="w-3 h-3" /> {appointment.time}
           </p>
-          <h3 className="text-lg font-bold text-gray-900 mt-1">{appointment.topic}</h3>
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white mt-1">{appointment.topic}</h3>
         </div>
         <span className={`px-3 py-1 text-xs font-semibold rounded-full ${color}`}>
           <StatusIcon className="w-3 h-3 inline mr-1" />{appointment.status}
         </span>
       </div>
 
-      <div className="mt-3 pt-3 border-t border-gray-100 flex justify-between items-center text-sm">
-        <div className="flex items-center gap-2 text-indigo-600 font-medium">
+      <div className="mt-3 pt-3 border-t border-gray-100 dark:border-slate-800 flex justify-between items-center text-sm">
+        <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-medium">
           <UsersIcon className="w-4 h-4" />
           {appointment.clientName}
         </div>
@@ -170,16 +170,16 @@ export default function BookingAndSchedulingClient() {
   const allStatuses: ('All' | AppointmentStatus)[] = ['All', 'Confirmed', 'Pending', 'Completed', 'Cancelled'];
 
   return (
-    <div className="min-h-screen bg-gray-100 font-sans">
+    <div className="min-h-screen bg-gray-100 dark:bg-slate-800 font-sans">
       <div className="max-w-7xl mx-auto py-12 px-4 sm:px-6 lg:px-8">
 
         {/* --- Header and Title --- */}
         <header className="mb-10">
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-gray-900 tracking-tight flex items-center gap-3">
-            Schedule & <span className="text-amber-600">Booking</span>
+          <h1 className="text-4xl sm:text-5xl font-extrabold text-gray-900 dark:text-white tracking-tight flex items-center gap-3">
+            Schedule & <span className="text-amber-600 dark:text-amber-400">Booking</span>
             <CalendarDaysIcon className="w-10 h-10 text-indigo-500" />
           </h1>
-          <p className="text-xl text-gray-600 font-light mt-2">
+          <p className="text-xl text-gray-600 dark:text-slate-300 font-light mt-2">
             Manage your client sessions, availability, and meeting links.
           </p>
         </header>
@@ -190,19 +190,19 @@ export default function BookingAndSchedulingClient() {
             title="Upcoming Sessions"
             value={metrics.upcomingCount}
             icon={CalendarDaysIcon}
-            accent="text-indigo-600"
+            accent="text-indigo-600 dark:text-indigo-400"
           />
           <MetricCard
             title="Confirmed Bookings"
             value={metrics.confirmedCount}
             icon={CheckCircleIcon}
-            accent="text-green-600"
+            accent="text-green-600 dark:text-green-400"
           />
           <MetricCard
             title="Pending Requests"
             value={metrics.pendingCount}
             icon={MinusCircleIcon}
-            accent="text-amber-600"
+            accent="text-amber-600 dark:text-amber-400"
           />
         </section>
 
@@ -210,22 +210,22 @@ export default function BookingAndSchedulingClient() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8" style={{ minHeight: '600px' }}>
 
             {/* --- Left Column: Calendar View --- */}
-            <div className="lg:col-span-1 p-6 bg-white rounded-3xl shadow-xl">
+            <div className="lg:col-span-1 p-6 bg-white dark:bg-slate-900 rounded-3xl shadow-xl">
                 {/* Calendar Header */}
-                <div className="flex justify-between items-center mb-6 border-b border-gray-100 pb-4">
-                    <button onClick={() => handleMonthChange(-1)} className="p-2 rounded-full hover:bg-gray-100 transition text-gray-700">
+                <div className="flex justify-between items-center mb-6 border-b border-gray-100 dark:border-slate-800 pb-4">
+                    <button onClick={() => handleMonthChange(-1)} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 transition text-gray-700 dark:text-slate-200">
                         <ChevronLeftIcon className="w-5 h-5" />
                     </button>
-                    <h2 className="text-xl font-bold text-gray-900">
+                    <h2 className="text-xl font-bold text-gray-900 dark:text-white">
                         {monthNames[month]} {year}
                     </h2>
-                    <button onClick={() => handleMonthChange(1)} className="p-2 rounded-full hover:bg-gray-100 transition text-gray-700">
+                    <button onClick={() => handleMonthChange(1)} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-slate-800 transition text-gray-700 dark:text-slate-200">
                         <ChevronRightIcon className="w-5 h-5" />
                     </button>
                 </div>
                 
                 {/* Day Names */}
-                <div className="grid grid-cols-7 text-center text-xs font-semibold uppercase text-gray-500 mb-2">
+                <div className="grid grid-cols-7 text-center text-xs font-semibold uppercase text-gray-500 dark:text-slate-400 mb-2">
                     {dayNames.map(day => <span key={day}>{day}</span>)}
                 </div>
 
@@ -237,9 +237,9 @@ export default function BookingAndSchedulingClient() {
                             className={`aspect-square flex items-center justify-center rounded-lg text-sm font-medium transition ${
                                 dayData.day === null ? 'bg-transparent' : 
                                 dayData.isToday ? 'bg-indigo-600 text-white shadow-lg font-bold' : 
-                                dayData.hasAppointment ? 'bg-amber-100 text-amber-800 hover:bg-amber-200 cursor-pointer border border-amber-300' :
+                                dayData.hasAppointment ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 hover:bg-amber-200 dark:hover:bg-amber-900/60 cursor-pointer border border-amber-300' :
                                 dayData.isPast ? 'text-gray-400' :
-                                'text-gray-700 hover:bg-gray-50 cursor-pointer'
+                                'text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 cursor-pointer'
                             }`}
                         >
                             {dayData.day}
@@ -247,7 +247,7 @@ export default function BookingAndSchedulingClient() {
                     ))}
                 </div>
 
-                <div className="mt-6 pt-6 border-t border-gray-100 flex justify-center">
+                <div className="mt-6 pt-6 border-t border-gray-100 dark:border-slate-800 flex justify-center">
                     <button className="flex items-center gap-2 px-4 py-2 bg-amber-500 text-white font-semibold rounded-xl hover:bg-amber-600 transition shadow-md">
                         <PlusIcon className="w-5 h-5" /> Block Time
                     </button>
@@ -255,8 +255,8 @@ export default function BookingAndSchedulingClient() {
             </div>
 
             {/* --- Right Column: Appointment List --- */}
-            <div className="lg:col-span-2 p-6 bg-white rounded-3xl shadow-xl flex flex-col">
-                <h2 className="text-2xl font-bold text-gray-900 mb-4 border-b border-gray-100 pb-3">
+            <div className="lg:col-span-2 p-6 bg-white dark:bg-slate-900 rounded-3xl shadow-xl flex flex-col">
+                <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-4 border-b border-gray-100 dark:border-slate-800 pb-3">
                     Upcoming Sessions Detail
                 </h2>
 
@@ -269,7 +269,7 @@ export default function BookingAndSchedulingClient() {
                             className={`px-4 py-2 text-sm font-medium rounded-full transition duration-150 ${
                                 activeFilter === status
                                     ? 'bg-indigo-600 text-white shadow-lg'
-                                    : 'bg-gray-200 text-gray-700 hover:bg-gray-300'
+                                    : 'bg-gray-200 dark:bg-slate-700 text-gray-700 dark:text-slate-200 hover:bg-gray-300 dark:hover:bg-slate-600'
                             }`}
                         >
                             {status}
@@ -284,7 +284,7 @@ export default function BookingAndSchedulingClient() {
                             <AppointmentCard key={app.id} appointment={app} />
                         ))
                     ) : (
-                        <div className="p-10 text-center bg-gray-50 rounded-xl border-2 border-dashed border-gray-300 text-gray-500 italic">
+                        <div className="p-10 text-center bg-gray-50 dark:bg-slate-950 rounded-xl border-2 border-dashed border-gray-300 dark:border-slate-700 text-gray-500 dark:text-slate-400 italic">
                             <XCircleIcon className="w-10 h-10 mx-auto mb-3" />
                             <p>No **{activeFilter}** appointments found for the current filter and month.</p>
                         </div>

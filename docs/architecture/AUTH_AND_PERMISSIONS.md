@@ -70,6 +70,8 @@ A request passes each in order.
 | One staff member changing another's role, access, pay, email or PIN | `lib/rbac/delegation.ts` (ADR-023) |
 | Who may open a video, gallery, episode or library item | `checkMediaAccess` in `lib/media/access.ts`. `cms.view` previews drafts of the person's own store |
 | Travel bookings and departures | `lib/travel/access.ts`. `services.manage` runs them, `services.view` reads, `finance.transactions` reads and records payments. Own-record staff get what they are assigned or lead |
+| A pupil named in a request | `authorizeStudent` in `lib/school/portalAccess.ts`: the pupil, their own parent, or staff who reach them |
+| A teacher's own API | `withTeacherApi` in `lib/school/teacherApi.ts`. Staff admin routes narrow with `teacherScope` and `scopedStudentWhere` (ADR-043) |
 | Online courses | `lib/lms/access.ts`. `school.view` and `school.manage` in the course's own company; `finance.*` for payouts. Instructors reach the courses they teach, or that nobody teaches, and cannot publish, price or delete (`lib/lms/teaching.ts`, academies only) |
 | Gym memberships, classes, sessions and members | `lib/fitness/access.ts`. `services.manage` runs everything, `fitness.desk` is reception, `fitness.coach` is a trainer, `finance.transactions` reads and records payments. Trainers and own-record staff get what they lead. Role templates: `gym_manager`, `gym_front_desk`, `gym_trainer` |
 | Vehicles, test drives and deals | `products.edit` or `products.publish` changes a vehicle, `customers.edit` works enquiries and test drives, `orders.process` works deals, `orders.process` or `finance.transactions` records payments. Costs need `products.edit` or a finance permission. Own-record staff get what they are assigned |

@@ -1,11 +1,12 @@
 // app/api/teacher/academic-levels/[academicLevelId]/students/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
+import { scopedStudentWhere } from "@/lib/school/portalAccess";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-async function getStudents(req: Request, { params }: { params: { academicLevelId: string } }) {
-  const { academicLevelId } = params;
+async function getStudents(req: Request, context: any) {
+  const { academicLevelId } = context.params;
     if (!isValidObjectId(academicLevelId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -53,22 +54,23 @@ async function getStudents(req: Request, { params }: { params: { academicLevelId
       where: {
         id: { in: studentIds },
         companyId: companyId,
+        ...scopedStudentWhere(context.scope),
       },
       select: {
         id: true,
         parentId: true,
+        firstName: true,
+        lastName: true,
         user: { select: { name: true, email: true } },
         parent: { select: { user: { select: { name: true, email: true } } } },
       },
-      orderBy: {
-        user: { name: "asc" },
-      },
+      orderBy: { firstName: "asc" },
     });
 
     // 5. Map the final response
     const studentOptions = students.map((s) => ({
       id: s.id,
-      name: s.user?.name || "N/A",
+      name: s.user?.name || `${s.firstName} ${s.lastName}`.trim(),
       email: s.user?.email || "N/A",
       parentId: s.parentId,
       parentName: s.parent?.user?.name || null,
@@ -83,4 +85,4 @@ async function getStudents(req: Request, { params }: { params: { academicLevelId
   }
 }
 
-export const GET = withApiHandler(getStudents, { requireAuth: true });
+export const GET = withTeacherApi(getStudents);

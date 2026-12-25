@@ -33,7 +33,7 @@ export default function DocumentVault() {
           <span className="text-[10px] font-black uppercase tracking-[0.3em]">Verified Secure</span>
         </div>
         <h1 className="text-4xl font-black italic uppercase tracking-tighter leading-none">Document Vault</h1>
-        <p className="text-slate-500 text-xs font-bold mt-2 uppercase tracking-widest">Official Electronic Records</p>
+        <p className="text-slate-500 dark:text-slate-400 text-xs font-bold mt-2 uppercase tracking-widest">Official Electronic Records</p>
       </header>
 
       {/* DOCUMENT GRID */}
@@ -50,18 +50,18 @@ export default function DocumentVault() {
               </div>
               <div className="text-left">
                 <h3 className="text-lg font-black italic uppercase tracking-tight">{doc.title}</h3>
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{doc.sub}</p>
+                <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">{doc.sub}</p>
               </div>
             </div>
-            <MagnifyingGlassPlusIcon className="h-6 w-6 text-slate-700 group-hover:text-white transition-colors" />
+            <MagnifyingGlassPlusIcon className="h-6 w-6 text-slate-700 dark:text-slate-200 group-hover:text-white transition-colors" />
           </button>
         ))}
       </div>
 
       {/* QUICK VERIFY QR (Optional) */}
       <div className="mt-8 p-8 bg-white/5 border border-dashed border-white/10 rounded-[3rem] flex flex-col items-center">
-          <QrCodeIcon className="h-16 w-16 text-slate-500 mb-4" />
-          <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest text-center">
+          <QrCodeIcon className="h-16 w-16 text-slate-500 dark:text-slate-400 mb-4" />
+          <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest text-center">
             Scan to verify driver credentials<br/>(External Inspector Use)
           </p>
       </div>
@@ -92,10 +92,10 @@ export default function DocumentVault() {
                 <motion.div 
                   initial={{ scale: 0.9, y: 20 }}
                   animate={{ scale: 1, y: 0 }}
-                  className="bg-white rounded-xl shadow-2xl w-full max-w-md aspect-[1/1.414] overflow-hidden"
+                  className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-md aspect-[1/1.414] overflow-hidden"
                 >
                     {/* Placeholder for real scan */}
-                    <div className="w-full h-full bg-slate-200 flex flex-col items-center justify-center p-8 text-black">
+                    <div className="w-full h-full bg-slate-200 dark:bg-slate-700 flex flex-col items-center justify-center p-8 text-black dark:text-white">
                         <selectedDoc.icon className="h-20 w-20 opacity-20 mb-6" />
                         <div className="w-full h-4 bg-black/10 rounded mb-4" />
                         <div className="w-3/4 h-4 bg-black/10 rounded mb-4" />
@@ -106,7 +106,7 @@ export default function DocumentVault() {
             </div>
 
             <div className="p-8 grid grid-cols-2 gap-4">
-                <button className="flex items-center justify-center gap-3 py-5 bg-white text-black rounded-2xl font-black uppercase text-xs">
+                <button className="flex items-center justify-center gap-3 py-5 bg-white dark:bg-slate-900 text-black dark:text-white rounded-2xl font-black uppercase text-xs">
                     <ArrowDownTrayIcon className="h-5 w-5" /> Download
                 </button>
                 <button className="flex items-center justify-center gap-3 py-5 bg-blue-600 text-white rounded-2xl font-black uppercase text-xs">

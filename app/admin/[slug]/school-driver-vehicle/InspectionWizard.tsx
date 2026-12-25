@@ -48,7 +48,7 @@ export default function InspectionWizard({ onComplete, onCancel }: { onComplete:
       {/* TOP PROGRESS BAR */}
       <div className="p-6 bg-[#12161F] border-b border-white/10">
         <div className="flex justify-between items-center mb-4">
-          <button onClick={onCancel} className="text-slate-500 hover:text-white">
+          <button onClick={onCancel} className="text-slate-500 dark:text-slate-400 hover:text-white">
             <XMarkIcon className="h-6 w-6" />
           </button>
           <span className="text-[10px] font-black uppercase tracking-[0.3em] text-blue-500">
@@ -77,7 +77,7 @@ export default function InspectionWizard({ onComplete, onCancel }: { onComplete:
             </div>
             <div>
               <h2 className="text-3xl font-black italic uppercase tracking-tighter">{activeStep.label}</h2>
-              <p className="text-slate-500 font-bold text-xs uppercase tracking-widest">Zone Inspection</p>
+              <p className="text-slate-500 dark:text-slate-400 font-bold text-xs uppercase tracking-widest">Zone Inspection</p>
             </div>
           </div>
 
@@ -122,12 +122,12 @@ export default function InspectionWizard({ onComplete, onCancel }: { onComplete:
         <button 
           onClick={handleNext}
           disabled={!isStepComplete}
-          className="w-full bg-white text-black py-6 rounded-[2.5rem] font-black text-xl flex items-center justify-center gap-3 shadow-2xl disabled:opacity-30 transition-all active:scale-95"
+          className="w-full bg-white dark:bg-slate-900 text-black dark:text-white py-6 rounded-[2.5rem] font-black text-xl flex items-center justify-center gap-3 shadow-2xl disabled:opacity-30 transition-all active:scale-95"
         >
           {currentStep === INSPECTION_STEPS.length - 1 ? (
-            <>SUBMIT LOG <ShieldCheckIcon className="h-7 w-7 text-blue-600" /></>
+            <>SUBMIT LOG <ShieldCheckIcon className="h-7 w-7 text-blue-600 dark:text-blue-400" /></>
           ) : (
-            <>NEXT ZONE <ChevronRightIcon className="h-7 w-7 text-blue-600" /></>
+            <>NEXT ZONE <ChevronRightIcon className="h-7 w-7 text-blue-600 dark:text-blue-400" /></>
           )}
         </button>
       </div>
@@ -143,11 +143,11 @@ export default function InspectionWizard({ onComplete, onCancel }: { onComplete:
           >
             <div className="w-full aspect-[3/4] bg-slate-800 rounded-[3rem] border-4 border-white/20 flex items-center justify-center overflow-hidden relative">
                 <div className="absolute inset-0 border-[40px] border-black/40 pointer-events-none" />
-                <p className="text-slate-500 font-bold uppercase text-[10px] tracking-widest">Align Camera to Defect</p>
+                <p className="text-slate-500 dark:text-slate-400 font-bold uppercase text-[10px] tracking-widest">Align Camera to Defect</p>
             </div>
             <div className="mt-12 flex items-center gap-12">
                 <button onClick={() => setShowCamera(false)} className="text-white font-black text-xs uppercase tracking-widest">Cancel</button>
-                <button onClick={() => setShowCamera(false)} className="w-20 h-20 bg-white rounded-full border-[6px] border-white/20 active:scale-90 transition-transform" />
+                <button onClick={() => setShowCamera(false)} className="w-20 h-20 bg-white dark:bg-slate-900 rounded-full border-[6px] border-white/20 active:scale-90 transition-transform" />
                 <div className="w-12" /> {/* Spacer */}
             </div>
           </motion.div>

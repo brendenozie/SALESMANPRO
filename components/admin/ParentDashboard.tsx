@@ -209,10 +209,10 @@ export default function ParentDashboardClient({ rawApiData, adminSlug }: ParentD
                                                     Academic Standing
                                                   </p>
                                                   <h4 className="text-2xl font-extrabold text-slate-900 dark:text-white">
-                                                    {activeChild.recentGrade || "ME"}
+                                                    {activeChild.recentGrade || "—"}
                                                   </h4>
                                                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                                                    Latest Average / CBC Standing
+                                                    {activeChild.recentGrade ? "Latest released mark" : "No marks released yet"}
                                                   </p>
                                                 </div>
                                                 {adminSlug && (

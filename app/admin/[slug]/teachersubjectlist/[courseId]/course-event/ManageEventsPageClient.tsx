@@ -205,7 +205,7 @@ export default function ManageEventsPageClient({
     };
 
     try {
-      const res = await fetch(`${apiBaseUrl}/teacher/events`, {
+      const res = await fetch(`${apiBaseUrl}/teacher/courses/${course.id}/events`, {
         method: 'POST', // Use POST for upsert
         credentials: 'include',
         headers: {
@@ -215,7 +215,7 @@ export default function ManageEventsPageClient({
       });
 
       if (res.ok) {
-        const savedEvent: EventData = await res.json();
+        const savedEvent: EventData = (await res.json()).data;
         setEvents(prevEvents => {
           if (editingEvent) {
             return prevEvents.map(evt =>
@@ -256,7 +256,7 @@ export default function ManageEventsPageClient({
     setStatusMessage(null);
 
     try {
-      const res = await fetch(`${apiBaseUrl}/teacher/events/${eventToDelete.id}?educatorId=${encodeURIComponent(educatorId)}&companyId=${encodeURIComponent(companyId)}`, {
+      const res = await fetch(`${apiBaseUrl}/teacher/courses/${course.id}/events/${eventToDelete.id}?educatorId=${encodeURIComponent(educatorId)}&companyId=${encodeURIComponent(companyId)}`, {
         method: 'DELETE',
         credentials: 'include',
       });
@@ -299,10 +299,10 @@ export default function ManageEventsPageClient({
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 dark:bg-slate-950 min-h-screen font-sans">
       {/* Header */}
       <motion.div
-        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-200"
+        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-200 dark:border-slate-800"
         initial="hidden"
         animate="visible"
         variants={containerVariants}
@@ -310,17 +310,17 @@ export default function ManageEventsPageClient({
         <motion.div variants={itemVariants} className="flex items-center gap-4">
           <button
             onClick={() => router.back()}
-            className={`p-2 rounded-full text-gray-600 hover:bg-gray-200 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
+            className={`p-2 rounded-full text-gray-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
             aria-label="Back to Class List"
             disabled={loading}
           >
             <ArrowLeftIcon className="h-6 w-6" />
           </button>
           <div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
               Manage Events <span style={{ color: primaryColor }}>{course.title}</span>
             </h1>
-            <p className="text-sm text-gray-600 mt-1">
+            <p className="text-sm text-gray-600 dark:text-slate-300 mt-1">
               Create, edit, and track events for {course.academicLevelName} - {course.title}.
             </p>
           </div>
@@ -346,7 +346,7 @@ export default function ManageEventsPageClient({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             className={`mb-6 p-3 rounded-md flex items-center gap-2 ${
-              statusMessage.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+              statusMessage.type === 'success' ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
             }`}
           >
             {statusMessage.type === 'success' ? (
@@ -366,7 +366,7 @@ export default function ManageEventsPageClient({
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
-          <span className="ml-3 text-lg text-gray-700">Loading events...</span>
+          <span className="ml-3 text-lg text-gray-700 dark:text-slate-200">Loading events...</span>
         </div>
       )}
 
@@ -375,9 +375,9 @@ export default function ManageEventsPageClient({
         <input
           type="text"
           placeholder="Search events by title, type, or status..."
-          className="w-full p-3 pl-10 rounded-full border border-gray-300 shadow-sm
+          className="w-full p-3 pl-10 rounded-full border border-gray-300 dark:border-slate-700 shadow-sm
                       focus:outline-none focus:ring-2 focus:ring-[${accentColor}] focus:border-transparent
-                      text-gray-900 placeholder-gray-500 bg-white"
+                      text-gray-900 dark:text-white placeholder-gray-500 bg-white dark:bg-slate-900"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           disabled={loading}
@@ -396,30 +396,30 @@ export default function ManageEventsPageClient({
           filteredEvents.map((event: EventData) => (
             <motion.div
               key={event.id}
-              className="bg-white rounded-xl shadow-md border border-gray-200 p-6 flex flex-col justify-between
+              className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 p-6 flex flex-col justify-between
                           hover:shadow-lg transform hover:-translate-y-1 transition-all duration-200 ease-in-out"
               variants={itemVariants}
             >
               <div>
                 <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-xl font-bold text-gray-900">{event.title}</h3>
+                  <h3 className="text-xl font-bold text-gray-900 dark:text-white">{event.title}</h3>
                   <span className={`px-3 py-1 rounded-full text-xs font-semibold
-                                    ${event.eventStatus === 'SCHEDULED' ? 'bg-green-100 text-green-800' :
-                                      event.eventStatus === 'COMPLETED' ? 'bg-gray-100 text-gray-800' :
-                                      event.eventStatus === 'CANCELLED' ? 'bg-red-100 text-red-800' :
-                                      'bg-yellow-100 text-yellow-800'}`}>
+                                    ${event.eventStatus === 'SCHEDULED' ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200' :
+                                      event.eventStatus === 'COMPLETED' ? 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100' :
+                                      event.eventStatus === 'CANCELLED' ? 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200' :
+                                      'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-200'}`}>
                     {event.eventStatus}
                   </span>
                 </div>
-                <p className="text-sm text-gray-600 mb-4">{event.summary || event.description}</p>
+                <p className="text-sm text-gray-600 dark:text-slate-300 mb-4">{event.summary || event.description}</p>
 
-                <div className="space-y-2 text-sm text-gray-700">
+                <div className="space-y-2 text-sm text-gray-700 dark:text-slate-200">
                   <div className="flex items-center gap-2">
-                    <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+                    <CalendarDaysIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                     <span>{new Date(event.startDateTime).toLocaleDateString()}</span>
                   </div>
                   <div className="flex items-center gap-2">
-                    <ClockIcon className="h-5 w-5 text-gray-500" />
+                    <ClockIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                     <span>
                       {new Date(event.startDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                       {event.endDateTime && ` - ${new Date(event.endDateTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
@@ -427,41 +427,41 @@ export default function ManageEventsPageClient({
                   </div>
                   {event.location && (
                     <div className="flex items-center gap-2">
-                      <MapPinIcon className="h-5 w-5 text-gray-500" />
+                      <MapPinIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                       <span>{event.location}</span>
                     </div>
                   )}
                   {event.onlineMeetingLink && (
                     <div className="flex items-center gap-2">
-                      <LinkIcon className="h-5 w-5 text-gray-500" />
-                      <a href={event.onlineMeetingLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 hover:underline">
+                      <LinkIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
+                      <a href={event.onlineMeetingLink} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">
                         Join Online
                       </a>
                     </div>
                   )}
                   <div className="flex items-center gap-2">
-                    <SparklesIcon className="h-5 w-5 text-gray-500" />
+                    <SparklesIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                     <span>Type: {event.eventType}</span>
                   </div>
                   {event.isPaid && (
                     <div className="flex items-center gap-2">
-                      <CurrencyDollarIcon className="h-5 w-5 text-gray-500" />
+                      <CurrencyDollarIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                       <span>Price: ${event.price?.toFixed(2) || '0.00'}</span>
                     </div>
                   )}
                   {event.isRegistrationRequired && (
                     <div className="flex items-center gap-2">
-                      <UserGroupIcon className="h-5 w-5 text-gray-500" />
+                      <UserGroupIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                       <span>Registration Required{event.maxCapacity && ` (Max: ${event.maxCapacity})`}</span>
                     </div>
                   )}
                 </div>
               </div>
 
-              <div className="mt-6 border-t border-gray-100 pt-4 flex gap-3 justify-end">
+              <div className="mt-6 border-t border-gray-100 dark:border-slate-800 pt-4 flex gap-3 justify-end">
                 <button
                   onClick={() => handleOpenModal(event)}
-                  className={`flex-shrink-0 p-2 rounded-md bg-gray-100 text-gray-700 hover:bg-gray-200 transition-colors
+                  className={`flex-shrink-0 p-2 rounded-md bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors
                               focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${primaryColor}]
                               ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
                   aria-label="Edit Event"
@@ -471,7 +471,7 @@ export default function ManageEventsPageClient({
                 </button>
                 <button
                   onClick={() => handleDeleteConfirm(event.id, event.title)}
-                  className={`flex-shrink-0 p-2 rounded-md bg-red-50 text-red-600 hover:bg-red-100 transition-colors
+                  className={`flex-shrink-0 p-2 rounded-md bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors
                               focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-400
                               ${loading ? 'opacity-50 cursor-not-allowed' : ''}`}
                   aria-label="Delete Event"
@@ -484,7 +484,7 @@ export default function ManageEventsPageClient({
           ))
         ) : (
           <motion.div
-            className="col-span-full p-8 text-center text-gray-500 bg-white rounded-xl shadow-md border border-gray-200"
+            className="col-span-full p-8 text-center text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800"
             variants={itemVariants}
           >
             <CalendarDaysIcon className="h-16 w-16 mx-auto mb-4 text-gray-300" />
@@ -508,20 +508,20 @@ export default function ManageEventsPageClient({
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-white rounded-xl shadow-2xl p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
+              className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl p-8 w-full max-w-2xl max-h-[90vh] overflow-y-auto"
               onClick={(e: React.MouseEvent) => e.stopPropagation()} // Prevent click from closing modal
             >
-              <h3 className="text-2xl font-bold text-gray-900 mb-6 text-center">
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-6 text-center">
                 {editingEvent ? 'Edit Event' : 'Add New Event'}
               </h3>
               <form onSubmit={handleSaveEvent} className="space-y-5">
                 {/* Basic Info */}
                 <div>
-                  <label htmlFor="event-title" className="block text-sm font-medium text-gray-700 mb-1">Event Title</label>
+                  <label htmlFor="event-title" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Event Title</label>
                   <input
                     type="text"
                     id="event-title"
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                     value={eventTitle}
                     onChange={(e) => setEventTitle(e.target.value)}
                     required
@@ -529,22 +529,22 @@ export default function ManageEventsPageClient({
                   />
                 </div>
                 <div>
-                  <label htmlFor="event-summary" className="block text-sm font-medium text-gray-700 mb-1">Summary (Short)</label>
+                  <label htmlFor="event-summary" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Summary (Short)</label>
                   <input
                     type="text"
                     id="event-summary"
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                     value={eventSummary}
                     onChange={(e) => setEventSummary(e.target.value)}
                     disabled={loading}
                   />
                 </div>
                 <div>
-                  <label htmlFor="event-description" className="block text-sm font-medium text-gray-700 mb-1">Description (Full)</label>
+                  <label htmlFor="event-description" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Description (Full)</label>
                   <textarea
                     id="event-description"
                     rows={3}
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}] resize-y"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}] resize-y"
                     value={eventDescription}
                     onChange={(e) => setEventDescription(e.target.value)}
                     disabled={loading}
@@ -554,11 +554,11 @@ export default function ManageEventsPageClient({
                 {/* Date & Time */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="event-start-date" className="block text-sm font-medium text-gray-700 mb-1">Start Date</label>
+                    <label htmlFor="event-start-date" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Start Date</label>
                     <input
                       type="date"
                       id="event-start-date"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventStartDate}
                       onChange={(e) => setEventStartDate(e.target.value)}
                       required
@@ -566,11 +566,11 @@ export default function ManageEventsPageClient({
                     />
                   </div>
                   <div>
-                    <label htmlFor="event-start-time" className="block text-sm font-medium text-gray-700 mb-1">Start Time</label>
+                    <label htmlFor="event-start-time" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Start Time</label>
                     <input
                       type="time"
                       id="event-start-time"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventStartTime}
                       onChange={(e) => setEventStartTime(e.target.value)}
                       required
@@ -578,22 +578,22 @@ export default function ManageEventsPageClient({
                     />
                   </div>
                   <div>
-                    <label htmlFor="event-end-date" className="block text-sm font-medium text-gray-700 mb-1">End Date (Optional)</label>
+                    <label htmlFor="event-end-date" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">End Date (Optional)</label>
                     <input
                       type="date"
                       id="event-end-date"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventEndDate}
                       onChange={(e) => setEventEndDate(e.target.value)}
                       disabled={loading}
                     />
                   </div>
                   <div>
-                    <label htmlFor="event-end-time" className="block text-sm font-medium text-gray-700 mb-1">End Time (Optional)</label>
+                    <label htmlFor="event-end-time" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">End Time (Optional)</label>
                     <input
                       type="time"
                       id="event-end-time"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventEndTime}
                       onChange={(e) => setEventEndTime(e.target.value)}
                       disabled={loading}
@@ -603,33 +603,33 @@ export default function ManageEventsPageClient({
 
                 {/* Location & Links */}
                 <div>
-                  <label htmlFor="event-location" className="block text-sm font-medium text-gray-700 mb-1">Location (e.g., "School Hall A", "Online")</label>
+                  <label htmlFor="event-location" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Location (e.g., "School Hall A", "Online")</label>
                   <input
                     type="text"
                     id="event-location"
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                     value={eventLocation}
                     onChange={(e) => setEventLocation(e.target.value)}
                     disabled={loading}
                   />
                 </div>
                 <div>
-                  <label htmlFor="event-online-meeting-link" className="block text-sm font-medium text-gray-700 mb-1">Online Meeting Link (URL)</label>
+                  <label htmlFor="event-online-meeting-link" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Online Meeting Link (URL)</label>
                   <input
                     type="url"
                     id="event-online-meeting-link"
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                     value={eventOnlineMeetingLink}
                     onChange={(e) => setEventOnlineMeetingLink(e.target.value)}
                     disabled={loading}
                   />
                 </div>
                 <div>
-                  <label htmlFor="event-image-url" className="block text-sm font-medium text-gray-700 mb-1">Image URL (Optional)</label>
+                  <label htmlFor="event-image-url" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Image URL (Optional)</label>
                   <input
                     type="url"
                     id="event-image-url"
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                     value={eventImageUrl}
                     onChange={(e) => setEventImageUrl(e.target.value)}
                     placeholder="https://placehold.co/600x400"
@@ -637,11 +637,11 @@ export default function ManageEventsPageClient({
                   />
                 </div>
                 <div>
-                  <label htmlFor="event-video-url" className="block text-sm font-medium text-gray-700 mb-1">Video URL (Optional)</label>
+                  <label htmlFor="event-video-url" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Video URL (Optional)</label>
                   <input
                     type="url"
                     id="event-video-url"
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                     value={eventVideoUrl}
                     onChange={(e) => setEventVideoUrl(e.target.value)}
                     disabled={loading}
@@ -651,10 +651,10 @@ export default function ManageEventsPageClient({
                 {/* Type & Status */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label htmlFor="event-type" className="block text-sm font-medium text-gray-700 mb-1">Event Type</label>
+                    <label htmlFor="event-type" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Event Type</label>
                     <select
                       id="event-type"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventEventType}
                       onChange={(e) => setEventEventType(e.target.value)}
                       required
@@ -666,10 +666,10 @@ export default function ManageEventsPageClient({
                     </select>
                   </div>
                   <div>
-                    <label htmlFor="event-status" className="block text-sm font-medium text-gray-700 mb-1">Event Status</label>
+                    <label htmlFor="event-status" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Event Status</label>
                     <select
                       id="event-status"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventEventStatus}
                       onChange={(e) => setEventEventStatus(e.target.value)}
                       required
@@ -687,20 +687,20 @@ export default function ManageEventsPageClient({
                   <input
                     type="checkbox"
                     id="event-registration-required"
-                    className={`h-4 w-4 text-[${primaryColor}] border-gray-300 rounded focus:ring-[${accentColor}]`}
+                    className={`h-4 w-4 text-[${primaryColor}] border-gray-300 dark:border-slate-700 rounded focus:ring-[${accentColor}]`}
                     checked={eventIsRegistrationRequired}
                     onChange={(e) => setEventIsRegistrationRequired(e.target.checked)}
                     disabled={loading}
                   />
-                  <label htmlFor="event-registration-required" className="text-sm font-medium text-gray-700">Registration Required</label>
+                  <label htmlFor="event-registration-required" className="text-sm font-medium text-gray-700 dark:text-slate-200">Registration Required</label>
                 </div>
                 {eventIsRegistrationRequired && (
                   <div>
-                    <label htmlFor="event-max-capacity" className="block text-sm font-medium text-gray-700 mb-1">Max Capacity (Optional)</label>
+                    <label htmlFor="event-max-capacity" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Max Capacity (Optional)</label>
                     <input
                       type="number"
                       id="event-max-capacity"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventMaxCapacity}
                       onChange={(e) => setEventMaxCapacity(e.target.value)}
                       placeholder="e.g., 100"
@@ -714,20 +714,20 @@ export default function ManageEventsPageClient({
                   <input
                     type="checkbox"
                     id="event-is-paid"
-                    className={`h-4 w-4 text-[${primaryColor}] border-gray-300 rounded focus:ring-[${accentColor}]`}
+                    className={`h-4 w-4 text-[${primaryColor}] border-gray-300 dark:border-slate-700 rounded focus:ring-[${accentColor}]`}
                     checked={eventIsPaid}
                     onChange={(e) => setEventIsPaid(e.target.checked)}
                     disabled={loading}
                   />
-                  <label htmlFor="event-is-paid" className="text-sm font-medium text-gray-700">Paid Event</label>
+                  <label htmlFor="event-is-paid" className="text-sm font-medium text-gray-700 dark:text-slate-200">Paid Event</label>
                 </div>
                 {eventIsPaid && (
                   <div>
-                    <label htmlFor="event-price" className="block text-sm font-medium text-gray-700 mb-1">Price</label>
+                    <label htmlFor="event-price" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Price</label>
                     <input
                       type="number"
                       id="event-price"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventPrice}
                       onChange={(e) => setEventPrice(e.target.value)}
                       placeholder="e.g., 10.00"
@@ -741,33 +741,33 @@ export default function ManageEventsPageClient({
                 {/* Contact Info */}
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label htmlFor="event-contact-person" className="block text-sm font-medium text-gray-700 mb-1">Contact Person</label>
+                    <label htmlFor="event-contact-person" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Contact Person</label>
                     <input
                       type="text"
                       id="event-contact-person"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventContactPerson}
                       onChange={(e) => setEventContactPerson(e.target.value)}
                       disabled={loading}
                     />
                   </div>
                   <div>
-                    <label htmlFor="event-contact-email" className="block text-sm font-medium text-gray-700 mb-1">Contact Email</label>
+                    <label htmlFor="event-contact-email" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Contact Email</label>
                     <input
                       type="email"
                       id="event-contact-email"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventContactEmail}
                       onChange={(e) => setEventContactEmail(e.target.value)}
                       disabled={loading}
                     />
                   </div>
                   <div>
-                    <label htmlFor="event-contact-phone" className="block text-sm font-medium text-gray-700 mb-1">Contact Phone</label>
+                    <label htmlFor="event-contact-phone" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Contact Phone</label>
                     <input
                       type="tel"
                       id="event-contact-phone"
-                      className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                      className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                       value={eventContactPhone}
                       onChange={(e) => setEventContactPhone(e.target.value)}
                       disabled={loading}
@@ -775,11 +775,11 @@ export default function ManageEventsPageClient({
                   </div>
                 </div>
 
-                <div className="pt-4 border-t border-gray-100 flex justify-end gap-3">
+                <div className="pt-4 border-t border-gray-100 dark:border-slate-800 flex justify-end gap-3">
                   <button
                     type="button"
                     onClick={handleCloseModal}
-                    className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 font-medium hover:bg-gray-100 transition-colors"
+                    className="px-6 py-2 border border-gray-300 dark:border-slate-700 rounded-md text-gray-700 dark:text-slate-200 font-medium hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
                     disabled={loading}
                   >
                     Cancel
@@ -819,18 +819,18 @@ export default function ManageEventsPageClient({
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-white rounded-xl shadow-2xl p-8 w-full max-w-md text-center"
+              className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl p-8 w-full max-w-md text-center"
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
             >
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">Confirm Deletion</h3>
-              <p className="text-gray-700 mb-6">
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-4">Confirm Deletion</h3>
+              <p className="text-gray-700 dark:text-slate-200 mb-6">
                 Are you sure you want to delete the event "<strong>{eventToDelete?.title}</strong>"? This action cannot be undone.
               </p>
               <div className="flex justify-center gap-4">
                 <button
                   type="button"
                   onClick={() => setShowDeleteConfirm(false)}
-                  className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 font-medium hover:bg-gray-100 transition-colors"
+                  className="px-6 py-2 border border-gray-300 dark:border-slate-700 rounded-md text-gray-700 dark:text-slate-200 font-medium hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
                   disabled={loading}
                 >
                   Cancel

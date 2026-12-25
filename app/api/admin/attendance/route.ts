@@ -6,7 +6,9 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { parseJsonBody, objectIdSchema } from "@/lib/api/parseBody";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-import { sendStudentAttendanceAlert } from "@/lib/school/whatsappSchoolService";
+import { isUnset } from "@/lib/isUnset";
+import { registerDay, saveRegister } from "@/lib/school/register";
+import { scopedStudentWhere, teacherScope } from "@/lib/school/portalAccess";
 
 const attendancePostSchema = z.object({
   date: z.string().optional(),
@@ -85,20 +87,17 @@ export const GET = withApiHandler(
     }
 
     // --- STUDENT ATTENDANCE (Default) ---
-    const targetDate = dateStr ? new Date(dateStr) : new Date();
-    if (Number.isNaN(targetDate.getTime())) {
+    const target = registerDay(dateStr);
+    if (!target) {
       return formatResponse(false, null, "Invalid date parameter", 400);
     }
-
-    const startOfDay = new Date(targetDate);
-    startOfDay.setHours(0, 0, 0, 0);
-    const endOfDay = new Date(targetDate);
-    endOfDay.setHours(23, 59, 59, 999);
+    const startOfDay = target.day;
+    const scope = await teacherScope(context.user, companyId);
 
     try {
       const [classrooms, students, records] = await Promise.all([
         prisma.classroom.findMany({
-          where: { companyId },
+          where: { companyId, ...(scope ? { OR: [{ id: { in: scope.classroomIds } }, { academicLevelId: { in: scope.levelIds } }] } : {}) },
           select: { id: true, name: true, academicLevelId: true },
           orderBy: { name: "asc" },
           take: 200,
@@ -106,11 +105,14 @@ export const GET = withApiHandler(
         prisma.student.findMany({
           where: {
             companyId,
-            ...(classroomId && classroomId !== "All"
-              ? {
-                OR: [{ currentClass: classroomId }, { id: classroomId }],
-              }
-              : {}),
+            AND: [
+              scopedStudentWhere(scope),
+              classroomId && classroomId !== "All"
+                ? isValidObjectId(classroomId)
+                  ? { OR: [{ StudentAcademicLevel: { some: { classRoomId: classroomId } } }, { id: classroomId }] }
+                  : { currentClass: classroomId }
+                : {},
+            ],
           },
           select: {
             id: true,
@@ -127,8 +129,10 @@ export const GET = withApiHandler(
         }),
         prisma.attendanceRecord.findMany({
           where: {
-            date: { gte: startOfDay, lte: endOfDay },
+            date: target.range,
             student: { companyId },
+            // The day's register. A single lesson's register is kept beside it.
+            AND: isUnset("classScheduleId"),
           },
           select: {
             id: true,
@@ -238,17 +242,16 @@ export const POST = withApiHandler(
 
       const { date, records } = parsed.data;
 
-      const recordedDate = date ? new Date(date) : new Date();
-      if (Number.isNaN(recordedDate.getTime())) {
+      const target = registerDay(date);
+      if (!target) {
         return formatResponse(false, null, "Invalid date format", 400);
       }
-      recordedDate.setHours(12, 0, 0, 0); // midday timestamp for consistent daily date
-      const startOfDay = new Date(recordedDate);
-      startOfDay.setHours(0, 0, 0, 0);
-      const endOfDay = new Date(recordedDate);
-      endOfDay.setHours(23, 59, 59, 999);
+      const startOfDay = target.day;
+      if (startOfDay.getTime() > Date.now()) {
+        return formatResponse(false, null, "The register cannot be taken for a future date.", 400);
+      }
 
-      // Attendance lock: past dates (>24 hours old) require Principal/Admin approval
+      // Attendance lock: past dates require Principal/Admin approval. Yesterday stays open, whatever the school's time zone.
       const ageMs = Date.now() - startOfDay.getTime();
       const userRole = (context.user?.role || "").toUpperCase();
       const canAmendLocked = [
@@ -261,7 +264,7 @@ export const POST = withApiHandler(
         "HEAD_OF_SCHOOL",
         "EDUCATIONAL_ADMIN",
       ].includes(userRole);
-      if (ageMs > 24 * 60 * 60 * 1000 && !canAmendLocked) {
+      if (ageMs > 48 * 60 * 60 * 1000 && !canAmendLocked) {
         return formatResponse(
           false,
           null,
@@ -270,24 +273,23 @@ export const POST = withApiHandler(
         );
       }
 
-      // Verify all studentIds belong to this company
+      // Verify all studentIds belong to this company, and to the classes of a teacher
       const requestedStudentIds = Array.from(new Set(records.map((r) => r.studentId)));
       const companyStudents = await prisma.student.findMany({
-        where: { id: { in: requestedStudentIds }, companyId },
+        where: { id: { in: requestedStudentIds }, companyId, ...scopedStudentWhere(await teacherScope(context.user, companyId)) },
         select: { id: true },
         take: 500,
       });
       const allowedStudentIds = new Set(companyStudents.map((s) => s.id));
       const validRecords = records.filter((r) => allowedStudentIds.has(r.studentId));
       if (validRecords.length === 0) {
-        return formatResponse(false, null, "No valid students found for this company", 404);
+        return formatResponse(false, null, "None of these pupils are in your classes.", 403);
       }
 
       // Resolve recorder educator id
-      let educator = await prisma.educator.findFirst({
-        where: { companyId },
-        select: { id: true },
-      });
+      let educator =
+        (await prisma.educator.findFirst({ where: { companyId, userId: context.user!.id }, select: { id: true } })) ||
+        (await prisma.educator.findFirst({ where: { companyId }, select: { id: true } }));
       if (!educator) {
         educator = await prisma.educator.create({
           data: {
@@ -298,19 +300,6 @@ export const POST = withApiHandler(
         });
       }
       const recordedById = educator.id;
-
-      // Batch fetch existing attendance records for this date
-      const existingRecords = await prisma.attendanceRecord.findMany({
-        where: {
-          studentId: { in: Array.from(allowedStudentIds) },
-          date: { gte: startOfDay, lte: endOfDay },
-        },
-        select: { id: true, studentId: true },
-        take: 500,
-      });
-      const existingByStudent = new Map<string, string>(
-        existingRecords.map((r) => [r.studentId, r.id])
-      );
 
       // Preload company classrooms so string class names (e.g. s.currentClass) resolve to real ObjectIds
       const companyClassrooms = await prisma.classroom.findMany({
@@ -327,57 +316,18 @@ export const POST = withApiHandler(
         return classroomIdByName.get(raw.trim().toLowerCase());
       };
 
-      // Process each attendance record
-      await Promise.all(
-        validRecords.map((item) => {
-          const existingId = existingByStudent.get(item.studentId);
-          const resolvedClassroomId = resolveClassroomId(item.classroomId);
-          const resolvedAcademicLevelId =
-            item.academicLevelId && isValidObjectId(item.academicLevelId)
-              ? item.academicLevelId
-              : undefined;
-
-          if (existingId) {
-            return prisma.attendanceRecord.update({
-              where: { id: existingId },
-              data: {
-                status: item.status,
-                reason: item.reason || null,
-                ...(resolvedClassroomId ? { classroomId: resolvedClassroomId } : {}),
-                ...(resolvedAcademicLevelId ? { academicLevelId: resolvedAcademicLevelId } : {}),
-                recordedById,
-              },
-            });
-          }
-          return prisma.attendanceRecord.create({
-            data: {
-              studentId: item.studentId,
-              recordedById,
-              date: recordedDate,
-              status: item.status,
-              reason: item.reason || null,
-              ...(resolvedClassroomId ? { classroomId: resolvedClassroomId } : {}),
-              ...(resolvedAcademicLevelId ? { academicLevelId: resolvedAcademicLevelId } : {}),
-            },
-          });
-        })
-      );
-
-      // Asynchronously dispatch WhatsApp parent alerts for ABSENT / TARDY students
-      const absentees = validRecords.filter(
-        (r) => r.status === "ABSENT" || r.status === "TARDY"
-      );
-      if (absentees.length > 0) {
-        Promise.allSettled(
-          absentees.map((item) =>
-            sendStudentAttendanceAlert(
-              item.studentId,
-              item.status === "ABSENT" ? "ABSENT" : "LATE",
-              recordedDate
-            )
-          )
-        ).catch((err) => console.warn("[ATTENDANCE_WHATSAPP_ALERTS_ERROR]", err));
-      }
+      await saveRegister({
+        companyId,
+        recordedById,
+        day: startOfDay,
+        entries: validRecords.map((item) => ({
+          studentId: item.studentId,
+          status: item.status,
+          reason: item.reason,
+          classroomId: resolveClassroomId(item.classroomId),
+          academicLevelId: item.academicLevelId && isValidObjectId(item.academicLevelId) ? item.academicLevelId : undefined,
+        })),
+      });
 
       try {
         await cacheDel(buildTenantCacheKey(companyId, "attendance", {}));

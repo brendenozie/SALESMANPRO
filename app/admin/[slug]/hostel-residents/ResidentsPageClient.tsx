@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { toast, Toaster } from "react-hot-toast";
 import { 
   UserCircleIcon, 
@@ -11,8 +12,6 @@ import {
   EllipsisVerticalIcon,
   ArrowUpRightIcon,
   MapPinIcon,
-  SunIcon,
-  MoonIcon,
   InboxIcon
 } from "@heroicons/react/24/outline";
 
@@ -26,7 +25,7 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
   const [residents, setResidents] = useState(initialResidents);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useTheme().resolvedTheme === "dark";
 
   // Close dropdown action menus on outside click
   useEffect(() => {
@@ -35,15 +34,6 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
     return () => window.removeEventListener("click", closeMenu);
   }, []);
 
-  // Sync Tailwind class with local state
-  // useEffect(() => {
-  //   const root = window.document.documentElement;
-  //   if (darkMode) {
-  //     root.classList.add("dark");
-  //   } else {
-  //     root.classList.remove("dark");
-  //   }
-  // }, [darkMode]);
 
   const handleCheckOut = async (userId: string) => {
     if (!confirm("Check out this resident? This action frees up bed space immediately.")) return;
@@ -101,13 +91,6 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
             </span>
           </div>
           
-          {/* <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-purple-600 dark:hover:text-purple-400 transition-all shadow-sm"
-            aria-label="Toggle structural theme layout"
-          >
-            {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-          </button> */}
         </div>
 
         {/* Master Control Header Panel */}

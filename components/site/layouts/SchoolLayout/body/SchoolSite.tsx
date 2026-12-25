@@ -23,6 +23,7 @@ import { StoreForm } from "@/types/typings";
 import { ThemeSectionContainer } from "@/lib/website-builder/createThemeSectionAdapter";
 import { EditableElement } from "@/components/site/EditableElement";
 import { useEditableContent } from "@/contexts/EditableContentContext";
+import { useSchoolLinks } from "../schoolLinks";
 import { useThemeDestination } from "@/lib/website-builder/useThemeDestination";
 import { ContentDestinationSchema } from "@/types/website-builder";
 
@@ -30,7 +31,7 @@ const DEFAULT_CAMPUS_HERO =
   "https://images.unsplash.com/photo-1523050854058-8df90110c9f1?w=1800&q=85&auto=format&fit=crop";
 
 function SchoolHeroSection({ pageData }: { pageData: StoreForm }) {
-  const { buildUrl } = useEditableContent();
+  const links = useSchoolLinks();
   const resolveDestination = useThemeDestination();
   const primary = pageData?.themeSettings?.primaryColor || "#1E3A8A";
   const accent = pageData?.themeSettings?.secondaryColor || "#D97706";
@@ -50,7 +51,7 @@ function SchoolHeroSection({ pageData }: { pageData: StoreForm }) {
   const heroDestination = ContentDestinationSchema.safeParse(heroSlide?.destination);
   const admissionsHref = heroDestination.success
     ? resolveDestination(heroDestination.data, heroSlide?.ctaLink)
-    : buildUrl("/courses/contact");
+    : links.apply;
 
   const [imgSrc, setImgSrc] = useState<string>(heroImg);
 
@@ -123,7 +124,7 @@ function SchoolHeroSection({ pageData }: { pageData: StoreForm }) {
               <ArrowRightIcon className="w-4 h-4" />
             </Link>
             <Link
-              href="/school"
+              href={links.portal}
               className="inline-flex items-center gap-2.5 px-7 py-3.5 rounded-xl bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/25 text-white font-semibold text-sm transition-all"
             >
               <AcademicCapIcon className="w-5 h-5 text-amber-300" />
@@ -161,15 +162,15 @@ function SchoolHeroSection({ pageData }: { pageData: StoreForm }) {
 }
 
 function PortalGatewaySection({ pageData }: { pageData: StoreForm }) {
+  const links = useSchoolLinks();
   const primary = pageData?.themeSettings?.primaryColor || "#1E3A8A";
-  const slug = pageData?.slug || "";
 
   const portals = [
     {
       title: "Parent & Guardian Portal",
       description:
         "View real-time attendance, exam report cards, fee statements, M-Pesa receipts, and direct teacher messages for your linked children.",
-      href: "/school",
+      href: links.portal,
       cta: "Open Parent Portal",
       icon: UserGroupIcon,
       badge: "Families",
@@ -178,7 +179,7 @@ function PortalGatewaySection({ pageData }: { pageData: StoreForm }) {
       title: "Student Learning Portal",
       description:
         "Access class timetables, assignments, revision handouts, exam schedules, and academic progress securely from anywhere.",
-      href: "/school",
+      href: links.portal,
       cta: "Open Student Portal",
       icon: BookOpenIcon,
       badge: "Learners",
@@ -187,7 +188,7 @@ function PortalGatewaySection({ pageData }: { pageData: StoreForm }) {
       title: "Faculty & Teachers",
       description:
         "Manage assigned classes, daily roll-call attendance, lesson plans, assignment grading, and parent communication.",
-      href: "/signin",
+      href: links.portal,
       cta: "Faculty Sign In",
       icon: ClipboardDocumentCheckIcon,
       badge: "Educators",
@@ -196,7 +197,7 @@ function PortalGatewaySection({ pageData }: { pageData: StoreForm }) {
       title: "School Administration",
       description:
         "Oversee admissions, classes, streams, fee structures, transport routes, library, hostel, and institutional reports.",
-      href: slug ? `/admin/${slug}` : "/signin",
+      href: links.portal,
       cta: "Admin Dashboard",
       icon: ShieldCheckIcon,
       badge: "Leadership",
@@ -211,10 +212,10 @@ function PortalGatewaySection({ pageData }: { pageData: StoreForm }) {
             Connected Campus Ecosystem
           </span>
           <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-            Dedicated Role-Based School Portals
+            <EditableElement targetId="school.home.portals.title" label="Portals title" defaultValue="Dedicated Role-Based School Portals" inline>Dedicated Role-Based School Portals</EditableElement>
           </h2>
           <p className="text-slate-600 dark:text-slate-400 mt-3 text-base">
-            Every stakeholder has a secure, role-isolated workspace tailored to their daily responsibilities.
+            <EditableElement targetId="school.home.portals.subtitle" label="Portals introduction" defaultValue="Every stakeholder has a secure, role-isolated workspace tailored to their daily responsibilities." inline>Every stakeholder has a secure, role-isolated workspace tailored to their daily responsibilities.</EditableElement>
           </p>
         </div>
 
@@ -263,7 +264,7 @@ function PortalGatewaySection({ pageData }: { pageData: StoreForm }) {
 }
 
 function AcademicDepartmentsSection({ pageData }: { pageData: StoreForm }) {
-  const { buildUrl } = useEditableContent();
+  const links = useSchoolLinks();
   const accent = pageData?.themeSettings?.secondaryColor || "#D97706";
 
   const defaultProgrammes = [
@@ -312,11 +313,11 @@ function AcademicDepartmentsSection({ pageData }: { pageData: StoreForm }) {
               Academic Excellence
             </span>
             <h2 className="text-3xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
-              Academic Pathways &amp; Departments
+              <EditableElement targetId="school.home.academics.title" label="Academics title" defaultValue="Academic Pathways & Departments" inline>Academic Pathways &amp; Departments</EditableElement>
             </h2>
           </div>
           <Link
-            href={buildUrl("/courses/contact")}
+            href={links.contact}
             className="inline-flex items-center gap-2 text-sm font-bold text-blue-800 dark:text-amber-400 hover:underline"
           >
             <span>Request Prospectus &amp; Fee Structure</span>
@@ -354,7 +355,7 @@ function AcademicDepartmentsSection({ pageData }: { pageData: StoreForm }) {
 }
 
 function AdmissionsJourneySection({ pageData }: { pageData: StoreForm }) {
-  const { buildUrl } = useEditableContent();
+  const links = useSchoolLinks();
   const primary = pageData?.themeSettings?.primaryColor || "#1E3A8A";
 
   const steps = [
@@ -393,14 +394,14 @@ function AdmissionsJourneySection({ pageData }: { pageData: StoreForm }) {
               Admissions &amp; Enrollment
             </span>
             <h2 className="text-3xl sm:text-4xl font-black tracking-tight">
-              Simple, Transparent Admissions Process
+              <EditableElement targetId="school.home.admissions.title" label="Admissions title" defaultValue="Simple, Transparent Admissions Process" inline>Simple, Transparent Admissions Process</EditableElement>
             </h2>
           </div>
           <Link
-            href={buildUrl("/courses/contact")}
+            href={links.apply}
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm transition-colors w-fit"
           >
-            <span>Start Admission Inquiry</span>
+            <span><EditableElement targetId="school.home.admissions.button" label="Admissions button" defaultValue="Start Admission Inquiry" inline>Start Admission Inquiry</EditableElement></span>
             <ArrowRightIcon className="w-4 h-4" />
           </Link>
         </div>
@@ -425,20 +426,31 @@ function AdmissionsJourneySection({ pageData }: { pageData: StoreForm }) {
 function NoticesAndEventsSection({ pageData }: { pageData: StoreForm }) {
   const events = Array.isArray((pageData as any)?.events) ? (pageData as any).events : [];
   const blogs = Array.isArray(pageData?.blogs) ? pageData.blogs : [];
+  // The school's own notices for everyone. Those for staff, a class or one family stay in the portals.
+  const announcements = (Array.isArray((pageData as any)?.Announcement) ? (pageData as any).Announcement : []).filter(
+    (a: any) => a.status === "PUBLISHED" && a.audience === "ALL" && new Date(a.publishedAt) <= new Date() && (!a.expiresAt || new Date(a.expiresAt) > new Date()),
+  );
   const notices = [
+    ...announcements.slice(0, 3).map((a: any) => ({
+      id: a.id,
+      kind: "School Notice",
+      title: a.title,
+      summary: a.summary || a.content || "",
+      date: new Date(a.publishedAt).toLocaleDateString("en-GB"),
+    })),
     ...events.slice(0, 3).map((e: any) => ({
       id: e.id || e.title,
       kind: "Campus Event",
       title: e.title || "Upcoming School Event",
       summary: e.description || "Check the parent portal for schedule and attendance details.",
-      date: e.startDateTime ? new Date(e.startDateTime).toLocaleDateString() : "This Term",
+      date: e.startDateTime ? new Date(e.startDateTime).toLocaleDateString("en-GB") : "This Term",
     })),
     ...blogs.slice(0, 3).map((b: any) => ({
       id: b.id || b.title,
       kind: "Notice & News",
       title: b.title || "School Announcement",
       summary: b.excerpt || b.description || "Official update from school leadership.",
-      date: b.createdAt ? new Date(b.createdAt).toLocaleDateString() : "Latest",
+      date: b.createdAt ? new Date(b.createdAt).toLocaleDateString("en-GB") : "Latest",
     })),
   ].slice(0, 3);
 
@@ -452,7 +464,7 @@ function NoticesAndEventsSection({ pageData }: { pageData: StoreForm }) {
               Noticeboard &amp; Term Calendar
             </span>
             <h2 className="text-3xl font-black text-slate-900 dark:text-white tracking-tight">
-              Latest School Notices &amp; Events
+              <EditableElement targetId="school.home.notices.title" label="Notices title" defaultValue="Latest School Notices & Events" inline>Latest School Notices &amp; Events</EditableElement>
             </h2>
           </div>
         </div>
@@ -527,7 +539,7 @@ function SchoolFaqSection({ pageData }: { pageData: StoreForm }) {
             Admissions &amp; Parent Guide
           </span>
           <h2 className="text-3xl font-black text-slate-900 dark:text-white">
-            Frequently Asked Questions
+            <EditableElement targetId="school.home.faqs.title" label="Questions title" defaultValue="Frequently Asked Questions" inline>Frequently Asked Questions</EditableElement>
           </h2>
         </div>
 

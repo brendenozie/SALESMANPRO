@@ -1,11 +1,14 @@
 import { getServerSession } from "next-auth/next";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
+import { scopedStudentWhere, teacherScope } from "@/lib/school/portalAccess";
 
 export interface SchoolPageAuthResult {
   authorized: boolean;
   status: 200 | 401 | 403 | 404;
   reason?: string;
+  /** Pupils and parents see only what the school has released. */
+  viewer?: "STAFF" | "PARENT" | "SELF";
   company?: {
     id: string;
     name: string;
@@ -102,16 +105,19 @@ export async function authorizeSchoolDocumentAccess(
       };
     }
 
+    // A person may be on the staff and also a parent here, so being out of a teacher's classes is not the last word.
     if (isSchoolAdminOrStaff) {
-      return { authorized: true, status: 200, company };
+      const scope = await teacherScope({ id: userId }, company.id);
+      const reaches = !scope || (await prisma.student.findFirst({ where: { id: targetStudent.id, ...scopedStudentWhere(scope) }, select: { id: true } }));
+      if (reaches) return { authorized: true, status: 200, viewer: "STAFF", company };
     }
 
     if (parent && targetStudent.parentId === parent.id) {
-      return { authorized: true, status: 200, company };
+      return { authorized: true, status: 200, viewer: "PARENT", company };
     }
 
     if (studentSelf && targetStudent.id === studentSelf.id) {
-      return { authorized: true, status: 200, company };
+      return { authorized: true, status: 200, viewer: "SELF", company };
     }
 
     return {

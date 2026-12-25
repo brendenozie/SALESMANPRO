@@ -31,11 +31,11 @@ export const GET = withApiHandler(async (request: Request) => {
     });
     studentIds = studentMappings.map((m) => m.studentId);
   } else if (courseId) {
-    const enrollments = await prisma.studentCourse.findMany({
+    const enrollments = await prisma.courseEnrollment.findMany({
       where: { courseId },
       select: { studentId: true },
     });
-    studentIds = enrollments.map((e) => e.studentId);
+    studentIds = enrollments.map((e) => e.studentId).filter((id): id is string => Boolean(id));
   } else {
     return formatResponse(false, null, "classroomId or courseId is required", 400);
   }
@@ -48,6 +48,8 @@ export const GET = withApiHandler(async (request: Request) => {
     select: {
       id: true,
       admissionNumber: true,
+      firstName: true,
+      lastName: true,
       user: { select: { name: true } },
       // Important: We only fetch the ONE grade relevant to this current view
       Grade: {
@@ -60,9 +62,7 @@ export const GET = withApiHandler(async (request: Request) => {
         take: 1, // Ensures only the specific grade is returned
       },
     },
-    orderBy: {
-      user: { name: "asc" },
-    },
+    orderBy: { firstName: "asc" },
   });
 
   // 3. Transform for the Frontend Client Interface
@@ -70,7 +70,7 @@ export const GET = withApiHandler(async (request: Request) => {
     const grade = student.Grade[0];
     return {
       id: student.id,
-      name: student.user?.name || "Unknown Student",
+      name: student.user?.name || `${student.firstName} ${student.lastName}`.trim(),
       admissionNumber: student.admissionNumber,
       currentScore: grade?.score ?? "", // Use empty string for empty inputs
       gradeId: grade?.id || null,

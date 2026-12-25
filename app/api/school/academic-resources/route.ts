@@ -37,7 +37,7 @@ export const GET = withApiHandler(async (request: NextRequest) => {
 
   const scopedCourseIds = courseId
     ? [courseId]
-    : ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+    : ctx.role === "TEACHER"
     ? ctx.assignedCourseIds
     : undefined;
 
@@ -170,10 +170,10 @@ export const GET = withApiHandler(async (request: NextRequest) => {
     })
     .map((t) => ({
       id: t.id,
-      title: t.title || (t.result as any)?.title || "Scheme of Work",
+      title: t.title || (t.output as any)?.title || "Scheme of Work",
       status: t.status,
       approvalId: approvalBySource.get(`task:${t.id}`) || null,
-      result: t.result,
+      result: t.output,
       createdAt: t.createdAt,
     }));
 
@@ -337,10 +337,10 @@ export const PATCH = withApiHandler(async (request: NextRequest) => {
     return formatResponse(false, null, "Published assignments require Principal/Admin approval to modify", 403);
   }
 
-  await prisma.courseAssignmentQuestion.deleteMany({ where: { courseAssignmentId: assignment.id } });
+  await prisma.courseAssignmentQuestion.deleteMany({ where: { assignmentId: assignment.id } });
   await prisma.courseAssignmentQuestion.createMany({
     data: mappedQuestions.map((q, idx) => ({
-      courseAssignmentId: assignment.id,
+      assignmentId: assignment.id,
       questionText: q.questionText,
       questionType: q.questionType as any,
       options: q.options,

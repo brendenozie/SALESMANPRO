@@ -103,7 +103,7 @@ export default async function BoardingScreen({ stopName, students: initialStuden
             key={tab}
             onClick={() => setActiveTab(tab as any)}
             className={`px-6 py-3 rounded-2xl text-[10px] font-black uppercase tracking-widest transition-all ${
-              activeTab === tab ? 'bg-blue-600 text-white' : 'bg-white/5 text-slate-500 border border-white/5'
+              activeTab === tab ? 'bg-blue-600 text-white' : 'bg-white/5 text-slate-500 dark:text-slate-400 border border-white/5'
             }`}
           >
             {tab}
@@ -142,7 +142,7 @@ export default async function BoardingScreen({ stopName, students: initialStuden
                   </div>
                   <div>
                     <h3 className="font-bold text-lg text-white">{student.name}</h3>
-                    <p className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Grade {student.grade}</p>
+                    <p className="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest">Grade {student.grade}</p>
                     {student.notes && (
                       <div className="flex items-center gap-1 mt-1 text-amber-500">
                         <InformationCircleIcon className="h-3 w-3" />
@@ -156,7 +156,7 @@ export default async function BoardingScreen({ stopName, students: initialStuden
                   {student.status === 'pending' && (
                     <button 
                       onClick={() => markAbsent(student.id)}
-                      className="p-4 bg-white/5 rounded-2xl text-slate-500 border border-white/5"
+                      className="p-4 bg-white/5 rounded-2xl text-slate-500 dark:text-slate-400 border border-white/5"
                     >
                       <XCircleIcon className="h-6 w-6" />
                     </button>
@@ -186,9 +186,9 @@ export default async function BoardingScreen({ stopName, students: initialStuden
         <button 
           onClick={onComplete}
           disabled={stats.boarded === 0}
-          className="w-full bg-white text-black py-6 rounded-[2.5rem] font-black text-xl flex items-center justify-center gap-3 shadow-2xl disabled:opacity-50 disabled:grayscale transition-all active:scale-95"
+          className="w-full bg-white dark:bg-slate-900 text-black dark:text-white py-6 rounded-[2.5rem] font-black text-xl flex items-center justify-center gap-3 shadow-2xl disabled:opacity-50 disabled:grayscale transition-all active:scale-95"
         >
-          <ShieldCheckIcon className="h-7 w-7 text-blue-600" />
+          <ShieldCheckIcon className="h-7 w-7 text-blue-600 dark:text-blue-400" />
           {stats.missing === 0 ? "ALL ABOARD - DEPART" : "CONFIRM & DEPART"}
         </button>
       </div>
@@ -198,9 +198,9 @@ export default async function BoardingScreen({ stopName, students: initialStuden
 
 function StatBox({ label, value, color, highlight }: any) {
   return (
-    <div className={`p-4 rounded-2xl border ${highlight ? 'bg-white text-black border-white' : 'bg-white/5 border-white/10'}`}>
-      <p className={`text-[9px] font-black uppercase tracking-tighter ${highlight ? 'text-black/60' : 'text-slate-500'}`}>{label}</p>
-      <p className={`text-2xl font-black italic leading-none mt-1 ${highlight ? 'text-black' : color}`}>{value}</p>
+    <div className={`p-4 rounded-2xl border ${highlight ? 'bg-white dark:bg-slate-900 text-black dark:text-white border-white' : 'bg-white/5 border-white/10'}`}>
+      <p className={`text-[9px] font-black uppercase tracking-tighter ${highlight ? 'text-black/60' : 'text-slate-500 dark:text-slate-400'}`}>{label}</p>
+      <p className={`text-2xl font-black italic leading-none mt-1 ${highlight ? 'text-black dark:text-white' : color}`}>{value}</p>
     </div>
   );
 }

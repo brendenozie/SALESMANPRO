@@ -1,28 +1,19 @@
 // app/api/teacher/events/[eventId]/route.ts
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-export const DELETE = withApiHandler(async (request: Request, { params }: { params: { eventId: string } }) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
-
-  const { eventId } = params;
+export const DELETE = withTeacherApi(async (_request: Request, context) => {
+  const { eventId } = context.params;
     if (!isValidObjectId(eventId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const { searchParams } = new URL(request.url);
-  const educatorId = searchParams.get('educatorId');
-  const companyId = searchParams.get('companyId');
-
-  if (!eventId || !educatorId || !companyId) return formatResponse(false, null, 'Missing eventId, educatorId, or companyId', 400);
 
   try {
     const eventToDelete = await prisma.event.findUnique({ where: { id: eventId }, select: { companyId: true, organizerId: true } });
 
-    if (!eventToDelete || eventToDelete.companyId !== companyId || eventToDelete.organizerId !== educatorId) {
+    if (!eventToDelete || eventToDelete.companyId !== context.companyId || (context.scope && eventToDelete.organizerId !== context.teacher.userId)) {
       return formatResponse(false, null, 'Event not found or unauthorized', 404);
     }
 

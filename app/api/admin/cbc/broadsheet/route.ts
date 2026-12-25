@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { scoreToCbcRating } from "@/lib/school/cbcEngine";
+import { currentTerm } from "@/lib/school/marks";
+import { markPercent } from "@/lib/school/portalData";
+import { scopedStudentWhere, teacherScope } from "@/lib/school/portalAccess";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 
     export const GET = withApiHandler(
       async (req: NextRequest, context) => {
@@ -9,8 +13,24 @@ import { scoreToCbcRating } from "@/lib/school/cbcEngine";
           const companyId = context.companyId!;
           const { searchParams } = new URL(req.url);
           const currentClass = searchParams.get("class") || searchParams.get("classroomId");
-          const term = searchParams.get("term") || "Term 1";
-          const academicYear = searchParams.get("academicYear") || "2026";
+          const termId = searchParams.get("termId");
+          const termName = searchParams.get("term");
+          const yearName = searchParams.get("academicYear");
+          const termSelect = { id: true, name: true, academicYear: { select: { name: true } } } as const;
+          // The term asked for by id or name, else the running one.
+          const termRow = await prisma.term.findFirst({
+            where: termId && isValidObjectId(termId)
+              ? { id: termId, companyId }
+              : termName
+                ? { companyId, name: termName, ...(yearName ? { academicYear: { name: yearName } } : {}) }
+                : { companyId, id: (await currentTerm(companyId))?.id || companyId },
+            orderBy: { startDate: "desc" },
+            select: termSelect,
+          });
+          if ((termId || termName) && !termRow) return NextResponse.json({ success: false, message: "This term does not exist." }, { status: 404 });
+          const term = termRow?.name || null;
+          const academicYear = termRow?.academicYear?.name || null;
+          const scope = await teacherScope(context.user, companyId);
           const exportFormat = searchParams.get("format"); // "csv" | null
 
           const company = await prisma.company.findUnique({
@@ -27,13 +47,8 @@ import { scoreToCbcRating } from "@/lib/school/cbcEngine";
             where: {
               companyId,
               ...(currentClass && currentClass !== "All"
-                ? {
-                  OR: [
-                    { currentClass },
-                    { id: currentClass },
-                  ],
-                }
-                : {}),
+                ? { AND: [scopedStudentWhere(scope), isValidObjectId(currentClass) ? { StudentAcademicLevel: { some: { classRoomId: currentClass } } } : { currentClass }] }
+                : scopedStudentWhere(scope)),
             },
             select: {
               id: true,
@@ -62,12 +77,15 @@ import { scoreToCbcRating } from "@/lib/school/cbcEngine";
             where: {
               studentId: { in: studentIds },
               companyId,
+              assessmentStatus: "ASSESSED",
+              ...(termRow ? { termId: termRow.id } : {}),
             },
             select: {
               id: true,
               studentId: true,
               courseId: true,
               score: true,
+              maxScore: true,
               gradeValue: true,
               comments: true,
             },
@@ -75,20 +93,19 @@ import { scoreToCbcRating } from "@/lib/school/cbcEngine";
           });
 
           // 4. Construct Matrix
+          const marks = new Map<string, number[]>();
+          for (const g of grades) {
+            const key = `${g.studentId}_${g.courseId}`;
+            marks.set(key, [...(marks.get(key) || []), markPercent(g.score, g.maxScore)]);
+          }
+          // A subject's figure is the average of its marks in the term, each as a percentage.
           const gradeMap = new Map<string, { score: number | null; rating: string }>();
-          grades.forEach((g) => {
-            if (g.studentId && g.courseId) {
-              const key = `${g.studentId}_${g.courseId}`;
-              const score = typeof g.score === "number" ? g.score : null;
-              let rating = g.gradeValue || "";
-              if (!rating && score !== null) {
-                rating = scoreToCbcRating(score).code;
-              }
-              gradeMap.set(key, { score, rating });
-            }
+          marks.forEach((list, key) => {
+            const score = Math.round(list.reduce((a, b) => a + b, 0) / list.length);
+            gradeMap.set(key, { score, rating: scoreToCbcRating(score).code });
           });
 
-          const rows = students.map((student, idx) => {
+          const unranked = students.map((student) => {
             let totalScore = 0;
             let gradedSubjectsCount = 0;
 
@@ -110,7 +127,6 @@ import { scoreToCbcRating } from "@/lib/school/cbcEngine";
             const overallRating = meanScore !== null ? scoreToCbcRating(meanScore).code : "N/A";
 
             return {
-              rank: idx + 1,
               studentId: student.id,
               name: `${student.firstName} ${student.lastName}`.trim(),
               admissionNumber: student.admissionNumber,
@@ -121,17 +137,22 @@ import { scoreToCbcRating } from "@/lib/school/cbcEngine";
             };
           });
 
+          // Best first; pupils on the same mean share a place, and one without marks has none.
+          const ranked = unranked.sort((a, b) => (b.meanScore ?? -1) - (a.meanScore ?? -1));
+          const rows = ranked.map((r) => ({ rank: r.meanScore === null ? null : ranked.findIndex((x) => x.meanScore === r.meanScore) + 1, ...r }));
+
           // CSV Export option
           if (exportFormat === "csv") {
             const headers = ["Rank", "Adm No", "Student Name", "Class", ...courses.map((c) => c.title), "Mean Score", "Overall CBC"];
-            const csvLines = [headers.join(",")];
+            const cell = (value: unknown) => `"${String(value ?? "").replace(/"/g, '""')}"`;
+            const csvLines = [headers.map(cell).join(",")];
 
             rows.forEach((r) => {
               const line = [
-                r.rank,
-                `"${r.admissionNumber}"`,
-                `"${r.name}"`,
-                `"${r.currentClass}"`,
+                r.rank ?? "-",
+                cell(r.admissionNumber),
+                cell(r.name),
+                cell(r.currentClass),
                 ...r.subjectScores.map((s) => (s.score !== null ? `"${s.score}% (${s.rating})"` : `"-"`)),
                 r.meanScore !== null ? `"${r.meanScore}%"` : `"-"`,
                 `"${r.overallRating}"`,
@@ -165,6 +186,6 @@ import { scoreToCbcRating } from "@/lib/school/cbcEngine";
     return NextResponse.json({ success: false, message: "Failed to load broadsheet" }, { status: 500 });
   }
 },
-{ requireAuth: true, requireTenant: true, requireRateLimit: true }
+{ requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["school.view", "school.manage"] }
 );
 

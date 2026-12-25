@@ -1,13 +1,10 @@
 // app/api/teacher/courses/[courseId]/schedule/route.ts
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-export const GET = withApiHandler(async (request: Request, { params }: { params: { courseId: string } }) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+export const GET = withTeacherApi(async (request: Request, { params }: { params: { courseId: string } }) => {
 
   const { courseId } = params;
     if (!isValidObjectId(courseId)) {

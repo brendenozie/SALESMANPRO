@@ -90,12 +90,13 @@ export default function ConsolidatedGradesPageClient({
     assessments.forEach(assessment => {
       const gradeRecord = gradesForStudent[assessment.id]; // Access using assessment.id
       if (gradeRecord && typeof gradeRecord.score === 'number') {
-        totalScore += gradeRecord.score;
+        // Assessments are out of different totals, so each counts as a percentage.
+        totalScore += (gradeRecord.score / ((gradeRecord as any).maxScore || assessment.maxScore || 100)) * 100;
         count++;
       }
     });
 
-    return count > 0 ? (totalScore / count).toFixed(2) : 'N/A';
+    return count > 0 ? `${(totalScore / count).toFixed(1)}%` : 'N/A';
   }, [studentGrades, assessments]);
 
   const handleExportGrades = useCallback(() => {
@@ -151,39 +152,16 @@ export default function ConsolidatedGradesPageClient({
     }
 
     try {
-      const payload: any = { // Use 'any' for the payload to allow conditional properties
-        studentId: studentId,
+      const payload = {
         courseId: course.id,
+        studentId,
+        assessmentId,
+        assessmentType: (assessments.find((a) => a.id === assessmentId) as any)?.kind || 'ASSIGNMENT',
         score: parsedScore,
-        gradeValue: newGradeValue,
-        gradeStatus: newGradeStatus,
         comments: newGradeComments,
-        recordedById: educatorId,
-        companyId: companyId,
-        academicLevelAtTimeOfGradingId: course.academicLevelId,
       };
 
-      // CORRECTED LOGIC: Conditionally set examId or courseAssignmentId
-      if (assessmentType === 'Exam' || assessmentType === 'Quiz' || assessmentType === 'Test') {
-        payload.examId = assessmentId;
-        payload.courseAssignmentId = null; // Explicitly nullify the other
-      } else if (assessmentType === 'Assignment' || assessmentType === 'Project' || assessmentType === 'Homework') {
-        payload.courseAssignmentId = assessmentId;
-        payload.examId = null; // Explicitly nullify the other
-      } else {
-        // Fallback for general course grades not tied to a specific exam or assignment
-        // Ensure your API can handle this case (both examId and courseAssignmentId being null)
-        payload.examId = null;
-        payload.courseAssignmentId = null;
-      }
-
-      // NOTE: The API route is at /api/teacher/courses/[courseId]/grades-data,
-      // but the POST request here goes to /api/teacher/grades.
-      // Assuming /api/teacher/grades is an existing or intended endpoint for grade saving,
-      // or this POST should be directed to the same API route that has POST method:
-      // `${apiBaseUrl}/teacher/courses/${course.id}/grades-data`
-      // For now, keeping the current path as per the original code.
-      const res = await fetch(`${apiBaseUrl}/teacher/grades`, { // Verify this endpoint is correct for POST
+      const res = await fetch(`${apiBaseUrl}/admin/grades?companyId=${companyId}`, {
         method: 'POST',
         credentials: 'include',
         headers: {
@@ -193,7 +171,7 @@ export default function ConsolidatedGradesPageClient({
       });
 
       if (res.ok) {
-        const updatedGradeRecord = await res.json();
+        const updatedGradeRecord = (await res.json()).data;
         setStudentGrades(prevGrades => ({
           ...prevGrades,
           [studentId]: {
@@ -246,10 +224,10 @@ export default function ConsolidatedGradesPageClient({
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 dark:bg-slate-950 min-h-screen font-sans">
       {/* Header */}
       <motion.div
-        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-200"
+        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-200 dark:border-slate-800"
         initial="hidden"
         animate="visible"
         variants={containerVariants}
@@ -257,16 +235,16 @@ export default function ConsolidatedGradesPageClient({
         <motion.div variants={itemVariants} className="flex items-center gap-4">
           <button
             onClick={() => router.back()}
-            className={`p-2 rounded-full text-gray-600 hover:bg-gray-200 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
+            className={`p-2 rounded-full text-gray-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
             aria-label="Back to Class List"
           >
             <ArrowLeftIcon className="h-6 w-6" />
           </button>
           <div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
               Consolidated Grades <span style={{ color: primaryColor }}>{course?.title}</span>
             </h1>
-            <p className="text-sm text-gray-600 mt-1">
+            <p className="text-sm text-gray-600 dark:text-slate-300 mt-1">
               Overview of student performance across all assessments for {course?.academicLevelName}.
             </p>
           </div>
@@ -274,8 +252,8 @@ export default function ConsolidatedGradesPageClient({
         <motion.div variants={itemVariants} className="flex items-center gap-2">
           <button
             onClick={handleExportGrades}
-            className={`inline-flex items-center gap-2 px-4 py-2 bg-white text-gray-800 rounded-md shadow-sm border border-gray-200
-                         hover:bg-gray-100 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
+            className={`inline-flex items-center gap-2 px-4 py-2 bg-white dark:bg-slate-900 text-gray-800 dark:text-slate-100 rounded-md shadow-sm border border-gray-200
+                         hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
             disabled={loading}
           >
             <DocumentArrowDownIcon className="h-5 w-5" /> Export Grades
@@ -291,7 +269,7 @@ export default function ConsolidatedGradesPageClient({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             className={`mb-6 p-3 rounded-md flex items-center gap-2 ${
-              statusMessage.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+              statusMessage.type === 'success' ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
             }`}
           >
             {statusMessage.type === 'success' ? (
@@ -311,7 +289,7 @@ export default function ConsolidatedGradesPageClient({
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
           </svg>
-          <span className="ml-3 text-lg text-gray-700">Loading grades...</span>
+          <span className="ml-3 text-lg text-gray-700 dark:text-slate-200">Loading grades...</span>
         </div>
       )}
 
@@ -320,9 +298,9 @@ export default function ConsolidatedGradesPageClient({
         <input
           type="text"
           placeholder="Search student by name or ID..."
-          className="w-full p-3 pl-10 rounded-full border border-gray-300 shadow-sm
+          className="w-full p-3 pl-10 rounded-full border border-gray-300 dark:border-slate-700 shadow-sm
                        focus:outline-none focus:ring-2 focus:ring-[${accentColor}] focus:border-transparent
-                       text-gray-900 placeholder-gray-500 bg-white"
+                       text-gray-900 dark:text-white placeholder-gray-500 bg-white dark:bg-slate-900"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           disabled={loading}
@@ -332,40 +310,40 @@ export default function ConsolidatedGradesPageClient({
 
       {/* Grades Table */}
       <motion.div
-        className="bg-white rounded-xl shadow-md border border-gray-200 overflow-x-auto"
+        className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 overflow-x-auto"
         initial="hidden"
         animate="visible"
         variants={containerVariants}
       >
         {filteredStudents?.length > 0 && assessments.length > 0 ? (
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+          <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
+            <thead className="bg-gray-50 dark:bg-slate-950">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky left-0 bg-gray-50 z-10">
+                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider sticky left-0 bg-gray-50 dark:bg-slate-950 z-10">
                   Student Name
                 </th>
                 {assessments.map((assessment: AssessmentData) => (
-                  <th key={assessment.id} className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                  <th key={assessment.id} className="px-6 py-3 text-center text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                     {assessment.name}
                     <p className="font-normal text-gray-400 normal-case">({assessment.type})</p>
                     <p className="font-normal text-gray-400 normal-case">(Max: {assessment.maxScore})</p>
                   </th>
                 ))}
-                <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th className="px-6 py-3 text-center text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                   Average
                 </th>
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
+            <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
               {filteredStudents?.map((student: StudentGradeData) => (
-                <tr key={student.studentId} className="hover:bg-gray-50">
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 sticky left-0 bg-white z-10">
+                <tr key={student.studentId} className="hover:bg-gray-50 dark:hover:bg-slate-800">
+                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white sticky left-0 bg-white dark:bg-slate-900 z-10">
                     <div className="flex items-center">
                       {student.avatarUrl ? (
                         <img
                           src={student.avatarUrl}
                           alt={student.name}
-                          className="w-8 h-8 rounded-full object-cover mr-3 border border-gray-100"
+                          className="w-8 h-8 rounded-full object-cover mr-3 border border-gray-100 dark:border-slate-800"
                           onError={(e) => {
                             e.currentTarget.onerror = null;
                             e.currentTarget.src = `https://placehold.co/40x40/${primaryColor.replace('#', '')}/FFFFFF?text=${student.name.split(' ').map((n: string) => n[0]).join('')}`;
@@ -381,8 +359,8 @@ export default function ConsolidatedGradesPageClient({
                     const gradeRecord = studentGrades[student.studentId]?.[assessment.id];
                     const displayScore = (gradeRecord && typeof gradeRecord.score === 'number') ? gradeRecord.score : '-';
                     const gradeColor = typeof displayScore === 'number' ?
-                      (displayScore >= (assessment.maxScore * 0.9) ? 'text-green-600' : displayScore >= (assessment.maxScore * 0.7) ? 'text-blue-600' : displayScore >= (assessment.maxScore * 0.5) ? 'text-orange-600' : 'text-red-600')
-                      : 'text-gray-500';
+                      (displayScore >= (assessment.maxScore * 0.9) ? 'text-green-600 dark:text-green-400' : displayScore >= (assessment.maxScore * 0.7) ? 'text-blue-600 dark:text-blue-400' : displayScore >= (assessment.maxScore * 0.5) ? 'text-orange-600 dark:text-orange-400' : 'text-red-600 dark:text-red-400')
+                      : 'text-gray-500 dark:text-slate-400';
 
                     return (
                       <td key={assessment.id} className="px-6 py-4 whitespace-nowrap text-center text-sm">
@@ -393,7 +371,7 @@ export default function ConsolidatedGradesPageClient({
                           <button
                             // CORRECTED: Pass assessment.type
                             onClick={() => handleEditGradeClick(student.studentId, assessment.id, assessment.type, gradeRecord || null)}
-                            className={`p-1 rounded-full text-gray-400 hover:bg-gray-100 hover:text-[${accentColor}] transition-colors`}
+                            className={`p-1 rounded-full text-gray-400 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-[${accentColor}] transition-colors`}
                             aria-label={`Edit grade for ${student.name} in ${assessment.name}`}
                             disabled={loading}
                           >
@@ -403,7 +381,7 @@ export default function ConsolidatedGradesPageClient({
                       </td>
                     );
                   })}
-                  <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-bold text-gray-900">
+                  <td className="px-6 py-4 whitespace-nowrap text-center text-sm font-bold text-gray-900 dark:text-white">
                     {calculateAverage(student.studentId)}
                   </td>
                 </tr>
@@ -411,7 +389,7 @@ export default function ConsolidatedGradesPageClient({
             </tbody>
           </table>
         ) : (
-          <div className="p-8 text-center text-gray-500">
+          <div className="p-8 text-center text-gray-500 dark:text-slate-400">
             <TableCellsIcon className="h-16 w-16 mx-auto mb-4 text-gray-300" />
             <p className="text-lg">No grades or students found for this class.</p>
             <p className="text-sm mt-2">Ensure students are enrolled and assessments have been added.</p>
@@ -433,23 +411,23 @@ export default function ConsolidatedGradesPageClient({
               initial={{ scale: 0.9, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="bg-white rounded-xl shadow-2xl p-8 w-full max-w-md"
+              className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl p-8 w-full max-w-md"
               onClick={(e: React.MouseEvent) => e.stopPropagation()}
             >
-              <h3 className="text-2xl font-bold text-gray-900 mb-6 text-center">Edit Grade</h3>
+              <h3 className="text-2xl font-bold text-gray-900 dark:text-white mb-6 text-center">Edit Grade</h3>
               <div className="space-y-4">
-                <p className="text-gray-700">
+                <p className="text-gray-700 dark:text-slate-200">
                   <span className="font-semibold">Student:</span> {filteredStudents.find((s:any) => s.studentId === editingGrade.studentId)?.name}
                 </p>
-                <p className="text-gray-700">
+                <p className="text-gray-700 dark:text-slate-200">
                   <span className="font-semibold">Assessment:</span> {assessments.find(a => a.id === editingGrade.assessmentId)?.name}
                 </p>
                 <div>
-                  <label htmlFor="new-grade" className="block text-sm font-medium text-gray-700 mb-1">Score</label>
+                  <label htmlFor="new-grade" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Score</label>
                   <input
                     type="number"
                     id="new-grade"
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                     value={newGradeValue}
                     onChange={(e) => setNewGradeValue(e.target.value)}
                     autoFocus
@@ -457,10 +435,10 @@ export default function ConsolidatedGradesPageClient({
                   />
                 </div>
                 <div>
-                  <label htmlFor="grade-status" className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                  <label htmlFor="grade-status" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Status</label>
                   <select
                     id="grade-status"
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                     value={newGradeStatus}
                     onChange={(e) => setNewGradeStatus(e.target.value as GradeStatus)}
                   >
@@ -471,11 +449,11 @@ export default function ConsolidatedGradesPageClient({
                   </select>
                 </div>
                 <div>
-                  <label htmlFor="grade-comments" className="block text-sm font-medium text-gray-700 mb-1">Comments</label>
+                  <label htmlFor="grade-comments" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Comments</label>
                   <textarea
                     id="grade-comments"
                     rows={3}
-                    className="w-full p-3 border border-gray-300 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
+                    className="w-full p-3 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm focus:ring-[${accentColor}] focus:border-[${accentColor}]"
                     value={newGradeComments}
                     onChange={(e) => setNewGradeComments(e.target.value)}
                   ></textarea>
@@ -485,7 +463,7 @@ export default function ConsolidatedGradesPageClient({
                 <button
                   type="button"
                   onClick={() => setEditingGrade(null)}
-                  className="px-6 py-2 border border-gray-300 rounded-md text-gray-700 font-medium hover:bg-gray-100 transition-colors"
+                  className="px-6 py-2 border border-gray-300 dark:border-slate-700 rounded-md text-gray-700 dark:text-slate-200 font-medium hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
                   disabled={loading}
                 >
                   Cancel

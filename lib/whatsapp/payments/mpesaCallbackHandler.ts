@@ -11,6 +11,7 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { announceFeePayment } from "@/lib/school/communication";
 import { getPlatformMpesaCredentials } from "@/lib/payments/resolver";
 import { syncAuthoritativePayment } from "@/lib/payments/syncPayment";
 import { completeCapacityPurchase } from "@/lib/marketplace/listingCapacityService";
@@ -807,6 +808,9 @@ async function applyMpesaResult(payload: MpesaStkCallbackPayload): Promise<Mpesa
           });
         });
 
+        const feeMessage = `Received KES ${amountPaid.toLocaleString()} (${mpesaReceipt}) for ${feeRecord.student.firstName} ${feeRecord.student.lastName}. Balance: KES ${newBalance.toLocaleString()}.`;
+        void announceFeePayment({ companyId: schoolFeeLink.companyId, studentId: feeRecord.student.id, title: "School fee payment received", message: feeMessage, receipt: mpesaReceipt }).catch(() => undefined);
+
         // Publish in-app / push notification
         NotificationService.publishEvent({
           title: "School Fee Payment Received",
@@ -814,7 +818,7 @@ async function applyMpesaResult(payload: MpesaStkCallbackPayload): Promise<Mpesa
           eventType: "PAYMENT_COMPLETED",
           severity: "INFO",
           companyId: schoolFeeLink.companyId || undefined,
-          actionUrl: `/admin/school/fees`,
+          actionUrl: await feesPage(schoolFeeLink.companyId),
           resourceType: "payment",
           resourceId: mpesaReceipt,
           channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],
@@ -887,6 +891,11 @@ async function applyMpesaResult(payload: MpesaStkCallbackPayload): Promise<Mpesa
   };
 }
 
+async function feesPage(companyId?: string | null) {
+  const school = companyId ? await prisma.company.findUnique({ where: { id: companyId }, select: { slug: true } }) : null;
+  return school?.slug ? `/admin/${school.slug}/fee` : "/admin";
+}
+
 export interface MpesaC2bCallbackPayload {
   TransactionType?: string;
   TransID: string;
@@ -950,7 +959,7 @@ export async function processMpesaC2bCallback(payload: MpesaC2bCallbackPayload):
   }
 
   // 1. Try matching student by Admission Number
-  const student = await prisma.student.findFirst({
+  const matches = await prisma.student.findMany({
     where: {
       OR: [
         { admissionNumber: { equals: cleanRef, mode: "insensitive" } },
@@ -964,7 +973,14 @@ export async function processMpesaC2bCallback(payload: MpesaC2bCallbackPayload):
         take: 1,
       },
     },
+    take: 5,
   });
+  // Schools number their pupils independently. When two have this number, nothing says which school was paid.
+  if (matches.length > 1) {
+    console.warn(`[MPESA_C2B_UNMATCHED] ${TransID}: more than one pupil has this admission number`);
+    return { success: false, message: `C2B payment ${TransID} matches more than one pupil and must be recorded by the school office.` };
+  }
+  const student = matches[0];
 
   if (student && student.feeRecords.length > 0) {
     const feeRecord = student.feeRecords[0];
@@ -1033,13 +1049,15 @@ export async function processMpesaC2bCallback(payload: MpesaC2bCallbackPayload):
       }
     });
 
+    void announceFeePayment({ companyId: student.companyId, studentId: student.id, title: "School fee payment received", message: `Received KES ${amountPaid.toLocaleString()} (${TransID}) for ${student.firstName} ${student.lastName}. Balance: KES ${newBalance.toLocaleString()}.`, receipt: TransID }).catch(() => undefined);
+
     NotificationService.publishEvent({
       title: "Manual Paybill Payment Reconciled",
       message: `Received KES ${amountPaid.toLocaleString()} via M-Pesa Paybill (${TransID}) for ${student.firstName} ${student.lastName} (Adm: ${student.admissionNumber}).`,
       eventType: "PAYMENT_COMPLETED",
       severity: "INFO",
       companyId: student.companyId || undefined,
-      actionUrl: `/admin/school/fees`,
+      actionUrl: await feesPage(student.companyId),
       resourceType: "payment",
       resourceId: TransID,
       channels: ["IN_APP", "PUSH_ANDROID", "PUSH_DESKTOP"],

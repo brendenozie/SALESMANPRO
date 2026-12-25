@@ -162,82 +162,6 @@ const MOCK_CURRENT_TEACHER_USER_ID = "clx023j0d00003b6033877d9c"; // Example: as
 
 // --- Helper function to generate sample data (for fallback) ---
 // This function is now less critical as we have a backend API
-const generateSampleTeacherClassesData = (companyId: string, teacherUserId: string): TeacherClassesPageData => {
-  const sampleTeacherInfo: TeacherInfo = {
-    id: teacherUserId,
-    name: "Mr. John Doe",
-    email: "john.doe@school.com",
-    role: "Educator",
-  };
-
-  const sampleThemeSettings = {
-    primaryColor: "#fd2121",
-    accentColor: "#FFC107",
-  };
-
-  const sampleStudents: StudentInCourse[] = [
-    { studentId: 'S001', name: 'Alice Smith', email: 'alice.s@example.com', parentEmail: 'parent.alice@example.com' },
-    { studentId: 'S002', name: 'Bob Johnson', email: 'bob.j@example.com', parentEmail: 'parent.bob@example.com' },
-    { studentId: 'S003', name: 'Charlie Brown', email: 'charlie.b@example.com', parentEmail: 'parent.charlie@example.com' },
-    { studentId: 'S005', name: 'Fatuma Hassan', email: 'fatuma.h@example.com', parentEmail: 'parent.fatuma@example.com' },
-  ];
-
-  const sampleClasses: TeacherAssignedCourse[] = [
-    {
-      id: 'COURSE001', // This is a Course ID
-      title: 'Mathematics',
-      description: 'Foundational concepts of algebra and geometry, focusing on critical thinking and problem-solving skills.',
-      schedule: 'Mon, Wed, Fri | 9:00 AM - 9:45 AM',
-      room: 'Room 101',
-      studentsEnrolled: 35,
-      academicLevel: { id: 'clx023j0d00003b6033877d9c', name: 'Grade 7', description: 'Primary level for 7th graders' }, // Use a valid AcademicLevel ID if possible
-      students: sampleStudents,
-      assignments: [{ id: 'A001', title: 'Algebra Worksheet 1', dueDate: '2025-07-10T00:00:00Z', status: 'pending' }],
-      resources: [{ id: 'R001', name: 'Math Syllabus', type: 'PDF' }],
-      events: [{ id: 'E001', name: 'Math Club Meeting', date: '2025-07-15T00:00:00Z', time: '3:00 PM' }],
-      schedules: []
-    },
-    {
-      id: 'COURSE002', // This is a Course ID
-      title: 'English Literature',
-      description: 'Developing critical reading, writing, and communication skills through literature analysis and essay writing.',
-      schedule: 'Tue, Thu | 10:30 AM - 11:15 AM',
-      room: 'Room 102',
-      studentsEnrolled: 30,
-      academicLevel: { id: 'clx023j0d00003b6033877d9c', name: 'Grade 8', description: 'Primary level for 8th graders' }, // Use a valid AcademicLevel ID if possible
-      students: [
-        { studentId: 'S003', name: 'Charlie Brown', email: 'charlie.b@example.com', parentEmail: 'parent.charlie@example.com' },
-        { studentId: 'S004', name: 'Michael Njoroge', email: 'michael.n@example.com', parentEmail: 'parent.michael@example.com' },
-        { studentId: 'S006', name: 'Daniel Maina', email: 'daniel.m@example.com', parentEmail: 'parent.daniel@example.com' },
-      ],
-      assignments: [{ id: 'A002', title: 'Essay Outline', dueDate: '2025-07-12T00:00:00Z', status: 'completed' }],
-      resources: [{ id: 'R002', name: 'Grammar Guide', type: 'Doc' }],
-      events: [{ id: 'E002', name: 'Poetry Reading', date: '2025-07-20T00:00:00Z', time: '2:00 PM' }],
-      schedules: []
-    },
-    {
-      id: 'COURSE003',
-      title: 'Advanced Algebra',
-      description: 'Intermediate algebra topics and problem-solving strategies, preparing students for advanced mathematics.',
-      schedule: 'Mon, Wed | 1:00 PM - 1:45 PM',
-      room: 'Room 103',
-      studentsEnrolled: 28,
-      academicLevel: { id: 'clx023j0d00003b6033877d9c', name: 'Grade 9', description: 'Primary level for 9th graders' }, // Use a valid AcademicLevel ID if possible
-      students: [
-        { studentId: 'S007', name: 'Olivia Davis', email: 'olivia.d@example.com', parentEmail: 'parent.olivia@example.com' },
-        { studentId: 'S008', name: 'Liam Wilson', email: 'liam.w@example.com', parentEmail: 'parent.liam@example.com' },
-      ],
-      assignments: [], resources: [], events: [], schedules: []
-    },
-  ];
-
-  return {
-    teacherInfo: sampleTeacherInfo,
-    themeSettings: sampleThemeSettings,
-    teacherClasses: sampleClasses,
-  };
-};
-
 export default async function TeachersSubjectPage({ params }: Props) {
   const { slug } = await params;
   const session = await getAuthSession();
@@ -270,9 +194,9 @@ export default async function TeachersSubjectPage({ params }: Props) {
     fetchError = true;
   }
 
-  // If fetch failed or data is missing, use sample data as fallback
+  // A teacher without subjects sees an empty list, never sample subjects.
   if (fetchError || !pageData || !pageData.teacherClasses || !pageData.teacherInfo) {
-    pageData = generateSampleTeacherClassesData(teacherUserId, teacherUserId);
+    pageData = { teacherInfo: { id: teacherUserId, name: session?.user?.name || "Teacher", email: session?.user?.email || "" } as any, teacherClasses: [] } as any as TeacherClassesPageData;
   }
 
   return (

@@ -6,33 +6,14 @@ import {
   WrenchScrewdriverIcon, 
   CheckCircleIcon, 
   BookOpenIcon,
-  SunIcon,
-  MoonIcon
 } from "@heroicons/react/24/outline";
 
 const MaintenanceClient = ({ schoolId, initialBooks }: any) => {
   const [books, setBooks] = useState(initialBooks);
   const [loadingId, setLoadingId] = useState<string | null>(null);
   
-  // Theme state synced with localStorage and system settings
-  // const [theme, setTheme] = useState<"light" | "dark">("light");
 
-  // useEffect(() => {
-  //   const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-  //   if (savedTheme) {
-  //     setTheme(savedTheme);
-  //   } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-  //     setTheme("dark");
-  //   } else {
-  //     setTheme("light");
-  //   }
-  // }, []);
 
-  // const toggleTheme = () => {
-  //   const nextTheme = theme === "dark" ? "light" : "dark";
-  //   setTheme(nextTheme);
-  //   localStorage.setItem("theme", nextTheme);
-  // };
 
   const handleRepair = async (bookId: string) => {
     setLoadingId(bookId);
@@ -78,24 +59,6 @@ const MaintenanceClient = ({ schoolId, initialBooks }: any) => {
               <p className="text-slate-500 dark:text-slate-400 mt-2 text-sm">Volumes flagged as damaged and awaiting restoration.</p>
             </div>
 
-            {/* Theme Toggle Button */}
-            {/* <button 
-              onClick={toggleTheme}
-              className="flex items-center gap-2 p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 hover:border-orange-500/30 dark:hover:border-orange-500/30 rounded-2xl transition-all shadow-sm"
-              title="Toggle Theme"
-            >
-              {theme === "dark" ? (
-                <>
-                  <SunIcon className="h-5 w-5 text-orange-400" />
-                  <span className="text-xs font-semibold text-slate-300">Light Mode</span>
-                </>
-              ) : (
-                <>
-                  <MoonIcon className="h-5 w-5 text-slate-600" />
-                  <span className="text-xs font-semibold text-slate-700">Dark Mode</span>
-                </>
-              )}
-            </button> */}
           </header>
 
           {books.length === 0 ? (

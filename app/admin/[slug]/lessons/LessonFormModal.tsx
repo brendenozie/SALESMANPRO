@@ -312,7 +312,7 @@ export default function LessonFormModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-      <div className="w-full max-w-5xl bg-white rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col md:flex-row border border-white">
+      <div className="w-full max-w-5xl bg-white dark:bg-slate-900 rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col md:flex-row border border-white">
         
         {/* SIDE RAIL: LIVE FEEDBACK */}
         <div className="md:w-72 bg-slate-900 p-8 text-white flex flex-col justify-between">
@@ -356,11 +356,11 @@ export default function LessonFormModal({
         <form onSubmit={handleSubmit} className="flex-1 p-8 md:p-12 max-h-[90vh] overflow-y-auto">
           <div className="flex justify-between items-center mb-10">
             <nav className="flex gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">
-              <span className="text-indigo-600">Scheduler</span>
+              <span className="text-indigo-600 dark:text-indigo-400">Scheduler</span>
               <span>/</span>
               <span>Session Details</span>
             </nav>
-            <button onClick={onClose} type="button" className="p-2 hover:bg-slate-100 rounded-full transition-colors">
+            <button onClick={onClose} type="button" className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors">
               <XMarkIcon className="h-6 w-6 text-slate-400" />
             </button>
           </div>
@@ -374,7 +374,7 @@ export default function LessonFormModal({
                 
                   value={formData.academicLevelId} 
                   onChange={e => handleLevelChange(e.target.value)}
-                  className="w-full bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl py-4 px-5 transition-all outline-none font-medium text-slate-700 appearance-none"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border-2 border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 rounded-2xl py-4 px-5 transition-all outline-none font-medium text-slate-700 dark:text-slate-200 appearance-none"
                   required
                 >
                   <option value="">Select Level</option>
@@ -389,14 +389,14 @@ export default function LessonFormModal({
                   onChange={e => setFormData(p => ({ ...p, classroomId: e.target.value }))}
                   // disabled={!formData.academicLevelId}
                   disabled={!filteredClassrooms.length || !formData.academicLevelId}
-                  className={`w-full bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl py-4 px-5 transition-all outline-none font-medium text-slate-700 disabled:opacity-50 p-2  ${conflicts.roomConflict ? 'border-red-500 ring-1 ring-red-500' : ''}`}
+                  className={`w-full bg-slate-50 dark:bg-slate-950 border-2 border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 rounded-2xl py-4 px-5 transition-all outline-none font-medium text-slate-700 dark:text-slate-200 disabled:opacity-50 p-2  ${conflicts.roomConflict ? 'border-red-500 ring-1 ring-red-500' : ''}`}
                   required
                 >
                   <option value="">Select Classroom</option>
                   {filteredClassrooms.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
                 </select>
                 {conflicts.roomConflict && (
-                    <p className="text-xs text-red-600 font-medium">
+                    <p className="text-xs text-red-600 dark:text-red-400 font-medium">
                       ⚠️ Room is occupied by "{conflicts.roomConflict.course.title}"
                     </p>
                   )}
@@ -412,7 +412,7 @@ export default function LessonFormModal({
                   onChange={e => setFormData(p => ({ ...p, courseId: e.target.value }))}
                   // disabled={}
                   disabled={!filteredCourses.length || !formData.academicLevelId}
-                  className="w-full bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl py-4 px-5 transition-all outline-none font-medium text-slate-700"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border-2 border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 rounded-2xl py-4 px-5 transition-all outline-none font-medium text-slate-700 dark:text-slate-200"
                   required
                 >
                   <option value="">Select Course</option>
@@ -425,14 +425,14 @@ export default function LessonFormModal({
                 <select 
                   value={formData.educatorId} 
                   onChange={e => setFormData(p => ({ ...p, educatorId: e.target.value }))}
-                  className={`w-full bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl py-4 px-5 transition-all outline-none font-medium text-slate-700 p-2 ${conflicts.teacherConflict ? 'border-red-500 ring-1 ring-red-500' : ''}`}
+                  className={`w-full bg-slate-50 dark:bg-slate-950 border-2 border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 rounded-2xl py-4 px-5 transition-all outline-none font-medium text-slate-700 dark:text-slate-200 p-2 ${conflicts.teacherConflict ? 'border-red-500 ring-1 ring-red-500' : ''}`}
                   required
                 >
                   <option value="">Select Educator</option>
                   {allEducators.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}
                 </select>
                 {conflicts.teacherConflict && (
-                  <p className="text-xs text-red-600 font-medium">
+                  <p className="text-xs text-red-600 dark:text-red-400 font-medium">
                     ⚠️ Teacher is already teaching "{conflicts.teacherConflict.course.title}"
                   </p>
                 )}
@@ -441,16 +441,16 @@ export default function LessonFormModal({
             </section>
 
             {/* Step 3: Timing (Full Days Included) */}
-            <section className="bg-slate-50 p-8 rounded-[2rem] border border-slate-100">
+            <section className="bg-slate-50 dark:bg-slate-950 p-8 rounded-[2rem] border border-slate-100 dark:border-slate-800">
               <div className="flex items-center gap-3 mb-6">
-                <CalendarDaysIcon className="h-5 w-5 text-indigo-600" />
-                <h3 className="text-sm font-bold text-slate-800">Schedule & Timing</h3>
+                <CalendarDaysIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">Schedule & Timing</h3>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <select 
                   value={formData.dayOfWeek} 
                   onChange={e => setFormData(p => ({ ...p, dayOfWeek: e.target.value }))}
-                  className="bg-white border-none rounded-xl py-3 px-4 font-bold text-indigo-600 shadow-sm ring-1 ring-slate-200"
+                  className="bg-white dark:bg-slate-900 border-none rounded-xl py-3 px-4 font-bold text-indigo-600 dark:text-indigo-400 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800"
                 >
                   {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(d => (
                     <option key={d}>{d}</option>
@@ -460,13 +460,13 @@ export default function LessonFormModal({
                   type="time" 
                   value={formatTimeToHHMM(formData.startTime)}
                   onChange={e => setFormData(p => ({ ...p, startTime: `1970-01-01T${e.target.value}:00Z` }))}
-                  className="bg-white border-none rounded-xl py-3 px-4 font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200" 
+                  className="bg-white dark:bg-slate-900 border-none rounded-xl py-3 px-4 font-semibold text-slate-700 dark:text-slate-200 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800" 
                 />
                 <input 
                   type="time" 
                   value={formatTimeToHHMM(formData.endTime)}
                   onChange={e => setFormData(p => ({ ...p, endTime: `1970-01-01T${e.target.value}:00Z` }))}
-                  className="bg-white border-none rounded-xl py-3 px-4 font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200" 
+                  className="bg-white dark:bg-slate-900 border-none rounded-xl py-3 px-4 font-semibold text-slate-700 dark:text-slate-200 shadow-sm ring-1 ring-slate-200 dark:ring-slate-800" 
                 />
               </div>
               {error && <p className="mt-4 text-[11px] text-red-500 font-bold flex items-center gap-1 animate-bounce">
@@ -482,7 +482,7 @@ export default function LessonFormModal({
                   value={formData.topic}
                   onChange={e => setFormData(p => ({ ...p, topic: e.target.value }))}
                   rows={2}
-                  className="w-full bg-slate-50 border-2 border-dashed border-slate-200 focus:border-indigo-400 focus:bg-white rounded-2xl py-4 px-5 transition-all outline-none text-slate-600 italic"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border-2 border-dashed border-slate-200 dark:border-slate-800 focus:border-indigo-400 focus:bg-white dark:focus:bg-slate-900 rounded-2xl py-4 px-5 transition-all outline-none text-slate-600 dark:text-slate-300 italic"
                   placeholder="e.g. Introduction to Quantum Mechanics..."
                 />
               </div>
@@ -492,7 +492,7 @@ export default function LessonFormModal({
                   type="url"
                   value={formData.meetingLink}
                   onChange={e => setFormData(p => ({ ...p, meetingLink: e.target.value }))}
-                  className="w-full bg-slate-50 border-2 border-transparent focus:border-indigo-500 focus:bg-white rounded-2xl py-4 px-5 transition-all outline-none text-indigo-600 underline"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border-2 border-transparent focus:border-indigo-500 focus:bg-white dark:focus:bg-slate-900 rounded-2xl py-4 px-5 transition-all outline-none text-indigo-600 dark:text-indigo-400 underline"
                   placeholder="https://zoom.us/j/..."
                 />
               </div>
@@ -503,7 +503,7 @@ export default function LessonFormModal({
               <button 
                 type="button" 
                 onClick={onClose}
-                className="flex-1 py-4 px-6 rounded-2xl font-bold text-slate-400 hover:bg-slate-50 transition-colors"
+                className="flex-1 py-4 px-6 rounded-2xl font-bold text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors"
               >
                 Discard Changes
               </button>
@@ -511,7 +511,7 @@ export default function LessonFormModal({
                 type="submit"
                 disabled={isSaveDisabled}
                 className={`flex-[2] py-4 px-6 rounded-2xl font-bold text-white shadow-xl shadow-indigo-100 transition-all active:scale-[0.98] 
-                  ${conflict ? 'bg-slate-300 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'}`}
+                  ${conflict ? 'bg-slate-300 dark:bg-slate-600 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-700'}`}
               >
                 {isLoading ? 'Saving Session...' : conflict ? 'Resolve Conflicts' : 'Confirm & Schedule'}
               </button>

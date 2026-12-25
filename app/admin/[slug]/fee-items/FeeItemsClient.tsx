@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState, useEffect } from "react";
+import { useTheme } from "next-themes";
 import toast, { Toaster } from "react-hot-toast";
 import {
   PlusCircleIcon,
@@ -10,8 +11,6 @@ import {
   BanknotesIcon,
   UserGroupIcon,
   AdjustmentsHorizontalIcon,
-  SunIcon,
-  MoonIcon,
   ArrowPathIcon
 } from "@heroicons/react/24/outline";
 import AddEditFeeItemModal from "./AddEditFeeItemModal";
@@ -44,17 +43,8 @@ const FeeItemsClient: React.FC<Props> = ({
   const [showModal, setShowModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useTheme().resolvedTheme === "dark";
 
-  // Sync theme configurations with system element hierarchy
-  useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
 
   // Calculated Analytics State
   const totalItems = (feeItems || []).length;
@@ -203,13 +193,6 @@ const FeeItemsClient: React.FC<Props> = ({
             >
               <ArrowPathIcon className={`h-4 w-4 ${isSyncing ? "animate-spin text-indigo-500" : ""}`} />
             </button>
-            {/* <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-880 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all shadow-sm"
-              aria-label="Toggle visual theme state"
-            >
-              {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-            </button> */}
           </div>
         </div>
 

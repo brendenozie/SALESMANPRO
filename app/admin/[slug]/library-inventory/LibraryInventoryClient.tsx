@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { Toaster, toast } from "react-hot-toast";
 import { 
   Square3Stack3DIcon, 
@@ -12,8 +13,6 @@ import {
   ArrowPathIcon,
   ArchiveBoxIcon,
   CheckBadgeIcon,
-  SunIcon,
-  MoonIcon
 } from "@heroicons/react/24/outline";
 
 interface InventoryItem {
@@ -36,23 +35,9 @@ interface Props {
 const LibraryInventoryClient: React.FC<Props> = ({ initialItems = [], schoolId = "" }) => {
   const [search, setSearch] = useState("");
   const [items, setItems] = useState<InventoryItem[]>(initialItems);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const theme = useTheme().resolvedTheme;
 
-  // Theme Persistence
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      setTheme("dark");
-    }
-  }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("theme", nextTheme);
-  };
 
   const filteredItems = useMemo(() => {
     return items.filter(item => 
@@ -112,12 +97,6 @@ const LibraryInventoryClient: React.FC<Props> = ({ initialItems = [], schoolId =
             </div>
 
             <div className="flex items-center gap-4">
-              {/* <button 
-                onClick={toggleTheme}
-                className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl hover:border-blue-500/50 transition-colors"
-              >
-                {theme === "dark" ? <SunIcon className="h-5 w-5 text-orange-400" /> : <MoonIcon className="h-5 w-5 text-slate-600" />}
-              </button> */}
               
               <div className="px-6 py-2.5 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl flex flex-col">
                 <span className="text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">Items Loaded</span>

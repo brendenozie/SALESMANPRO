@@ -11,11 +11,11 @@ import { formatResponse } from "@/lib/formatResponse";
 import { generateReportCard } from "@/lib/school/schoolService";
 
 export const GET = withApiHandler(
-  async (request: NextRequest) => {
+  async (request: NextRequest, context) => {
     const { searchParams } = new URL(request.url);
     const studentId = searchParams.get("studentId");
     const termId = searchParams.get("termId");
-    const companyId = searchParams.get("companyId");
+    const companyId = context.companyId;
 
     if (!studentId || !termId || !companyId) {
       return formatResponse(
@@ -30,5 +30,5 @@ export const GET = withApiHandler(
 
     return formatResponse(true, reportCard, "Report card generated", 200);
   },
-  { requireAuth: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { studentId: "student", termId: "term" } }
 );

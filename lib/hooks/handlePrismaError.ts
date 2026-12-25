@@ -3,6 +3,12 @@ import { Prisma } from "@prisma/client";
 import { formatResponse } from "../formatResponse";
 
 export function handlePrismaError(error: unknown, requestId?: string) {
+  // A refusal thrown on purpose, such as a teacher closing a term. It explains itself and is not a server fault.
+  const refusal = error as { name?: string; statusCode?: number; code?: string; message?: string } | null;
+  if (refusal?.name === "AIPlatformError" && refusal.statusCode && refusal.statusCode >= 400 && refusal.statusCode < 500) {
+    return formatResponse(false, null, { code: refusal.code || "REFUSED", message: refusal.message || "Refused" }, refusal.statusCode, undefined, requestId);
+  }
+
   if (error instanceof Prisma.PrismaClientKnownRequestError) {
     switch (error.code) {
       case "P2002": // Unique constraint

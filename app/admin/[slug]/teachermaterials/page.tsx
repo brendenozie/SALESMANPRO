@@ -1,24 +1,17 @@
 import React from "react";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { getTeachingMaterials } from "@/lib/school/teacherPages";
 import TeachersTeachingMaterialsPage from "./TeachersTeachingMaterialsPage";
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
 
-interface Props {
-  params: Promise<{ slug: string }>;
-}
+export const dynamic = "force-dynamic";
 
-export default async function TeacherMaterialsPage({ params }: Props) {
+export default async function TeacherMaterialsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const session = await getAuthSession();
-
-  const identifier = slug || session?.user?.id || '';
-  const company = await findCompanyCached(identifier, "page");
-
-  if (!company) {
-    return <div>Company not found</div>;
-  }
-
-  return (
-    <TeachersTeachingMaterialsPage />
-  );
+  const company = await findCompanyCached(slug, "page");
+  if (!company) return <div>Company not found</div>;
+  await requireAdminPage(company, "teachermaterials");
+  const data = await getTeachingMaterials((await getAuthSession())?.user, company.id);
+  return <TeachersTeachingMaterialsPage companyId={company.id} {...data} />;
 }

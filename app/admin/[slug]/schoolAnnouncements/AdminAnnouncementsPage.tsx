@@ -324,29 +324,29 @@ export default function AdminAnnouncementsPage({
   const getStatusStyle = (status: AnnouncementData['status']) => {
     switch (status) {
       case 'PUBLISHED':
-        return 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+        return 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900';
       case 'PENDING':
-        return 'bg-amber-50 text-amber-700 border border-amber-200';
+        return 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-900';
       case 'ARCHIVED':
-        return 'bg-slate-100 text-slate-700 border border-slate-200';
+        return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800';
       default:
-        return 'bg-blue-50 text-blue-700 border border-blue-200';
+        return 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-900';
     }
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 min-h-screen text-slate-800">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-50 dark:bg-slate-950 min-h-screen text-slate-800 dark:text-slate-100">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white p-5 rounded-2xl shadow-xs border border-slate-100">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-xs border border-slate-100 dark:border-slate-800">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             School Announcements Manager 📢
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="text-sm text-slate-500 dark:text-slate-400 mt-1">
             Broadcast targeted campus feeds, policy notifications, and dashboard updates.
           </p>
         </div>
-        <div className="bg-slate-50 text-slate-700 px-4 py-2 rounded-xl border border-slate-200 text-sm font-semibold flex items-center gap-2">
+        <div className="bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-800 text-sm font-semibold flex items-center gap-2">
           <CalendarDaysIcon className="h-5 w-5 text-slate-400" />
           <span>{todayDate || 'Loading date...'}</span>
         </div>
@@ -354,49 +354,49 @@ export default function AdminAnnouncementsPage({
 
       {/* Metrics Bar */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl border border-blue-100 bg-white flex items-center">
-          <div className="p-3 bg-blue-50 rounded-xl mr-4">
-            <MegaphoneIcon className="h-6 w-6 text-blue-600" />
+        <div className="p-5 rounded-2xl border border-blue-100 dark:border-blue-900 bg-white dark:bg-slate-900 flex items-center">
+          <div className="p-3 bg-blue-50 dark:bg-blue-950/40 rounded-xl mr-4">
+            <MegaphoneIcon className="h-6 w-6 text-blue-600 dark:text-blue-400" />
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Live Feeds</p>
-            <h2 className="text-2xl font-black text-slate-800">{activeCount}</h2>
+            <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100">{activeCount}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-2xl border border-rose-100 bg-white flex items-center">
-          <div className="p-3 bg-rose-50 rounded-xl mr-4">
-            <BellAlertIcon className="h-6 w-6 text-rose-600" />
+        <div className="p-5 rounded-2xl border border-rose-100 dark:border-rose-900 bg-white dark:bg-slate-900 flex items-center">
+          <div className="p-3 bg-rose-50 dark:bg-rose-950/40 rounded-xl mr-4">
+            <BellAlertIcon className="h-6 w-6 text-rose-600 dark:text-rose-400" />
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Urgent Alerts</p>
-            <h2 className="text-2xl font-black text-slate-800">{urgentAlertCount}</h2>
+            <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100">{urgentAlertCount}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-2xl border border-amber-100 bg-white flex items-center">
-          <div className="p-3 bg-amber-50 rounded-xl mr-4">
-            <ExclamationTriangleIcon className="h-6 w-6 text-amber-600" />
+        <div className="p-5 rounded-2xl border border-amber-100 dark:border-amber-900 bg-white dark:bg-slate-900 flex items-center">
+          <div className="p-3 bg-amber-50 dark:bg-amber-950/40 rounded-xl mr-4">
+            <ExclamationTriangleIcon className="h-6 w-6 text-amber-600 dark:text-amber-400" />
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Draft Status</p>
-            <h2 className="text-2xl font-black text-slate-800">{draftCount}</h2>
+            <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100">{draftCount}</h2>
           </div>
         </div>
-        <div className="p-5 rounded-2xl border border-slate-200 bg-white flex items-center">
-          <div className="p-3 bg-slate-50 rounded-xl mr-4">
-            <ArchiveBoxIcon className="h-6 w-6 text-slate-500" />
+        <div className="p-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center">
+          <div className="p-3 bg-slate-50 dark:bg-slate-950 rounded-xl mr-4">
+            <ArchiveBoxIcon className="h-6 w-6 text-slate-500 dark:text-slate-400" />
           </div>
           <div>
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Archived Rows</p>
-            <h2 className="text-2xl font-black text-slate-800">{archivedCount}</h2>
+            <h2 className="text-2xl font-black text-slate-800 dark:text-slate-100">{archivedCount}</h2>
           </div>
         </div>
       </div>
 
       {/* Main Table Container */}
-      <div className="bg-white rounded-2xl shadow-xs border border-slate-200 p-5 sm:p-6">
-        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 border-b pb-4 border-slate-100">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xs border border-slate-200 dark:border-slate-800 p-5 sm:p-6">
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4 border-b pb-4 border-slate-100 dark:border-slate-800">
           <div>
-            <h3 className="text-lg font-bold text-slate-900">📋 All Broadcast Entries</h3>
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white">📋 All Broadcast Entries</h3>
             <p className="text-xs text-slate-400">Filter notifications down or tap action triggers below.</p>
           </div>
           <button
@@ -412,9 +412,9 @@ export default function AdminAnnouncementsPage({
         </div>
 
         {error && (
-          <div className="bg-rose-50 border border-rose-200 text-rose-800 px-4 py-3 rounded-xl mb-5 flex items-center justify-between text-sm shadow-xs">
+          <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 px-4 py-3 rounded-xl mb-5 flex items-center justify-between text-sm shadow-xs">
             <span>⚠️ {error}</span>
-            <button onClick={() => setError(null)} className="text-rose-600 hover:text-rose-900 font-bold cursor-pointer">
+            <button onClick={() => setError(null)} className="text-rose-600 dark:text-rose-400 hover:text-rose-900 dark:hover:text-rose-200 font-bold cursor-pointer">
               dismiss
             </button>
           </div>
@@ -429,14 +429,14 @@ export default function AdminAnnouncementsPage({
               placeholder="Search by title, body, or sender..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-9 pr-3 py-2 border border-slate-300 rounded-xl text-sm placeholder-slate-400 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="block w-full pl-9 pr-3 py-2 border border-slate-300 dark:border-slate-700 rounded-xl text-sm placeholder-slate-400 bg-slate-50 dark:bg-slate-950 focus:bg-white dark:focus:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500"
             />
           </div>
           <div>
             <select
               value={filterAudience}
               onChange={(e) => setFilterAudience(e.target.value)}
-              className="block w-full py-2 px-3 border border-slate-300 bg-white rounded-xl text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="block w-full py-2 px-3 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="All">🌍 All Audiences</option>
               {uniqueAudiences.map((aud) => (
@@ -450,7 +450,7 @@ export default function AdminAnnouncementsPage({
             <select
               value={filterType}
               onChange={(e) => setFilterType(e.target.value)}
-              className="block w-full py-2 px-3 border border-slate-300 bg-white rounded-xl text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="block w-full py-2 px-3 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="All">🔖 All Categories</option>
               {uniqueTypes.map((t) => (
@@ -464,7 +464,7 @@ export default function AdminAnnouncementsPage({
             <select
               value={filterStatus}
               onChange={(e) => setFilterStatus(e.target.value)}
-              className="block w-full py-2 px-3 border border-slate-300 bg-white rounded-xl text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              className="block w-full py-2 px-3 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-xl text-sm cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="All">🚦 All States</option>
               {uniqueStatuses.map((st) => (
@@ -477,15 +477,15 @@ export default function AdminAnnouncementsPage({
         </div>
 
         {/* Content Table */}
-        <div className="overflow-x-auto rounded-xl border border-slate-100">
+        <div className="overflow-x-auto rounded-xl border border-slate-100 dark:border-slate-800">
           {filteredAnnouncements.length === 0 ? (
-            <div className="text-center py-12 bg-slate-50 text-slate-400">
+            <div className="text-center py-12 bg-slate-50 dark:bg-slate-950 text-slate-400">
               <MegaphoneIcon className="h-10 w-10 mx-auto opacity-20 mb-2" />
               <p className="text-sm">No matches found for your active filters.</p>
             </div>
           ) : (
-            <table className="min-w-full divide-y divide-slate-200 text-left">
-              <thead className="bg-slate-50 text-slate-500 text-xs font-bold uppercase tracking-wider">
+            <table className="min-w-full divide-y divide-slate-200 dark:divide-slate-800 text-left">
+              <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
                 <tr>
                   <th className="px-6 py-3.5">Announcement Title & Summary</th>
                   <th className="px-6 py-3.5">Who Sees This?</th>
@@ -496,16 +496,16 @@ export default function AdminAnnouncementsPage({
                   <th className="relative px-6 py-3.5 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-slate-100 text-sm font-medium">
+              <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800 text-sm font-medium">
                 {filteredAnnouncements.map((announcement) => (
-                  <tr key={announcement.id} className="hover:bg-slate-50/50 transition-colors">
+                  <tr key={announcement.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/50 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-start max-w-sm">
                         {announcement.type === 'ALERT' && announcement.status === 'PUBLISHED' && (
                           <BellAlertIcon className="h-5 w-5 text-rose-500 mr-2 flex-shrink-0 mt-0.5 animate-bounce" />
                         )}
                         <div>
-                          <p className="font-bold text-slate-900">{announcement.title}</p>
+                          <p className="font-bold text-slate-900 dark:text-white">{announcement.title}</p>
                           {announcement.summary && (
                             <p className="text-xs text-slate-400 font-normal mt-0.5 truncate">
                               {announcement.summary}
@@ -515,23 +515,23 @@ export default function AdminAnnouncementsPage({
                       </div>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 font-bold border border-blue-100">
+                      <span className="inline-flex items-center text-xs px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold border border-blue-100 dark:border-blue-900">
                         {AUDIENCE_LABELS[announcement.audience] || announcement.audience}
                       </span>
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-lg">
+                      <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-lg">
                         {TYPE_LABELS[announcement.type] || announcement.type}
                       </span>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-slate-500 font-normal">
+                    <td className="px-6 py-4 whitespace-nowrap text-slate-500 dark:text-slate-400 font-normal">
                       {new Date(announcement.publishedAt).toLocaleDateString('en-US', {
                         month: 'short',
                         day: 'numeric',
                         year: 'numeric',
                       })}
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-slate-500 font-normal">
+                    <td className="px-6 py-4 whitespace-nowrap text-slate-500 dark:text-slate-400 font-normal">
                       {announcement.expiresAt
                         ? new Date(announcement.expiresAt).toLocaleDateString('en-US', {
                             month: 'short',
@@ -557,7 +557,7 @@ export default function AdminAnnouncementsPage({
                             setShowFormModal(true);
                             setError(null);
                           }}
-                          className="text-indigo-600 hover:text-indigo-900 p-1.5 rounded-lg hover:bg-indigo-50 transition-colors cursor-pointer"
+                          className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-200 p-1.5 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
                         >
                           <PencilIcon className="h-4 w-4" />
                         </button>
@@ -565,7 +565,7 @@ export default function AdminAnnouncementsPage({
                         {announcement.status === 'PUBLISHED' && (
                           <button
                             onClick={() => updateAnnouncementStatus(announcement.id, 'ARCHIVED')}
-                            className="text-slate-500 hover:text-slate-800 p-1.5 rounded-lg hover:bg-slate-100 transition-colors cursor-pointer"
+                            className="text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-100 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                             title="Archive announcement"
                           >
                             <ArchiveBoxIcon className="h-4 w-4" />
@@ -575,7 +575,7 @@ export default function AdminAnnouncementsPage({
                         {announcement.status === 'ARCHIVED' && (
                           <button
                             onClick={() => updateAnnouncementStatus(announcement.id, 'PUBLISHED')}
-                            className="text-emerald-600 hover:text-emerald-800 p-1.5 rounded-lg hover:bg-emerald-50 transition-colors cursor-pointer"
+                            className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-200 p-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
                             title="Publish announcement"
                           >
                             <ArrowPathIcon className="h-4 w-4" />
@@ -585,7 +585,7 @@ export default function AdminAnnouncementsPage({
                         {announcement.status === 'PENDING' && (
                           <button
                             onClick={() => updateAnnouncementStatus(announcement.id, 'PUBLISHED')}
-                            className="text-emerald-600 hover:text-emerald-800 p-1.5 rounded-lg hover:bg-emerald-50 transition-colors cursor-pointer"
+                            className="text-emerald-600 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-200 p-1.5 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
                             title="Approve & Publish"
                           >
                             <CheckCircleIcon className="h-4 w-4" />
@@ -594,7 +594,7 @@ export default function AdminAnnouncementsPage({
 
                         <button
                           onClick={() => setPendingDeleteId(announcement.id)}
-                          className="text-slate-400 hover:text-red-600 p-1.5 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer"
+                          className="text-slate-400 hover:text-red-600 dark:hover:text-red-400 p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
                           title="Delete announcement"
                         >
                           <TrashIcon className="h-4 w-4" />
@@ -612,16 +612,16 @@ export default function AdminAnnouncementsPage({
       {/* Confirmation Modal */}
       {pendingDeleteId && (
         <div className="fixed inset-0 bg-slate-900/60 flex items-center justify-center z-50 p-4 backdrop-blur-xs">
-          <div className="bg-white rounded-2xl p-6 w-full max-w-md border border-slate-100 shadow-xl">
-            <h3 className="text-lg font-bold text-slate-900 mb-2">⚠️ Remove permanently?</h3>
-            <p className="text-slate-500 text-sm mb-5 leading-relaxed">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl p-6 w-full max-w-md border border-slate-100 dark:border-slate-800 shadow-xl">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">⚠️ Remove permanently?</h3>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mb-5 leading-relaxed">
               This completely removes this announcement. Recipients will lose visibility on their mobile or web
               workspace interfaces instantly.
             </p>
             <div className="flex justify-end gap-3">
               <button
                 onClick={() => setPendingDeleteId(null)}
-                className="px-4 py-2 text-sm font-medium border border-slate-200 text-slate-700 rounded-xl hover:bg-slate-50 cursor-pointer"
+                className="px-4 py-2 text-sm font-medium border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer"
               >
                 Cancel
               </button>

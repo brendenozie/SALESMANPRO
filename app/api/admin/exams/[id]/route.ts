@@ -10,6 +10,7 @@ const portalPayloadSchema = z.object({}).passthrough();
 import { withApiHandler } from "@/lib/hooks/withApiHandler"; // New import
 import { formatResponse } from "@/lib/formatResponse"; // New import
 import { verifyAuth } from "@/lib/verifyAuth"; // Existing import
+import { announceResults } from "@/lib/school/communication";
 
 // Define valid ExamTypes (must match your Prisma enum)
 const VALID_EXAM_TYPES = ["QUIZ", "UNIT_TEST", "MIDTERM", "FINAL", "ASSIGNMENT_BASED", "PRACTICE", "OTHER"];
@@ -251,6 +252,12 @@ async function updateExam(request: Request, context: any) {
         _count: { select: { questions: true, submissions: true } },
       },
     });
+
+    // Families hear once, when results are first shown and there are some to see.
+    if (updatedExam.isPublished && !existingExam.isPublished) {
+      const marked = await prisma.grade.findMany({ where: { companyId, examId: id }, select: { studentId: true } });
+      await announceResults(companyId!, { studentIds: marked.map((g) => g.studentId), title: `Results are out: ${updatedExam.title}`, message: "The school has released the marks for this exam.", key: `exam-results:${id}` });
+    }
 
     const responseData = transformExamResponse(updatedExam);
     

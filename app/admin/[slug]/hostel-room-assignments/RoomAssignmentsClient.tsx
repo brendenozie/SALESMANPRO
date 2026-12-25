@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { Toaster, toast } from "react-hot-toast";
 import { 
   ArrowsRightLeftIcon, 
@@ -9,8 +10,6 @@ import {
   MagnifyingGlassIcon,
   PlusCircleIcon,
   XMarkIcon,
-  SunIcon,
-  MoonIcon,
   ArrowLongRightIcon
 } from "@heroicons/react/24/outline";
 
@@ -26,17 +25,8 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: Pr
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const [transferSource, setTransferSource] = useState<any>(null); 
   const [searchTerm, setSearchTerm] = useState("");
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useTheme().resolvedTheme === "dark";
 
-  // Sync state with HTML class for tailwind dark: selectors
-  // useEffect(() => {
-  //   const root = window.document.documentElement;
-  //   if (darkMode) {
-  //     root.classList.add("dark");
-  //   } else {
-  //     root.classList.remove("dark");
-  //   }
-  // }, [darkMode]);
 
   const handleTransferOrAssign = async (targetRoom: any) => {
     // 1. Logic for Transferring an existing resident
@@ -162,13 +152,6 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: Pr
             </span>
           </div>
           
-          {/* <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all shadow-sm"
-            aria-label="Toggle structural theme layout"
-          >
-            {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-          </button> */}
         </div>
 
         {/* Master Control Header Panel */}

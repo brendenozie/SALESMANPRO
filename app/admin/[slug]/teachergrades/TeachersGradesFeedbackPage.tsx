@@ -162,16 +162,20 @@ export default function TeachersGradesFeedbackPage({
     }));
   };
 
-  // Auto-compute letter descriptor for UI badge
+  const maxScore = assessments.find((a) => a.id === selectedAssessmentId)?.maxScore || 100;
+  const percentOf = (score: string) => (score.trim() === "" || isNaN(parseFloat(score)) ? null : (parseFloat(score) / maxScore) * 100);
+  /** A rubric level's typical mark, in the marks this paper is out of. */
+  const rubricMark = (percent: number) => String(Math.round((percent / 100) * maxScore * 10) / 10);
+
+  // The same levels as the report card.
   const getScoreBadge = (scoreStr: string) => {
-    if (!scoreStr || scoreStr.trim() === "") return { label: "Pending", color: "bg-slate-800 text-slate-400" };
-    const num = parseFloat(scoreStr);
-    if (isNaN(num)) return { label: "Invalid", color: "bg-rose-900/50 text-rose-300" };
-    if (num >= 90) return { label: "A (Exceeding)", color: "bg-emerald-500/20 text-emerald-300 border border-emerald-500/40" };
-    if (num >= 80) return { label: "B (Meeting)", color: "bg-teal-500/20 text-teal-300 border border-teal-500/40" };
-    if (num >= 70) return { label: "C (Approaching)", color: "bg-blue-500/20 text-blue-300 border border-blue-500/40" };
-    if (num >= 50) return { label: "D (Pass)", color: "bg-amber-500/20 text-amber-300 border border-amber-500/40" };
-    return { label: "E (Below)", color: "bg-rose-500/20 text-rose-300 border border-rose-500/40" };
+    if (!scoreStr || scoreStr.trim() === "") return { label: "Pending", color: "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400" };
+    const percent = percentOf(scoreStr);
+    if (percent === null || percent < 0 || percent > 100) return { label: "Invalid", color: "bg-rose-100 dark:bg-rose-900/50 text-rose-700 dark:text-rose-300" };
+    if (percent >= 80) return { label: "EE (Exceeding)", color: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40" };
+    if (percent >= 65) return { label: "ME (Meeting)", color: "bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/40" };
+    if (percent >= 50) return { label: "AE (Approaching)", color: "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/40" };
+    return { label: "BE (Below)", color: "bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/40" };
   };
 
   // Real-time Marks Analytics
@@ -185,7 +189,7 @@ export default function TeachersGradesFeedbackPage({
         const num = parseFloat(scoreVal);
         if (!isNaN(num)) {
           totalGraded++;
-          totalScoreSum += num;
+          totalScoreSum += (num / maxScore) * 100;
         }
       }
     });
@@ -195,7 +199,7 @@ export default function TeachersGradesFeedbackPage({
     const completionRate = students.length > 0 ? Math.round((totalGraded / students.length) * 100) : 0;
 
     return { total: students.length, totalGraded, average, pending, completionRate };
-  }, [students, marksheetState]);
+  }, [students, marksheetState, maxScore]);
 
   // Save all entered marks to the live database via POST /api/admin/grades
   const handleSaveMarks = async () => {
@@ -263,23 +267,23 @@ export default function TeachersGradesFeedbackPage({
   const selectedAssessment = assessments.find((a) => a.id === selectedAssessmentId);
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-slate-900 text-slate-100 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 min-h-screen font-sans">
       <Toaster position="top-right" />
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-800/40 p-6 rounded-3xl border border-slate-700/60 backdrop-blur-xl">
+      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-slate-100 dark:bg-slate-800/40 p-6 rounded-3xl border border-slate-300 dark:border-slate-700/60 backdrop-blur-xl">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="h-2 w-8 bg-indigo-500 rounded-full" />
-            <span className="text-indigo-400 text-xs font-bold uppercase tracking-widest">
+            <span className="text-indigo-700 dark:text-indigo-400 text-xs font-bold uppercase tracking-widest">
               Live Classroom Marksheet & Grading
             </span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
             Academic <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400">Grades & Assessment</span>
           </h1>
-          <p className="text-xs sm:text-sm text-slate-400 mt-1">
-            {companyName} • Educator: <span className="font-semibold text-slate-200">{teacherName}</span>
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1">
+            {companyName} • Educator: <span className="font-semibold text-slate-800 dark:text-slate-200">{teacherName}</span>
           </p>
         </div>
 
@@ -292,10 +296,10 @@ export default function TeachersGradesFeedbackPage({
               )}&class=${encodeURIComponent(selectedClassId)}&format=csv`;
               window.open(url, "_blank");
             }}
-            className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-600 transition"
+            className="flex items-center gap-2 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-600 transition"
             title="Download Official Classroom CBC Broadsheet (CSV)"
           >
-            <ArrowDownTrayIcon className="h-4 w-4 text-emerald-400" />
+            <ArrowDownTrayIcon className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
             Broadsheet CSV
           </button>
 
@@ -306,17 +310,17 @@ export default function TeachersGradesFeedbackPage({
             )}`}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-3.5 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-xl border border-slate-600 transition"
+            className="flex items-center gap-2 px-3.5 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-xs font-semibold rounded-xl border border-slate-300 dark:border-slate-600 transition"
             title="Print All Report Cards for this class stream"
           >
-            <PrinterIcon className="h-4 w-4 text-purple-400" />
+            <PrinterIcon className="h-4 w-4 text-purple-700 dark:text-purple-400" />
             Batch Print Cards
           </a>
 
           <button
             onClick={fetchGradebook}
             disabled={isLoading}
-            className="flex items-center gap-2 px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-sm font-semibold rounded-xl border border-slate-600 transition"
+            className="flex items-center gap-2 px-4 py-2 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-600 transition"
           >
             <ArrowPathIcon className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
@@ -333,15 +337,15 @@ export default function TeachersGradesFeedbackPage({
       </div>
 
       {/* Control Selector Bar: Course, Classroom, Assessment */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-800/60 p-4 rounded-2xl border border-slate-700">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-100/60 dark:bg-slate-800/60 p-4 rounded-2xl border border-slate-300 dark:border-slate-700">
         <div>
-          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-            <BookOpenIcon className="h-4 w-4 text-indigo-400" /> Learning Area / Course
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+            <BookOpenIcon className="h-4 w-4 text-indigo-700 dark:text-indigo-400" /> Learning Area / Course
           </label>
           <select
             value={selectedCourseId}
             onChange={(e) => setSelectedCourseId(e.target.value)}
-            className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="w-full px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
           >
             {courses.length === 0 ? (
               <option value="">No courses created</option>
@@ -356,13 +360,13 @@ export default function TeachersGradesFeedbackPage({
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-            <UsersIcon className="h-4 w-4 text-emerald-400" /> Class / Roster
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+            <UsersIcon className="h-4 w-4 text-emerald-700 dark:text-emerald-400" /> Class / Roster
           </label>
           <select
             value={selectedClassId}
             onChange={(e) => setSelectedClassId(e.target.value)}
-            className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="w-full px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
           >
             <option value="All">All Students in School</option>
             {classrooms.map((cls) => (
@@ -374,13 +378,13 @@ export default function TeachersGradesFeedbackPage({
         </div>
 
         <div>
-          <label className="block text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
-            <ClipboardDocumentCheckIcon className="h-4 w-4 text-purple-400" /> Assessment / Task
+          <label className="block text-xs font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mb-1 flex items-center gap-1.5">
+            <ClipboardDocumentCheckIcon className="h-4 w-4 text-purple-700 dark:text-purple-400" /> Assessment / Task
           </label>
           <select
             value={selectedAssessmentId}
             onChange={(e) => setSelectedAssessmentId(e.target.value)}
-            className="w-full px-4 py-2.5 bg-slate-900 border border-slate-700 rounded-xl text-white font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+            className="w-full px-4 py-2.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-900 dark:text-white font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
           >
             {assessments.length === 0 ? (
               <option value="">Standard Term Assessment</option>
@@ -397,58 +401,58 @@ export default function TeachersGradesFeedbackPage({
 
       {/* KPI Stats Strip */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-        <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700 flex items-center gap-3">
-          <div className="p-3 bg-indigo-500/10 text-indigo-400 rounded-xl">
+        <div className="bg-slate-100 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-300 dark:border-slate-700 flex items-center gap-3">
+          <div className="p-3 bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 rounded-xl">
             <UsersIcon className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-xs text-slate-400 uppercase font-semibold">Total Students</p>
-            <p className="text-2xl font-black text-white">{stats.total}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 uppercase font-semibold">Total Students</p>
+            <p className="text-2xl font-black text-slate-900 dark:text-white">{stats.total}</p>
           </div>
         </div>
 
-        <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700 flex items-center gap-3">
-          <div className="p-3 bg-emerald-500/10 text-emerald-400 rounded-xl">
+        <div className="bg-slate-100 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-300 dark:border-slate-700 flex items-center gap-3">
+          <div className="p-3 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 rounded-xl">
             <CheckCircleIcon className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-xs text-slate-400 uppercase font-semibold">Graded Marks</p>
-            <p className="text-2xl font-black text-emerald-400">{stats.totalGraded}</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 uppercase font-semibold">Graded Marks</p>
+            <p className="text-2xl font-black text-emerald-700 dark:text-emerald-400">{stats.totalGraded}</p>
           </div>
         </div>
 
-        <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700 flex items-center gap-3">
-          <div className="p-3 bg-purple-500/10 text-purple-400 rounded-xl">
+        <div className="bg-slate-100 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-300 dark:border-slate-700 flex items-center gap-3">
+          <div className="p-3 bg-purple-500/10 text-purple-700 dark:text-purple-400 rounded-xl">
             <ChartBarIcon className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-xs text-slate-400 uppercase font-semibold">Class Average</p>
-            <p className="text-2xl font-black text-purple-400">{stats.average}%</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 uppercase font-semibold">Class Average</p>
+            <p className="text-2xl font-black text-purple-700 dark:text-purple-400">{stats.average === "—" ? "—" : `${stats.average}%`}</p>
           </div>
         </div>
 
-        <div className="bg-slate-800/40 p-4 rounded-2xl border border-slate-700 flex items-center gap-3">
-          <div className="p-3 bg-amber-500/10 text-amber-400 rounded-xl">
+        <div className="bg-slate-100 dark:bg-slate-800/40 p-4 rounded-2xl border border-slate-300 dark:border-slate-700 flex items-center gap-3">
+          <div className="p-3 bg-amber-500/10 text-amber-700 dark:text-amber-400 rounded-xl">
             <PencilIcon className="h-6 w-6" />
           </div>
           <div>
-            <p className="text-xs text-slate-400 uppercase font-semibold">Completion</p>
-            <p className="text-2xl font-black text-amber-400">{stats.completionRate}%</p>
+            <p className="text-xs text-slate-600 dark:text-slate-400 uppercase font-semibold">Completion</p>
+            <p className="text-2xl font-black text-amber-700 dark:text-amber-400">{stats.completionRate}%</p>
           </div>
         </div>
       </div>
 
       {/* Marksheet Table */}
-      <div className="bg-slate-800/40 rounded-3xl border border-slate-700 overflow-hidden shadow-2xl">
+      <div className="bg-slate-100 dark:bg-slate-800/40 rounded-3xl border border-slate-300 dark:border-slate-700 overflow-hidden shadow-2xl">
         {isLoading ? (
-          <div className="p-12 text-center text-slate-400">
-            <ArrowPathIcon className="h-8 w-8 animate-spin mx-auto text-indigo-400 mb-2" />
+          <div className="p-12 text-center text-slate-600 dark:text-slate-400">
+            <ArrowPathIcon className="h-8 w-8 animate-spin mx-auto text-indigo-700 dark:text-indigo-400 mb-2" />
             <p className="text-sm font-semibold">Loading student marksheet from database...</p>
           </div>
         ) : students.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">
+          <div className="p-12 text-center text-slate-600 dark:text-slate-400">
             <AcademicCapIcon className="h-10 w-10 mx-auto text-slate-600 mb-2" />
-            <p className="text-lg font-bold text-slate-300">No students found</p>
+            <p className="text-lg font-bold text-slate-700 dark:text-slate-300">No students found</p>
             <p className="text-xs text-slate-500 mt-1">
               Select another class or ensure students are assigned to this school.
             </p>
@@ -457,7 +461,7 @@ export default function TeachersGradesFeedbackPage({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-800/80 border-b border-slate-700 text-slate-400 text-xs font-bold uppercase tracking-wider">
+                <tr className="bg-slate-100/80 dark:bg-slate-800/80 border-b border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-xs font-bold uppercase tracking-wider">
                   <th className="py-4 px-6">#</th>
                   <th className="py-4 px-6">Student Name</th>
                   <th className="py-4 px-6">Adm No.</th>
@@ -467,7 +471,7 @@ export default function TeachersGradesFeedbackPage({
                   <th className="py-4 px-6">Teacher Comments / Feedback</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-700/60 text-sm">
+              <tbody className="divide-y divide-slate-300 dark:divide-slate-700/60 text-sm">
                 {students.map((student, idx) => {
                   const currentScore = marksheetState[student.id]?.score || "";
                   const badge = getScoreBadge(currentScore);
@@ -475,18 +479,18 @@ export default function TeachersGradesFeedbackPage({
                   return (
                     <tr
                       key={student.id}
-                      className="hover:bg-slate-800/50 transition-colors"
+                      className="hover:bg-slate-100/50 dark:hover:bg-slate-800/50 transition-colors"
                     >
                       <td className="py-4 px-6 text-slate-500 font-mono text-xs">
                         {idx + 1}
                       </td>
-                      <td className="py-4 px-6 font-semibold text-white">
+                      <td className="py-4 px-6 font-semibold text-slate-900 dark:text-white">
                         {student.name}
                       </td>
-                      <td className="py-4 px-6 text-slate-400 font-mono text-xs">
+                      <td className="py-4 px-6 text-slate-600 dark:text-slate-400 font-mono text-xs">
                         {student.admissionNumber}
                       </td>
-                      <td className="py-4 px-6 text-slate-300 text-xs">
+                      <td className="py-4 px-6 text-slate-700 dark:text-slate-300 text-xs">
                         {student.currentClass}
                       </td>
                       <td className="py-4 px-6">
@@ -498,7 +502,7 @@ export default function TeachersGradesFeedbackPage({
                             placeholder="—"
                             value={currentScore}
                             onChange={(e) => handleScoreChange(student.id, e.target.value)}
-                            className="w-24 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-center font-bold text-white outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-24 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-center font-bold text-slate-900 dark:text-white outline-none focus:ring-2 focus:ring-indigo-500"
                           />
                           {/* 1-Touch CBC Rubric Fast-Grading Chips */}
                           <div className="flex items-center gap-1">
@@ -506,12 +510,12 @@ export default function TeachersGradesFeedbackPage({
                               type="button"
                               title="Level 4: Exceeding Expectation (90%)"
                               onClick={() => {
-                                handleScoreChange(student.id, "90");
+                                handleScoreChange(student.id, rubricMark(90));
                                 if (!marksheetState[student.id]?.feedback) {
                                   handleFeedbackChange(student.id, "Consistently exceeds curriculum learning expectations.");
                                 }
                               }}
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-950/80 hover:bg-emerald-700 text-emerald-300 border border-emerald-600/50 transition cursor-pointer"
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/80 hover:bg-emerald-700 text-emerald-700 dark:text-emerald-300 border border-emerald-600/50 transition cursor-pointer"
                             >
                               EE 90%
                             </button>
@@ -519,12 +523,12 @@ export default function TeachersGradesFeedbackPage({
                               type="button"
                               title="Level 3: Meeting Expectation (75%)"
                               onClick={() => {
-                                handleScoreChange(student.id, "75");
+                                handleScoreChange(student.id, rubricMark(75));
                                 if (!marksheetState[student.id]?.feedback) {
                                   handleFeedbackChange(student.id, "Meets expected competency benchmarks.");
                                 }
                               }}
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-950/80 hover:bg-blue-700 text-blue-300 border border-blue-600/50 transition cursor-pointer"
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 dark:bg-blue-950/80 hover:bg-blue-700 text-blue-700 dark:text-blue-300 border border-blue-600/50 transition cursor-pointer"
                             >
                               ME 75%
                             </button>
@@ -532,12 +536,12 @@ export default function TeachersGradesFeedbackPage({
                               type="button"
                               title="Level 2: Approaching Expectation (55%)"
                               onClick={() => {
-                                handleScoreChange(student.id, "55");
+                                handleScoreChange(student.id, rubricMark(55));
                                 if (!marksheetState[student.id]?.feedback) {
                                   handleFeedbackChange(student.id, "Approaching standard; needs guided practice.");
                                 }
                               }}
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-950/80 hover:bg-amber-700 text-amber-300 border border-amber-600/50 transition cursor-pointer"
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-50 dark:bg-amber-950/80 hover:bg-amber-700 text-amber-700 dark:text-amber-300 border border-amber-600/50 transition cursor-pointer"
                             >
                               AE 55%
                             </button>
@@ -545,12 +549,12 @@ export default function TeachersGradesFeedbackPage({
                               type="button"
                               title="Level 1: Below Expectation (40%)"
                               onClick={() => {
-                                handleScoreChange(student.id, "40");
+                                handleScoreChange(student.id, rubricMark(40));
                                 if (!marksheetState[student.id]?.feedback) {
                                   handleFeedbackChange(student.id, "Needs targeted remedial revision.");
                                 }
                               }}
-                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-950/80 hover:bg-rose-700 text-rose-300 border border-rose-600/50 transition cursor-pointer"
+                              className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-50 dark:bg-rose-950/80 hover:bg-rose-700 text-rose-700 dark:text-rose-300 border border-rose-600/50 transition cursor-pointer"
                             >
                               BE 40%
                             </button>
@@ -569,10 +573,10 @@ export default function TeachersGradesFeedbackPage({
                             placeholder="Feedback or competency notes..."
                             value={marksheetState[student.id]?.feedback || ""}
                             onChange={(e) => handleFeedbackChange(student.id, e.target.value)}
-                            className="flex-1 px-3 py-1.5 bg-slate-900 border border-slate-700 rounded-xl text-xs text-slate-200 outline-none focus:border-indigo-500"
+                            className="flex-1 px-3 py-1.5 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-200 outline-none focus:border-indigo-500"
                           />
                           <CbcRemarkAssistant
-                            scoreNum={numScore}
+                            scoreNum={percentOf(currentScore) ?? undefined}
                             currentFeedback={marksheetState[student.id]?.feedback || ""}
                             onSelectRemark={(remark) => handleFeedbackChange(student.id, remark)}
                           />

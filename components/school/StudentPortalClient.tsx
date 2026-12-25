@@ -19,6 +19,7 @@ import {
   HiPaperAirplane,
   HiXMark,
   HiSparkles,
+  HiMegaphone,
   HiPlay,
   HiChevronRight,
   HiArrowPath,
@@ -71,7 +72,7 @@ export interface StudentPortalData {
     loginCode: string;
   };
   attendance: {
-    rate: number;
+    rate: number | null;
     totalDays: number;
     presentDays: number;
     recent: Array<{
@@ -104,6 +105,9 @@ export interface StudentPortalData {
       title: string;
       description?: string | null;
       dueDate?: any;
+      submitted?: boolean;
+      grade?: number | null;
+      feedback?: string | null;
       totalPoints?: number | null;
       questions?: InteractiveQuestionItem[];
     }>;
@@ -117,8 +121,11 @@ export interface StudentPortalData {
     courseId?: string | null;
     courseTitle: string;
     courseCode: string;
+    submitted?: boolean;
     questions: InteractiveQuestionItem[];
   }>;
+  announcements?: Array<{ id: string; title: string; summary?: string | null; content?: string | null; publishedAt: string }>;
+  events?: Array<{ id: string; title: string; summary?: string | null; startDateTime: string; location?: string | null }>;
 }
 
 function parseLessonStudentNotes(lesson: StudentLessonItem, subject: string) {
@@ -197,7 +204,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
   const [gradesState, setGradesState] = useState(initialData.grades);
   const examsState = initialData.exams || [];
 
-  const [activeTab, setActiveTab] = useState<"courses" | "assignments" | "grades" | "attendance" | "timetable" | "ai-companion">("courses");
+  const [activeTab, setActiveTab] = useState<"courses" | "assignments" | "grades" | "attendance" | "timetable" | "notices" | "ai-companion">("courses");
   const [companionSubject, setCompanionSubject] = useState<string>(initialData.courses[0]?.title || "Mathematics");
   const [companionTopic, setCompanionTopic] = useState<string>("Fractions & Equivalent Parts");
 
@@ -218,7 +225,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
   // Interactive Assignment / Online Exam Auto-Graded Runner State
   const [activeInteractiveAssessment, setActiveInteractiveAssessment] = useState<{
-    assessmentType: "ASSIGNMENT" | "EXAM";
+    assessmentType: "ASSIGNMENT" | "EXAM" | "LESSON_TOPIC_QUIZ";
     courseId?: string;
     assignmentId?: string;
     examId?: string;
@@ -235,7 +242,12 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
   const [submissionContent, setSubmissionContent] = useState("");
   const [submissionUrl, setSubmissionUrl] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submittedMap, setSubmittedMap] = useState<Record<string, boolean>>({});
+  const [submittedMap, setSubmittedMap] = useState<Record<string, boolean>>(() => {
+    const done: Record<string, boolean> = {};
+    for (const c of initialData.courses) for (const a of c.assignments || []) if (a.submitted) done[a.id] = true;
+    for (const e of initialData.exams || []) if (e.submitted) done[e.id] = true;
+    return done;
+  });
 
   const handleOpenLessonTopic = (courseId: string, courseTitle: string, lesson: StudentLessonItem) => {
     const notes = parseLessonStudentNotes(lesson, courseTitle);
@@ -331,17 +343,6 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
       const data = await res.json();
       if (data.success) {
         setTopicQuizResult(data);
-        setGradesState((prev) => [
-          {
-            id: data.savedGradeId || `grade-${Date.now()}`,
-            subject: `${activeTopicStudy.courseTitle} — ${activeTopicStudy.title}`,
-            score: data.percentage,
-            letterGrade: data.cbcRating,
-            cbcRating: data.cbcRating,
-            date: new Date().toISOString(),
-          },
-          ...prev,
-        ]);
       } else {
         alert(data.error || "Could not grade topic quiz.");
       }
@@ -414,13 +415,12 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
               },
             ];
 
+      // Made-up questions are for practice. They never count as the school's own homework or exam.
       setActiveInteractiveAssessment({
-        assessmentType: params.assessmentType,
+        assessmentType: "LESSON_TOPIC_QUIZ",
         courseId: params.courseId,
-        assignmentId: params.assignmentId,
-        examId: params.examId,
         subject: params.subject,
-        title: params.title,
+        title: `${params.title} (practice)`,
         questions: generatedQuestions,
       });
     } catch (err) {
@@ -461,13 +461,13 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
         if (activeInteractiveAssessment.examId) {
           setSubmittedMap((prev) => ({ ...prev, [activeInteractiveAssessment.examId!]: true }));
         }
-        setGradesState((prev) => [
+        if (data.savedGradeId) setGradesState((prev) => [
           {
-            id: data.savedGradeId || `grade-${Date.now()}`,
+            id: data.savedGradeId,
             subject: `${activeInteractiveAssessment.subject} — ${activeInteractiveAssessment.title}`,
             score: data.percentage,
-            letterGrade: data.cbcRating,
-            cbcRating: data.cbcRating,
+            letterGrade: data.cbcRating?.code,
+            cbcRating: data.cbcRating?.code,
             date: new Date().toISOString(),
           },
           ...prev,
@@ -519,30 +519,30 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
   const totalAssignments = coursesState.flatMap((c) => c.assignments).length;
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 pb-16">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16">
       {/* Top Header */}
-      <header className="bg-slate-900/80 backdrop-blur-md border-b border-slate-800 sticky top-0 z-30">
+      <header className="bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 sticky top-0 z-30">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
             {school.logoUrl || school.logo ? (
-              <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-slate-700 bg-slate-800">
+              <div className="relative w-10 h-10 rounded-xl overflow-hidden border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800">
                 <Image src={school.logoUrl || school.logo || ""} alt={school.name} fill className="object-cover" />
               </div>
             ) : (
-              <div className="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-400 flex items-center justify-center border border-indigo-500/30">
+              <div className="w-10 h-10 rounded-xl bg-indigo-500/20 text-indigo-700 dark:text-indigo-400 flex items-center justify-center border border-indigo-500/30">
                 <HiAcademicCap className="w-5 h-5" />
               </div>
             )}
             <div>
-              <h1 className="text-sm sm:text-base font-bold text-white tracking-tight leading-tight">
+              <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white tracking-tight leading-tight">
                 {school.name}
               </h1>
-              <p className="text-[11px] text-slate-400">Student Learning Portal</p>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">Student Learning Portal</p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 border border-indigo-500/20">
               <HiShieldCheck className="w-3.5 h-3.5" />
               Learner Portal
             </span>
@@ -553,7 +553,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
       {/* Main Container */}
       <main className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
         {/* Student Profile Card */}
-        <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl relative overflow-hidden">
           <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/5 rounded-full blur-3xl pointer-events-none" />
 
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6 relative z-10">
@@ -563,27 +563,27 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                 {student.lastName.charAt(0)}
               </div>
               <div>
-                <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                <h2 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
                   {student.name}
                 </h2>
-                <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-400">
-                  <span className="font-mono bg-slate-800 px-2 py-0.5 rounded-md text-slate-300">
+                <div className="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-600 dark:text-slate-400">
+                  <span className="font-mono bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-slate-700 dark:text-slate-300">
                     ADM: {student.admissionNumber}
                   </span>
                   <span>•</span>
-                  <span className="text-indigo-400 font-medium">{student.currentClass}</span>
+                  <span className="text-indigo-700 dark:text-indigo-400 font-medium">{student.currentClass}</span>
                 </div>
               </div>
             </div>
 
             {/* Clearance Pill */}
-            <div className="bg-slate-950 border border-slate-800 rounded-2xl p-4 text-left sm:text-right min-w-[180px]">
-              <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider block">
+            <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 text-left sm:text-right min-w-[180px]">
+              <span className="text-[11px] font-medium text-slate-600 dark:text-slate-400 uppercase tracking-wider block">
                 Exam Clearance
               </span>
               <span
                 className={`text-sm font-bold inline-flex items-center gap-1.5 mt-1 ${
-                  feeClearance.isCleared ? "text-emerald-400" : "text-amber-400"
+                  feeClearance.isCleared ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"
                 }`}
               >
                 {feeClearance.isCleared ? (
@@ -597,28 +597,28 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
           </div>
 
           {/* Quick Metrics Ribbon */}
-          <div className="mt-6 pt-6 border-t border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+          <div className="mt-6 pt-6 border-t border-slate-200 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
             <div>
-              <span className="text-slate-400 block">Attendance Rate</span>
-              <span className="font-bold text-white text-base mt-0.5 font-mono">
-                {attendance.rate}%
+              <span className="text-slate-600 dark:text-slate-400 block">Attendance Rate</span>
+              <span className="font-bold text-slate-900 dark:text-white text-base mt-0.5 font-mono">
+                {attendance.rate === null ? "No register yet" : `${attendance.rate}%`}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 block">Days Present</span>
-              <span className="font-bold text-white text-base mt-0.5 font-mono">
+              <span className="text-slate-600 dark:text-slate-400 block">Days Present</span>
+              <span className="font-bold text-slate-900 dark:text-white text-base mt-0.5 font-mono">
                 {attendance.presentDays} / {attendance.totalDays || 0}
               </span>
             </div>
             <div>
-              <span className="text-slate-400 block">Active Subjects</span>
-              <span className="font-bold text-white text-base mt-0.5 font-mono">
+              <span className="text-slate-600 dark:text-slate-400 block">Active Subjects</span>
+              <span className="font-bold text-slate-900 dark:text-white text-base mt-0.5 font-mono">
                 {coursesState.length} Learning Areas
               </span>
             </div>
             <div>
-              <span className="text-slate-400 block">Assignments</span>
-              <span className="font-bold text-white text-base mt-0.5 font-mono">
+              <span className="text-slate-600 dark:text-slate-400 block">Assignments</span>
+              <span className="font-bold text-slate-900 dark:text-white text-base mt-0.5 font-mono">
                 {totalAssignments} Total
               </span>
             </div>
@@ -626,7 +626,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
         </div>
 
         {/* Early Learning & Pupil Play Hub Quick Launch Card */}
-        <div className="bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 rounded-3xl p-6 sm:p-7 shadow-xl text-white flex flex-col sm:flex-row items-center justify-between gap-5 border border-white/20">
+        <div className="bg-gradient-to-r from-pink-500 via-purple-600 to-indigo-600 rounded-3xl p-6 sm:p-7 shadow-xl text-white flex flex-col sm:flex-row items-center justify-between gap-5 border border-slate-200 dark:border-white/20">
           <div className="flex items-center gap-4 text-center sm:text-left">
             <div className="text-5xl select-none">
               🎒⭐
@@ -653,13 +653,13 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex rounded-2xl bg-slate-900 p-1 border border-slate-800">
+        <div className="flex rounded-2xl bg-white dark:bg-slate-900 p-1 border border-slate-200 dark:border-slate-800 overflow-x-auto [&>button]:whitespace-nowrap [&>button]:px-3">
           <button
             onClick={() => setActiveTab("courses")}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
               activeTab === "courses"
                 ? "bg-indigo-600 text-white shadow-md shadow-indigo-900/30"
-                : "text-slate-400 hover:text-slate-200"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
             <HiBookOpen className="w-4 h-4" />
@@ -670,7 +670,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
               activeTab === "assignments"
                 ? "bg-indigo-600 text-white shadow-md shadow-indigo-900/30"
-                : "text-slate-400 hover:text-slate-200"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
             <HiClipboardDocumentList className="w-4 h-4" />
@@ -681,7 +681,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
               activeTab === "grades"
                 ? "bg-indigo-600 text-white shadow-md shadow-indigo-900/30"
-                : "text-slate-400 hover:text-slate-200"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
             <HiAcademicCap className="w-4 h-4" />
@@ -692,7 +692,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
               activeTab === "attendance"
                 ? "bg-indigo-600 text-white shadow-md shadow-indigo-900/30"
-                : "text-slate-400 hover:text-slate-200"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
             <HiCalendarDays className="w-4 h-4" />
@@ -703,18 +703,29 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
               activeTab === "timetable"
                 ? "bg-indigo-600 text-white shadow-md shadow-indigo-900/30"
-                : "text-slate-400 hover:text-slate-200"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
             }`}
           >
             <HiClock className="w-4 h-4" />
             Timetable
           </button>
           <button
+            onClick={() => setActiveTab("notices")}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
+              activeTab === "notices"
+                ? "bg-indigo-600 text-white shadow-md shadow-indigo-900/30"
+                : "text-slate-600 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200"
+            }`}
+          >
+            <HiMegaphone className="w-4 h-4" />
+            Notices
+          </button>
+          <button
             onClick={() => setActiveTab("ai-companion")}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-xl text-xs font-semibold transition ${
               activeTab === "ai-companion"
                 ? "bg-gradient-to-r from-indigo-600 to-purple-600 text-white shadow-md shadow-indigo-900/30"
-                : "text-amber-300 hover:text-white"
+                : "text-amber-700 dark:text-amber-300 hover:text-slate-900 dark:hover:text-white"
             }`}
           >
             <HiSparkles className="w-4 h-4" />
@@ -724,7 +735,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
         {/* AI Learning Companion Tab */}
         {activeTab === "ai-companion" && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-6 shadow-xl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-4 sm:p-6 shadow-xl">
             <StudentLearningCompanion
               slug={school.slug}
               companyId={school.id}
@@ -742,16 +753,16 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
         {/* Tab 1: Learning Areas & Lesson Topic Notes */}
         {activeTab === "courses" && (
           <div className="space-y-6">
-            <div className="bg-gradient-to-r from-indigo-950/60 via-slate-900 to-slate-900 border border-indigo-500/20 rounded-3xl p-6 sm:p-7 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="bg-gradient-to-r from-indigo-50 dark:from-indigo-950/60 via-white dark:via-slate-900 to-white dark:to-slate-900 border border-indigo-500/20 rounded-3xl p-6 sm:p-7 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 text-[11px] font-bold uppercase tracking-wider border border-indigo-500/20">
+                <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 text-[11px] font-bold uppercase tracking-wider border border-indigo-500/20">
                   <HiSparkles className="w-3.5 h-3.5" />
                   Interactive Topic Notes & CBC Competencies
                 </div>
-                <h3 className="text-lg font-bold text-white tracking-tight">
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                   Enrolled Learning Areas & Lesson Study Hub
                 </h3>
-                <p className="text-xs text-slate-400 max-w-2xl">
+                <p className="text-xs text-slate-600 dark:text-slate-400 max-w-2xl">
                   Explore teacher-published lesson notes, generate AI study guides with interactive flashcards, and test your mastery with instant CBC-graded quizzes!
                 </p>
               </div>
@@ -767,38 +778,38 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                   return (
                     <div
                       key={c.id}
-                      className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-7 shadow-xl space-y-5 hover:border-slate-700/80 transition"
+                      className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-xl space-y-5 hover:border-slate-300 dark:hover:border-slate-700/80 transition"
                     >
-                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-800">
+                      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-4 border-b border-slate-200 dark:border-slate-800">
                         <div>
                           <div className="flex items-center gap-2.5">
-                            <h4 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                            <h4 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                               {c.title}
                             </h4>
-                            <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 font-mono text-xs font-semibold border border-indigo-500/20">
+                            <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-mono text-xs font-semibold border border-indigo-500/20">
                               {c.code}
                             </span>
                           </div>
                           {c.description && (
-                            <p className="text-xs text-slate-400 mt-1 line-clamp-1">{c.description}</p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-1">{c.description}</p>
                           )}
                         </div>
 
                         <div className="flex items-center gap-3 text-xs">
-                          <span className="text-slate-400 font-medium">
-                            <span className="font-bold text-white">{lessonCount}</span> Study Topics
+                          <span className="text-slate-600 dark:text-slate-400 font-medium">
+                            <span className="font-bold text-slate-900 dark:text-white">{lessonCount}</span> Study Topics
                           </span>
                           <span>•</span>
-                          <span className="text-slate-400 font-medium">
-                            <span className="font-bold text-white">{c.assignments?.length || 0}</span> Assignments
+                          <span className="text-slate-600 dark:text-slate-400 font-medium">
+                            <span className="font-bold text-slate-900 dark:text-white">{c.assignments?.length || 0}</span> Assignments
                           </span>
                         </div>
                       </div>
 
                       {/* AI Topic Notes Generator Input for this Course */}
-                      <div className="p-4 rounded-2xl bg-slate-950 border border-indigo-500/20 flex flex-col sm:flex-row items-center gap-3">
+                      <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-indigo-500/20 flex flex-col sm:flex-row items-center gap-3">
                         <div className="flex-1 w-full">
-                          <label className="block text-[11px] font-semibold text-indigo-300 mb-1">
+                          <label className="block text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 mb-1">
                             ✨ Need study notes or a quiz for a specific topic in {c.title}?
                           </label>
                           <input
@@ -808,7 +819,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                               setTopicInputs((prev) => ({ ...prev, [c.id]: e.target.value }))
                             }
                             placeholder={`e.g. ${c.title.includes("Math") ? "Fractions, Decimals, or Algebra" : c.title.includes("Sci") ? "Photosynthesis, States of Matter, or Human Heart" : "Key Chapter or Concept"}`}
-                            className="w-full bg-slate-900 border border-slate-800 rounded-xl px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
+                            className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-3.5 py-2 text-xs text-slate-900 dark:text-white placeholder-slate-500 focus:outline-none focus:border-indigo-500"
                             disabled={isGenerating}
                             onKeyDown={(e) => {
                               if (e.key === "Enter" && currentInput.trim()) {
@@ -830,7 +841,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                             </>
                           ) : (
                             <>
-                              <HiSparkles className="w-4 h-4 text-amber-300" />
+                              <HiSparkles className="w-4 h-4 text-amber-700 dark:text-amber-300" />
                               <span>Generate Notes & Quiz</span>
                             </>
                           )}
@@ -840,36 +851,36 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                       {/* Topics List */}
                       {lessonCount > 0 ? (
                         <div className="space-y-3">
-                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400 block">
                             Available Topics & Interactive Notes
                           </span>
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                             {c.lessons!.map((lesson) => (
                               <div
                                 key={lesson.id}
-                                className="p-4 rounded-2xl bg-slate-950 border border-slate-800 text-xs flex flex-col justify-between gap-3 hover:border-slate-700 hover:bg-slate-900/60 transition group"
+                                className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs flex flex-col justify-between gap-3 hover:border-slate-300 dark:hover:border-slate-700 hover:bg-white/60 dark:hover:bg-slate-900/60 transition group"
                               >
                                 <div className="space-y-1.5">
                                   <div className="flex items-start justify-between gap-2">
-                                    <h5 className="font-bold text-white text-sm group-hover:text-indigo-300 transition line-clamp-1">
+                                    <h5 className="font-bold text-slate-900 dark:text-white text-sm group-hover:text-indigo-700 dark:group-hover:text-indigo-300 transition line-clamp-1">
                                       {lesson.title}
                                     </h5>
                                     {lesson.duration && (
-                                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-800 text-slate-300 whitespace-nowrap">
+                                      <span className="text-[10px] font-mono px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 whitespace-nowrap">
                                         {lesson.duration}m
                                       </span>
                                     )}
                                   </div>
-                                  <p className="text-[11px] text-slate-400 line-clamp-2">
+                                  <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2">
                                     {lesson.description || "Interactive study guide, CBC competencies, and quiz check."}
                                   </p>
                                 </div>
 
-                                <div className="pt-2 border-t border-slate-800 flex items-center justify-between gap-2">
+                                <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
                                   <button
                                     type="button"
                                     onClick={() => handleOpenLessonTopic(c.id, c.title, lesson)}
-                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 font-semibold text-xs transition"
+                                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-700 dark:text-indigo-300 border border-indigo-500/30 font-semibold text-xs transition"
                                   >
                                     <HiBookOpen className="w-3.5 h-3.5" />
                                     <span>Study Notes & Quiz</span>
@@ -882,7 +893,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                                       setCompanionTopic(lesson.title);
                                       setActiveTab("ai-companion");
                                     }}
-                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-300 border border-purple-500/20 font-semibold text-xs transition"
+                                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/20 font-semibold text-xs transition"
                                     title="Practice interactively in AI Learning Companion"
                                   >
                                     <HiPlay className="w-3.5 h-3.5" />
@@ -894,7 +905,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                           </div>
                         </div>
                       ) : (
-                        <div className="py-6 text-center text-xs text-slate-500 border border-dashed border-slate-800 rounded-2xl">
+                        <div className="py-6 text-center text-xs text-slate-500 border border-dashed border-slate-200 dark:border-slate-800 rounded-2xl">
                           No study topics published yet. Type any topic above and click &quot;Generate Notes &amp; Quiz&quot;!
                         </div>
                       )}
@@ -903,7 +914,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                 })}
               </div>
             ) : (
-              <div className="py-12 text-center text-xs text-slate-500 bg-slate-900 border border-slate-800 rounded-3xl">
+              <div className="py-12 text-center text-xs text-slate-500 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl">
                 No individual subject allocations found.
               </div>
             )}
@@ -914,12 +925,12 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
         {activeTab === "assignments" && (
           <div className="space-y-6">
             {/* Header info */}
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-7 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
               <div>
-                <h3 className="text-base sm:text-lg font-bold text-white tracking-tight">
+                <h3 className="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">
                   Assessments, Homework & Online Examinations
                 </h3>
-                <p className="text-xs text-slate-400 mt-1">
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-1">
                   Complete interactive auto-graded quizzes or online exams to earn instant CBC ratings (EE, ME, AE, BE) and XP points!
                 </p>
               </div>
@@ -927,16 +938,16 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
             {/* Section A: Published Online Examinations */}
             {examsState.length > 0 && (
-              <div className="bg-slate-900 border border-purple-500/20 rounded-3xl p-6 sm:p-7 shadow-xl space-y-4">
+              <div className="bg-white dark:bg-slate-900 border border-purple-500/20 rounded-3xl p-6 sm:p-7 shadow-xl space-y-4">
                 <div className="flex items-center gap-2">
-                  <span className="p-2 rounded-xl bg-purple-500/20 text-purple-400 border border-purple-500/30">
+                  <span className="p-2 rounded-xl bg-purple-500/20 text-purple-700 dark:text-purple-400 border border-purple-500/30">
                     <HiAcademicCap className="w-4 h-4" />
                   </span>
                   <div>
-                    <h4 className="text-sm sm:text-base font-bold text-white">
+                    <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                       Official Online Examinations
                     </h4>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
                       Standardized school examinations with full question sets and automatic KICD CBC grading.
                     </p>
                   </div>
@@ -950,33 +961,33 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                     return (
                       <div
                         key={exam.id}
-                        className="p-5 rounded-2xl bg-slate-950 border border-slate-800 flex flex-col justify-between gap-4 hover:border-slate-700 transition"
+                        className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-col justify-between gap-4 hover:border-slate-300 dark:hover:border-slate-700 transition"
                       >
                         <div className="space-y-2">
                           <div className="flex justify-between items-start gap-2">
-                            <span className="font-bold text-white text-sm">{exam.title}</span>
-                            <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-400 font-mono text-[10px] font-semibold border border-purple-500/20">
+                            <span className="font-bold text-slate-900 dark:text-white text-sm">{exam.title}</span>
+                            <span className="px-2 py-0.5 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-400 font-mono text-[10px] font-semibold border border-purple-500/20">
                               {exam.courseCode}
                             </span>
                           </div>
-                          <span className="text-[11px] text-indigo-400 block font-medium">
+                          <span className="text-[11px] text-indigo-700 dark:text-indigo-400 block font-medium">
                             {exam.courseTitle}
                           </span>
                           {exam.description && (
-                            <p className="text-xs text-slate-400 line-clamp-2">{exam.description}</p>
+                            <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-2">{exam.description}</p>
                           )}
-                          <div className="flex items-center gap-3 text-[11px] text-slate-400 pt-1">
+                          <div className="flex items-center gap-3 text-[11px] text-slate-600 dark:text-slate-400 pt-1">
                             {exam.durationMinutes && <span>⏱️ {exam.durationMinutes} mins</span>}
-                            <span>📝 {exam.questions?.length || 0} questions</span>
+                            <span>📝 {exam.questions?.length ? `${exam.questions.length} questions` : "Written paper"}</span>
                             {exam.totalMarks && <span>🎯 {exam.totalMarks} marks</span>}
                           </div>
                         </div>
 
-                        <div className="pt-3 border-t border-slate-800 flex items-center justify-between">
+                        <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
                           {isSubmitted ? (
-                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                               <HiCheckCircle className="w-4 h-4" />
-                              Exam Completed
+                              Exam Submitted
                             </span>
                           ) : (
                             <button
@@ -1002,7 +1013,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                               ) : (
                                 <>
                                   <HiAcademicCap className="w-3.5 h-3.5" />
-                                  <span>Take Online Exam</span>
+                                  <span>{exam.questions?.length ? "Take Online Exam" : "Practise This Topic"}</span>
                                 </>
                               )}
                             </button>
@@ -1016,8 +1027,8 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
             )}
 
             {/* Section B: Course Assignments */}
-            <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-7 shadow-xl space-y-4">
-              <h4 className="text-sm sm:text-base font-bold text-white">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-7 shadow-xl space-y-4">
+              <h4 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                 Continuous Assessment & Course Assignments
               </h4>
 
@@ -1031,30 +1042,30 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                       return (
                         <div
                           key={a.id}
-                          className="p-5 rounded-2xl bg-slate-950 border border-slate-800 text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-slate-700 transition"
+                          className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 hover:border-slate-300 dark:hover:border-slate-700 transition"
                         >
                           <div className="space-y-1">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-white text-sm">{a.title}</span>
+                              <span className="font-bold text-slate-900 dark:text-white text-sm">{a.title}</span>
                               {a.totalPoints && (
-                                <span className="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 font-mono text-[10px]">
+                                <span className="px-2 py-0.5 rounded-md bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 font-mono text-[10px]">
                                   {a.totalPoints} pts
                                 </span>
                               )}
                             </div>
-                            <span className="text-[11px] text-indigo-400 block">
+                            <span className="text-[11px] text-indigo-700 dark:text-indigo-400 block">
                               {c.title} ({c.code})
                             </span>
                             {a.description && (
-                              <p className="text-xs text-slate-400 mt-1 max-w-xl">{a.description}</p>
+                              <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 max-w-xl">{a.description}</p>
                             )}
                           </div>
 
                           <div className="flex items-center gap-2 flex-wrap">
                             {isSubmitted ? (
-                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/20">
                                 <HiCheckCircle className="w-4 h-4" />
-                                Submitted & Graded
+                                {a.grade !== null && a.grade !== undefined ? `Marked: ${a.grade}${a.totalPoints ? ` / ${a.totalPoints}` : ""}` : "Submitted"}
                               </span>
                             ) : (
                               <>
@@ -1081,7 +1092,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                                   ) : (
                                     <>
                                       <HiPlay className="w-3.5 h-3.5" />
-                                      <span>Take Interactive Quiz</span>
+                                      <span>{a.questions?.length ? "Answer Online" : "Practise This Topic"}</span>
                                     </>
                                   )}
                                 </button>
@@ -1096,7 +1107,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                                       courseTitle: c.title,
                                     })
                                   }
-                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs transition border border-slate-700"
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-semibold text-xs transition border border-slate-300 dark:border-slate-700"
                                   title="Submit written response or link"
                                 >
                                   <HiArrowUpTray className="w-3.5 h-3.5" />
@@ -1121,11 +1132,11 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
         {/* Tab 3: Grades & CBC */}
         {activeTab === "grades" && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
-                <h3 className="text-base font-bold text-white">Term Assessment Report</h3>
-                <p className="text-xs text-slate-400">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white">Term Assessment Report</h3>
+                <p className="text-xs text-slate-600 dark:text-slate-400">
                   Official KICD CBC Performance Levels: EE (Exceeding Expectation), ME (Meeting Expectation), AE (Approaching Expectation), BE (Below Expectation).
                 </p>
               </div>
@@ -1144,29 +1155,29 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
                   <thead>
-                    <tr className="border-b border-slate-800 text-slate-400">
+                    <tr className="border-b border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400">
                       <th className="py-3 font-semibold">Subject / Area</th>
                       <th className="py-3 font-semibold">Score</th>
                       <th className="py-3 font-semibold">CBC Performance Rating</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-800">
+                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                     {gradesState.map((g) => (
                       <tr key={g.id}>
-                        <td className="py-3 font-medium text-white">{g.subject}</td>
-                        <td className="py-3 font-mono text-slate-300">
+                        <td className="py-3 font-medium text-slate-900 dark:text-white">{g.subject}</td>
+                        <td className="py-3 font-mono text-slate-700 dark:text-slate-300">
                           {g.score !== null && g.score !== undefined ? `${g.score}%` : g.letterGrade}
                         </td>
                         <td className="py-3">
                           <span
                             className={`px-3 py-1 rounded-full text-xs font-bold ${
                               g.cbcRating === "EE"
-                                ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                                ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
                                 : g.cbcRating === "ME"
-                                ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
+                                ? "bg-blue-500/20 text-blue-700 dark:text-blue-300 border border-blue-500/30"
                                 : g.cbcRating === "AE"
-                                ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                                ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                                : "bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30"
                             }`}
                           >
                             {g.cbcRating}
@@ -1187,20 +1198,20 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
         {/* Tab 4: Attendance */}
         {activeTab === "attendance" && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
-            <h3 className="text-base font-bold text-white">Daily Attendance Log</h3>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Daily Attendance Log</h3>
             {attendance.recent && attendance.recent.length > 0 ? (
-              <div className="divide-y divide-slate-800 text-xs">
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
                 {attendance.recent.map((rec) => (
                   <div key={rec.id} className="py-3 flex justify-between items-center">
-                    <span className="text-slate-300 font-medium">{rec.date}</span>
+                    <span className="text-slate-700 dark:text-slate-300 font-medium">{rec.date}</span>
                     <span
                       className={`px-3 py-0.5 rounded-full text-xs font-semibold ${
                         rec.status === "PRESENT"
-                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
                           : rec.status === "LATE"
-                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                          : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                          : "bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30"
                       }`}
                     >
                       {rec.status}
@@ -1218,7 +1229,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
         {/* Tab 5: Weekly Timetable & Bell Schedule */}
         {activeTab === "timetable" && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
             <TimetableScheduleView
               companyId={school.id}
               currentClass={student.currentClass}
@@ -1227,20 +1238,63 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
           </div>
         )}
 
+        {/* School notices and coming events */}
+        {activeTab === "notices" && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">School Notices</h3>
+              {(initialData.announcements || []).length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-500">There are no notices for you.</p>
+              ) : (
+                <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {(initialData.announcements || []).map((a) => (
+                    <li key={a.id} className="py-3 space-y-1">
+                      <div className="flex items-start justify-between gap-3">
+                        <span className="text-sm font-semibold text-slate-900 dark:text-white">{a.title}</span>
+                        <span className="text-[11px] text-slate-600 dark:text-slate-400 whitespace-nowrap">{new Date(a.publishedAt).toLocaleDateString("en-GB")}</span>
+                      </div>
+                      {(a.content || a.summary) && <p className="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-line">{a.content || a.summary}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
+              <h3 className="text-base font-bold text-slate-900 dark:text-white">Coming Events</h3>
+              {(initialData.events || []).length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-500">No events are planned.</p>
+              ) : (
+                <ul className="divide-y divide-slate-200 dark:divide-slate-800">
+                  {(initialData.events || []).map((e) => (
+                    <li key={e.id} className="py-3 space-y-1">
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white">{e.title}</span>
+                      <p className="text-xs text-slate-600 dark:text-slate-400">
+                        {new Date(e.startDateTime).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+                        {e.location ? ` • ${e.location}` : ""}
+                      </p>
+                      {e.summary && <p className="text-xs text-slate-700 dark:text-slate-300">{e.summary}</p>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        )}
+
         {/* Interactive Topic Study Notes, Flashcards & Mastery Check Modal */}
         {activeTopicStudy && (
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-            <div className="max-w-4xl w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 my-auto max-h-[92vh] overflow-y-auto">
+            <div className="max-w-4xl w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 my-auto max-h-[92vh] overflow-y-auto">
               {/* Header */}
-              <div className="flex justify-between items-start gap-4 pb-4 border-b border-slate-800 sticky top-0 bg-slate-900 z-10">
+              <div className="flex justify-between items-start gap-4 pb-4 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-400 text-xs font-bold border border-indigo-500/20">
+                    <span className="px-2.5 py-0.5 rounded-md bg-indigo-500/10 text-indigo-700 dark:text-indigo-400 text-xs font-bold border border-indigo-500/20">
                       {activeTopicStudy.courseTitle}
                     </span>
-                    <span className="text-xs text-slate-400">• Topic Study Notes</span>
+                    <span className="text-xs text-slate-600 dark:text-slate-400">• Topic Study Notes</span>
                   </div>
-                  <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight mt-1">
+                  <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight mt-1">
                     {activeTopicStudy.title}
                   </h3>
                 </div>
@@ -1254,7 +1308,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                       setActiveTopicStudy(null);
                       setActiveTab("ai-companion");
                     }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 border border-purple-500/30 text-xs font-semibold transition"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-500/20 hover:bg-purple-500/30 text-purple-700 dark:text-purple-300 border border-purple-500/30 text-xs font-semibold transition"
                   >
                     <HiPlay className="w-3.5 h-3.5" />
                     <span>Open in AI Companion</span>
@@ -1262,7 +1316,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                   <button
                     type="button"
                     onClick={() => setActiveTopicStudy(null)}
-                    className="p-1.5 rounded-xl text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 transition"
+                    className="p-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
                   >
                     <HiXMark className="w-5 h-5" />
                   </button>
@@ -1271,13 +1325,13 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
               {/* CBC Competencies & Core Values */}
               <div className="flex flex-wrap items-center gap-2">
-                <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mr-1">
+                <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400 uppercase tracking-wider mr-1">
                   CBC Targets:
                 </span>
                 {activeTopicStudy.notes.cbcCompetencies.map((comp, idx) => (
                   <span
                     key={idx}
-                    className="px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 text-[11px] font-medium"
+                    className="px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 text-[11px] font-medium"
                   >
                     🎯 {comp}
                   </span>
@@ -1285,7 +1339,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                 {activeTopicStudy.notes.cbcValues.map((val, idx) => (
                   <span
                     key={idx}
-                    className="px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-300 border border-purple-500/20 text-[11px] font-medium"
+                    className="px-2.5 py-1 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 border border-purple-500/20 text-[11px] font-medium"
                   >
                     💎 {val}
                   </span>
@@ -1293,8 +1347,8 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
               </div>
 
               {/* Topic Summary */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-indigo-950/30 border border-indigo-500/20 text-xs text-indigo-100 leading-relaxed">
-                <span className="font-bold text-indigo-300 block mb-1 uppercase tracking-wider text-[10px]">
+              <div className="p-4 sm:p-5 rounded-2xl bg-indigo-50 dark:bg-indigo-950/30 border border-indigo-500/20 text-xs text-indigo-700 dark:text-indigo-100 leading-relaxed">
+                <span className="font-bold text-indigo-700 dark:text-indigo-300 block mb-1 uppercase tracking-wider text-[10px]">
                   Topic Overview & Summary
                 </span>
                 {activeTopicStudy.notes.summary}
@@ -1302,18 +1356,18 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
               {/* Key Points */}
               <div className="space-y-2">
-                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <HiLightBulb className="w-4 h-4 text-amber-400" />
+                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <HiLightBulb className="w-4 h-4 text-amber-700 dark:text-amber-400" />
                   Key Points to Remember
                 </h4>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                   {activeTopicStudy.notes.keyPoints.map((kp, idx) => (
                     <div
                       key={idx}
-                      className="p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-start gap-2"
+                      className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start gap-2"
                     >
-                      <HiCheckCircle className="w-4 h-4 text-emerald-400 flex-shrink-0 mt-0.5" />
-                      <span className="text-slate-200">{kp}</span>
+                      <HiCheckCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
+                      <span className="text-slate-800 dark:text-slate-200">{kp}</span>
                     </div>
                   ))}
                 </div>
@@ -1321,24 +1375,24 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
               {/* Step-by-Step Study Sections */}
               <div className="space-y-3">
-                <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                  <HiBookOpen className="w-4 h-4 text-indigo-400" />
+                <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                  <HiBookOpen className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />
                   Concept Walkthrough & Worked Examples
                 </h4>
                 <div className="space-y-3">
                   {activeTopicStudy.notes.studySections.map((sec, idx) => (
                     <div
                       key={idx}
-                      className="p-4 sm:p-5 rounded-2xl bg-slate-950 border border-slate-800 text-xs space-y-2.5"
+                      className="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs space-y-2.5"
                     >
-                      <h5 className="font-bold text-white text-sm text-indigo-300">
+                      <h5 className="font-bold text-slate-900 dark:text-white text-sm text-indigo-700 dark:text-indigo-300">
                         {sec.heading}
                       </h5>
-                      <p className="text-slate-300 leading-relaxed whitespace-pre-line">
+                      <p className="text-slate-700 dark:text-slate-300 leading-relaxed whitespace-pre-line">
                         {sec.explanation}
                       </p>
                       {sec.example && (
-                        <div className="p-3 rounded-xl bg-slate-900 border border-indigo-500/20 text-indigo-200 font-mono text-[11px] whitespace-pre-line">
+                        <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-indigo-500/20 text-indigo-700 dark:text-indigo-200 font-mono text-[11px] whitespace-pre-line">
                           {sec.example}
                         </div>
                       )}
@@ -1350,8 +1404,8 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
               {/* Interactive Flip Flashcards */}
               {activeTopicStudy.notes.flashcards.length > 0 && (
                 <div className="space-y-3">
-                  <h4 className="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
-                    <HiSparkles className="w-4 h-4 text-purple-400" />
+                  <h4 className="text-xs font-bold text-slate-700 dark:text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                    <HiSparkles className="w-4 h-4 text-purple-700 dark:text-purple-400" />
                     Interactive Flashcards (Click to Flip)
                   </h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1366,12 +1420,12 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                           }
                           className={`p-4 rounded-2xl border text-left text-xs transition duration-200 flex flex-col justify-between min-h-[110px] ${
                             isFlipped
-                              ? "bg-purple-950/40 border-purple-500/40 text-purple-100 shadow-md shadow-purple-950/40"
-                              : "bg-slate-950 border-slate-800 text-slate-200 hover:border-slate-700"
+                              ? "bg-purple-50 dark:bg-purple-950/40 border-purple-500/40 text-purple-700 dark:text-purple-100 shadow-md shadow-purple-950/40"
+                              : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 hover:border-slate-300 dark:hover:border-slate-700"
                           }`}
                         >
                           <div>
-                            <span className="text-[10px] font-bold uppercase tracking-wider block mb-1 text-slate-400">
+                            <span className="text-[10px] font-bold uppercase tracking-wider block mb-1 text-slate-600 dark:text-slate-400">
                               {isFlipped ? "Answer (Back)" : `Card #${idx + 1} (Front)`}
                             </span>
                             <p className="font-medium">{isFlipped ? fc.back : fc.front}</p>
@@ -1387,41 +1441,41 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
               )}
 
               {/* Topic Mastery Check (3 Questions) */}
-              <div className="space-y-4 pt-4 border-t border-slate-800">
+              <div className="space-y-4 pt-4 border-t border-slate-200 dark:border-slate-800">
                 <div className="flex items-center justify-between">
                   <div>
-                    <h4 className="text-sm font-bold text-white flex items-center gap-1.5">
-                      <HiTrophy className="w-4 h-4 text-yellow-400" />
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <HiTrophy className="w-4 h-4 text-yellow-700 dark:text-yellow-400" />
                       Topic Mastery Check
                     </h4>
-                    <p className="text-[11px] text-slate-400">
+                    <p className="text-[11px] text-slate-600 dark:text-slate-400">
                       Answer the 3 questions below to receive instant KICD CBC ratings and +25 XP!
                     </p>
                   </div>
                   {topicQuizResult && (
-                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                      Graded: {topicQuizResult.cbcRating} ({topicQuizResult.percentage}%)
+                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                      Graded: {topicQuizResult.cbcRating?.code} ({topicQuizResult.percentage}%)
                     </span>
                   )}
                 </div>
 
                 {/* Score Banner if completed */}
                 {topicQuizResult && (
-                  <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-950/50 via-slate-950 to-indigo-950/50 border border-emerald-500/30 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                  <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-emerald-50 dark:from-emerald-950/50 via-white dark:via-slate-950 to-indigo-50 dark:to-indigo-950/50 border border-emerald-500/30 text-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="px-3 py-0.5 rounded-full bg-emerald-500 text-slate-950 font-black text-xs">
-                          {topicQuizResult.cbcRating} • {topicQuizResult.cbcRatingDescription}
+                          {topicQuizResult.cbcRating?.code} • {topicQuizResult.cbcRating?.descriptor}
                         </span>
-                        <span className="font-mono text-emerald-400 font-bold">
+                        <span className="font-mono text-emerald-700 dark:text-emerald-400 font-bold">
                           Score: {topicQuizResult.pointsEarned} / {topicQuizResult.totalPoints} ({topicQuizResult.percentage}%)
                         </span>
                       </div>
-                      <p className="text-slate-300 mt-1">{topicQuizResult.feedback}</p>
+                      <p className="text-slate-700 dark:text-slate-300 mt-1">{topicQuizResult.cbcRating?.summary}</p>
                     </div>
                     <div className="flex items-center gap-2 self-end sm:self-center">
-                      <span className="px-3 py-1 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center gap-1">
-                        <HiSparkles className="w-3.5 h-3.5 text-yellow-300" />
+                      <span className="px-3 py-1 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center gap-1">
+                        <HiSparkles className="w-3.5 h-3.5 text-yellow-700 dark:text-yellow-300" />
                         +{topicQuizResult.xpAwarded} XP Earned!
                       </span>
                     </div>
@@ -1432,7 +1486,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                 <div className="space-y-4">
                   {activeTopicStudy.notes.quickQuiz.map((q, qIdx) => {
                     const selected = topicQuizAnswers[String(qIdx)] || "";
-                    const feedback = topicQuizResult?.questionReview?.[qIdx];
+                    const feedback = topicQuizResult?.questionBreakdown?.[qIdx];
 
                     return (
                       <div
@@ -1440,21 +1494,21 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                         className={`p-4 rounded-2xl border text-xs space-y-3 ${
                           feedback
                             ? feedback.isCorrect
-                              ? "bg-emerald-950/20 border-emerald-500/30"
-                              : "bg-rose-950/20 border-rose-500/30"
-                            : "bg-slate-950 border-slate-800"
+                              ? "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-500/30"
+                              : "bg-rose-50 dark:bg-rose-950/20 border-rose-500/30"
+                            : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
                         }`}
                       >
                         <div className="flex justify-between items-start gap-2">
-                          <span className="font-bold text-white text-sm">
+                          <span className="font-bold text-slate-900 dark:text-white text-sm">
                             Question {qIdx + 1}: {q.questionText}
                           </span>
                           {feedback && (
                             <span
                               className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                                 feedback.isCorrect
-                                  ? "bg-emerald-500/20 text-emerald-300"
-                                  : "bg-rose-500/20 text-rose-300"
+                                  ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-rose-500/20 text-rose-700 dark:text-rose-300"
                               }`}
                             >
                               {feedback.isCorrect ? "Correct ✓" : "Incorrect ✗"}
@@ -1481,14 +1535,14 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                                 }
                                 className={`p-3 rounded-xl border text-left text-xs transition flex items-center justify-between ${
                                   isTheCorrectAnswer
-                                    ? "bg-emerald-500/20 border-emerald-500 text-emerald-200 font-semibold"
+                                    ? "bg-emerald-500/20 border-emerald-500 text-emerald-700 dark:text-emerald-200 font-semibold"
                                     : isChosen
-                                    ? "bg-indigo-600/30 border-indigo-500 text-white font-semibold"
-                                    : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700"
+                                    ? "bg-indigo-600/30 border-indigo-500 text-slate-900 dark:text-white font-semibold"
+                                    : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700"
                                 }`}
                               >
                                 <span>{opt}</span>
-                                {isChosen && <HiCheckCircle className="w-4 h-4 text-indigo-400" />}
+                                {isChosen && <HiCheckCircle className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />}
                               </button>
                             );
                           })}
@@ -1496,14 +1550,14 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
                         {/* Feedback Explanation */}
                         {feedback && (
-                          <div className="pt-2 border-t border-slate-800 text-[11px] text-slate-300 space-y-1">
+                          <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-700 dark:text-slate-300 space-y-1">
                             {!feedback.isCorrect && (
-                              <p className="text-amber-300">
+                              <p className="text-amber-700 dark:text-amber-300">
                                 <strong>Correct Answer:</strong> {feedback.correctAnswer}
                               </p>
                             )}
                             {feedback.explanation && (
-                              <p className="text-slate-400">
+                              <p className="text-slate-600 dark:text-slate-400">
                                 <strong>Explanation:</strong> {feedback.explanation}
                               </p>
                             )}
@@ -1532,7 +1586,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                         </>
                       ) : (
                         <>
-                          <HiCheckCircle className="w-4 h-4 text-emerald-300" />
+                          <HiCheckCircle className="w-4 h-4 text-emerald-700 dark:text-emerald-300" />
                           <span>Submit & Grade Topic Mastery</span>
                         </>
                       )}
@@ -1547,21 +1601,21 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
         {/* Interactive Assignment / Exam Runner Modal */}
         {activeInteractiveAssessment && (
           <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-            <div className="max-w-3xl w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 my-auto max-h-[92vh] overflow-y-auto">
+            <div className="max-w-3xl w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 my-auto max-h-[92vh] overflow-y-auto">
               {/* Header */}
-              <div className="flex justify-between items-start gap-4 pb-4 border-b border-slate-800 sticky top-0 bg-slate-900 z-10">
+              <div className="flex justify-between items-start gap-4 pb-4 border-b border-slate-200 dark:border-slate-800 sticky top-0 bg-white dark:bg-slate-900 z-10">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-md bg-purple-500/10 text-purple-400 text-xs font-bold border border-purple-500/20">
+                    <span className="px-2.5 py-0.5 rounded-md bg-purple-500/10 text-purple-700 dark:text-purple-400 text-xs font-bold border border-purple-500/20">
                       {activeInteractiveAssessment.assessmentType === "EXAM"
                         ? "Online Examination"
                         : "Continuous Assessment"}
                     </span>
-                    <span className="text-xs text-slate-400">
+                    <span className="text-xs text-slate-600 dark:text-slate-400">
                       • {activeInteractiveAssessment.subject}
                     </span>
                   </div>
-                  <h3 className="text-lg sm:text-xl font-bold text-white tracking-tight mt-1">
+                  <h3 className="text-lg sm:text-xl font-bold text-slate-900 dark:text-white tracking-tight mt-1">
                     {activeInteractiveAssessment.title}
                   </h3>
                 </div>
@@ -1569,7 +1623,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                 <button
                   type="button"
                   onClick={() => setActiveInteractiveAssessment(null)}
-                  className="p-1.5 rounded-xl text-slate-400 hover:text-white bg-slate-800 hover:bg-slate-700 transition"
+                  className="p-1.5 rounded-xl text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition"
                 >
                   <HiXMark className="w-5 h-5" />
                 </button>
@@ -1577,32 +1631,34 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
               {/* Assessment Scorecard Banner if completed */}
               {assessmentResult && (
-                <div className="p-5 rounded-2xl bg-gradient-to-r from-emerald-950/60 via-slate-950 to-purple-950/60 border border-emerald-500/40 text-xs space-y-3">
+                <div className="p-5 rounded-2xl bg-gradient-to-r from-emerald-50 dark:from-emerald-950/60 via-white dark:via-slate-950 to-purple-50 dark:to-purple-950/60 border border-emerald-500/40 text-xs space-y-3">
                   <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
                     <div className="flex items-center gap-2">
                       <span className="px-3 py-1 rounded-full bg-emerald-500 text-slate-950 font-black text-xs">
-                        {assessmentResult.cbcRating} ({assessmentResult.letterGrade})
+                        {assessmentResult.needsTeacherReview ? 'Handed in' : `${assessmentResult.cbcRating?.code} (${assessmentResult.letterGrade})`}
                       </span>
-                      <span className="font-bold text-white text-sm">
-                        {assessmentResult.cbcRatingDescription}
+                      <span className="font-bold text-slate-900 dark:text-white text-sm">
+                        {assessmentResult.needsTeacherReview ? 'Waiting for your teacher' : assessmentResult.cbcRating?.descriptor}
                       </span>
                     </div>
-                    <span className="font-mono text-emerald-400 font-bold text-sm">
-                      {assessmentResult.pointsEarned} / {assessmentResult.totalPoints} Marks ({assessmentResult.percentage}%)
-                    </span>
+                    {!assessmentResult.needsTeacherReview && (
+                      <span className="font-mono text-emerald-700 dark:text-emerald-400 font-bold text-sm">
+                        {assessmentResult.pointsEarned} / {assessmentResult.totalPoints} Marks ({assessmentResult.percentage}%)
+                      </span>
+                    )}
                   </div>
 
-                  <p className="text-slate-200 leading-relaxed">{assessmentResult.feedback}</p>
+                  <p className="text-slate-800 dark:text-slate-200 leading-relaxed">{assessmentResult.needsTeacherReview ? 'Your answers were sent. Your mark appears here once your teacher has read them.' : assessmentResult.cbcRating?.summary}</p>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-800">
-                    <span className="px-3 py-1 rounded-xl bg-amber-500/20 text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center gap-1">
-                      <HiSparkles className="w-3.5 h-3.5 text-yellow-300" />
+                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                    <span className="px-3 py-1 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-bold text-xs flex items-center gap-1">
+                      <HiSparkles className="w-3.5 h-3.5 text-yellow-700 dark:text-yellow-300" />
                       +{assessmentResult.xpAwarded} XP Added!
                     </span>
                     {assessmentResult.badgesAwarded?.map((b: string, i: number) => (
                       <span
                         key={i}
-                        className="px-2.5 py-1 rounded-xl bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-semibold"
+                        className="px-2.5 py-1 rounded-xl bg-purple-500/20 text-purple-700 dark:text-purple-300 border border-purple-500/30 text-xs font-semibold"
                       >
                         🏅 {b}
                       </span>
@@ -1616,7 +1672,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                 {activeInteractiveAssessment.questions.map((q, idx) => {
                   const qKey = q.id || String(idx);
                   const selected = assessmentAnswers[qKey] || "";
-                  const feedback = assessmentResult?.questionReview?.[idx];
+                  const feedback = (assessmentResult?.needsTeacherReview ? undefined : assessmentResult?.questionBreakdown?.[idx]);
 
                   return (
                     <div
@@ -1624,21 +1680,21 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                       className={`p-4 rounded-2xl border text-xs space-y-3 ${
                         feedback
                           ? feedback.isCorrect
-                            ? "bg-emerald-950/20 border-emerald-500/30"
-                            : "bg-rose-950/20 border-rose-500/30"
-                          : "bg-slate-950 border-slate-800"
+                            ? "bg-emerald-50 dark:bg-emerald-950/20 border-emerald-500/30"
+                            : "bg-rose-50 dark:bg-rose-950/20 border-rose-500/30"
+                          : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800"
                       }`}
                     >
                       <div className="flex justify-between items-start gap-2">
-                        <span className="font-bold text-white text-sm">
+                        <span className="font-bold text-slate-900 dark:text-white text-sm">
                           Question {idx + 1}: {q.questionText}
                         </span>
                         {feedback && (
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                               feedback.isCorrect
-                                ? "bg-emerald-500/20 text-emerald-300"
-                                : "bg-rose-500/20 text-rose-300"
+                                ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300"
+                                : "bg-rose-500/20 text-rose-700 dark:text-rose-300"
                             }`}
                           >
                             {feedback.isCorrect ? "Correct ✓" : "Incorrect ✗"}
@@ -1665,28 +1721,28 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                               }
                               className={`p-3 rounded-xl border text-left text-xs transition flex items-center justify-between ${
                                 isTheCorrectAnswer
-                                  ? "bg-emerald-500/20 border-emerald-500 text-emerald-200 font-semibold"
+                                  ? "bg-emerald-500/20 border-emerald-500 text-emerald-700 dark:text-emerald-200 font-semibold"
                                   : isChosen
-                                  ? "bg-indigo-600/30 border-indigo-500 text-white font-semibold"
-                                  : "bg-slate-900 border-slate-800 text-slate-300 hover:border-slate-700"
+                                  ? "bg-indigo-600/30 border-indigo-500 text-slate-900 dark:text-white font-semibold"
+                                  : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-slate-300 dark:hover:border-slate-700"
                               }`}
                             >
                               <span>{opt}</span>
-                              {isChosen && <HiCheckCircle className="w-4 h-4 text-indigo-400" />}
+                              {isChosen && <HiCheckCircle className="w-4 h-4 text-indigo-700 dark:text-indigo-400" />}
                             </button>
                           );
                         })}
                       </div>
 
                       {feedback && (
-                        <div className="pt-2 border-t border-slate-800 text-[11px] text-slate-300 space-y-1">
+                        <div className="pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-700 dark:text-slate-300 space-y-1">
                           {!feedback.isCorrect && (
-                            <p className="text-amber-300">
+                            <p className="text-amber-700 dark:text-amber-300">
                               <strong>Correct Answer:</strong> {feedback.correctAnswer}
                             </p>
                           )}
                           {feedback.explanation && (
-                            <p className="text-slate-400">
+                            <p className="text-slate-600 dark:text-slate-400">
                               <strong>Explanation:</strong> {feedback.explanation}
                             </p>
                           )}
@@ -1698,7 +1754,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-3 border-t border-slate-800 flex justify-end gap-3">
+              <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-3">
                 {assessmentResult ? (
                   <button
                     type="button"
@@ -1742,20 +1798,20 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
         {/* Homework Submission Modal */}
         {activeSubmissionModal && (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="max-w-md w-full bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
+            <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 shadow-2xl space-y-5">
               <div className="flex justify-between items-start">
                 <div>
-                  <h3 className="text-base font-bold text-white">
+                  <h3 className="text-base font-bold text-slate-900 dark:text-white">
                     Submit Homework
                   </h3>
-                  <p className="text-xs text-indigo-400 mt-0.5">
+                  <p className="text-xs text-indigo-700 dark:text-indigo-400 mt-0.5">
                     {activeSubmissionModal.courseTitle} • {activeSubmissionModal.assignmentTitle}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => setActiveSubmissionModal(null)}
-                  className="p-1 rounded-lg text-slate-400 hover:text-white"
+                  className="p-1 rounded-lg text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white"
                 >
                   <HiXMark className="w-5 h-5" />
                 </button>
@@ -1763,7 +1819,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
               <form onSubmit={handleHomeworkSubmit} className="space-y-4 text-xs">
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">
+                  <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                     Student Notes / Answer Text
                   </label>
                   <textarea
@@ -1771,13 +1827,13 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                     value={submissionContent}
                     onChange={(e) => setSubmissionContent(e.target.value)}
                     placeholder="Type your homework response or exercise notes here..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-3 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="block text-slate-300 font-semibold mb-1">
+                  <label className="block text-slate-700 dark:text-slate-300 font-semibold mb-1">
                     Document / Image URL (Google Drive, Cloud File, or Photo)
                   </label>
                   <input
@@ -1785,7 +1841,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                     value={submissionUrl}
                     onChange={(e) => setSubmissionUrl(e.target.value)}
                     placeholder="https://drive.google.com/... or https://..."
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl px-3 py-2 text-slate-900 dark:text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500"
                   />
                   <p className="text-[10px] text-slate-500 mt-1">Optional: paste a link to your scanned notebook or PDF.</p>
                 </div>
@@ -1794,7 +1850,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
                   <button
                     type="button"
                     onClick={() => setActiveSubmissionModal(null)}
-                    className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium"
+                    className="px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-medium"
                   >
                     Cancel
                   </button>
@@ -1814,20 +1870,20 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
         {/* Tab 4: Attendance */}
         {activeTab === "attendance" && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
-            <h3 className="text-base font-bold text-white">Daily Attendance Log</h3>
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl space-y-4">
+            <h3 className="text-base font-bold text-slate-900 dark:text-white">Daily Attendance Log</h3>
             {attendance.recent && attendance.recent.length > 0 ? (
-              <div className="divide-y divide-slate-800 text-xs">
+              <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
                 {attendance.recent.map((rec) => (
                   <div key={rec.id} className="py-3 flex justify-between items-center">
-                    <span className="text-slate-300 font-medium">{rec.date}</span>
+                    <span className="text-slate-700 dark:text-slate-300 font-medium">{rec.date}</span>
                     <span
                       className={`px-3 py-0.5 rounded-full text-xs font-semibold ${
                         rec.status === "PRESENT"
-                          ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
+                          ? "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
                           : rec.status === "LATE"
-                          ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                          : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
+                          ? "bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30"
+                          : "bg-rose-500/20 text-rose-700 dark:text-rose-300 border border-rose-500/30"
                       }`}
                     >
                       {rec.status}
@@ -1845,7 +1901,7 @@ export function StudentPortalClient({ initialData }: { initialData: StudentPorta
 
         {/* Tab 5: Weekly Timetable & Bell Schedule */}
         {activeTab === "timetable" && (
-          <div className="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 sm:p-8 shadow-xl">
             <TimetableScheduleView
               companyId={school.id}
               currentClass={student.currentClass}

@@ -466,12 +466,12 @@ export default function SingAlongViewPage() {
 
   if (isLoading || !currentSongData) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm text-center space-y-3 max-w-sm w-full">
-          <div className="w-14 h-14 rounded-2xl bg-amber-100 text-amber-500 flex items-center justify-center mx-auto animate-pulse">
+      <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3 max-w-sm w-full">
+          <div className="w-14 h-14 rounded-2xl bg-amber-100 dark:bg-amber-900/40 text-amber-500 flex items-center justify-center mx-auto animate-pulse">
             <HiMusicalNote className="w-7 h-7" />
           </div>
-          <p className="text-base font-black text-slate-800">
+          <p className="text-base font-black text-slate-800 dark:text-slate-100">
             Tuning the music stage...
           </p>
         </div>
@@ -489,7 +489,7 @@ export default function SingAlongViewPage() {
   const fullLyricsText = currentSongData.lyrics.join(" ");
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans px-4 py-6 sm:px-8 sm:py-8 flex flex-col justify-between">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans px-4 py-6 sm:px-8 sm:py-8 flex flex-col justify-between">
       {/* Persistent Sticker Album Dock */}
       <StickerAlbumModal schoolSlug={effectiveSlug} />
 
@@ -498,14 +498,14 @@ export default function SingAlongViewPage() {
         <nav className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={slug ? `/admin/${slug}/play/sing-along` : "/play/sing-along"}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 transition active:scale-95"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 dark:border-slate-800 transition active:scale-95"
           >
-            <HiArrowLeft className="w-4 h-4 text-slate-500" />
+            <HiArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <span>All Songs</span>
           </Link>
 
           <div className="flex items-center gap-2.5">
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold shadow-sm">
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] dark:bg-slate-950 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-extrabold shadow-sm">
               <HiStar className="w-4 h-4 text-amber-400" />
               <span>{stars} Stars</span>
             </div>
@@ -513,7 +513,7 @@ export default function SingAlongViewPage() {
             <button
               type="button"
               onClick={handleOpenCertificate}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 text-[#5B46E8] text-xs sm:text-sm font-extrabold transition active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-[#5B46E8] text-xs sm:text-sm font-extrabold transition active:scale-95 cursor-pointer"
             >
               <HiAcademicCap className="w-4 h-4" />
               <span>Singer Diploma</span>
@@ -522,10 +522,10 @@ export default function SingAlongViewPage() {
         </nav>
 
         {/* Song Header Banner */}
-        <header className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <header className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div
-              className={`w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-amber-100 border-2 border-amber-200 flex items-center justify-center text-4xl sm:text-5xl shrink-0 select-none transition-transform ${
+              className={`w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-amber-100 dark:bg-amber-900/40 border-2 border-amber-200 dark:border-amber-900 flex items-center justify-center text-4xl sm:text-5xl shrink-0 select-none transition-transform ${
                 isPlaying ? "scale-105" : ""
               }`}
             >
@@ -535,7 +535,7 @@ export default function SingAlongViewPage() {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 {currentSongData.videoUrl && (
-                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-violet-700 bg-violet-50 px-2.5 py-0.5 rounded-lg border border-violet-200">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-extrabold text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-950/40 px-2.5 py-0.5 rounded-lg border border-violet-200 dark:border-violet-900">
                     <HiFilm className="w-3.5 h-3.5" />
                     <span>Video</span>
                   </span>
@@ -548,7 +548,7 @@ export default function SingAlongViewPage() {
                 )}
               </div>
 
-              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight mt-1">
+              <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight mt-1">
                 {currentSongData.title}
               </h1>
             </div>
@@ -563,10 +563,10 @@ export default function SingAlongViewPage() {
         </header>
 
         {/* Main Karaoke & Media Stage */}
-        <main className="bg-white rounded-3xl p-5 sm:p-8 border border-slate-200/80 border-b-4 border-b-slate-200 shadow-sm space-y-6">
+        <main className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-8 border border-slate-200/80 dark:border-slate-800 border-b-4 border-b-slate-200 dark:border-b-slate-800 shadow-sm space-y-6">
           {/* Video Embed / Direct Video / Visual Rhythm Stage */}
           {youtubeEmbedUrl ? (
-            <div className="w-full aspect-video rounded-2xl overflow-hidden shadow-sm border border-slate-200">
+            <div className="w-full aspect-video rounded-2xl overflow-hidden shadow-sm border border-slate-200 dark:border-slate-800">
               <iframe
                 src={youtubeEmbedUrl}
                 className="w-full h-full"
@@ -576,7 +576,7 @@ export default function SingAlongViewPage() {
               />
             </div>
           ) : isDirectVideo && currentSongData.videoUrl ? (
-            <div className="w-full aspect-video rounded-2xl overflow-hidden shadow-sm bg-slate-950 border border-slate-200">
+            <div className="w-full aspect-video rounded-2xl overflow-hidden shadow-sm bg-slate-950 border border-slate-200 dark:border-slate-800">
               <video
                 ref={videoRef}
                 src={currentSongData.videoUrl}
@@ -595,7 +595,7 @@ export default function SingAlongViewPage() {
             </div>
           ) : (
             /* Tactile Audio-Only Visual Equalizer & Transport Bar */
-            <div className="bg-[#F8F9FA] rounded-3xl p-5 sm:p-6 border border-slate-200/80 flex flex-col items-center gap-4">
+            <div className="bg-[#F8F9FA] dark:bg-slate-950 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 flex flex-col items-center gap-4">
               {/* Animated Equalizer Bars */}
               <div className="flex items-end justify-center gap-1.5 h-10">
                 {[0.5, 0.9, 0.65, 1, 0.75, 0.95, 0.6, 0.85, 0.55].map(
@@ -607,7 +607,7 @@ export default function SingAlongViewPage() {
                         transitionDelay: `${idx * 40}ms`,
                       }}
                       className={`w-2.5 rounded-full transition-all duration-300 ${
-                        isPlaying ? "bg-[#5B46E8]" : "bg-slate-300"
+                        isPlaying ? "bg-[#5B46E8]" : "bg-slate-300 dark:bg-slate-600"
                       }`}
                     />
                   )
@@ -638,7 +638,7 @@ export default function SingAlongViewPage() {
                 <button
                   type="button"
                   onClick={stopSong}
-                  className="p-3.5 rounded-2xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 shadow-2xs transition active:scale-95 cursor-pointer"
+                  className="p-3.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-800 shadow-2xs transition active:scale-95 cursor-pointer"
                   aria-label="Stop and restart song"
                   title="Stop & Restart"
                 >
@@ -648,7 +648,7 @@ export default function SingAlongViewPage() {
 
               {/* Scrubber Timeline */}
               {duration > 0 && (
-                <div className="w-full max-w-lg flex items-center gap-3 text-xs font-mono font-bold text-slate-500 pt-1">
+                <div className="w-full max-w-lg flex items-center gap-3 text-xs font-mono font-bold text-slate-500 dark:text-slate-400 pt-1">
                   <span>{formatTimeShort(currentTime)}</span>
                   <input
                     type="range"
@@ -657,7 +657,7 @@ export default function SingAlongViewPage() {
                     step="0.1"
                     value={currentTime}
                     onChange={(e) => seekTo(parseFloat(e.target.value))}
-                    className="flex-1 h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-[#5B46E8]"
+                    className="flex-1 h-2 bg-slate-200 dark:bg-slate-700 rounded-lg appearance-none cursor-pointer accent-[#5B46E8]"
                     aria-label="Song timeline"
                   />
                   <span>{formatTimeShort(duration)}</span>
@@ -668,8 +668,8 @@ export default function SingAlongViewPage() {
 
           {/* Completion Star Toast */}
           {songCompletedBanner && (
-            <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-amber-900 text-xs sm:text-sm font-extrabold">
+            <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-900 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 text-amber-900 dark:text-amber-200 text-xs sm:text-sm font-extrabold">
                 <HiSparkles className="w-5 h-5 text-amber-500 shrink-0" />
                 <span>
                   Wonderful singing! You earned +2 Golden Stars in your Star Jar.
@@ -700,7 +700,7 @@ export default function SingAlongViewPage() {
               )}
             </div>
 
-            <div className="w-full max-h-[38vh] overflow-y-auto px-4 py-5 rounded-3xl bg-[#F8F9FA] border border-slate-200/80 text-center space-y-2.5">
+            <div className="w-full max-h-[38vh] overflow-y-auto px-4 py-5 rounded-3xl bg-[#F8F9FA] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 text-center space-y-2.5">
               {hasTimedLyrics ? (
                 currentSongData.timedLyrics.map(
                   (item: TimedLyric, index: number) => {
@@ -717,7 +717,7 @@ export default function SingAlongViewPage() {
                             ? "bg-[#ECE8FF] border-2 border-[#7C5DFA] text-[#4C38D6] font-black text-xl sm:text-3xl shadow-sm scale-[1.02]"
                             : isPast
                             ? "text-slate-400 text-base sm:text-xl font-semibold"
-                            : "text-slate-700 hover:bg-white text-base sm:text-xl font-bold"
+                            : "text-slate-700 dark:text-slate-200 hover:bg-white dark:hover:bg-slate-800 text-base sm:text-xl font-bold"
                         }`}
                         title={`Jump to ${formatTimeShort(item.time)}`}
                       >
@@ -730,7 +730,7 @@ export default function SingAlongViewPage() {
                 currentSongData.lyrics.map((line: string, index: number) => (
                   <p
                     key={index}
-                    className="text-lg sm:text-2xl font-bold text-slate-800 py-1"
+                    className="text-lg sm:text-2xl font-bold text-slate-800 dark:text-slate-100 py-1"
                   >
                     {line}
                   </p>
@@ -744,7 +744,7 @@ export default function SingAlongViewPage() {
           </div>
 
           {/* Student Voice Recorder Section */}
-          <div className="pt-4 border-t border-slate-100">
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800">
             <StudentVoiceRecorder
               activityId={songSlug}
               activityTitle={`Sing-Along: ${currentSongData.title}`}

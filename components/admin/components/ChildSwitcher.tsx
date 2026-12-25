@@ -45,10 +45,10 @@ export default function ChildSwitcher({ childrenList, selectedChild, onChildChan
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="relative w-full cursor-pointer rounded-2xl bg-white py-3 pl-4 pr-10 text-left border border-slate-200 shadow-sm hover:border-indigo-300 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
+        className="relative w-full cursor-pointer rounded-2xl bg-white dark:bg-slate-900 py-3 pl-4 pr-10 text-left border border-slate-200 dark:border-slate-800 shadow-sm hover:border-indigo-300 transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 sm:text-sm"
       >
         <span className="flex items-center gap-3">
-          <div className="h-8 w-8 rounded-full bg-indigo-100 flex-shrink-0 overflow-hidden relative">
+          <div className="h-8 w-8 rounded-full bg-indigo-100 dark:bg-indigo-900/40 flex-shrink-0 overflow-hidden relative">
             {selectedChild.avatar ? (
               <Image 
                 src={selectedChild.avatar} 
@@ -58,12 +58,12 @@ export default function ChildSwitcher({ childrenList, selectedChild, onChildChan
                 className="object-cover"
               />
             ) : (
-              <span className="flex items-center justify-center h-full w-full text-indigo-600 font-bold text-xs">
+              <span className="flex items-center justify-center h-full w-full text-indigo-600 dark:text-indigo-400 font-bold text-xs">
                 {selectedChild.name.charAt(0)}
               </span>
             )}
           </div>
-          <span className="block truncate font-bold text-slate-900">
+          <span className="block truncate font-bold text-slate-900 dark:text-white">
             {selectedChild.name}
           </span>
         </span>
@@ -74,16 +74,16 @@ export default function ChildSwitcher({ childrenList, selectedChild, onChildChan
 
       {/* Dropdown Menu */}
       {isOpen && (
-        <div className="absolute z-50 mt-2 max-h-60 w-full overflow-auto rounded-2xl bg-white py-2 text-base shadow-xl ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm animate-in fade-in zoom-in-95 duration-100">
-          <ul className="divide-y divide-slate-50">
+        <div className="absolute z-50 mt-2 max-h-60 w-full overflow-auto rounded-2xl bg-white dark:bg-slate-900 py-2 text-base shadow-xl ring-1 ring-black ring-opacity-5 focus:outline-none sm:text-sm animate-in fade-in zoom-in-95 duration-100">
+          <ul className="divide-y divide-slate-50 dark:divide-slate-800">
             {childrenList.map((child) => {
               const isSelected = child.id === selectedChild.id;
               return (
                 <li
                   key={child.id}
                   onClick={() => handleSelect(child)}
-                  className={`relative cursor-pointer select-none py-3 pl-10 pr-4 transition-colors hover:bg-indigo-50 ${
-                    isSelected ? 'text-indigo-900 bg-indigo-50/50' : 'text-slate-900'
+                  className={`relative cursor-pointer select-none py-3 pl-10 pr-4 transition-colors hover:bg-indigo-50 dark:hover:bg-indigo-950/40 ${
+                    isSelected ? 'text-indigo-900 dark:text-indigo-200 bg-indigo-50/50 dark:bg-indigo-950/40' : 'text-slate-900 dark:text-white'
                   }`}
                 >
                   <div className="flex flex-col">
@@ -96,7 +96,7 @@ export default function ChildSwitcher({ childrenList, selectedChild, onChildChan
                   </div>
 
                   {isSelected && (
-                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-600">
+                    <span className="absolute inset-y-0 left-0 flex items-center pl-3 text-indigo-600 dark:text-indigo-400">
                       <CheckIcon className="h-5 w-5" aria-hidden="true" />
                     </span>
                   )}

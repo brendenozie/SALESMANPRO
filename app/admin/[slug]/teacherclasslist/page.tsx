@@ -5,11 +5,10 @@
 import React from "react";
 import ClassTeacherAcademicLevelsPage from "./TeachersClassListPage";
 import { getAuthSession } from "@/lib/auth";
-import { cookies } from "next/headers";
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { serverFetchJson } from "@/lib/api/serverFetch";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface Props {
   params: Promise<{
@@ -116,70 +115,6 @@ interface ClassTeacherAcademicLevelsPageData {
 }
 
 // --- Helper function to generate sample data (for fallback) ---
-const generateSampleClassTeacherAcademicLevelsData = (): ClassTeacherAcademicLevelsPageData => {
-  const sampleClassTeacherInfo: ClassTeacherInfo = {
-    id: "teacherUserId",
-    name: "Mrs. Emily Davis",
-    email: "emily.davis@school.com",
-    role: "Class Teacher",
-  };
-
-  const sampleThemeSettings = {
-    primaryColor: "#007bff", // A different primary color for this page's mock
-    accentColor: "#28a745", // A different accent color
-  };
-
-  const sampleStudentsGrade7: StudentInAcademicLevel[] = [
-    { studentId: 'S001', name: 'Alice Smith', email: 'alice.s@example.com', parentEmail: 'parent.alice@example.com' },
-    { studentId: 'S002', name: 'Bob Johnson', email: 'bob.j@example.com', parentEmail: 'parent.bob@example.com' },
-    { studentId: 'S003', name: 'Charlie Brown', email: 'charlie.b@example.com', parentEmail: 'parent.charlie@example.com' },
-  ];
-
-  const sampleStudentsGrade8: StudentInAcademicLevel[] = [
-    { studentId: 'S004', name: 'Diana Prince', email: 'diana.p@example.com', parentEmail: 'parent.diana@example.com' },
-    { studentId: 'S005', name: 'Ethan Hunt', email: 'ethan.h@example.com', parentEmail: 'parent.ethan@example.com' },
-  ];
-
-  const sampleAssignedAcademicLevels: AssignedAcademicLevel[] = [
-    {
-      id: 'ACADEMIC001', // AcademicLevel ID
-      name: 'Grade 7',
-      description: 'The seventh academic year of primary education.',
-      roleInLevel: 'Class Teacher',
-      studentsCount: sampleStudentsGrade7.length,
-      students: sampleStudentsGrade7,
-      academicLevelEvents: [
-        { id: 'ALE001', name: 'Grade 7 Orientation', date: new Date('2025-08-20T09:00:00Z').toISOString(), time: '9:00 AM' },
-        { id: 'ALE002', name: 'Grade 7 Parent-Teacher Conference', date: new Date('2025-10-15T14:00:00Z').toISOString(), time: '2:00 PM' },
-      ],
-      academicLevelAnnouncements: [
-        { id: 'ALA001', text: 'Reminder: Grade 7 field trip permission slips due Friday.', type: 'info' },
-        { id: 'ALA002', text: 'Important: Grade 7 science fair moved to next month.', type: 'warning' },
-      ],
-    },
-    {
-      id: 'ACADEMIC002', // AcademicLevel ID
-      name: 'Grade 8',
-      description: 'The eighth academic year, preparing students for high school.',
-      roleInLevel: 'Assistant Class Teacher',
-      studentsCount: sampleStudentsGrade8.length,
-      students: sampleStudentsGrade8,
-      academicLevelEvents: [],
-      academicLevelAnnouncements: [
-        { id: 'ALA003', text: 'Grade 8 graduation ceremony details coming soon!', type: 'info' },
-      ],
-    },
-  ];
-
-  return {
-    classTeacherInfo: sampleClassTeacherInfo,
-    themeSettings: sampleThemeSettings,
-    assignedAcademicLevels: sampleAssignedAcademicLevels,
-  };
-};
-
-import { serverFetchJson } from "@/lib/api/serverFetch";
-
 export default async function ClassTeacherAcademicLevelsPageServer({ params }: Props) {
   const { slug } = await params;
   const session = await getAuthSession();
@@ -213,9 +148,9 @@ export default async function ClassTeacherAcademicLevelsPageServer({ params }: P
     fetchError = true;
   }
 
-  // If fetch failed or data is missing, use sample data as fallback
+  // A teacher nobody has assigned to a class yet sees an empty list, never sample classes.
   if (fetchError || !pageData || !pageData.assignedAcademicLevels) {
-    pageData = generateSampleClassTeacherAcademicLevelsData();
+    pageData = { classTeacherInfo: { id: teacherId, name: session?.user?.name || "Teacher", email: session?.user?.email || undefined }, assignedAcademicLevels: [] };
   }
 
   const resolvedThemeSettings: { primaryColor: string; accentColor: string } = {

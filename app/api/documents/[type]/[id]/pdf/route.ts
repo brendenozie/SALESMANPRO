@@ -6,6 +6,7 @@ import prisma from "@/server/db/prismadb";
 import { generateDocument } from "@/lib/documents/engine";
 import { DocumentType } from "@/lib/documents/types";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { schoolDocumentRefusal } from "@/lib/school/documentAccess";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
@@ -270,6 +271,12 @@ export async function GET(
       sessionUser.companyId !== resolvedCompanyId
     ) {
       return NextResponse.json({ error: "Cross-tenant document access denied" }, { status: 403 });
+    }
+
+    // Pupils' papers need more than a matching company: the right person, and results the school has released.
+    if (!isPreview) {
+      const refusal = await schoolDocumentRefusal(docType, id, sessionUser, resolvedCompanyId!);
+      if (refusal) return NextResponse.json({ error: refusal.message }, { status: refusal.status });
     }
 
     const disposition = isDownload ? "attachment" : "inline";

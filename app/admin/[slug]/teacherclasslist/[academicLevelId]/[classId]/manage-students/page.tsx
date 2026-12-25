@@ -1,48 +1,19 @@
-import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
-import { findCompanyCached } from "@/lib/company-fetcher";
-import { notFound } from "next/navigation";
 import React from "react";
-import StudentRosterPage, { StudentRosterStudent } from "./StudentRosterPage";
+import { notFound } from "next/navigation";
 import { getAuthSession } from "@/lib/auth";
-import { serverFetchJson } from "@/lib/api/serverFetch";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { getTeacherPupils } from "@/lib/school/teacherPages";
+import TeachersStudentListPage from "../../../../teacherstudents/TeachersStudentListPage";
 
-interface Props {
-  params: Promise<{
-    slug: string;
-    academicLevelId: string;
-    classId: string;
-  }>;
-}
+export const dynamic = "force-dynamic";
 
-export default async function StudentRosterPageServer({ params }: Props) {
-  const { slug, classId, academicLevelId } = await params;
+/** The pupils of one class. */
+export default async function ClassRosterPage({ params }: { params: Promise<{ slug: string; academicLevelId: string; classId: string }> }) {
+  const { slug, academicLevelId, classId } = await params;
   const company = await findCompanyCached(slug, "page");
   if (!company) notFound();
   await requireAdminPage(company, "teacherclasslist/[academicLevelId]/[classId]/manage-students");
-
-  const session = await getAuthSession();
-  const teacherId = session?.user?.id || "";
-
-  let studentsData: StudentRosterStudent[] = [];
-
-  try {
-    const res = await serverFetchJson<StudentRosterStudent[]>(
-      `/api/teacher/academic-levels/${encodeURIComponent(academicLevelId)}/students?teacherId=${teacherId}&classId=${classId}`
-    );
-
-    if (res.success && res.data) {
-      studentsData = Array.isArray(res.data) ? res.data : [];
-    } else {
-      console.error(`[StudentRosterPageServer] Failed to fetch student roster: ${res.error || res.status}`);
-    }
-  } catch (err: any) {
-    console.error("StudentRosterPageServer-fetch error:", err?.message || err);
-  }
-
-  return (
-    <StudentRosterPage
-      students={studentsData}
-      companyId={slug || academicLevelId}
-    />
-  );
+  const pupils = await getTeacherPupils((await getAuthSession())?.user, company.id, { academicLevelId, classroomId: classId });
+  return <TeachersStudentListPage adminSlug={company.slug || slug} pupils={pupils} />;
 }

@@ -3,19 +3,19 @@ import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { authorizeStudent } from "@/lib/school/portalAccess";
 
-const getStudentSchedule = async (request: Request) => {
+const getStudentSchedule = async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
-  const userId = searchParams.get("studentId"); // Using userId as per your provided logic
+  const requested = searchParams.get("studentId") || context.user?.id;
 
-  if (!userId) {
-    return formatResponse(false, null, "Missing studentId (User ID) parameter", 400);
-  }
+  const access = await authorizeStudent(context.user, requested);
+  if (!access.ok) return formatResponse(false, null, access.message, access.status);
 
   try {
     // 1. Fetch student and their current Classroom assignment
     const student = await prisma.student.findUnique({
-      where: { userId: userId },
+      where: { id: access.student.id },
       include: {
         user: { select: { id: true, name: true } },
         StudentAcademicLevel: {
@@ -42,7 +42,7 @@ const getStudentSchedule = async (request: Request) => {
 
     const studentInfo = {
       id: student.id,
-      name: student.user?.name || "N/A",
+      name: student.user?.name || `${student.firstName} ${student.lastName}`.trim(),
       gradeLevel: levelEntry?.academicLevel.name || "N/A",
       classroom: levelEntry?.classRoom?.name || "N/A",
     };

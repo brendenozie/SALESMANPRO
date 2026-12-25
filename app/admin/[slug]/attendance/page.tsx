@@ -4,6 +4,9 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
+import { isUnset } from "@/lib/isUnset";
+import { registerDay } from "@/lib/school/register";
+import { scopedStudentWhere, teacherScope } from "@/lib/school/portalAccess";
 
 interface Props {
   params: Promise<{ slug: string }>;
@@ -27,11 +30,8 @@ export default async function AdminAttendancePage({ params }: Props) {
 
   const companyId = company.id;
 
-  const today = new Date();
-  const startOfDay = new Date(today);
-  startOfDay.setHours(0, 0, 0, 0);
-  const endOfDay = new Date(today);
-  endOfDay.setHours(23, 59, 59, 999);
+  const { day: startOfDay, range } = registerDay()!;
+  const scope = await teacherScope(session?.user, companyId);
 
   let classrooms: Array<{ id: string; name: string }> = [];
   let studentRoster: Array<any> = [];
@@ -48,12 +48,12 @@ export default async function AdminAttendancePage({ params }: Props) {
   try {
     const [fetchedClassrooms, students, records] = await Promise.all([
       prisma.classroom.findMany({
-        where: { companyId },
+        where: { companyId, ...(scope ? { OR: [{ id: { in: scope.classroomIds } }, { academicLevelId: { in: scope.levelIds } }] } : {}) },
         select: { id: true, name: true },
         orderBy: { name: "asc" },
       }),
       prisma.student.findMany({
-        where: { companyId },
+        where: { companyId, AND: [scopedStudentWhere(scope)] },
         select: {
           id: true,
           firstName: true,
@@ -68,8 +68,10 @@ export default async function AdminAttendancePage({ params }: Props) {
       }),
       prisma.attendanceRecord.findMany({
         where: {
-          date: { gte: startOfDay, lte: endOfDay },
+          date: range,
           student: { companyId },
+          // The day's register. A single lesson's register is kept beside it.
+          AND: isUnset("classScheduleId"),
         },
         select: {
           id: true,

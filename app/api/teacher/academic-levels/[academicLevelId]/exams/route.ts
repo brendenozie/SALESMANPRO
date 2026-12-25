@@ -1,7 +1,7 @@
 // app/api/teacher/academic-levels/[academicLevelId]/exams/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 async function getExams(req: Request, { params }: { params: { academicLevelId: string } }) {
@@ -59,4 +59,4 @@ async function getExams(req: Request, { params }: { params: { academicLevelId: s
   return formatResponse(true, formattedExams, "Exams fetched successfully", 200);
 }
 
-export const GET = withApiHandler(getExams, { requireAuth: true });
+export const GET = withTeacherApi(getExams);

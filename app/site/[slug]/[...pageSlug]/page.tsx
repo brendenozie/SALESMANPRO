@@ -1,5 +1,5 @@
 import { notFound, redirect } from "next/navigation";
-import { academyPageFor, isCourseBusiness } from "@/lib/lms/courseBusiness";
+import { academyPageFor, isCourseBusiness, isSchoolBusiness, schoolPageFor } from "@/lib/lms/courseBusiness";
 import { headers } from "next/headers";
 import { buildTenantUrl } from "@/lib/tenant/tenant-router";
 import { bookingPageFor, serviceBaseForTemplate } from "@/lib/services/serviceBase";
@@ -123,10 +123,10 @@ export default async function CustomStorePage({ params }: CustomStorePageProps) 
     if (page) redirect(buildTenantUrl({ slug, path: page, context: { host: (await headers()).get("host") || undefined } }));
   }
 
-  // The same for an online academy: the builder's menus and buttons lead to its real pages.
-  if (isCourseBusiness(raw)) {
+  // The same for an online academy and a school: the builder's menus and buttons lead to its real pages.
+  if (isCourseBusiness(raw) || isSchoolBusiness(raw)) {
     const own = (raw?.website?.publishedConfig as any)?.pages?.some((p: any) => p.slug === currentSlug && p.pageType === "CUSTOM" && (p.sections || []).length > 0 && !p.isHomepage);
-    const page = own ? null : academyPageFor(currentSlug);
+    const page = own ? null : isCourseBusiness(raw) ? academyPageFor(currentSlug) : schoolPageFor(currentSlug);
     if (page) redirect(buildTenantUrl({ slug, path: page, context: { host: (await headers()).get("host") || undefined } }));
   }
 

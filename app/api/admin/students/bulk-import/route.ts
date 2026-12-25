@@ -7,6 +7,13 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
+/** Puts an imported pupil on the register of the class named in the file, when the school has set that class up. */
+async function placeInClass(tx: any, studentId: string, companyId: string, className: string | null) {
+  if (!className || (await tx.studentAcademicLevel.findFirst({ where: { studentId }, select: { id: true } }))) return;
+  const room = await tx.classroom.findFirst({ where: { companyId, name: { equals: className, mode: "insensitive" }, academicLevelId: { not: null } }, select: { id: true, academicLevelId: true } });
+  if (room) await tx.studentAcademicLevel.create({ data: { studentId, academicLevelId: room.academicLevelId, classRoomId: room.id } });
+}
+
 const portalPayloadSchema = z.object({}).passthrough();
 export const dynamic = "force-dynamic";
 
@@ -184,11 +191,12 @@ async function generateUniqueLoginCode(tx: any): Promise<string> {
                       contactPhone: parentPhone || existing.contactPhone,
                     },
                   });
+                  await placeInClass(tx, existing.id, companyId, currentClass);
                   results.updated++;
                 } else {
                   // Create new student
                   const loginCode = await generateUniqueLoginCode(tx);
-                  await tx.student.create({
+                  const created = await tx.student.create({
                     data: {
                       companyId,
                       admissionNumber,
@@ -206,6 +214,7 @@ async function generateUniqueLoginCode(tx: any): Promise<string> {
                       levelStatus: StudentLevelStatus.FRESHMAN,
                     },
                   });
+                  await placeInClass(tx, created.id, companyId, currentClass);
                   results.imported++;
                 }
               });

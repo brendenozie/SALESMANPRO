@@ -117,23 +117,23 @@ export default function ClassTeacherAcademicLevelsPage({
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 dark:bg-slate-950 min-h-screen font-sans">
       {/* Header */}
       <motion.div
-        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-200"
+        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-200 dark:border-slate-800"
         initial="hidden"
         animate="visible"
         variants={containerVariants}
       >
         <motion.div variants={itemVariants}>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
             My Assigned Classes <span style={{ color: primaryColor }}>🏫</span>
           </h1>
-          <p className="text-sm text-gray-600 mt-1">Overview of academic levels managed by {classTeacherInfo.name}, {classTeacherInfo.role}.</p>
+          <p className="text-sm text-gray-600 dark:text-slate-300 mt-1">Overview of academic levels managed by {classTeacherInfo.name}, {classTeacherInfo.role}.</p>
         </motion.div>
         <motion.div variants={itemVariants} className="flex items-center gap-4">
-          <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-            <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+          <div className="bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-200 px-4 py-2 rounded-lg shadow-sm border border-gray-200 dark:border-slate-800 text-sm font-medium flex items-center gap-2">
+            <CalendarDaysIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
             <span>{today}</span>
           </div>
         </motion.div>
@@ -144,9 +144,9 @@ export default function ClassTeacherAcademicLevelsPage({
         <input
           type="text"
           placeholder="Search academic levels by name or description..."
-          className={`w-full p-3 pl-10 rounded-full border border-gray-300 shadow-sm
+          className={`w-full p-3 pl-10 rounded-full border border-gray-300 dark:border-slate-700 shadow-sm
                       focus:outline-none focus:ring-2 focus:ring-[${accentColor}] focus:border-transparent
-                      text-gray-900 placeholder-gray-500 bg-white`}
+                      text-gray-900 dark:text-white placeholder-gray-500 bg-white dark:bg-slate-900`}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
@@ -164,7 +164,7 @@ export default function ClassTeacherAcademicLevelsPage({
           filteredAcademicLevels.map((level) => (
             <motion.div
               key={level.id}
-              className="bg-white rounded-xl shadow-md border border-gray-200 p-6 flex flex-col justify-between
+              className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 p-6 flex flex-col justify-between
                           hover:shadow-lg transform hover:-translate-y-1 transition-all duration-200 ease-in-out relative"
               variants={itemVariants}
             >
@@ -172,7 +172,7 @@ export default function ClassTeacherAcademicLevelsPage({
               <div className="absolute top-4 right-4 z-10">
                 <div className="relative">
                   <button
-                    className={`p-1 rounded-full text-gray-500 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-offset-2`}
+                    className={`p-1 rounded-full text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2`}
                     // style={{ '--tw-ring-color': accentColor }} // Use style for dynamic ring color
                     onClick={(e) => {
                       e.stopPropagation(); // Prevent card click from closing dropdown
@@ -188,44 +188,44 @@ export default function ClassTeacherAcademicLevelsPage({
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: -10 }}
                         transition={{ duration: 0.15 }}
-                        className="absolute right-0 mt-2 w-64 bg-white rounded-md shadow-lg py-1 z-20 border border-gray-200 origin-top-right"
+                        className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-md shadow-lg py-1 z-20 border border-gray-200 dark:border-slate-800 origin-top-right"
                       >
                         <button
                           onClick={() => { handleTakeAcademicLevelAttendance(level.id, (level.classroom?.id || '')); setOpenDropdownId(null); }}
-                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white"
                         >
                           <ClipboardDocumentCheckIcon className={`h-5 w-5 text-green-500`} /> Take Attendance
                         </button>
                         <button
                           onClick={() => { handleClassSchedule(level.id, (level.classroom?.id || '')); setOpenDropdownId(null); }}
-                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white"
                         >
                           <MagnifyingGlassIcon className={`h-5 w-5 text-blue-500`} /> View Schedule
                         </button>
                         <button
                           onClick={() => { handleManageAcademicLevelEvents(level.id, (level.classroom?.id || '')); setOpenDropdownId(null); }}
-                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white"
                         >
                           <CalendarDaysIcon className={`h-5 w-5 text-purple-500`} /> Manage Events
                         </button>
                         <button
                           onClick={() => { handleSendAcademicLevelAnnouncement(level.id, (level.classroom?.id || '')); setOpenDropdownId(null); }}
-                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white"
                         >
                           <MegaphoneIcon className={`h-5 w-5 text-orange-500`} /> Send Announcement
                         </button>
                         <button
                           onClick={() => { handleViewAcademicLevelReports(level.id, (level.classroom?.id || '')); setOpenDropdownId(null); }}
-                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white"
                         >
                           <ChartBarIcon className={`h-5 w-5 text-teal-500`} /> View Reports
                         </button>
-                        <div className="border-t border-gray-100 my-1"></div> {/* Separator */}
+                        <div className="border-t border-gray-100 dark:border-slate-800 my-1"></div> {/* Separator */}
                         <button
                           onClick={() => { handleManageStudentsInLevel(level.id, (level.classroom?.id || '')); setOpenDropdownId(null); }}
-                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 hover:text-gray-900"
+                          className="flex items-center gap-2 w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 hover:text-gray-900 dark:hover:text-white"
                         >
-                          <UsersIcon className="h-5 w-5 text-gray-500" /> Manage Students
+                          <UsersIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" /> Manage Students
                         </button>
                       </motion.div>
                     )}
@@ -234,25 +234,25 @@ export default function ClassTeacherAcademicLevelsPage({
               </div>
 
               <div>
-                <h3 className="text-xl font-bold text-gray-900 mb-2 flex items-center gap-2">
+                <h3 className="text-xl font-bold text-gray-900 dark:text-white mb-2 flex items-center gap-2">
                   <AcademicCapIcon className={`h-6 w-6`} style={{ color: primaryColor }} /> {level.name}
                 </h3>
                 {level.classroom && (
-                  <div className="flex items-center gap-2 text-sm text-gray-700">
-                    <UsersIcon className="h-5 w-5 text-gray-500" />
+                  <div className="flex items-center gap-2 text-sm text-gray-700 dark:text-slate-200">
+                    <UsersIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                     <span>Classroom: {level.classroom.name}</span>
                   </div>
                 )}
-                <p className="text-sm text-gray-600 mb-3">{level.description || 'No description provided.'}</p>
+                <p className="text-sm text-gray-600 dark:text-slate-300 mb-3">{level.description || 'No description provided.'}</p>
 
-                <div className="space-y-2 text-sm text-gray-700">
+                <div className="space-y-2 text-sm text-gray-700 dark:text-slate-200">
                   <div className="flex items-center gap-2">
-                    <UsersIcon className="h-5 w-5 text-gray-500" />
+                    <UsersIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                     <span>{level.studentsCount} Students Enrolled</span>
                   </div>
                   {level.roleInLevel && (
                     <div className="flex items-center gap-2">
-                      <AcademicCapIcon className="h-5 w-5 text-gray-500" />
+                      <AcademicCapIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
                       <span>Role: {level.roleInLevel}</span>
                     </div>
                   )}
@@ -260,12 +260,12 @@ export default function ClassTeacherAcademicLevelsPage({
               </div>
 
               {/* Quick Info: Events & Announcements */}
-              <div className="mt-4 p-4 bg-gray-100 rounded-lg border border-gray-200">
-                <h4 className="text-md font-semibold text-gray-800 mb-3">Quick Info</h4>
+              <div className="mt-4 p-4 bg-gray-100 dark:bg-slate-800 rounded-lg border border-gray-200 dark:border-slate-800">
+                <h4 className="text-md font-semibold text-gray-800 dark:text-slate-100 mb-3">Quick Info</h4>
                 {level.academicLevelEvents.length > 0 && (
                   <div className="mb-2">
-                    <h5 className="text-sm font-medium text-gray-700 flex items-center gap-1"><ClockIcon className="h-4 w-4 text-purple-500" /> Upcoming Events:</h5>
-                    <ul className="list-disc list-inside text-xs text-gray-600 ml-2">
+                    <h5 className="text-sm font-medium text-gray-700 dark:text-slate-200 flex items-center gap-1"><ClockIcon className="h-4 w-4 text-purple-500" /> Upcoming Events:</h5>
+                    <ul className="list-disc list-inside text-xs text-gray-600 dark:text-slate-300 ml-2">
                       {level.academicLevelEvents.slice(0, 2).map(event => (
                         <li key={event.id}>
                           {event.name} on {event.date ? new Date(event.date).toLocaleDateString() : 'Unknown date'}{event.time ? ` at ${event.time}` : ''}
@@ -277,8 +277,8 @@ export default function ClassTeacherAcademicLevelsPage({
                 )}
                 {level.academicLevelAnnouncements.length > 0 && (
                   <div>
-                    <h5 className="text-sm font-medium text-gray-700 flex items-center gap-1"><MegaphoneIcon className="h-4 w-4 text-orange-500" /> Latest Announcements:</h5>
-                    <ul className="list-disc list-inside text-xs text-gray-600 ml-2">
+                    <h5 className="text-sm font-medium text-gray-700 dark:text-slate-200 flex items-center gap-1"><MegaphoneIcon className="h-4 w-4 text-orange-500" /> Latest Announcements:</h5>
+                    <ul className="list-disc list-inside text-xs text-gray-600 dark:text-slate-300 ml-2">
                       {level.academicLevelAnnouncements.slice(0, 2).map(announcement => (
                         <li key={announcement.id}>{announcement.text}</li>
                       ))}
@@ -287,14 +287,14 @@ export default function ClassTeacherAcademicLevelsPage({
                   </div>
                 )}
                 {level.academicLevelEvents.length === 0 && level.academicLevelAnnouncements.length === 0 && (
-                  <p className="text-xs text-gray-500">No recent events or announcements for this class.</p>
+                  <p className="text-xs text-gray-500 dark:text-slate-400">No recent events or announcements for this class.</p>
                 )}
               </div>
             </motion.div>
           ))
         ) : (
           <motion.div
-            className="md:col-span-2 lg:col-span-3 p-8 text-center text-gray-500 bg-white rounded-xl shadow-md border border-gray-200"
+            className="md:col-span-2 lg:col-span-3 p-8 text-center text-gray-500 dark:text-slate-400 bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800"
             variants={itemVariants}
           >
             <AcademicCapIcon className="h-16 w-16 mx-auto mb-4 text-gray-300" />

@@ -51,4 +51,4 @@ async function postPayment(req:Request, context: Context) {
 }
 
 // Export the POST handler wrapped with withApiHandler
-export const POST = withApiHandler(postPayment);
+export const POST = withApiHandler(postPayment, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "studentFeeRecord" } });

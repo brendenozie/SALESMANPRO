@@ -635,12 +635,12 @@ export default function PuzzleGamePage() {
 
   if (isLoading || !currentPuzzle) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm text-center space-y-3 max-w-sm w-full">
-          <div className="w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto animate-pulse">
+      <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3 max-w-sm w-full">
+          <div className="w-14 h-14 rounded-2xl bg-emerald-100 dark:bg-emerald-900/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto animate-pulse">
             <HiPuzzlePiece className="w-7 h-7" />
           </div>
-          <p className="text-base font-black text-slate-800">
+          <p className="text-base font-black text-slate-800 dark:text-slate-100">
             Setting up your puzzle board...
           </p>
         </div>
@@ -662,7 +662,7 @@ export default function PuzzleGamePage() {
   ];
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans px-4 py-6 sm:px-8 sm:py-8 flex flex-col justify-between">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans px-4 py-6 sm:px-8 sm:py-8 flex flex-col justify-between">
       {/* Persistent Sticker Album Dock */}
       <StickerAlbumModal schoolSlug={effectiveSlug} />
 
@@ -673,30 +673,30 @@ export default function PuzzleGamePage() {
             href={
               slug ? `/admin/${slug}/play/puzzle-play` : "/play/puzzle-play"
             }
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 transition active:scale-95"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 dark:border-slate-800 transition active:scale-95"
           >
-            <HiArrowLeft className="w-4 h-4 text-slate-500" />
+            <HiArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <span>All Puzzles</span>
           </Link>
 
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold shadow-sm">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] dark:bg-slate-950 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-extrabold shadow-sm">
             <HiStar className="w-4 h-4 text-amber-400" />
             <span>{stars} Stars</span>
           </div>
         </nav>
 
         {/* Puzzle Quest Header & Mode Switcher */}
-        <header className="bg-white rounded-3xl p-5 sm:p-7 border border-slate-200/80 shadow-sm space-y-5">
+        <header className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5">
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="flex items-center gap-4">
-              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-emerald-100 border-2 border-emerald-200 flex items-center justify-center text-4xl sm:text-5xl shrink-0 select-none">
+              <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-emerald-100 dark:bg-emerald-900/40 border-2 border-emerald-200 dark:border-emerald-900 flex items-center justify-center text-4xl sm:text-5xl shrink-0 select-none">
                 {currentPuzzle.icon}
               </div>
               <div>
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white tracking-tight">
                   {currentPuzzle.title}
                 </h1>
-                <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1 max-w-xl">
+                <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1 max-w-xl">
                   {currentPuzzle.description}
                 </p>
               </div>
@@ -711,7 +711,7 @@ export default function PuzzleGamePage() {
           </div>
 
           {/* 4-Mode Tactile Selector Bar */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
             {modeTabs.map((tab) => {
               const IconComp = tab.Icon;
               const isActive = activeMode === tab.id;
@@ -723,7 +723,7 @@ export default function PuzzleGamePage() {
                   className={`flex items-center justify-center gap-2 px-3.5 py-3 rounded-2xl text-xs sm:text-sm font-extrabold transition-all cursor-pointer ${
                     isActive
                       ? "bg-[#5B46E8] text-white border-b-4 border-b-[#3F2DB8] shadow-sm"
-                      : "bg-[#F8F9FA] text-slate-600 hover:bg-[#ECE8FF] hover:text-[#5B46E8] border border-slate-200/80"
+                      : "bg-[#F8F9FA] dark:bg-slate-950 text-slate-600 dark:text-slate-300 hover:bg-[#ECE8FF] hover:text-[#5B46E8] border border-slate-200/80 dark:border-slate-800"
                   }`}
                 >
                   <IconComp className="w-4 h-4 shrink-0" />
@@ -735,16 +735,16 @@ export default function PuzzleGamePage() {
         </header>
 
         {/* Main Interactive Game Stage */}
-        <main className="bg-white rounded-3xl p-5 sm:p-8 border border-slate-200/80 border-b-4 border-b-slate-200 shadow-sm min-h-[440px] flex flex-col justify-between">
+        <main className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-8 border border-slate-200/80 dark:border-slate-800 border-b-4 border-b-slate-200 dark:border-b-slate-800 shadow-sm min-h-[440px] flex flex-col justify-between">
           {/* ================================================================ */}
           {/* MODE 1: PICTURE MATCH WITH PHONICS AUDIO                         */}
           {/* ================================================================ */}
           {activeMode === "match" && (
             <div className="w-full space-y-6">
               {/* Top Status Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
                 <div className="flex items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs sm:text-sm font-extrabold">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs sm:text-sm font-extrabold">
                     <HiCheck className="w-4 h-4 text-emerald-500" />
                     <span>
                       Matched: {Object.keys(matches).length} of {pairs.length}
@@ -755,7 +755,7 @@ export default function PuzzleGamePage() {
                 <button
                   type="button"
                   onClick={() => setupGame(pairs)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8F9FA] dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 text-xs font-bold transition cursor-pointer"
                 >
                   <HiArrowPath className="w-4 h-4" />
                   <span>Shuffle Cards</span>
@@ -764,8 +764,8 @@ export default function PuzzleGamePage() {
 
               {/* Selected Word Prompt Banner */}
               {selectedPairObj && !isCompleted && (
-                <div className="p-4 rounded-2xl bg-[#ECE8FF] border border-indigo-200 flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-sm sm:text-base font-extrabold text-slate-800">
+                <div className="p-4 rounded-2xl bg-[#ECE8FF] border border-indigo-200 dark:border-indigo-900 flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">
                     Selected word:{" "}
                     <span className="text-[#5B46E8] underline decoration-2">
                       {selectedPairObj.word}
@@ -777,7 +777,7 @@ export default function PuzzleGamePage() {
                     onClick={(e) =>
                       handleHearCardPhonics(e, selectedPairObj.word)
                     }
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white text-[#5B46E8] border border-indigo-200 text-xs font-extrabold shadow-2xs hover:bg-indigo-50 cursor-pointer"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white dark:bg-slate-900 text-[#5B46E8] border border-indigo-200 dark:border-indigo-900 text-xs font-extrabold shadow-2xs hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
                   >
                     <HiSpeakerWave className="w-4 h-4" />
                     <span>Hear Word</span>
@@ -800,20 +800,20 @@ export default function PuzzleGamePage() {
                         onClick={() => handleCardClick(pair)}
                         className={`relative p-5 rounded-3xl flex flex-col items-center justify-between min-h-[185px] border-2 transition-all duration-200 cursor-pointer select-none ${
                           isMatched
-                            ? "bg-emerald-50/70 border-emerald-400 border-b-4 border-b-emerald-500"
+                            ? "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-400 border-b-4 border-b-emerald-500"
                             : isWrong
-                            ? "bg-rose-50 border-rose-400 animate-shake"
+                            ? "bg-rose-50 dark:bg-rose-950/40 border-rose-400 animate-shake"
                             : isSuccess
-                            ? "bg-amber-50 border-amber-400 scale-102"
+                            ? "bg-amber-50 dark:bg-amber-950/40 border-amber-400 scale-102"
                             : selectedWordId
-                            ? "bg-[#F8F9FA] hover:bg-[#ECE8FF]/40 border-dashed border-[#7C5DFA]"
-                            : "bg-[#F8F9FA] border-slate-200/90 hover:bg-white"
+                            ? "bg-[#F8F9FA] dark:bg-slate-950 hover:bg-[#ECE8FF]/40 border-dashed border-[#7C5DFA]"
+                            : "bg-[#F8F9FA] dark:bg-slate-950 border-slate-200/90 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-800"
                         }`}
                       >
                         <button
                           type="button"
                           onClick={(e) => handleHearCardPhonics(e, pair.word)}
-                          className="absolute top-3 left-3 w-8 h-8 rounded-full bg-white hover:bg-[#ECE8FF] text-slate-600 hover:text-[#5B46E8] border border-slate-200 flex items-center justify-center shadow-2xs transition cursor-pointer"
+                          className="absolute top-3 left-3 w-8 h-8 rounded-full bg-white dark:bg-slate-900 hover:bg-[#ECE8FF] text-slate-600 dark:text-slate-300 hover:text-[#5B46E8] border border-slate-200 dark:border-slate-800 flex items-center justify-center shadow-2xs transition cursor-pointer"
                           title="Hear Phonics"
                         >
                           <HiSpeakerWave className="w-4 h-4" />
@@ -837,7 +837,7 @@ export default function PuzzleGamePage() {
                             <span>{matches[pair.id]}</span>
                           </div>
                         ) : (
-                          <div className="w-full py-2 px-3 rounded-2xl bg-white border border-dashed border-slate-300 text-slate-500 text-xs font-bold text-center">
+                          <div className="w-full py-2 px-3 rounded-2xl bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-xs font-bold text-center">
                             {selectedWordId ? "Tap to match here" : "Picture Card"}
                           </div>
                         )}
@@ -847,13 +847,13 @@ export default function PuzzleGamePage() {
                 </div>
 
                 {/* Word Chips Pool */}
-                <div className="lg:col-span-5 bg-[#F8F9FA] p-5 rounded-3xl border border-slate-200/80 flex flex-col justify-between min-h-[370px]">
+                <div className="lg:col-span-5 bg-[#F8F9FA] dark:bg-slate-950 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between min-h-[370px]">
                   <div className="space-y-3">
                     <div>
-                      <h2 className="text-base font-black text-slate-900">
+                      <h2 className="text-base font-black text-slate-900 dark:text-white">
                         Word Tiles
                       </h2>
-                      <p className="text-xs font-medium text-slate-500 mt-0.5">
+                      <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
                         Tap a word to hear it aloud, then tap its matching picture
                       </p>
                     </div>
@@ -875,10 +875,10 @@ export default function PuzzleGamePage() {
                             onClick={() => handleSelectWord(id)}
                             className={`py-3.5 px-4 rounded-2xl font-black text-lg transition-all duration-150 flex items-center justify-between cursor-pointer ${
                               isMatched
-                                ? "bg-emerald-50 text-emerald-700/50 border border-emerald-200 cursor-not-allowed line-through"
+                                ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700/50 border border-emerald-200 dark:border-emerald-900 cursor-not-allowed line-through"
                                 : isSelected
                                 ? "bg-[#5B46E8] text-white border-b-4 border-b-[#3F2DB8] shadow-md -translate-y-0.5"
-                                : "bg-white hover:bg-[#ECE8FF]/60 text-slate-800 border border-slate-200 border-b-4 border-b-slate-200 active:translate-y-0.5"
+                                : "bg-white dark:bg-slate-900 hover:bg-[#ECE8FF]/60 text-slate-800 dark:text-slate-100 border border-slate-200 dark:border-slate-800 border-b-4 border-b-slate-200 dark:border-b-slate-800 active:translate-y-0.5"
                             }`}
                           >
                             <span>{pair.word}</span>
@@ -893,7 +893,7 @@ export default function PuzzleGamePage() {
                     </div>
                   </div>
 
-                  <div className="mt-6 pt-3 border-t border-slate-200/80 text-center text-xs font-bold text-slate-500">
+                  <div className="mt-6 pt-3 border-t border-slate-200/80 dark:border-slate-800 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
                     {pairs.length - Object.keys(matches).length} words remaining
                   </div>
                 </div>
@@ -906,14 +906,14 @@ export default function PuzzleGamePage() {
           {/* ================================================================ */}
           {activeMode === "scramble" && currentScramblePair && (
             <div className="w-full flex flex-col items-center space-y-6">
-              <div className="w-full flex items-center justify-between pb-4 border-b border-slate-100">
+              <div className="w-full flex items-center justify-between pb-4 border-b border-slate-100 dark:border-slate-800">
                 <span className="text-xs sm:text-sm font-extrabold text-[#5B46E8] bg-[#ECE8FF] px-3 py-1.5 rounded-xl">
                   Word {scrambleIndex + 1} of {pairs.length}
                 </span>
                 <button
                   type="button"
                   onClick={() => initScrambleWord(pairs, scrambleIndex)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8F9FA] dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 text-xs font-bold transition cursor-pointer"
                 >
                   <HiArrowPath className="w-4 h-4" />
                   <span>Reset Letters</span>
@@ -922,7 +922,7 @@ export default function PuzzleGamePage() {
 
               {/* Target Picture & Phonics Button */}
               <div className="flex flex-col items-center gap-3">
-                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-amber-50 border-2 border-amber-200 flex items-center justify-center text-7xl sm:text-8xl select-none shadow-2xs">
+                <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-3xl bg-amber-50 dark:bg-amber-950/40 border-2 border-amber-200 dark:border-amber-900 flex items-center justify-center text-7xl sm:text-8xl select-none shadow-2xs">
                   {currentScramblePair.image}
                 </div>
                 <button
@@ -930,7 +930,7 @@ export default function PuzzleGamePage() {
                   onClick={() =>
                     speakWord(currentScramblePair.word, { phonicsPrefix: true })
                   }
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-[#FFFBEB] hover:bg-amber-100 text-amber-800 border border-amber-200 font-extrabold text-xs sm:text-sm transition cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-[#FFFBEB] dark:bg-slate-950 hover:bg-amber-100 dark:hover:bg-amber-900/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-900 font-extrabold text-xs sm:text-sm transition cursor-pointer"
                 >
                   <HiSpeakerWave className="w-4 h-4 text-amber-500" />
                   <span>Hear Word ({currentScramblePair.word})</span>
@@ -947,7 +947,7 @@ export default function PuzzleGamePage() {
                     className={`w-13 h-15 sm:w-16 sm:h-18 rounded-2xl flex items-center justify-center text-2xl sm:text-3xl font-black transition-all cursor-pointer ${
                       char
                         ? "bg-[#5B46E8] text-white border-b-4 border-b-[#3F2DB8] shadow-sm"
-                        : "bg-[#F8F9FA] text-slate-300 border-2 border-dashed border-slate-300"
+                        : "bg-[#F8F9FA] dark:bg-slate-950 text-slate-300 border-2 border-dashed border-slate-300 dark:border-slate-700"
                     }`}
                     title={char ? "Tap to return letter" : "Empty letter slot"}
                   >
@@ -957,8 +957,8 @@ export default function PuzzleGamePage() {
               </div>
 
               {/* Letter Bubbles Tray */}
-              <div className="w-full max-w-xl bg-[#F8F9FA] p-5 rounded-3xl border border-slate-200/80 text-center space-y-3">
-                <p className="text-xs font-bold text-slate-500">
+              <div className="w-full max-w-xl bg-[#F8F9FA] dark:bg-slate-950 p-5 rounded-3xl border border-slate-200/80 dark:border-slate-800 text-center space-y-3">
+                <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
                   Tap the letter tiles in order to spell the word
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
@@ -970,7 +970,7 @@ export default function PuzzleGamePage() {
                       onClick={() => handleLetterBubbleClick(letter)}
                       className={`w-13 h-13 sm:w-15 sm:h-15 rounded-2xl font-black text-2xl flex items-center justify-center transition-all cursor-pointer ${
                         letter.isUsed
-                          ? "bg-slate-200/60 text-slate-400 opacity-35 cursor-not-allowed"
+                          ? "bg-slate-200/60 dark:bg-slate-700/60 text-slate-400 opacity-35 cursor-not-allowed"
                           : "bg-amber-300 hover:bg-amber-400 text-amber-950 border-b-4 border-b-amber-500 shadow-sm hover:-translate-y-0.5 active:translate-y-0.5"
                       }`}
                     >
@@ -987,14 +987,14 @@ export default function PuzzleGamePage() {
           {/* ================================================================ */}
           {activeMode === "memory" && (
             <div className="w-full space-y-6">
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                <span className="text-xs sm:text-sm font-extrabold text-slate-700">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-xs sm:text-sm font-extrabold text-slate-700 dark:text-slate-200">
                   Flip two cards to match each picture with its word
                 </span>
                 <button
                   type="button"
                   onClick={() => initMemoryGame(pairs)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8F9FA] dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 text-xs font-bold transition cursor-pointer"
                 >
                   <HiArrowPath className="w-4 h-4" />
                   <span>Shuffle Cards</span>
@@ -1012,9 +1012,9 @@ export default function PuzzleGamePage() {
                       onClick={() => handleFlipCard(card)}
                       className={`h-36 sm:h-40 rounded-3xl flex flex-col items-center justify-center p-4 border-2 transition-all duration-200 cursor-pointer select-none ${
                         card.isMatched
-                          ? "bg-emerald-50 border-emerald-400 border-b-4 border-b-emerald-500"
+                          ? "bg-emerald-50 dark:bg-emerald-950/40 border-emerald-400 border-b-4 border-b-emerald-500"
                           : isRevealed
-                          ? "bg-white border-[#5B46E8] border-b-4 border-b-[#5B46E8] shadow-md"
+                          ? "bg-white dark:bg-slate-900 border-[#5B46E8] border-b-4 border-b-[#5B46E8] shadow-md"
                           : "bg-[#5B46E8] hover:bg-[#4C38D6] border-[#4C38D6] border-b-4 border-b-[#3725A8] text-white shadow-sm hover:-translate-y-0.5 active:translate-y-0.5"
                       }`}
                     >
@@ -1025,7 +1025,7 @@ export default function PuzzleGamePage() {
                           </span>
                         ) : (
                           <div className="text-center">
-                            <span className="text-lg sm:text-xl font-black text-slate-900 block">
+                            <span className="text-lg sm:text-xl font-black text-slate-900 dark:text-white block">
                               {card.content}
                             </span>
                             <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#5B46E8] mt-1">
@@ -1054,15 +1054,15 @@ export default function PuzzleGamePage() {
           {/* ================================================================ */}
           {activeMode === "count" && (
             <div className="w-full flex flex-col items-center space-y-6">
-              <div className="w-full flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-                <span className="text-xs sm:text-sm font-extrabold text-slate-700">
+              <div className="w-full flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+                <span className="text-xs sm:text-sm font-extrabold text-slate-700 dark:text-slate-200">
                   Tap each {countAnimalName.toLowerCase()} to count aloud, then
                   pick the number
                 </span>
                 <button
                   type="button"
                   onClick={() => initCountRound(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#F8F9FA] dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 text-xs font-bold transition cursor-pointer"
                 >
                   <HiArrowPath className="w-4 h-4" />
                   <span>New Round</span>
@@ -1070,7 +1070,7 @@ export default function PuzzleGamePage() {
               </div>
 
               {/* Counting Arena */}
-              <div className="w-full min-h-[190px] bg-emerald-50/60 border-2 border-dashed border-emerald-200 rounded-3xl p-6 flex flex-wrap items-center justify-center gap-6">
+              <div className="w-full min-h-[190px] bg-emerald-50/60 dark:bg-emerald-950/40 border-2 border-dashed border-emerald-200 dark:border-emerald-900 rounded-3xl p-6 flex flex-wrap items-center justify-center gap-6">
                 {Array.from({ length: countTargetNumber }).map((_, idx) => {
                   const isTapped = tappedAnimals.includes(idx);
                   const orderNum = tappedAnimals.indexOf(idx) + 1;
@@ -1082,7 +1082,7 @@ export default function PuzzleGamePage() {
                       onClick={() => handleTapCountAnimal(idx)}
                       className={`relative p-3 rounded-3xl transition-all cursor-pointer ${
                         isTapped
-                          ? "bg-white border-2 border-emerald-400 shadow-md scale-110"
+                          ? "bg-white dark:bg-slate-900 border-2 border-emerald-400 shadow-md scale-110"
                           : "hover:scale-105 active:scale-95"
                       }`}
                       title="Tap to count"
@@ -1102,7 +1102,7 @@ export default function PuzzleGamePage() {
 
               {/* Number Selection Buttons */}
               <div className="text-center space-y-3">
-                <p className="text-xs sm:text-sm font-extrabold text-slate-700">
+                <p className="text-xs sm:text-sm font-extrabold text-slate-700 dark:text-slate-200">
                   How many {countAnimalName.toLowerCase()} did you count?
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
@@ -1115,7 +1115,7 @@ export default function PuzzleGamePage() {
                         onClick={() => handlePickNumber(num)}
                         className={`w-15 h-15 sm:w-18 sm:h-18 rounded-2xl font-black text-2xl sm:text-3xl transition-all cursor-pointer flex items-center justify-center ${
                           isWrong
-                            ? "bg-rose-100 text-rose-700 border-2 border-rose-400 animate-shake"
+                            ? "bg-rose-100 dark:bg-rose-900/40 text-rose-700 dark:text-rose-300 border-2 border-rose-400 animate-shake"
                             : "bg-amber-300 hover:bg-amber-400 text-amber-950 border-b-4 border-b-amber-500 shadow-sm hover:-translate-y-0.5 active:translate-y-0.5"
                         }`}
                       >
@@ -1137,21 +1137,21 @@ export default function PuzzleGamePage() {
           role="dialog"
           aria-modal="true"
         >
-          <div className="bg-white rounded-3xl p-7 sm:p-9 max-w-md w-full text-center shadow-2xl border border-slate-200 border-b-4 border-b-amber-300 space-y-5">
-            <div className="w-20 h-20 rounded-3xl bg-[#FFFBEB] border-2 border-amber-200 flex items-center justify-center mx-auto text-amber-400">
+          <div className="bg-white dark:bg-slate-900 rounded-3xl p-7 sm:p-9 max-w-md w-full text-center shadow-2xl border border-slate-200 dark:border-slate-800 border-b-4 border-b-amber-300 space-y-5">
+            <div className="w-20 h-20 rounded-3xl bg-[#FFFBEB] dark:bg-slate-950 border-2 border-amber-200 dark:border-amber-900 flex items-center justify-center mx-auto text-amber-400">
               <HiSparkles className="w-11 h-11" />
             </div>
 
             <div className="space-y-2">
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black">
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200 text-xs font-black">
                 <HiStar className="w-4 h-4 text-amber-500" />
                 <span>+3 Golden Stars Earned</span>
               </div>
 
-              <h2 className="text-2xl sm:text-3xl font-black text-slate-900">
+              <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white">
                 Super Explorer!
               </h2>
-              <p className="text-sm sm:text-base font-medium text-slate-500">
+              <p className="text-sm sm:text-base font-medium text-slate-500 dark:text-slate-400">
                 {celebrationMessage}
               </p>
             </div>
@@ -1178,7 +1178,7 @@ export default function PuzzleGamePage() {
                   setIsCompleted(false);
                   handleOpenCertificate();
                 }}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 text-[#5B46E8] font-extrabold text-sm transition cursor-pointer"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-[#5B46E8] font-extrabold text-sm transition cursor-pointer"
               >
                 <HiAcademicCap className="w-4 h-4" />
                 <span>Diploma</span>
@@ -1190,7 +1190,7 @@ export default function PuzzleGamePage() {
                 href={
                   slug ? `/admin/${slug}/play/puzzle-play` : "/play/puzzle-play"
                 }
-                className="text-xs font-bold text-slate-400 hover:text-slate-600 transition"
+                className="text-xs font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition"
               >
                 Choose a different puzzle
               </Link>

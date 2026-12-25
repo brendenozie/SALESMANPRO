@@ -50,12 +50,12 @@ const Modal: React.FC<ModalProps> = ({ isOpen, onClose, children }) => {
       onClick={onClose}
     >
       <div
-        className="relative bg-white rounded-xl shadow-2xl max-h-[90vh] overflow-y-auto transform transition-all sm:w-full sm:max-w-xl"
+        className="relative bg-white dark:bg-slate-900 rounded-xl shadow-2xl max-h-[90vh] overflow-y-auto transform transition-all sm:w-full sm:max-w-xl"
         onClick={(e) => e.stopPropagation()}
       >
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-500 hover:text-gray-800 transition"
+          className="absolute top-4 right-4 text-gray-500 dark:text-slate-400 hover:text-gray-800 dark:hover:text-slate-100 transition"
           aria-label="Close modal"
         >
           <XMarkIcon className="h-7 w-7" />
@@ -154,17 +154,17 @@ interface DeleteConfirmationModalProps {
 
 const DeleteConfirmationModal: React.FC<DeleteConfirmationModalProps> = ({ isOpen, onClose, onConfirm, riderName, isSubmitting }) => (
   <Modal isOpen={isOpen} onClose={onClose}>
-    <div className="bg-white rounded-xl shadow-2xl p-8 max-w-md mx-auto text-center border border-gray-200">
+    <div className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl p-8 max-w-md mx-auto text-center border border-gray-200 dark:border-slate-800">
       <ExclamationTriangleIcon className="h-20 w-20 text-red-500 mx-auto mb-6 animate-pulse" />
-      <h2 className="text-3xl font-bold text-gray-800 mb-4">Confirm Deletion</h2>
-      <p className="text-lg text-gray-600 mb-7">
-        Are you sure you want to delete rider <span className="font-bold text-red-600">"{riderName}"</span>?
+      <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100 mb-4">Confirm Deletion</h2>
+      <p className="text-lg text-gray-600 dark:text-slate-300 mb-7">
+        Are you sure you want to delete rider <span className="font-bold text-red-600 dark:text-red-400">"{riderName}"</span>?
         This action is irreversible and will permanently remove all associated delivery data.
       </p>
       <div className="flex justify-center space-x-4">
         <button
           onClick={onClose}
-          className="px-6 py-3 bg-gray-200 text-gray-800 rounded-lg shadow-sm hover:bg-gray-300 transition font-semibold"
+          className="px-6 py-3 bg-gray-200 dark:bg-slate-700 text-gray-800 dark:text-slate-100 rounded-lg shadow-sm hover:bg-gray-300 dark:hover:bg-slate-600 transition font-semibold"
           disabled={isSubmitting}
         >
           Cancel
@@ -213,7 +213,7 @@ const RiderProfileCard: React.FC<RiderProfileCardProps> = ({ rider, adminSlug, o
   }, [rider.joinedAt]);
 
   return (
-    <div className="bg-white rounded-xl shadow-lg border border-gray-200 p-6 flex flex-col h-full hover:shadow-xl transition-shadow duration-300">
+    <div className="bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-gray-200 dark:border-slate-800 p-6 flex flex-col h-full hover:shadow-xl transition-shadow duration-300">
       <div className="flex items-start mb-4">
         <div className="flex-shrink-0 mr-4">
           <Image
@@ -226,55 +226,55 @@ const RiderProfileCard: React.FC<RiderProfileCardProps> = ({ rider, adminSlug, o
           />
         </div>
         <div className="flex-grow">
-          <h3 className="text-2xl font-bold text-gray-900 leading-tight">{rider.name}</h3>
-          <p className="text-sm text-gray-500 flex items-center mt-1">
+          <h3 className="text-2xl font-bold text-gray-900 dark:text-white leading-tight">{rider.name}</h3>
+          <p className="text-sm text-gray-500 dark:text-slate-400 flex items-center mt-1">
             <EnvelopeIcon className="h-4 w-4 mr-1" /> {rider.email}
           </p>
-          <p className="text-sm text-gray-500 flex items-center mt-0.5">
+          <p className="text-sm text-gray-500 dark:text-slate-400 flex items-center mt-0.5">
             <PhoneIcon className="h-4 w-4 mr-1" /> {rider.phone}
           </p>
           <span className={`inline-flex items-center px-3 py-1 mt-2 rounded-full text-xs font-semibold ${
-            rider.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+            rider.isActive ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200' : 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200'
           }`}>
             {rider.isActive ? 'Active' : 'Inactive'}
           </span>
         </div>
       </div>
 
-      <p className="text-gray-700 text-sm mb-4 line-clamp-3">{rider.bio}</p>
+      <p className="text-gray-700 dark:text-slate-200 text-sm mb-4 line-clamp-3">{rider.bio}</p>
 
       <div className="mb-4">
-        <div className="flex items-center text-gray-600 text-sm mb-1">
+        <div className="flex items-center text-gray-600 dark:text-slate-300 text-sm mb-1">
           <IdentificationIcon className="h-4 w-4 mr-2" /> {/* Updated Icon */}
           <span className="font-semibold">Vehicle Type:</span> {rider.vehicleType?.join(', ') || 'N/A'}
         </div>
-        <div className="flex items-center text-gray-600 text-sm">
+        <div className="flex items-center text-gray-600 dark:text-slate-300 text-sm">
           <MapIcon className="h-4 w-4 mr-2" /> {/* Updated Icon */}
           <span className="font-semibold">Service Area:</span> {rider.serviceArea?.join(', ') || 'N/A'}
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-y-2 gap-x-4 mb-4 text-sm bg-gray-50 p-3 rounded-lg border border-gray-100">
+      <div className="grid grid-cols-2 gap-y-2 gap-x-4 mb-4 text-sm bg-gray-50 dark:bg-slate-950 p-3 rounded-lg border border-gray-100 dark:border-slate-800">
         <div className="flex flex-col">
-          <span className="text-gray-500 font-medium">Total Deliveries:</span>
-          <span className="text-indigo-600 text-lg font-bold">{rider.totalDeliveries || 0}</span>
+          <span className="text-gray-500 dark:text-slate-400 font-medium">Total Deliveries:</span>
+          <span className="text-indigo-600 dark:text-indigo-400 text-lg font-bold">{rider.totalDeliveries || 0}</span>
         </div>
         <div className="flex flex-col">
-          <span className="text-gray-500 font-medium">Successful Deliveries:</span>
-          <span className="text-green-600 text-lg font-bold">{rider.successfulDeliveries || 0}</span>
+          <span className="text-gray-500 dark:text-slate-400 font-medium">Successful Deliveries:</span>
+          <span className="text-green-600 dark:text-green-400 text-lg font-bold">{rider.successfulDeliveries || 0}</span>
         </div>
       </div>
 
-      <div className="mt-auto flex justify-end space-x-3 pt-4 border-t border-gray-100">
+      <div className="mt-auto flex justify-end space-x-3 pt-4 border-t border-gray-100 dark:border-slate-800">
         <button
           onClick={() => onEdit(rider)} // Now opens modal
-          className="flex items-center px-4 py-2 bg-purple-50 text-purple-700 rounded-lg text-sm font-medium hover:bg-purple-100 transition"
+          className="flex items-center px-4 py-2 bg-purple-50 dark:bg-purple-950/40 text-purple-700 dark:text-purple-300 rounded-lg text-sm font-medium hover:bg-purple-100 dark:hover:bg-purple-900/40 transition"
         >
           <PencilSquareIcon className="h-5 w-5 mr-1" /> Edit
         </button>
         <button
           onClick={() => onDelete(rider)}
-          className="flex items-center px-4 py-2 bg-red-50 text-red-700 rounded-lg text-sm font-medium hover:bg-red-100 transition"
+          className="flex items-center px-4 py-2 bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 rounded-lg text-sm font-medium hover:bg-red-100 dark:hover:bg-red-900/40 transition"
         >
           <TrashIcon className="h-5 w-5 mr-1" /> Delete
         </button>
@@ -359,14 +359,14 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
 
   return (
     <Modal isOpen={isOpen} onClose={onClose}>
-      <div className="bg-white p-8 rounded-xl shadow-2xl w-full max-w-xl mx-auto border border-gray-200">
-        <h2 className="text-3xl font-bold text-gray-900 mb-6 text-center">
+      <div className="bg-white dark:bg-slate-900 p-8 rounded-xl shadow-2xl w-full max-w-xl mx-auto border border-gray-200 dark:border-slate-800">
+        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 text-center">
           {rider ? "Edit Rider Profile" : "Add New Rider"}
         </h2>
         <form onSubmit={handleSubmit} className="space-y-5">
           {/* Name */}
           <div>
-            <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">Rider Name</label>
+            <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Rider Name</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <UserCircleIcon className="h-5 w-5 text-gray-400" />
@@ -378,7 +378,7 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
                 value={formData.name || ""}
                 onChange={handleChange}
                 placeholder="Jane Doe"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
                 required
               />
             </div>
@@ -386,7 +386,7 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
 
           {/* Email */}
           <div>
-            <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">Email Address</label>
+            <label htmlFor="email" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Email Address</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <AtSymbolIcon className="h-5 w-5 text-gray-400" />
@@ -398,7 +398,7 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
                 value={formData.email || ""}
                 onChange={handleChange}
                 placeholder="jane.doe@example.com"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
                 required
               />
             </div>
@@ -406,7 +406,7 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
 
           {/* Phone Number */}
           <div>
-            <label htmlFor="phone" className="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+            <label htmlFor="phone" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Phone Number</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <DevicePhoneMobileIcon className="h-5 w-5 text-gray-400" />
@@ -418,7 +418,7 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
                 value={formData.phone || ""}
                 onChange={handleChange}
                 placeholder="+2547XXXXXXXX"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
                 required
               />
             </div>
@@ -426,7 +426,7 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
 
           {/* Profile Image URL */}
           <div>
-            <label htmlFor="profileImageUrl" className="block text-sm font-medium text-gray-700 mb-1">Profile Image URL (Optional)</label>
+            <label htmlFor="profileImageUrl" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Profile Image URL (Optional)</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <UserCircleIcon className="h-5 w-5 text-gray-400" />
@@ -438,14 +438,14 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
                 value={formData.profileImageUrl || ""}
                 onChange={handleChange}
                 placeholder="https://example.com/profile.jpg"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
           </div>
 
           {/* Bio */}
           <div>
-            <label htmlFor="bio" className="block text-sm font-medium text-gray-700 mb-1">Bio / Rider Summary</label>
+            <label htmlFor="bio" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Bio / Rider Summary</label>
             <div className="relative">
               <div className="absolute top-3 left-3 flex items-center pointer-events-none">
                 <BookOpenIcon className="h-5 w-5 text-gray-400" />
@@ -457,7 +457,7 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
                 onChange={handleChange}
                 placeholder="e.g., Highly rated for prompt food delivery and navigating busy city traffic."
                 rows={4}
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
                 required
               ></textarea>
             </div>
@@ -465,7 +465,7 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
 
           {/* Vehicle Type (comma-separated) */}
           <div>
-            <label htmlFor="vehicleType" className="block text-sm font-medium text-gray-700 mb-1">Vehicle Type(s) (comma-separated)</label>
+            <label htmlFor="vehicleType" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Vehicle Type(s) (comma-separated)</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <IdentificationIcon className="h-5 w-5 text-gray-400" /> {/* Updated Icon */}
@@ -477,15 +477,15 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
                 value={formData.vehicleType?.join(', ') || ""}
                 onChange={(e) => handleArrayChange(e, 'vehicleType')}
                 placeholder="e.g., Motorbike, Van, Bicycle"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
-            <p className="mt-1 text-xs text-gray-500">Separate multiple vehicle types with commas.</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">Separate multiple vehicle types with commas.</p>
           </div>
 
           {/* Service Areas (comma-separated) */}
           <div>
-            <label htmlFor="serviceArea" className="block text-sm font-medium text-gray-700 mb-1">Service Areas (comma-separated)</label>
+            <label htmlFor="serviceArea" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Service Areas (comma-separated)</label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                 <MapIcon className="h-5 w-5 text-gray-400" /> {/* Updated Icon */}
@@ -497,10 +497,10 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
                 value={formData.serviceArea?.join(', ') || ""}
                 onChange={(e) => handleArrayChange(e, 'serviceArea')}
                 placeholder="e.g., Nairobi CBD, Westlands, Rongai"
-                className="w-full p-3 pl-10 rounded-lg bg-gray-50 border border-gray-300 text-gray-900 focus:ring-indigo-500 focus:border-indigo-500"
+                className="w-full p-3 pl-10 rounded-lg bg-gray-50 dark:bg-slate-950 border border-gray-300 dark:border-slate-700 text-gray-900 dark:text-white focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
-            <p className="mt-1 text-xs text-gray-500">Separate multiple service areas with commas.</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-slate-400">Separate multiple service areas with commas.</p>
           </div>
 
           {/* Is Active Checkbox */}
@@ -511,9 +511,9 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
               name="isActive"
               checked={formData.isActive ?? true}
               onChange={handleChange}
-              className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+              className="h-4 w-4 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500 border-gray-300 dark:border-slate-700 rounded"
             />
-            <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900">
+            <label htmlFor="isActive" className="ml-2 block text-sm text-gray-900 dark:text-white">
               Rider is Currently Active
             </label>
           </div>
@@ -522,7 +522,7 @@ const AddEditRiderModal: React.FC<AddEditRiderModalProps> = ({ isOpen, onClose, 
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-3 bg-gray-200 text-gray-800 rounded-lg shadow-sm hover:bg-gray-300 transition font-semibold"
+              className="px-6 py-3 bg-gray-200 dark:bg-slate-700 text-gray-800 dark:text-slate-100 rounded-lg shadow-sm hover:bg-gray-300 dark:hover:bg-slate-600 transition font-semibold"
               disabled={isSubmitting}
             >
               Cancel
@@ -687,16 +687,16 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
 
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 dark:bg-slate-950 min-h-screen">
       <Toaster position="top-right" reverseOrder={false} />
 
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
-            Manage Riders <span className="ml-2 text-purple-600 text-base sm:text-xl">🛵</span> {/* Updated emoji */}
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+            Manage Riders <span className="ml-2 text-purple-600 dark:text-purple-400 text-base sm:text-xl">🛵</span> {/* Updated emoji */}
           </h1>
-          <p className="text-md text-gray-600 mt-1">
+          <p className="text-md text-gray-600 dark:text-slate-300 mt-1">
             Oversee your delivery team, track service areas, and manage profiles. {/* Updated text */}
           </p>
         </div>
@@ -719,7 +719,7 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
 
       {/* Loading and Error Indicators (Kept same) */}
       {isLoading && (
-        <div className="flex items-center justify-center py-8 text-blue-700 font-medium text-lg">
+        <div className="flex items-center justify-center py-8 text-blue-700 dark:text-blue-300 font-medium text-lg">
           <svg className="animate-spin -ml-1 mr-3 h-8 w-8 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -728,12 +728,12 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
         </div>
       )}
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-6 py-4 rounded-xl relative shadow-md mb-6 flex items-center justify-between">
+        <div className="bg-red-100 dark:bg-red-900/40 border border-red-400 text-red-700 dark:text-red-300 px-6 py-4 rounded-xl relative shadow-md mb-6 flex items-center justify-between">
           <div>
             <strong className="font-bold">Oops! Error:</strong>
             <span className="block sm:inline ml-2">{error} Please try refreshing the page.</span>
           </div>
-          <button onClick={() => setError(null)} className="text-red-500 hover:text-red-800 focus:outline-none">
+          <button onClick={() => setError(null)} className="text-red-500 hover:text-red-800 dark:hover:text-red-200 focus:outline-none">
             <XMarkIcon className="h-6 w-6" />
           </button>
         </div>
@@ -741,8 +741,8 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
 
       {/* Search and Filters (Updated placeholder text) */}
       {!isLoading && !error && (
-        <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6 mb-8">
-          <h2 className="text-xl font-semibold text-gray-800 mb-4">Filter Riders</h2>
+        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 p-6 mb-8">
+          <h2 className="text-xl font-semibold text-gray-800 dark:text-slate-100 mb-4">Filter Riders</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -753,13 +753,13 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
                 placeholder="Search by name, email, vehicle type, service area..." /* Updated placeholder */
                 value={searchTerm}
                 onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchTerm(e.target.value)}
-                className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 rounded-lg leading-5 bg-white placeholder-gray-500
+                className="block w-full pl-10 pr-3 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg leading-5 bg-white dark:bg-slate-900 placeholder-gray-500
                          focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm shadow-sm"
               />
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}
-                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600"
+                  className="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600 dark:hover:text-slate-300"
                   aria-label="Clear search"
                 >
                   <XMarkIcon className="h-5 w-5" />
@@ -772,7 +772,7 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
                 id="status-filter"
                 value={filterActive}
                 onChange={(e) => setFilterActive(e.target.value)}
-                className="block w-full py-2.5 px-3 border border-gray-300 bg-white rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+                className="block w-full py-2.5 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
               >
                 <option value="All">All Statuses</option>
                 <option value="true">Active</option>
@@ -787,10 +787,10 @@ export default function RidersPage({ params }: RidersPageProps) { // Renamed
       {/* Riders List/Grid */}
       {!isLoading && !error && (
         <section>
-          <h2 className="text-2xl font-bold text-gray-900 mb-6 border-b border-gray-200 pb-3">Rider Directory</h2> {/* Updated title */}
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white mb-6 border-b border-gray-200 dark:border-slate-800 pb-3">Rider Directory</h2> {/* Updated title */}
           {filteredRiders.length === 0 ? (
-            <div className="bg-white p-16 rounded-xl shadow-md text-center border border-gray-200">
-              <p className="text-2xl text-gray-500 font-semibold">No riders found matching your search and filter criteria. 😞</p>
+            <div className="bg-white dark:bg-slate-900 p-16 rounded-xl shadow-md text-center border border-gray-200 dark:border-slate-800">
+              <p className="text-2xl text-gray-500 dark:text-slate-400 font-semibold">No riders found matching your search and filter criteria. 😞</p>
               {(searchTerm || filterActive !== 'All') && (
                 <button
                   onClick={() => { setSearchTerm(''); setFilterActive('All'); }}

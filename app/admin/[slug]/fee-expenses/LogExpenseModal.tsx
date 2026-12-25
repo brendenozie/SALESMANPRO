@@ -40,15 +40,15 @@ const LogExpenseModal = ({ isOpen, onClose, onSave, isSubmitting }: LogExpenseMo
             initial={{ opacity: 0, scale: 0.95, y: 20 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.95, y: 20 }}
-            className="relative w-full max-w-lg bg-slate-900 border border-white/10 rounded-[3rem] shadow-2xl overflow-hidden"
+            className="relative w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-white/10 rounded-[3rem] shadow-2xl overflow-hidden"
           >
-            <div className="p-8 border-b border-white/5 bg-rose-500/5 flex justify-between items-center">
+            <div className="p-8 border-b border-slate-200 dark:border-white/5 bg-rose-500/5 flex justify-between items-center">
               <div>
-                <h2 className="text-2xl font-black text-white">Log Expense</h2>
-                <p className="text-[10px] text-rose-400 uppercase tracking-widest font-black">Financial Outflow</p>
+                <h2 className="text-2xl font-black text-slate-900 dark:text-white">Log Expense</h2>
+                <p className="text-[10px] text-rose-700 dark:text-rose-400 uppercase tracking-widest font-black">Financial Outflow</p>
               </div>
-              <button onClick={onClose} className="p-2 hover:bg-white/5 rounded-full transition-colors">
-                <XMarkIcon className="h-6 w-6 text-slate-400" />
+              <button onClick={onClose} className="p-2 hover:bg-slate-900/5 dark:hover:bg-white/5 rounded-full transition-colors">
+                <XMarkIcon className="h-6 w-6 text-slate-600 dark:text-slate-400" />
               </button>
             </div>
 
@@ -59,7 +59,7 @@ const LogExpenseModal = ({ isOpen, onClose, onSave, isSubmitting }: LogExpenseMo
                 <select 
                   value={formData.category}
                   onChange={(e) => setFormData({...formData, category: e.target.value})}
-                  className="w-full bg-slate-950 border border-white/10 rounded-2xl p-4 text-white focus:ring-2 focus:ring-rose-500 outline-none transition-all"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-2xl p-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-rose-500 outline-none transition-all"
                 >
                   <option value="Utilities">Utilities</option>
                   <option value="Procurement">Procurement</option>
@@ -78,7 +78,7 @@ const LogExpenseModal = ({ isOpen, onClose, onSave, isSubmitting }: LogExpenseMo
                   placeholder="e.g. Monthly Electricity Bill"
                   value={formData.description}
                   onChange={(e) => setFormData({...formData, description: e.target.value})}
-                  className="w-full bg-slate-950 border border-white/10 rounded-2xl p-4 text-white focus:ring-2 focus:ring-rose-500 outline-none placeholder:text-slate-700"
+                  className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-2xl p-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-rose-500 outline-none placeholder:text-slate-700"
                 />
               </div>
 
@@ -92,7 +92,7 @@ const LogExpenseModal = ({ isOpen, onClose, onSave, isSubmitting }: LogExpenseMo
                     placeholder="City Power"
                     value={formData.vendor}
                     onChange={(e) => setFormData({...formData, vendor: e.target.value})}
-                    className="w-full bg-slate-950 border border-white/10 rounded-2xl p-4 text-white focus:ring-2 focus:ring-rose-500 outline-none placeholder:text-slate-700"
+                    className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-2xl p-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-rose-500 outline-none placeholder:text-slate-700"
                   />
                 </div>
 
@@ -108,7 +108,7 @@ const LogExpenseModal = ({ isOpen, onClose, onSave, isSubmitting }: LogExpenseMo
                       placeholder="0.00"
                       value={formData.amount}
                       onChange={(e) => setFormData({...formData, amount: e.target.value})}
-                      className="w-full bg-slate-950 border border-white/10 rounded-2xl p-4 pl-12 text-white focus:ring-2 focus:ring-rose-500 outline-none placeholder:text-slate-700"
+                      className="w-full bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-white/10 rounded-2xl p-4 pl-12 text-slate-900 dark:text-white focus:ring-2 focus:ring-rose-500 outline-none placeholder:text-slate-700"
                     />
                   </div>
                 </div>
@@ -117,7 +117,7 @@ const LogExpenseModal = ({ isOpen, onClose, onSave, isSubmitting }: LogExpenseMo
               <button 
                 type="submit" 
                 disabled={isSubmitting}
-                className="w-full py-5 bg-rose-600 hover:bg-rose-500 disabled:bg-slate-800 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg shadow-rose-900/20 transition-all mt-4"
+                className="w-full py-5 bg-rose-600 hover:bg-rose-500 disabled:bg-slate-100 dark:disabled:bg-slate-800 text-white rounded-2xl font-black text-xs uppercase tracking-widest shadow-lg shadow-rose-900/20 transition-all mt-4"
               >
                 {isSubmitting ? "Processing..." : "Authorize Expense"}
               </button>

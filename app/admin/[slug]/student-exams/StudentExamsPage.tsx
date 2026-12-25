@@ -99,6 +99,8 @@ export default function StudentExamsPage({
   const [activeStep, setActiveStep] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [examResult, setExamResult] = useState<{
     percentage: number;
     cbcRating?: { code: string; label: string };
@@ -127,6 +129,8 @@ export default function StudentExamsPage({
   const gradedCount = exams.filter((e) => e.status === "Graded").length;
 
   const startExamSession = (ex: RealStudentExamItem) => {
+    setSubmitError(null);
+    setNotice(null);
     setActiveExam(ex);
     setActiveStep(0);
     setAnswers({});
@@ -139,6 +143,7 @@ export default function StudentExamsPage({
     const isRealOnlineExam = Boolean(activeExam.isOnline && activeExam.questions && activeExam.questions.length > 0);
 
     setSubmitting(true);
+    setSubmitError(null);
     try {
       const res = await fetch(`/api/school/${slug}/student-ai`, {
         method: "POST",
@@ -157,23 +162,31 @@ export default function StudentExamsPage({
         }),
       });
       const json = await res.json();
-      if (json.success) {
+      if (!json.success) {
+        setSubmitError(json.error || "Your answers could not be saved. Please try again.");
+      } else if (json.needsTeacherReview) {
+        setExams((prev) => prev.map((e) => (e.id === activeExam.id ? { ...e, status: "Submitted" } : e)));
+        setActiveExam(null);
+        setNotice("Your exam was submitted. Your teacher will mark the written answers.");
+      } else {
         setExamResult({
-          percentage: json.percentage ?? 100,
+          percentage: json.percentage ?? 0,
           cbcRating: json.cbcRating,
-          xpEarned: json.xpEarned ?? 30,
+          xpEarned: json.xpEarned,
           results: json.results,
         });
         if (isRealOnlineExam) {
           setExams((prev) =>
             prev.map((e) =>
               e.id === activeExam.id
-                ? { ...e, status: "Graded", score: json.percentage ?? e.score }
+                ? { ...e, status: "Graded", score: Math.round((json.percentage / 100) * e.maxScore * 100) / 100 }
                 : e
             )
           );
         }
       }
+    } catch {
+      setSubmitError("Your answers could not be sent. Check your connection and try again.");
     } finally {
       setSubmitting(false);
     }
@@ -210,6 +223,10 @@ export default function StudentExamsPage({
             Revise with AI Study Coach
           </Link>
         </div>
+
+        {notice && (
+          <p role="status" className="rounded-xl border border-emerald-200 dark:border-emerald-900 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-3 text-sm text-emerald-800 dark:text-emerald-200">{notice}</p>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
@@ -448,7 +465,30 @@ export default function StudentExamsPage({
                   {currentQ.questionText}
                 </p>
 
-                {currentQ.options && currentQ.options.length > 0 ? (
+                {currentQ.options && currentQ.options.length > 0 && activeExam.isOnline && activeExam.questions?.length ? (
+                  /* A real exam keeps the answer and says nothing about it. The practice player marks each question at once. */
+                  <div className="space-y-2" role="radiogroup" aria-label={currentQ.questionText}>
+                    {currentQ.options.map((option) => {
+                      const chosen = answers[currentQ.id] === option;
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          role="radio"
+                          aria-checked={chosen}
+                          onClick={() => setAnswers((prev) => ({ ...prev, [currentQ.id]: option }))}
+                          className={`w-full text-left px-4 py-3 rounded-xl border text-sm font-medium transition ${
+                            chosen
+                              ? "border-indigo-600 bg-indigo-50 text-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-100"
+                              : "border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-indigo-400"
+                          }`}
+                        >
+                          {option}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : currentQ.options && currentQ.options.length > 0 ? (
                   <ActivityRenderer
                     key={currentQ.id}
                     activity={{
@@ -491,6 +531,10 @@ export default function StudentExamsPage({
                     placeholder="Type your answer..."
                     className="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-sm"
                   />
+                )}
+
+                {submitError && (
+                  <p role="alert" className="text-sm font-medium text-rose-600 dark:text-rose-400">{submitError}</p>
                 )}
 
                 <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800">

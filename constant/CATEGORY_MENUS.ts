@@ -10956,6 +10956,18 @@ export const getCategoryMenus = (
     },
     ...(menus["School Management"] || []).slice(2),
   ];
+  // A school's website enquiries. Added after the hybrid menu is composed, which has its own way in.
+  const withEnquiries = (menu: MenuItem[] = [], before: string) => {
+    const at = menu.findIndex((item) => item.label === before);
+    const item = { label: "Enquiries & Applications", href: `/admin/${adminSlug}/inquiries`, icon: ChatBubbleBottomCenterTextIcon } as MenuItem;
+    return at < 0 ? [...menu, item] : [...menu.slice(0, at), item, ...menu.slice(at)];
+  };
+  menus["School Management"] = withEnquiries(menus["School Management"], "Announcements");
+  menus["Educational & Online Courses"] = menus["School Management"];
+  // Tools for running the business. A family or a pupil cannot open them.
+  const tools = new Set(["AI Mascot & Agents", "Website Builder", "PDF Editor", "Direct Pay Links", "Grants, Offers & Coupons"]);
+  for (const who of ["Parent", "Student"] as const) menus[who] = (menus[who] || []).filter((item) => !tools.has(item.label));
+  menus["School Head"] = withEnquiries(menus["School Head"], "School Finance & Fees");
 
   return menus;
 };

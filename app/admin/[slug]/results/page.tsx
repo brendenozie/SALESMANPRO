@@ -7,82 +7,17 @@ import AdminResultsOverviewPage, {
   CourseOption,
   EducatorOption,
 } from "./AdminResultsOverviewPage";
-import { cookies } from "next/headers";
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { serverFetchJson } from "@/lib/api/serverFetch";
 
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
 
 interface PageProps {
   params:Promise<{ slug: string }>
 }
 
 // --- Helper function to generate sample data (for fallback) ---
-const generateSampleAdminResultsData = (companyId: string): {
-  sampleSubmissions: ExamSubmissionDataForAdmin[];
-  sampleExams: ExamOption[];
-  sampleStudents: StudentOption[];
-  sampleCourses: CourseOption[];
-  sampleEducators: EducatorOption[];
-} => {
-  const sampleExams: ExamOption[] = [
-    { id: 'EXM001', title: 'Mathematics Midterm', courseId: 'CRS001', createdByEducatorId: 'EDU001', type: 'MIDTERM' },
-    { id: 'EXM002', title: 'English Essay', courseId: 'CRS002', createdByEducatorId: 'EDU002', type: 'ASSIGNMENT_BASED' },
-    { id: 'EXM003', title: 'Science Unit Test', courseId: 'CRS003', createdByEducatorId: 'EDU003', type: 'UNIT_TEST' },
-    { id: 'EXM004', title: 'Physics Final', courseId: 'CRS004', createdByEducatorId: 'EDU004', type: 'FINAL' },
-  ];
-
-  const sampleStudents: StudentOption[] = [
-    { id: 'STU001', name: 'Alice Johnson', email: 'alice.j@example.com', academicLevel: { id: 'AL001', name: 'Grade 9' } },
-    { id: 'STU002', name: 'Bob Williams', email: 'bob.w@example.com', academicLevel: { id: 'AL001', name: 'Grade 9' } },
-    { id: 'STU003', name: 'Charlie Brown', email: 'charlie.b@example.com', academicLevel: { id: 'AL002', name: 'Grade 8' } },
-    { id: 'STU004', name: 'Diana Prince', email: 'diana.p@example.com', academicLevel: { id: 'AL001', name: 'Grade 9' } },
-  ];
-
-  const sampleCourses: CourseOption[] = [
-    { id: 'CRS001', title: 'Mathematics' },
-    { id: 'CRS002', title: 'English' },
-    { id: 'CRS003', title: 'Science' },
-    { id: 'CRS004', title: 'Physics' },
-  ];
-
-  const sampleEducators: EducatorOption[] = [
-    { id: 'EDU001', name: 'Mr. John Doe', email: 'john.doe@example.com' },
-    { id: 'EDU002', name: 'Mrs. Jane Smith', email: 'jane.smith@example.com' },
-    { id: 'EDU003', name: 'Ms. Emily White', email: 'emily.white@example.com' },
-    { id: 'EDU004', name: 'Dr. Anne Ndugu', email: 'anne.ndugu@example.com' },
-  ];
-
-  const sampleSubmissions: ExamSubmissionDataForAdmin[] = [
-    {
-      id: 'SUB001', examId: 'EXM001', examTitle: 'Mathematics Midterm', examType: 'MIDTERM', examTotalPoints: 100, examIsOnline: false, examDate: '2025-07-07', examCourseId: 'CRS001', examCourseTitle: 'Mathematics', examCourseAcademicLevels: [{ id: 'AL001', name: 'Grade 9' }], examCreatedByEducatorId: 'EDU001', examCreatedByEducatorName: 'Mr. John Doe', examCreatedByEducatorEmail: 'john.doe@example.com',
-      studentId: 'STU001', studentName: 'Alice Johnson', studentEmail: 'alice.j@example.com', studentAcademicLevel: 'Grade 9', submittedAt: new Date('2025-07-07T10:00:00Z').toISOString(), score: 85.5, feedback: 'Good work.', answers: null, createdAt: '', updatedAt: '',
-    },
-    {
-      id: 'SUB002', examId: 'EXM002', examTitle: 'English Essay', examType: 'ASSIGNMENT_BASED', examTotalPoints: 50, examIsOnline: true, examDate: '2025-07-05', examCourseId: 'CRS002', examCourseTitle: 'English', examCourseAcademicLevels: [{ id: 'AL001', name: 'Grade 9' }], examCreatedByEducatorId: 'EDU002', examCreatedByEducatorName: 'Mrs. Jane Smith', examCreatedByEducatorEmail: 'jane.smith@example.com',
-      studentId: 'STU001', studentName: 'Alice Johnson', studentEmail: 'alice.j@example.com', studentAcademicLevel: 'Grade 9', submittedAt: new Date('2025-07-05T15:50:00Z').toISOString(), score: 42.0, feedback: 'Needs improvement.', answers: {}, createdAt: '', updatedAt: '',
-    },
-    {
-      id: 'SUB003', examId: 'EXM001', examTitle: 'Mathematics Midterm', examType: 'MIDTERM', examTotalPoints: 100, examIsOnline: false, examDate: '2025-07-07', examCourseId: 'CRS001', examCourseTitle: 'Mathematics', examCourseAcademicLevels: [{ id: 'AL001', name: 'Grade 9' }], examCreatedByEducatorId: 'EDU001', examCreatedByEducatorName: 'Mr. John Doe', examCreatedByEducatorEmail: 'john.doe@example.com',
-      studentId: 'STU002', studentName: 'Bob Williams', studentEmail: 'bob.w@example.com', studentAcademicLevel: 'Grade 9', submittedAt: new Date('2025-07-07T10:05:00Z').toISOString(), score: 78.0, feedback: 'Solid.', answers: null, createdAt: '', updatedAt: '',
-    },
-    {
-      id: 'SUB004', examId: 'EXM003', examTitle: 'Science Unit Test', examType: 'UNIT_TEST', examTotalPoints: 100, examIsOnline: true, examDate: '2025-07-10', examCourseId: 'CRS003', examCourseTitle: 'Science', examCourseAcademicLevels: [{ id: 'AL002', name: 'Grade 8' }], examCreatedByEducatorId: 'EDU003', examCreatedByEducatorName: 'Ms. Emily White', examCreatedByEducatorEmail: 'emily.white@example.com',
-      studentId: 'STU003', studentName: 'Charlie Brown', studentEmail: 'charlie.b@example.com', studentAcademicLevel: 'Grade 8', submittedAt: new Date('2025-07-10T09:30:00Z').toISOString(), score: null, feedback: null, answers: {}, createdAt: '', updatedAt: '', // Pending
-    },
-    {
-      id: 'SUB005', examId: 'EXM004', examTitle: 'Physics Final', examType: 'FINAL', examTotalPoints: 100, examIsOnline: true, examDate: '2025-07-15', examCourseId: 'CRS004', examCourseTitle: 'Physics', examCourseAcademicLevels: [{ id: 'AL001', name: 'Grade 9' }], examCreatedByEducatorId: 'EDU004', examCreatedByEducatorName: 'Dr. Anne Ndugu', examCreatedByEducatorEmail: 'anne.ndugu@example.com',
-      studentId: 'STU004', studentName: 'Diana Prince', studentEmail: 'diana.p@example.com', studentAcademicLevel: 'Grade 9', submittedAt: new Date('2025-07-15T11:20:00Z').toISOString(), score: 95.0, feedback: 'Excellent!', answers: {}, createdAt: '', updatedAt: '',
-    },
-  ];
-
-  return { sampleSubmissions, sampleExams, sampleStudents, sampleCourses, sampleEducators };
-};
-
-
-import { serverFetchJson } from "@/lib/api/serverFetch";
-
 export default async function AdminResultsOverviewPageWrapper({ params }: PageProps) {
   const { slug }  = await params;
 
@@ -156,16 +91,6 @@ export default async function AdminResultsOverviewPageWrapper({ params }: PagePr
     }
   } catch (err: any) {
     console.error("[AdminResultsOverviewPageWrapper] Error fetching initial data →", err.message);
-  }
-
-  // If no live database records exist anywhere in the school, provide graceful sample controls
-  if (initialSubmissions.length === 0 && allExams.length === 0 && allStudents.length === 0 && allCourses.length === 0 && allEducators.length === 0) {
-    const { sampleSubmissions, sampleExams, sampleStudents, sampleCourses, sampleEducators } = generateSampleAdminResultsData(companyId);
-    initialSubmissions = sampleSubmissions;
-    allExams = sampleExams;
-    allStudents = sampleStudents;
-    allCourses = sampleCourses;
-    allEducators = sampleEducators;
   }
 
   return (

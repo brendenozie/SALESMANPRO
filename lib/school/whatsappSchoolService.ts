@@ -484,16 +484,17 @@ export async function sendStudentCbcReportCardNotification(
       reportData = await generateCbcReportCard(studentId, {
         companyId,
         termId: options?.termId,
+        releasedOnly: true,
       });
     } catch (err: any) {
       console.warn("Could not generate live report card for WhatsApp alert, falling back to defaults:", err?.message);
     }
   }
 
-  const academicYear = reportData?.termInfo?.academicYear || "2026";
-  const termName = reportData?.termInfo?.term || "Term 1";
+  const academicYear = reportData?.termInfo?.academicYear || "";
+  const termName = reportData?.termInfo?.term || "term";
   const overallRating = reportData?.overallRating;
-  const attendanceRate = reportData?.attendanceSummary?.attendanceRate ?? 96;
+  const attendanceRate = reportData?.attendanceSummary?.attendanceRate ?? null;
 
   const appBaseUrl =
     process.env.NEXTAUTH_URL ||
@@ -505,14 +506,14 @@ export async function sendStudentCbcReportCardNotification(
 
   const ratingDesc = overallRating
     ? `${overallRating.descriptor} (${overallRating.code})`
-    : "Meeting Expectation (ME)";
+    : "Not yet assessed";
 
   const feeNotice =
     reportData?.payLinkUrl && !reportData?.feeClearanceStatus?.isCleared
       ? `\n\n💳 *Fees Status:* ${reportData.feeClearanceStatus.statusText}\n👉 *Pay Balance Online (M-Pesa):*\n${reportData.payLinkUrl}`
       : "";
 
-  const message = `🎓 *${schoolName} - CBC Report Card Published*\n\nDear Parent/Guardian,\n\n*${studentName}*'s ${academicYear} ${termName} CBC Report Card is ready!\n\n• *Overall Assessment:* ${ratingDesc}\n• *Attendance Rate:* ${attendanceRate}%${feeNotice}\n\n👉 *View & Print the Official Sealed Report Card:*\n${reportCardUrl}\n\nWarm regards,\n${schoolName} Academic Office`;
+  const message = `🎓 *${schoolName} - CBC Report Card Published*\n\nDear Parent/Guardian,\n\n*${studentName}*'s ${academicYear} ${termName} CBC Report Card is ready!\n\n• *Overall Assessment:* ${ratingDesc}\n• *Attendance Rate:* ${attendanceRate === null ? "No register yet" : `${attendanceRate}%`}${feeNotice}\n\n👉 *View & Print the Official Sealed Report Card:*\n${reportCardUrl}\n\nWarm regards,\n${schoolName} Academic Office`;
 
   const result = await dispatchSchoolWhatsApp(
     companyId,

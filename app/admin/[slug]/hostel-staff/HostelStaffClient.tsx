@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { Toaster, toast } from "react-hot-toast";
 import { 
   ClockIcon, 
@@ -9,8 +10,6 @@ import {
   CalendarDaysIcon, 
   IdentificationIcon, 
   ChatBubbleLeftEllipsisIcon,
-  SunIcon,
-  MoonIcon,
   UserGroupIcon,
   SparklesIcon
 } from "@heroicons/react/24/outline";
@@ -37,17 +36,8 @@ interface Props {
 const HostelStaffClient = ({ initialStaff = [], schoolId }: Props) => {
   const [staff, setStaff] = useState<StaffMember[]>(initialStaff);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useTheme().resolvedTheme === "dark";
 
-  // Synchronize layout styling variables across document tree
-  useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
 
   // Optimistic Toggle Handler
   const toggleDuty = async (dbId: string, currentIsOnDuty: boolean) => {
@@ -129,13 +119,6 @@ const HostelStaffClient = ({ initialStaff = [], schoolId }: Props) => {
             </span>
           </div>
           
-          {/* <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-violet-500 transition-all shadow-sm"
-            aria-label="Toggle structural theme layout"
-          >
-            {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-          </button> */}
         </div>
 
         {/* Master Control Header Panel */}

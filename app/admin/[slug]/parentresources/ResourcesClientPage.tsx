@@ -1,87 +1,77 @@
-'use client';
-import React, { useState } from 'react';
-import { 
-  MagnifyingGlassIcon, 
-  DocumentIcon, 
-  PlayCircleIcon, 
-  LinkIcon,
-  ArrowDownTrayIcon,
-  BookOpenIcon
-} from '@heroicons/react/24/solid';
+"use client";
 
-export default function ResourcesClientPage({ initialResources }: any) {
-  const [activeTab, setActiveTab] = useState('All');
-  const categories = ['All', 'Academic', 'Policy', 'Tutorial'];
+import React, { useState } from "react";
+import Link from "next/link";
+import { ArrowTopRightOnSquareIcon, DocumentIcon, LinkIcon, PhotoIcon, PlayCircleIcon } from "@heroicons/react/24/solid";
 
-  const filtered = initialResources.filter((r: any) => 
-    activeTab === 'All' || r.category === activeTab
-  );
+interface Resource { id: string; title: string; description: string; type: string; subject: string; url: string }
+
+const ICONS: Record<string, typeof DocumentIcon> = { VIDEO: PlayCircleIcon, AUDIO: PlayCircleIcon, IMAGE: PhotoIcon, LINK: LinkIcon };
+
+export default function ResourcesClientPage({ adminSlug, resources }: { adminSlug: string; resources: Resource[] }) {
+  const [subject, setSubject] = useState("All");
+  const subjects = ["All", ...Array.from(new Set(resources.map((r) => r.subject)))];
+  const shown = resources.filter((r) => subject === "All" || r.subject === subject);
 
   return (
     <div className="space-y-6">
-      {/* Category Tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-hide">
-        {categories.map((cat) => (
-          <button
-            key={cat}
-            onClick={() => setActiveTab(cat)}
-            className={`px-5 py-2 rounded-2xl text-sm font-bold transition-all whitespace-nowrap ${
-              activeTab === cat 
-              ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' 
-              : 'bg-white text-slate-500 hover:bg-slate-50 border border-slate-100'
-            }`}
-          >
-            {cat}
-          </button>
-        ))}
-      </div>
+      {resources.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-2">
+          {subjects.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setSubject(s)}
+              className={`px-5 py-2 rounded-2xl text-sm font-bold transition-all whitespace-nowrap ${
+                subject === s
+                  ? "bg-indigo-600 text-white"
+                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-100 dark:border-slate-800"
+              }`}
+            >
+              {s}
+            </button>
+          ))}
+        </div>
+      )}
 
-      {/* Resources Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        {filtered.map((item: any) => (
-          <div key={item.id} className="group bg-white rounded-3xl p-6 border border-slate-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between">
-            <div>
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center mb-4 transition-transform group-hover:scale-110 ${
-                item.type === 'pdf' ? 'bg-rose-50 text-rose-500' : 
-                item.type === 'video' ? 'bg-blue-50 text-blue-500' : 'bg-amber-50 text-amber-500'
-              }`}>
-                {item.type === 'pdf' && <DocumentIcon className="h-6 w-6" />}
-                {item.type === 'video' && <PlayCircleIcon className="h-6 w-6" />}
-                {item.type === 'link' && <LinkIcon className="h-6 w-6" />}
+      {shown.length === 0 ? (
+        <p className="rounded-3xl border border-dashed border-slate-200 dark:border-slate-700 p-10 text-center text-slate-500 dark:text-slate-400">
+          No materials have been shared for your children&apos;s subjects yet.
+        </p>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {shown.map((item) => {
+            const Icon = ICONS[item.type] || DocumentIcon;
+            return (
+              <div key={item.id} className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800 shadow-sm flex flex-col justify-between">
+                <div>
+                  <div className="w-12 h-12 rounded-2xl flex items-center justify-center mb-4 bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">
+                    <Icon className="h-6 w-6" />
+                  </div>
+                  <p className="text-xs font-bold text-indigo-600 dark:text-indigo-400">{item.subject}</p>
+                  <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-2">{item.title}</h3>
+                  <p className="text-sm text-slate-500 dark:text-slate-400 line-clamp-3">{item.description}</p>
+                </div>
+                <a
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-4 pt-4 border-t border-slate-100 dark:border-slate-800 inline-flex items-center gap-2 text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
+                >
+                  Open <ArrowTopRightOnSquareIcon className="h-4 w-4" />
+                </a>
               </div>
-              
-              <h3 className="text-lg font-bold text-slate-900 mb-2">{item.title}</h3>
-              <p className="text-sm text-slate-500 line-clamp-2 mb-4 leading-relaxed">
-                {item.description}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-between mt-4 pt-4 border-t border-slate-50">
-              <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
-                {item.type === 'pdf' ? item.fileSize : item.duration || 'External Link'}
-              </span>
-              
-              <button className="flex items-center gap-2 text-sm font-bold text-indigo-600 hover:text-indigo-800 transition">
-                {item.type === 'video' ? 'Watch Now' : 'Download'}
-                <ArrowDownTrayIcon className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Help Section */}
-      <div className="mt-12 bg-indigo-900 rounded-3xl p-8 text-white relative overflow-hidden">
-        <div className="relative z-10 md:w-2/3">
-          <h2 className="text-2xl font-bold mb-2">Can't find what you're looking for?</h2>
-          <p className="text-indigo-200 mb-6">Our administration team is happy to provide any specific documents or information you may need.</p>
-          <button className="bg-white text-indigo-900 px-6 py-3 rounded-2xl font-bold hover:bg-indigo-50 transition">
-            Contact Support
-          </button>
+            );
+          })}
         </div>
-        <div className="absolute right-[-20px] bottom-[-20px] opacity-10">
-          <BookOpenIcon className="h-64 w-64 text-white" />
-        </div>
+      )}
+
+      <div className="bg-indigo-900 rounded-3xl p-8 text-white">
+        <h2 className="text-2xl font-bold mb-2">Can&apos;t find what you&apos;re looking for?</h2>
+        <p className="text-indigo-200 mb-6">Ask your child&apos;s teacher or the school office for the document you need.</p>
+        <Link href={`/admin/${adminSlug}/parentmessages`} className="inline-block bg-white text-indigo-900 px-6 py-3 rounded-2xl font-bold hover:bg-indigo-50 transition">
+          Write to the school
+        </Link>
       </div>
     </div>
   );

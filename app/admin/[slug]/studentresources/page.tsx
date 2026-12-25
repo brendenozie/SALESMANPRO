@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { visibleModules } from "@/lib/lms/access";
 import { getBatchLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 import StudentResourcesClient, {
   CourseMaterialResourceItem,
@@ -68,7 +69,7 @@ export default async function StudentResourcesPage({
     accessibleCourseIds.length > 0
       ? prisma.courseMaterial.findMany({
         where: {
-          companyId: company.id,
+          course: { companyId: company.id },
           courseId: { in: accessibleCourseIds },
         },
         include: {
@@ -97,6 +98,7 @@ export default async function StudentResourcesPage({
                   description: true,
                   content: true,
                   videoUrl: true,
+                  isPublished: true,
                   objectives: true,
                 },
               },
@@ -108,7 +110,7 @@ export default async function StudentResourcesPage({
   ]);
 
   const rawLessons = coursesWithLessons.flatMap((c) =>
-    c.modules.flatMap((m) =>
+    visibleModules(c.modules).flatMap((m) =>
       m.lessons.map((l) => ({
         id: l.id,
         title: l.title,

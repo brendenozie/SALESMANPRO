@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { AccountInUseError, familyAccount } from "@/lib/school/familyAccounts";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
 import { z } from "zod";
@@ -103,38 +104,14 @@ async function handlePostParent(request: Request, context: any) {
     return formatResponse(false, null, "Email and Name are required", 400);
   }
 
-  // Matches schema: include capital "Parent" array
-  const existingUser = await prisma.user.findUnique({
-    where: { email },
-    include: { Parent: { select: { id: true } } },
-  });
-
-  // Since User schema dictates Parent[], evaluate its array population bounds
-  if (existingUser && existingUser.Parent.length > 0) {
-    return formatResponse(
-      false,
-      null,
-      "A parent profile already exists for this user.",
-      409,
-    );
-  }
-
   const loginCode = await generateUniqueLoginCode();
 
   // Atomic generation rollback window
   // Execute User and Parent linking inside an Atomic Transaction
-  const newParent = await prisma.$transaction(async (tx) => {
-    let user = existingUser;
-
-    if (!user) {
-      user = await tx.user.create({
-        data: { email, name, image: profilePicture },
-        // 👇 ADD THIS TO MATCH THE TYPE EXPECTED BY "existingUser"
-        include: {
-          Parent: { select: { id: true } },
-        },
-      });
-    }
+  let newParent: any;
+  try {
+  newParent = await prisma.$transaction(async (tx) => {
+    const user = await familyAccount(tx, { email, name, role: "PARENT", companyId, image: profilePicture });
 
     return await tx.parent.create({
       data: {
@@ -151,6 +128,10 @@ async function handlePostParent(request: Request, context: any) {
       },
     });
   });
+  } catch (error: any) {
+    if (error instanceof AccountInUseError) return formatResponse(false, null, error.message, error.statusCode);
+    throw error;
+  }
 
   const responseData = {
     id: newParent.id,

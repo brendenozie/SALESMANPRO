@@ -166,5 +166,5 @@ export const GET = withApiHandler(
       return new Response("Internal Server Error generating attendance register.", { status: 500 });
     }
   },
-  { requireAuth: true, requireTenant: true, requireRateLimit: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"] }
 );

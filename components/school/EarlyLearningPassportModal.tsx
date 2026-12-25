@@ -95,10 +95,10 @@ export default function EarlyLearningPassportModal({
       indicators: "Pencil grip control, scissor handling, and precision shape tracing.",
       score: stats.fineMotorScore,
       level: "Exceeding Expectations",
-      wellBg: "bg-sky-50",
-      iconColor: "text-sky-600",
+      wellBg: "bg-sky-50 dark:bg-sky-950/40",
+      iconColor: "text-sky-600 dark:text-sky-400",
       barColor: "bg-sky-500",
-      badgeBg: "bg-sky-50 text-sky-700 border-sky-200",
+      badgeBg: "bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-900",
       Icon: PaintBrushIcon,
     },
     {
@@ -107,10 +107,10 @@ export default function EarlyLearningPassportModal({
       indicators: "Pattern sequencing, geometric discrimination, and quantitative matching.",
       score: stats.logicScore,
       level: "Exceeding Expectations",
-      wellBg: "bg-emerald-50",
-      iconColor: "text-emerald-600",
+      wellBg: "bg-emerald-50 dark:bg-emerald-950/40",
+      iconColor: "text-emerald-600 dark:text-emerald-400",
       barColor: "bg-emerald-500",
-      badgeBg: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      badgeBg: "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-900",
       Icon: PuzzlePieceIcon,
     },
     {
@@ -119,10 +119,10 @@ export default function EarlyLearningPassportModal({
       indicators: "Phonemic awareness, initial sound recognition, and verbal storytelling.",
       score: stats.phonicsScore,
       level: "Exceeding Expectations",
-      wellBg: "bg-amber-50",
-      iconColor: "text-amber-600",
+      wellBg: "bg-amber-50 dark:bg-amber-950/40",
+      iconColor: "text-amber-600 dark:text-amber-400",
       barColor: "bg-amber-500",
-      badgeBg: "bg-amber-50 text-amber-700 border-amber-200",
+      badgeBg: "bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900",
       Icon: BookOpenIcon,
     },
     {
@@ -131,10 +131,10 @@ export default function EarlyLearningPassportModal({
       indicators: "Active turn-taking, peer empathy, self-regulation, and task perseverance.",
       score: stats.socialKindnessScore,
       level: "Exceeding Expectations",
-      wellBg: "bg-violet-50",
-      iconColor: "text-violet-600",
+      wellBg: "bg-violet-50 dark:bg-violet-950/40",
+      iconColor: "text-violet-600 dark:text-violet-400",
       barColor: "bg-violet-500",
-      badgeBg: "bg-violet-50 text-violet-700 border-violet-200",
+      badgeBg: "bg-violet-50 dark:bg-violet-950/40 text-violet-700 dark:text-violet-300 border-violet-200 dark:border-violet-900",
       Icon: UserGroupIcon,
     },
   ];
@@ -223,9 +223,9 @@ export default function EarlyLearningPassportModal({
         }
       `}</style>
 
-      <div className="relative w-full max-w-3xl bg-[#F8F9FA] rounded-3xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col my-auto max-h-[92vh]">
+      <div className="relative w-full max-w-3xl bg-[#F8F9FA] dark:bg-slate-950 rounded-3xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col my-auto max-h-[92vh]">
         {/* Modal Top Control Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-7 border-b border-slate-200/80 bg-white shrink-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-7 border-b border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 shrink-0">
           <div className="flex items-center gap-3.5">
             <div className="w-11 h-11 rounded-2xl bg-[#ECE8FF] border border-indigo-200/70 flex items-center justify-center text-[#5B46E8] shrink-0">
               <AcademicCapIcon className="w-6 h-6" />
@@ -233,13 +233,13 @@ export default function EarlyLearningPassportModal({
             <div>
               <h2
                 id="passport-modal-title"
-                className="text-base sm:text-lg font-black text-slate-900 tracking-tight"
+                className="text-base sm:text-lg font-black text-slate-900 dark:text-white tracking-tight"
               >
                 Parent Learning Passport
               </h2>
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Official Early Years Progress &amp; Milestone Record •{" "}
-                <span className="font-mono text-slate-600">{passportNo}</span>
+                <span className="font-mono text-slate-600 dark:text-slate-300">{passportNo}</span>
               </p>
             </div>
           </div>
@@ -257,16 +257,16 @@ export default function EarlyLearningPassportModal({
             <button
               type="button"
               onClick={handleDownload}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold shadow-2xs transition active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold shadow-2xs transition active:scale-95 cursor-pointer"
             >
-              <ArrowDownTrayIcon className="w-4 h-4 text-slate-500" />
+              <ArrowDownTrayIcon className="w-4 h-4 text-slate-500 dark:text-slate-400" />
               <span className="hidden sm:inline">Save Copy</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              className="w-9 h-9 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center transition active:scale-95 cursor-pointer ml-1"
+              className="w-9 h-9 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition active:scale-95 cursor-pointer ml-1"
               aria-label="Close Passport"
             >
               <XMarkIcon className="w-5 h-5" />
@@ -279,7 +279,7 @@ export default function EarlyLearningPassportModal({
           <div
             id="active-printable-passport"
             ref={passportRef}
-            className="w-full max-w-[720px] bg-white p-6 sm:p-9 rounded-3xl shadow-sm border border-slate-200/90 text-slate-900 space-y-6"
+            className="w-full max-w-[720px] bg-white dark:bg-slate-900 p-6 sm:p-9 rounded-3xl shadow-sm border border-slate-200/90 dark:border-slate-800 text-slate-900 dark:text-white space-y-6"
           >
             {/* Letterhead Header */}
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-5 border-b-2 border-slate-900">
@@ -288,22 +288,22 @@ export default function EarlyLearningPassportModal({
                   <AcademicCapIcon className="w-4 h-4" />
                   <span>Early Childhood Development &amp; Foundation Stage</span>
                 </div>
-                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900">
+                <h1 className="text-xl sm:text-2xl font-black tracking-tight text-slate-900 dark:text-white">
                   {schoolName}
                 </h1>
-                <p className="text-xs font-medium text-slate-500">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   Competency-Based Learner Milestone &amp; Holistic Growth Passport
                 </p>
               </div>
 
-              <div className="sm:text-right bg-[#F8F9FA] sm:bg-transparent p-3 sm:p-0 rounded-2xl border sm:border-0 border-slate-200/80">
+              <div className="sm:text-right bg-[#F8F9FA] dark:bg-slate-950 sm:bg-transparent p-3 sm:p-0 rounded-2xl border sm:border-0 border-slate-200/80 dark:border-slate-800">
                 <div className="text-xs font-extrabold text-slate-400 tracking-wider">
                   DOCUMENT ID
                 </div>
-                <div className="text-sm font-mono font-black text-slate-900 mt-0.5">
+                <div className="text-sm font-mono font-black text-slate-900 dark:text-white mt-0.5">
                   {passportNo}
                 </div>
-                <div className="text-xs font-medium text-slate-500 mt-0.5">
+                <div className="text-xs font-medium text-slate-500 dark:text-slate-400 mt-0.5">
                   Issued {currentDate}
                 </div>
               </div>
@@ -312,12 +312,12 @@ export default function EarlyLearningPassportModal({
             {/* Learner Summary & Play Milestones Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3.5">
               {/* Learner Details Card */}
-              <div className="sm:col-span-7 bg-[#F8F9FA] rounded-2xl p-4 border border-slate-200/80 grid grid-cols-2 gap-3">
+              <div className="sm:col-span-7 bg-[#F8F9FA] dark:bg-slate-950 rounded-2xl p-4 border border-slate-200/80 dark:border-slate-800 grid grid-cols-2 gap-3">
                 <div>
                   <span className="text-[11px] font-bold text-slate-400 block">
                     Learner Name
                   </span>
-                  <span className="font-black text-slate-900 text-sm mt-0.5 block">
+                  <span className="font-black text-slate-900 dark:text-white text-sm mt-0.5 block">
                     {studentName}
                   </span>
                 </div>
@@ -325,7 +325,7 @@ export default function EarlyLearningPassportModal({
                   <span className="text-[11px] font-bold text-slate-400 block">
                     Learning Stage
                   </span>
-                  <span className="font-bold text-slate-800 text-sm mt-0.5 block">
+                  <span className="font-bold text-slate-800 dark:text-slate-100 text-sm mt-0.5 block">
                     Pre-Primary / EYFS
                   </span>
                 </div>
@@ -333,7 +333,7 @@ export default function EarlyLearningPassportModal({
                   <span className="text-[11px] font-bold text-slate-400 block">
                     Academic Session
                   </span>
-                  <span className="font-semibold text-slate-700 text-xs mt-0.5 block">
+                  <span className="font-semibold text-slate-700 dark:text-slate-200 text-xs mt-0.5 block">
                     2026 Foundation Term
                   </span>
                 </div>
@@ -341,7 +341,7 @@ export default function EarlyLearningPassportModal({
                   <span className="text-[11px] font-bold text-slate-400 block">
                     Overall Standing
                   </span>
-                  <span className="inline-flex items-center gap-1 font-extrabold text-emerald-700 text-xs mt-0.5">
+                  <span className="inline-flex items-center gap-1 font-extrabold text-emerald-700 dark:text-emerald-300 text-xs mt-0.5">
                     <CheckBadgeIcon className="w-4 h-4 text-emerald-500" />
                     <span>Exceeding (EE)</span>
                   </span>
@@ -362,29 +362,29 @@ export default function EarlyLearningPassportModal({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2.5 mt-3">
-                  <div className="bg-white rounded-xl p-2.5 border border-amber-200/80 flex items-center gap-2.5">
-                    <div className="w-8 h-8 rounded-lg bg-[#FFFBEB] flex items-center justify-center text-amber-500 shrink-0">
+                  <div className="bg-white dark:bg-slate-900 rounded-xl p-2.5 border border-amber-200/80 flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-lg bg-[#FFFBEB] dark:bg-slate-950 flex items-center justify-center text-amber-500 shrink-0">
                       <StarIcon className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="text-base font-black text-slate-900 leading-none">
+                      <div className="text-base font-black text-slate-900 dark:text-white leading-none">
                         {stats.totalStars}
                       </div>
-                      <div className="text-[10px] font-bold text-slate-500 mt-0.5">
+                      <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
                         Golden Stars
                       </div>
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-xl p-2.5 border border-indigo-200/70 flex items-center gap-2.5">
+                  <div className="bg-white dark:bg-slate-900 rounded-xl p-2.5 border border-indigo-200/70 flex items-center gap-2.5">
                     <div className="w-8 h-8 rounded-lg bg-[#ECE8FF] flex items-center justify-center text-[#5B46E8] shrink-0">
                       <SparklesIcon className="w-5 h-5" />
                     </div>
                     <div>
-                      <div className="text-base font-black text-slate-900 leading-none">
+                      <div className="text-base font-black text-slate-900 dark:text-white leading-none">
                         {stats.completedCount}
                       </div>
-                      <div className="text-[10px] font-bold text-slate-500 mt-0.5">
+                      <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
                         Quests Done
                       </div>
                     </div>
@@ -396,7 +396,7 @@ export default function EarlyLearningPassportModal({
             {/* 4 Developmental Growth Areas */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <h3 className="text-sm font-black text-slate-900 tracking-tight">
+                <h3 className="text-sm font-black text-slate-900 dark:text-white tracking-tight">
                   Developmental Milestone Assessments
                 </h3>
                 <span className="text-[11px] font-semibold text-slate-400">
@@ -410,7 +410,7 @@ export default function EarlyLearningPassportModal({
                   return (
                     <div
                       key={domain.id}
-                      className="rounded-2xl p-4 bg-white border border-slate-200/90 flex flex-col justify-between gap-3"
+                      className="rounded-2xl p-4 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 flex flex-col justify-between gap-3"
                     >
                       <div className="flex items-start gap-3">
                         <div
@@ -419,10 +419,10 @@ export default function EarlyLearningPassportModal({
                           <IconComponent className={`w-5 h-5 ${domain.iconColor}`} />
                         </div>
                         <div className="min-w-0 flex-1">
-                          <h4 className="text-xs font-extrabold text-slate-900 leading-snug">
+                          <h4 className="text-xs font-extrabold text-slate-900 dark:text-white leading-snug">
                             {domain.title}
                           </h4>
-                          <p className="text-[11px] text-slate-500 leading-relaxed mt-0.5">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed mt-0.5">
                             {domain.indicators}
                           </p>
                         </div>
@@ -435,11 +435,11 @@ export default function EarlyLearningPassportModal({
                           >
                             {domain.level}
                           </span>
-                          <span className="font-mono font-black text-slate-800">
+                          <span className="font-mono font-black text-slate-800 dark:text-slate-100">
                             {domain.score}%
                           </span>
                         </div>
-                        <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div className="h-2 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                           <div
                             className={`h-full ${domain.barColor} rounded-full`}
                             style={{ width: `${domain.score}%` }}
@@ -453,11 +453,11 @@ export default function EarlyLearningPassportModal({
             </div>
 
             {/* Educator Narrative Observations */}
-            <div className="bg-[#F8F9FA] rounded-2xl p-4 sm:p-5 border border-slate-200/80 space-y-1.5">
-              <div className="text-xs font-extrabold text-slate-800">
+            <div className="bg-[#F8F9FA] dark:bg-slate-950 rounded-2xl p-4 sm:p-5 border border-slate-200/80 dark:border-slate-800 space-y-1.5">
+              <div className="text-xs font-extrabold text-slate-800 dark:text-slate-100">
                 Educator Observations &amp; Holistic Remarks
               </div>
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 &ldquo;{studentName} demonstrates joyful curiosity, sustained focus during hands-on
                 play activities, and warm collaboration with classmates. Fine motor coordination and
                 early letter-sound recognition are progressing confidently ahead of the foundation
@@ -466,41 +466,41 @@ export default function EarlyLearningPassportModal({
             </div>
 
             {/* Official Endorsement Signatures */}
-            <div className="pt-4 border-t border-slate-200">
+            <div className="pt-4 border-t border-slate-200 dark:border-slate-800">
               <div className="grid grid-cols-3 gap-6 text-center text-[11px]">
                 <div>
-                  <div className="border-b border-slate-300 h-10 mb-1.5" />
-                  <span className="font-bold text-slate-800 block">Class Lead Educator</span>
+                  <div className="border-b border-slate-300 dark:border-slate-700 h-10 mb-1.5" />
+                  <span className="font-bold text-slate-800 dark:text-slate-100 block">Class Lead Educator</span>
                   <span className="text-[10px] text-slate-400">Signature</span>
                 </div>
                 <div>
-                  <div className="border-b border-slate-300 h-10 mb-1.5" />
-                  <span className="font-bold text-slate-800 block">
+                  <div className="border-b border-slate-300 dark:border-slate-700 h-10 mb-1.5" />
+                  <span className="font-bold text-slate-800 dark:text-slate-100 block">
                     Head of Foundation Stage
                   </span>
                   <span className="text-[10px] text-slate-400">Official Endorsement</span>
                 </div>
                 <div>
-                  <div className="border-b border-slate-300 h-10 mb-1.5" />
-                  <span className="font-bold text-slate-800 block">School Stamp &amp; Date</span>
+                  <div className="border-b border-slate-300 dark:border-slate-700 h-10 mb-1.5" />
+                  <span className="font-bold text-slate-800 dark:text-slate-100 block">School Stamp &amp; Date</span>
                   <span className="text-[10px] text-slate-400">{currentDate}</span>
                 </div>
               </div>
             </div>
 
             {/* Document Footer */}
-            <div className="pt-3 border-t border-slate-100 text-center text-[10px] text-slate-400">
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-center text-[10px] text-slate-400">
               Official Early Years Foundation Stage Passport issued by {schoolName}.
             </div>
           </div>
         </div>
 
         {/* Modal Bottom Action Bar */}
-        <div className="px-5 py-3.5 sm:px-7 border-t border-slate-200/80 bg-white flex items-center justify-between gap-3 shrink-0">
+        <div className="px-5 py-3.5 sm:px-7 border-t border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-between gap-3 shrink-0">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-2xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 transition cursor-pointer"
+            className="px-4 py-2 rounded-2xl border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold hover:bg-slate-50 dark:hover:bg-slate-800 transition cursor-pointer"
           >
             Close Preview
           </button>

@@ -1,6 +1,6 @@
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -41,7 +41,7 @@ async function getExams(request: Request, { params }: { params: { courseId: stri
       take: 200,
       where: {
         courseId,
-        // companyId: educator.companyId,
+        companyId: educator.companyId,
         // createdByEducatorId: educatorId,
         // ...(classroomId && { classroomId }), // Only filter by classroom if provided
       },
@@ -88,7 +88,7 @@ async function getExams(request: Request, { params }: { params: { courseId: stri
 
 // POST /api/teacher/courses/[courseId]/exams
 async function postExam(request: Request, context: any) {
-  const companyId = context.companyId || context.user?.companyId;
+  const companyId = context.companyId;
   try {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
@@ -108,13 +108,11 @@ async function postExam(request: Request, context: any) {
       durationMinutes,
       autoGrade,
       courseId, 
-      educatorId, 
-      companyId,
       classroomId 
     } = body;
 
     // Validation
-    if (!title || !date || !courseId || !educatorId || !companyId) {
+    if (!title || !date || !courseId) {
       return formatResponse(false, null, 'Missing required exam fields', 400);
     }
 
@@ -132,13 +130,13 @@ async function postExam(request: Request, context: any) {
       durationMinutes: durationMinutes ? parseInt(durationMinutes) : null,
       autoGrade: Boolean(autoGrade),
       courseId,
-      createdByEducatorId: educatorId,
       companyId,
       classroomId: classroomId || null,
     };
 
     let exam;
     if (id) {
+      if (!(await prisma.exam.findFirst({ where: { id, companyId, courseId }, select: { id: true } }))) return formatResponse(false, null, 'Exam not found', 404);
       // Update existing exam
       exam = await prisma.exam.update({
         where: { id },
@@ -147,7 +145,7 @@ async function postExam(request: Request, context: any) {
     } else {
       // Create new exam
       exam = await prisma.exam.create({
-        data: examData
+        data: { ...examData, createdByEducatorId: context.teacher.id }
       });
     }
 
@@ -161,27 +159,26 @@ async function postExam(request: Request, context: any) {
 
 // DELETE /api/teacher/courses/[courseId]/exams/[examId] (Usually handled in a /[examId] sub-route)
 // For simplicity in one file, we can check for examId in query or path
-async function deleteExam(request: Request) {
+async function deleteExam(request: Request, context: any) {
   const { searchParams } = new URL(request.url);
   const examId = searchParams.get('examId');
-  const educatorId = searchParams.get('educatorId');
 
-  if (!examId || !educatorId) {
-    return formatResponse(false, null, 'Missing examId or educatorId', 400);
+  if (!isValidObjectId(examId)) {
+    return formatResponse(false, null, 'Missing examId', 400);
   }
 
   try {
     // Check ownership before deleting
     const exam = await prisma.exam.findUnique({
-      where: { id: examId },
-      select: { createdByEducatorId: true }
+      where: { id: examId! },
+      select: { createdByEducatorId: true, companyId: true }
     });
 
-    if (!exam || exam.createdByEducatorId !== educatorId) {
+    if (!exam || exam.companyId !== context.companyId || (context.scope && exam.createdByEducatorId !== context.teacher.id)) {
       return formatResponse(false, null, 'Exam not found or unauthorized', 404);
     }
 
-    await prisma.exam.delete({ where: { id: examId } });
+    await prisma.exam.delete({ where: { id: examId! } });
     return formatResponse(true, null, 'Exam deleted successfully', 200);
 
   } catch (error: any) {
@@ -190,6 +187,6 @@ async function deleteExam(request: Request) {
   }
 }
 
-export const GET = withApiHandler(getExams, { requireAuth: true });
-export const POST = withApiHandler(postExam, { requireAuth: true });
-export const DELETE = withApiHandler(deleteExam, { requireAuth: true });
+export const GET = withTeacherApi(getExams);
+export const POST = withTeacherApi(postExam);
+export const DELETE = withTeacherApi(deleteExam);

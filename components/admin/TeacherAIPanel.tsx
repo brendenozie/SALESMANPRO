@@ -180,28 +180,28 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden p-6 md:p-8 font-sans">
+    <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden p-6 md:p-8 font-sans">
       {/* Panel Header */}
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-6 border-b border-slate-100">
+      <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-6 border-b border-slate-100 dark:border-slate-800">
         <div className="flex items-center gap-3">
           <div className="p-3 bg-gradient-to-tr from-indigo-500 to-purple-500 text-white rounded-2xl shadow-md shadow-indigo-100">
             <SparklesIcon className="h-6 w-6 stroke-[2px]" />
           </div>
           <div>
-            <h2 className="text-xl font-black text-slate-900 flex items-center gap-2">
+            <h2 className="text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
               AI Teaching Copilot
-              <span className="px-2.5 py-0.5 bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase rounded-full tracking-wider border border-indigo-100">
+              <span className="px-2.5 py-0.5 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 text-[10px] font-black uppercase rounded-full tracking-wider border border-indigo-100 dark:border-indigo-900">
                 Teacher Only
               </span>
             </h2>
-            <p className="text-xs text-slate-500 font-medium">
+            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
               Curriculum aligned lesson planning, assignment design & instant grading assistance.
             </p>
           </div>
         </div>
 
         {/* Tab Navigation */}
-        <div className="flex gap-1.5 p-1 bg-slate-100/80 rounded-2xl border border-slate-200/60 overflow-x-auto max-w-full">
+        <div className="flex gap-1.5 p-1 bg-slate-100/80 dark:bg-slate-800/80 rounded-2xl border border-slate-200/60 dark:border-slate-800 overflow-x-auto max-w-full">
           {[
             { id: "lesson", label: "Lesson Planner", icon: BookOpenIcon },
             { id: "assignment", label: "Assignments", icon: ClipboardDocumentCheckIcon },
@@ -221,8 +221,8 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
                 }}
                 className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition-all ${
                   isActive
-                    ? "bg-white text-indigo-700 shadow-sm border border-slate-200/50"
-                    : "text-slate-600 hover:text-slate-900"
+                    ? "bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-sm border border-slate-200/50 dark:border-slate-800"
+                    : "text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -237,7 +237,7 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pt-6">
         {/* Form Inputs (Left Column) */}
         <div className="lg:col-span-5 space-y-4">
-          <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200/80 space-y-4">
+          <div className="bg-slate-50 dark:bg-slate-950 p-6 rounded-2xl border border-slate-200/80 dark:border-slate-800 space-y-4">
             <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">
               Configuration Parameters
             </h3>
@@ -246,50 +246,50 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
             {activeTab === "lesson" && (
               <>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Subject</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Subject</label>
                   <input
                     type="text"
                     value={lessonForm.subject}
                     onChange={(e) => setLessonForm({ ...lessonForm, subject: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Topic</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Topic</label>
                   <input
                     type="text"
                     value={lessonForm.topic}
                     onChange={(e) => setLessonForm({ ...lessonForm, topic: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Grade Level</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Grade Level</label>
                     <input
                       type="text"
                       value={lessonForm.gradeLevel}
                       onChange={(e) => setLessonForm({ ...lessonForm, gradeLevel: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Duration (Mins)</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Duration (Mins)</label>
                     <input
                       type="number"
                       value={lessonForm.duration}
                       onChange={(e) => setLessonForm({ ...lessonForm, duration: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Learning Objectives</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Learning Objectives</label>
                   <textarea
                     rows={2}
                     value={lessonForm.objectives}
                     onChange={(e) => setLessonForm({ ...lessonForm, objectives: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
               </>
@@ -299,30 +299,30 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
             {activeTab === "assignment" && (
               <>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Course / Subject</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Course / Subject</label>
                   <input
                     type="text"
                     value={assignmentForm.courseName}
                     onChange={(e) => setAssignmentForm({ ...assignmentForm, courseName: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Assignment Topic</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Assignment Topic</label>
                   <input
                     type="text"
                     value={assignmentForm.topic}
                     onChange={(e) => setAssignmentForm({ ...assignmentForm, topic: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Assignment Type</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Assignment Type</label>
                     <select
                       value={assignmentForm.type}
                       onChange={(e) => setAssignmentForm({ ...assignmentForm, type: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                     >
                       <option value="HOMEWORK">Homework</option>
                       <option value="PROJECT">Project</option>
@@ -331,12 +331,12 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Max Points</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Max Points</label>
                     <input
                       type="number"
                       value={assignmentForm.totalPoints}
                       onChange={(e) => setAssignmentForm({ ...assignmentForm, totalPoints: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                     />
                   </div>
                 </div>
@@ -347,39 +347,39 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
             {activeTab === "assessment" && (
               <>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Subject</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Subject</label>
                   <input
                     type="text"
                     value={assessmentForm.subject}
                     onChange={(e) => setAssessmentForm({ ...assessmentForm, subject: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Topic</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Topic</label>
                   <input
                     type="text"
                     value={assessmentForm.topic}
                     onChange={(e) => setAssessmentForm({ ...assessmentForm, topic: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Question Count</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Question Count</label>
                     <input
                       type="number"
                       value={assessmentForm.questionCount}
                       onChange={(e) => setAssessmentForm({ ...assessmentForm, questionCount: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Question Type</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Question Type</label>
                     <select
                       value={assessmentForm.type}
                       onChange={(e) => setAssessmentForm({ ...assessmentForm, type: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                     >
                       <option value="MULTIPLE_CHOICE">Multiple Choice</option>
                       <option value="SHORT_ANSWER">Short Answer</option>
@@ -394,30 +394,30 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
             {activeTab === "grading" && (
               <>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Assignment Title</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Assignment Title</label>
                   <input
                     type="text"
                     value={gradingForm.assignmentTitle}
                     onChange={(e) => setGradingForm({ ...gradingForm, assignmentTitle: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Student Answer</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Student Answer</label>
                   <textarea
                     rows={3}
                     value={gradingForm.submissionContent}
                     onChange={(e) => setGradingForm({ ...gradingForm, submissionContent: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Grading Rubric / Criteria</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Grading Rubric / Criteria</label>
                   <textarea
                     rows={2}
                     value={gradingForm.rubric}
                     onChange={(e) => setGradingForm({ ...gradingForm, rubric: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
               </>
@@ -427,48 +427,48 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
             {activeTab === "comment" && (
               <>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Student Name</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Student Name</label>
                   <input
                     type="text"
                     value={commentForm.studentName}
                     onChange={(e) => setCommentForm({ ...commentForm, studentName: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Subject</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Subject</label>
                     <input
                       type="text"
                       value={commentForm.subject}
                       onChange={(e) => setCommentForm({ ...commentForm, subject: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">Score (%)</label>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Score (%)</label>
                     <input
                       type="number"
                       value={commentForm.gradeScore}
                       onChange={(e) => setCommentForm({ ...commentForm, gradeScore: e.target.value })}
-                      className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                      className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">Teacher Observations</label>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Teacher Observations</label>
                   <textarea
                     rows={2}
                     value={commentForm.behavior}
                     onChange={(e) => setCommentForm({ ...commentForm, behavior: e.target.value })}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-xs font-semibold outline-none focus:border-indigo-500 transition-all"
                   />
                 </div>
               </>
             )}
 
             {error && (
-              <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs font-medium text-rose-700">
+              <div className="p-3 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 rounded-xl text-xs font-medium text-rose-700 dark:text-rose-300">
                 {error}
               </div>
             )}
@@ -476,7 +476,7 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
             <button
               onClick={handleGenerate}
               disabled={loading}
-              className="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-100 transition-all flex items-center justify-center gap-2"
+              className="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-600 text-white font-bold text-xs rounded-xl shadow-lg shadow-indigo-100 transition-all flex items-center justify-center gap-2"
             >
               {loading ? (
                 <>
@@ -527,10 +527,10 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
 
             <div className="flex-1 py-4 overflow-y-auto max-h-[500px]">
               {!result && !loading && (
-                <div className="h-full flex flex-col items-center justify-center text-center p-8 text-slate-500 space-y-2">
-                  <SparklesIcon className="h-10 w-10 text-slate-700 stroke-[1.5px]" />
+                <div className="h-full flex flex-col items-center justify-center text-center p-8 text-slate-500 dark:text-slate-400 space-y-2">
+                  <SparklesIcon className="h-10 w-10 text-slate-700 dark:text-slate-200 stroke-[1.5px]" />
                   <p className="text-xs font-bold text-slate-400">Ready to draft educational content</p>
-                  <p className="text-[11px] text-slate-600 max-w-sm">
+                  <p className="text-[11px] text-slate-600 dark:text-slate-300 max-w-sm">
                     Configure your parameters on the left and click Generate. Content is presented as a draft for your review before saving.
                   </p>
                 </div>
@@ -540,7 +540,7 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
                 <div className="h-full flex flex-col items-center justify-center text-center p-8 space-y-3">
                   <ArrowPathIcon className="h-8 w-8 text-indigo-400 animate-spin" />
                   <p className="text-xs font-bold text-slate-300">Generating structured curriculum content...</p>
-                  <p className="text-[11px] text-slate-500">Aligning with pedagogical objectives and rubrics</p>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Aligning with pedagogical objectives and rubrics</p>
                 </div>
               )}
 
@@ -647,7 +647,7 @@ export default function TeacherAIPanel({ companyId, currentUserId }: TeacherAIPa
             </div>
 
             {/* Teacher Approval Invariant Notice */}
-            <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+            <div className="pt-3 border-t border-slate-800 flex items-center justify-between text-[10px] text-slate-500 dark:text-slate-400 font-mono">
               <span>* AI INVARIANT: All drafts require teacher review before persistence.</span>
               <span>Educator Copilot v1.0</span>
             </div>

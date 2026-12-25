@@ -172,5 +172,5 @@ async function handlePostFeeRecord(request: Request, context: any) {
 
 
 // Export the refactored handlers wrapped in withApiHandler
-export const GET = withApiHandler(handleGetFeeRecords, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { schoolId: "company", studentId: "student", studentIds: "student", feeItemIds: "feeItem", feeItemId: "feeItem" } });
+export const GET = withApiHandler(handleGetFeeRecords, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { schoolId: "company", studentId: "student", studentIds: "student", feeItemIds: "feeItem", feeItemId: "feeItem" } });
 export const POST = withApiHandler(handlePostFeeRecord, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { schoolId: "company", studentId: "student", studentIds: "student", feeItemIds: "feeItem", feeItemId: "feeItem" } });

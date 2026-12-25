@@ -70,25 +70,25 @@ export default function TeachersSchedulePageClient({
 
   const getEventStyles = (type: string) => {
     switch (type.toUpperCase()) {
-      case 'CLASS': return { icon: <BookOpenIcon />, color: 'bg-indigo-600', light: 'bg-indigo-50', text: 'text-indigo-700' };
-      case 'MEETING': return { icon: <UsersIcon />, color: 'bg-emerald-500', light: 'bg-emerald-50', text: 'text-emerald-700' };
-      case 'WORKSHOP': return { icon: <BriefcaseIcon />, color: 'bg-amber-500', light: 'bg-amber-50', text: 'text-amber-700' };
-      default: return { icon: <SparklesIcon />, color: 'bg-slate-500', light: 'bg-slate-50', text: 'text-slate-700' };
+      case 'CLASS': return { icon: <BookOpenIcon />, color: 'bg-indigo-600', light: 'bg-indigo-50 dark:bg-indigo-950/40', text: 'text-indigo-700 dark:text-indigo-300' };
+      case 'MEETING': return { icon: <UsersIcon />, color: 'bg-emerald-500', light: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-700 dark:text-emerald-300' };
+      case 'WORKSHOP': return { icon: <BriefcaseIcon />, color: 'bg-amber-500', light: 'bg-amber-50 dark:bg-amber-950/40', text: 'text-amber-700 dark:text-amber-300' };
+      default: return { icon: <SparklesIcon />, color: 'bg-slate-500', light: 'bg-slate-50 dark:bg-slate-950', text: 'text-slate-700 dark:text-slate-200' };
     }
   };
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC] p-4 lg:p-8 font-sans">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950 p-4 lg:p-8 font-sans">
       <div className="max-w-5xl mx-auto space-y-6">
         
         {/* Header Section */}
         <header className="flex flex-col md:flex-row md:items-end justify-between gap-6 print:hidden">
           <div>
-            <div className="flex items-center gap-2 text-indigo-600 font-bold text-sm uppercase tracking-widest mb-2">
+            <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 font-bold text-sm uppercase tracking-widest mb-2">
                 <div className="h-2 w-2 rounded-full bg-indigo-600 animate-pulse" />
                 Live Schedule
             </div>
-            <h1 className="text-4xl font-black text-slate-900 tracking-tight">
+            <h1 className="text-4xl font-black text-slate-900 dark:text-white tracking-tight">
               {educator.name.split(' ')[0]}&apos;s <span className="text-slate-400">Planner</span>
             </h1>
           </div>
@@ -96,14 +96,14 @@ export default function TeachersSchedulePageClient({
           <div className="flex items-center gap-3">
             <button 
               onClick={() => window.print()}
-              className="p-3 bg-white border border-slate-200 rounded-2xl text-slate-600 hover:bg-slate-50 transition-all shadow-sm"
+              className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm"
             >
               <PrinterIcon className="h-5 w-5" />
             </button>
-            <div className="h-12 w-[1px] bg-slate-200 mx-2 hidden md:block" />
+            <div className="h-12 w-[1px] bg-slate-200 dark:bg-slate-700 mx-2 hidden md:block" />
             <div className="text-right hidden md:block">
                 <p className="text-xs font-black text-slate-400 uppercase tracking-tighter">Current Role</p>
-                <p className="text-sm font-bold text-slate-700">{educator.role}</p>
+                <p className="text-sm font-bold text-slate-700 dark:text-slate-200">{educator.role}</p>
             </div>
           </div>
         </header>
@@ -116,7 +116,7 @@ export default function TeachersSchedulePageClient({
                 d.setDate(d.getDate() - 7);
                 setSelectedDate(d.toISOString().split('T')[0]);
              }}
-             className="p-3 hover:bg-slate-50 rounded-2xl transition-colors text-slate-400"
+             className="p-3 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-2xl transition-colors text-slate-400"
             >
              <ChevronLeftIcon className="h-5 w-5" />
            </button>
@@ -130,7 +130,7 @@ export default function TeachersSchedulePageClient({
                    key={iso}
                    onClick={() => setSelectedDate(iso)}
                    className={`flex flex-col items-center p-3 min-w-[60px] rounded-2xl transition-all ${
-                     isActive ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'hover:bg-slate-50 text-slate-500'
+                     isActive ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200' : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-500 dark:text-slate-400'
                    }`}
                  >
                    <span className="text-[10px] font-black uppercase tracking-widest opacity-70">
@@ -148,7 +148,7 @@ export default function TeachersSchedulePageClient({
                 d.setDate(d.getDate() + 7);
                 setSelectedDate(d.toISOString().split('T')[0]);
              }}
-             className="p-3 hover:bg-slate-50 rounded-2xl transition-colors text-slate-400"
+             className="p-3 hover:bg-slate-50 dark:hover:bg-slate-800 rounded-2xl transition-colors text-slate-400"
             >
              <ChevronRightIcon className="h-5 w-5" />
            </button>
@@ -160,18 +160,18 @@ export default function TeachersSchedulePageClient({
             {/* Timeline Column */}
             <div className="lg:col-span-8 space-y-4">
                 <div className="flex items-center justify-between px-4">
-                    <h3 className="text-lg font-bold text-slate-800">
+                    <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
                         {new Date(selectedDate).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
                     </h3>
                     <input 
                         type="date" 
                         value={selectedDate}
                         onChange={(e) => setSelectedDate(e.target.value)}
-                        className="text-xs font-bold text-indigo-600 bg-indigo-50 border-none rounded-lg px-3 py-1 focus:ring-0 cursor-pointer"
+                        className="text-xs font-bold text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 border-none rounded-lg px-3 py-1 focus:ring-0 cursor-pointer"
                     />
                 </div>
 
-                <div className="relative pl-8 space-y-6 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200">
+                <div className="relative pl-8 space-y-6 before:absolute before:left-[11px] before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-200 dark:before:bg-slate-700">
                     <AnimatePresence mode="wait">
                         {currentDayScheduleAndEvents.length > 0 ? (
                             currentDayScheduleAndEvents.map((item, idx) => {
@@ -186,14 +186,14 @@ export default function TeachersSchedulePageClient({
                                         {/* Timeline Dot */}
                                         <div className={`absolute -left-[26px] top-1.5 h-4 w-4 rounded-full border-4 border-white shadow-sm ${style.color}`} />
                                         
-                                        <div className="bg-white rounded-3xl p-5 border border-slate-100 shadow-sm hover:shadow-md transition-all group">
+                                        <div className="bg-white dark:bg-slate-900 rounded-3xl p-5 border border-slate-100 dark:border-slate-800 shadow-sm hover:shadow-md transition-all group">
                                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                                                 <div className="space-y-1">
                                                     <div className="flex items-center gap-2 text-xs font-black text-slate-400 uppercase tracking-tighter">
                                                         <ClockIcon className="h-3.5 w-3.5" />
                                                         {item.startTime} — {item.endTime}
                                                     </div>
-                                                    <h4 className="text-xl font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">
+                                                    <h4 className="text-xl font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
                                                         {item.title}
                                                     </h4>
                                                     <div className="flex flex-wrap gap-3 mt-2">
@@ -226,12 +226,12 @@ export default function TeachersSchedulePageClient({
                                 );
                             })
                         ) : (
-                            <div className="bg-slate-50 rounded-[2rem] border-2 border-dashed border-slate-200 p-12 text-center">
-                                <div className="bg-white h-16 w-16 rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-sm">
+                            <div className="bg-slate-50 dark:bg-slate-950 rounded-[2rem] border-2 border-dashed border-slate-200 dark:border-slate-800 p-12 text-center">
+                                <div className="bg-white dark:bg-slate-900 h-16 w-16 rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-sm">
                                     <SparklesIcon className="h-8 w-8 text-slate-300" />
                                 </div>
-                                <h4 className="text-lg font-bold text-slate-900">Clear Skies!</h4>
-                                <p className="text-slate-500 text-sm max-w-[240px] mx-auto mt-1">No scheduled classes or events for this date. Use this time for deep work.</p>
+                                <h4 className="text-lg font-bold text-slate-900 dark:text-white">Clear Skies!</h4>
+                                <p className="text-slate-500 dark:text-slate-400 text-sm max-w-[240px] mx-auto mt-1">No scheduled classes or events for this date. Use this time for deep work.</p>
                             </div>
                         )}
                     </AnimatePresence>
@@ -240,23 +240,23 @@ export default function TeachersSchedulePageClient({
 
             {/* Sidebar Stats Column */}
             <div className="lg:col-span-4 space-y-6">
-                <div className="bg-white p-6 rounded-[2rem] border border-slate-200 shadow-sm">
+                <div className="bg-white dark:bg-slate-900 p-6 rounded-[2rem] border border-slate-200 dark:border-slate-800 shadow-sm">
                     <h5 className="text-xs font-black text-slate-400 uppercase tracking-widest mb-6">Daily Snapshot</h5>
                     <div className="space-y-4">
                         <StatRow 
                             label="Total Sessions" 
                             value={currentDayScheduleAndEvents.length} 
-                            icon={<CalendarDaysIcon className="h-5 w-5 text-indigo-600" />} 
+                            icon={<CalendarDaysIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />} 
                         />
                         <StatRow 
                             label="Classes" 
                             value={currentDayScheduleAndEvents.filter(e => e.category === 'class').length} 
-                            icon={<BookOpenIcon className="h-5 w-5 text-emerald-600" />} 
+                            icon={<BookOpenIcon className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />} 
                         />
                         <StatRow 
                             label="Meetings" 
                             value={currentDayScheduleAndEvents.filter(e => e.category !== 'class').length} 
-                            icon={<UsersIcon className="h-5 w-5 text-amber-600" />} 
+                            icon={<UsersIcon className="h-5 w-5 text-amber-600 dark:text-amber-400" />} 
                         />
                     </div>
                 </div>
@@ -288,14 +288,14 @@ export default function TeachersSchedulePageClient({
 
 function StatRow({ label, value, icon }: { label: string; value: number | string; icon: React.ReactNode }) {
     return (
-        <div className="flex items-center justify-between p-3 rounded-2xl hover:bg-slate-50 transition-colors">
+        <div className="flex items-center justify-between p-3 rounded-2xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
             <div className="flex items-center gap-3">
-                <div className="p-2 bg-slate-50 rounded-xl">
+                <div className="p-2 bg-slate-50 dark:bg-slate-950 rounded-xl">
                     {icon}
                 </div>
-                <span className="text-sm font-bold text-slate-600">{label}</span>
+                <span className="text-sm font-bold text-slate-600 dark:text-slate-300">{label}</span>
             </div>
-            <span className="text-xl font-black text-slate-900">{value}</span>
+            <span className="text-xl font-black text-slate-900 dark:text-white">{value}</span>
         </div>
     );
 }

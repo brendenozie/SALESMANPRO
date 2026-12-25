@@ -179,50 +179,50 @@ const calculateGrade = (score: number): string => {
 };
 
 return (
-    <div className="p-8 mx-auto bg-gray-50 min-h-screen">
+    <div className="p-8 mx-auto bg-gray-50 dark:bg-slate-950 min-h-screen">
       {/* Dynamic Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-8">
         <div>
-          <button onClick={() => window.history.back()} className="flex items-center text-sm font-medium text-indigo-600 hover:text-indigo-800 transition-colors">
+          <button onClick={() => window.history.back()} className="flex items-center text-sm font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-200 transition-colors">
             <ArrowLeftIcon className="h-4 w-4 mr-1" /> Back to Dashboard
           </button>
-          <h1 className="text-3xl font-bold text-gray-900 mt-2">{examTitle || 'Grade Entry'}</h1>
-          <p className="text-gray-500">Managing {students.length} students</p>
+          <h1 className="text-3xl font-bold text-gray-900 dark:text-white mt-2">{examTitle || 'Grade Entry'}</h1>
+          <p className="text-gray-500 dark:text-slate-400">Managing {students.length} students</p>
         </div>
 
         <div className="flex flex-wrap gap-3">
-          <div className="flex items-center bg-white px-4 py-2 rounded-xl border shadow-sm">
-            <span className="text-sm text-gray-500 mr-2">Class Avg:</span>
-            <span className="font-bold text-indigo-600 text-lg">{average}%</span>
+          <div className="flex items-center bg-white dark:bg-slate-900 px-4 py-2 rounded-xl border shadow-sm">
+            <span className="text-sm text-gray-500 dark:text-slate-400 mr-2">Class Avg:</span>
+            <span className="font-bold text-indigo-600 dark:text-indigo-400 text-lg">{average}%</span>
           </div>
 
           <div className="relative group">
-            <button className="flex items-center px-4 py-2 bg-white border border-indigo-100 text-indigo-600 rounded-xl hover:bg-indigo-50 transition-all shadow-sm font-semibold">
+            <button className="flex items-center px-4 py-2 bg-white dark:bg-slate-900 border border-indigo-100 dark:border-indigo-900 text-indigo-600 dark:text-indigo-400 rounded-xl hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-all shadow-sm font-semibold">
               <SparklesIcon className="h-5 w-5 mr-2" />
               Auto-fill
               <ChevronDownIcon className="h-4 w-4 ml-2 opacity-50" />
             </button>
 
             {/* Dropdown Menu - Appears on Hover/Click */}
-            <div className="absolute right-0 mt-2 w-48 bg-white border border-gray-100 rounded-2xl shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 overflow-hidden">
-              <div className="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-50">
+            <div className="absolute right-0 mt-2 w-48 bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-2xl shadow-xl opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all z-50 overflow-hidden">
+              <div className="px-4 py-2 text-xs font-bold text-gray-400 uppercase tracking-widest border-b border-gray-50 dark:border-slate-800">
                 Set Empty Rows To:
               </div>
               <button 
                 onClick={() => bulkAutoFill(100)}
-                className="w-full text-left px-4 py-3 text-sm hover:bg-green-50 text-green-700 font-medium flex justify-between items-center"
+                className="w-full text-left px-4 py-3 text-sm hover:bg-green-50 dark:hover:bg-green-950/40 text-green-700 dark:text-green-300 font-medium flex justify-between items-center"
               >
                 Perfect Score <span>100</span>
               </button>
               <button 
                 onClick={() => bulkAutoFill(50)}
-                className="w-full text-left px-4 py-3 text-sm hover:bg-indigo-50 text-indigo-700 font-medium flex justify-between items-center"
+                className="w-full text-left px-4 py-3 text-sm hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-medium flex justify-between items-center"
               >
                 Pass Mark <span>50</span>
               </button>
               <button 
                 onClick={() => bulkAutoFill(0)}
-                className="w-full text-left px-4 py-3 text-sm hover:bg-red-50 text-red-700 font-medium flex justify-between items-center"
+                className="w-full text-left px-4 py-3 text-sm hover:bg-red-50 dark:hover:bg-red-950/40 text-red-700 dark:text-red-300 font-medium flex justify-between items-center"
               >
                 Zero / Absent <span>0</span>
               </button>
@@ -230,12 +230,12 @@ return (
           </div>
           <button 
             onClick={downloadPDF}
-            className="flex items-center px-4 py-2 bg-white border border-gray-200 text-gray-700 rounded-xl hover:bg-gray-50 transition-all shadow-sm font-semibold active:scale-95"
+            className="flex items-center px-4 py-2 bg-white dark:bg-slate-900 border border-gray-200 dark:border-slate-800 text-gray-700 dark:text-slate-200 rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-all shadow-sm font-semibold active:scale-95"
           >
             <DocumentArrowDownIcon className="h-5 w-5 mr-2 text-indigo-500" />
             Download PDF
           </button>
-          <button className="flex items-center px-4 py-2 bg-white border rounded-xl hover:bg-gray-50 transition-all shadow-sm font-medium">
+          <button className="flex items-center px-4 py-2 bg-white dark:bg-slate-900 border rounded-xl hover:bg-gray-50 dark:hover:bg-slate-800 transition-all shadow-sm font-medium">
             <CloudArrowUpIcon className="h-5 w-5 mr-2 text-gray-400" /> Import
           </button>
           <button 
@@ -256,14 +256,14 @@ return (
           <input 
             type="text" 
             placeholder="Search name or admission number..." 
-            className="w-full pl-12 pr-12 py-3.5 rounded-2xl border-none ring-1 ring-gray-200 focus:ring-2 focus:ring-indigo-500 shadow-sm outline-none transition-all"
+            className="w-full pl-12 pr-12 py-3.5 rounded-2xl border-none ring-1 ring-gray-200 dark:ring-slate-800 focus:ring-2 focus:ring-indigo-500 shadow-sm outline-none transition-all"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
           />
           {searchQuery && (
             <button 
               onClick={() => setSearchQuery('')}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+              className="absolute right-4 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 transition-colors"
             >
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -273,49 +273,49 @@ return (
         </div>
         
         {searchQuery && (
-          <div className="text-sm text-gray-500 whitespace-nowrap px-2">
-            Found <span className="font-bold text-gray-900">{filteredStudents.length}</span> results
+          <div className="text-sm text-gray-500 dark:text-slate-400 whitespace-nowrap px-2">
+            Found <span className="font-bold text-gray-900 dark:text-white">{filteredStudents.length}</span> results
           </div>
         )}
       </div>
 
       {/* Modern Card-Style Table */}
-      <div className="bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-gray-100 dark:border-slate-800 overflow-hidden">
         <table className="min-w-full">
           <thead>
-            <tr className="bg-gray-50 border-b border-gray-100">
+            <tr className="bg-gray-50 dark:bg-slate-950 border-b border-gray-100 dark:border-slate-800">
               <th className="px-8 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Student Profile</th>
               <th className="px-8 py-4 text-left text-xs font-semibold text-gray-400 uppercase tracking-wider">Adm No.</th>
               <th className="px-8 py-4 text-center text-xs font-semibold text-gray-400 uppercase tracking-wider w-48">Score (0-100)</th>
               <th className="px-8 py-4 text-right text-xs font-semibold text-gray-400 uppercase tracking-wider">Sync Status</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-50">
+          <tbody className="divide-y divide-gray-50 dark:divide-slate-800">
             {filteredStudents && filteredStudents.length > 0 ? filteredStudents.map((student, idx) => {
               const scoreNum = Number(student.currentScore);
-              const scoreColor = scoreNum >= 50 ? 'text-green-600' : scoreNum > 0 ? 'text-red-500' : 'text-gray-400';
+              const scoreColor = scoreNum >= 50 ? 'text-green-600 dark:text-green-400' : scoreNum > 0 ? 'text-red-500' : 'text-gray-400';
               
               return (
                 <tr key={student.id}
                     className={`group transition-all duration-700 ${
-                      student.status === 'saved' ? 'bg-green-50/50' : 'hover:bg-indigo-50/30'
+                      student.status === 'saved' ? 'bg-green-50/50 dark:bg-green-950/40' : 'hover:bg-indigo-50/30 dark:hover:bg-indigo-950/40'
                     }`}>
                   <td className="px-8 py-4 whitespace-nowrap">
                     <div className="flex items-center">
-                      <div className="h-10 w-10 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 mr-3 group-hover:scale-110 transition-transform">
+                      <div className="h-10 w-10 rounded-full bg-indigo-100 dark:bg-indigo-900/40 flex items-center justify-center text-indigo-600 dark:text-indigo-400 mr-3 group-hover:scale-110 transition-transform">
                         <UserCircleIcon className="h-6 w-6" />
                       </div>
-                      <span className="font-semibold text-gray-700">{student.name}</span>
+                      <span className="font-semibold text-gray-700 dark:text-slate-200">{student.name}</span>
                     </div>
                   </td>
-                  <td className="px-8 py-4 text-gray-500 font-mono text-sm">{student.admissionNumber}</td>
+                  <td className="px-8 py-4 text-gray-500 dark:text-slate-400 font-mono text-sm">{student.admissionNumber}</td>
                   <td className="px-8 py-4">
                     <div className="relative max-w-[120px] mx-auto">
                       <input
                         type="number"
                         value={student.currentScore}
                         onChange={(e) => handleScoreChange(idx, e.target.value)}
-                        className={`w-full text-center text-lg font-bold bg-gray-50 border-2 rounded-xl px-2 py-2 focus:bg-white focus:ring-4 focus:ring-indigo-100 transition-all outline-none ${scoreColor} border-transparent focus:border-indigo-400`}
+                        className={`w-full text-center text-lg font-bold bg-gray-50 dark:bg-slate-950 border-2 rounded-xl px-2 py-2 focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-indigo-100 transition-all outline-none ${scoreColor} border-transparent focus:border-indigo-400`}
                         placeholder="--"
                       />
                     </div>
@@ -329,17 +329,17 @@ return (
               <tr>
                 <td colSpan={4} className="py-20">
                   <div className="flex flex-col items-center justify-center text-center">
-                    <div className="bg-gray-100 p-4 rounded-full mb-4">
+                    <div className="bg-gray-100 dark:bg-slate-800 p-4 rounded-full mb-4">
                       <MagnifyingGlassIcon className="h-8 w-8 text-gray-400" />
                     </div>
-                    <h3 className="text-lg font-semibold text-gray-900">No students found</h3>
-                    <p className="text-gray-500 max-w-xs mx-auto mt-1">
-                      We couldn't find any students matching <span className="font-medium text-indigo-600">"{searchQuery}"</span>. 
+                    <h3 className="text-lg font-semibold text-gray-900 dark:text-white">No students found</h3>
+                    <p className="text-gray-500 dark:text-slate-400 max-w-xs mx-auto mt-1">
+                      We couldn't find any students matching <span className="font-medium text-indigo-600 dark:text-indigo-400">"{searchQuery}"</span>. 
                       Check the spelling or try a different admission number.
                     </p>
                     <button
                       onClick={() => setSearchQuery('')}
-                      className="mt-6 text-sm font-bold text-indigo-600 hover:text-indigo-800 flex items-center gap-2 px-4 py-2 border border-indigo-100 rounded-lg hover:bg-indigo-50 transition-all"
+                      className="mt-6 text-sm font-bold text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-200 flex items-center gap-2 px-4 py-2 border border-indigo-100 dark:border-indigo-900 rounded-lg hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-all"
                     >
                       <ArrowPathIcon className="h-4 w-4" />
                       Clear Search
@@ -366,7 +366,7 @@ return (
           </div>
           <button 
             onClick={() => setShowToast(false)}
-            className="ml-4 text-gray-500 hover:text-white transition-colors"
+            className="ml-4 text-gray-500 dark:text-slate-400 hover:text-white transition-colors"
           >
             <span className="sr-only">Close</span>
             <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -383,10 +383,10 @@ return (
 // Extracted Sub-component for cleaner code
 function StatusBadge({ status }: { status: string | undefined | null }) {
   const configs: any = {
-    saving: { color: 'bg-yellow-100 text-yellow-700', icon: <ArrowPathIcon className="h-3 w-3 animate-spin" />, label: 'Saving' },
-    saved: { color: 'bg-green-100 text-green-700', icon: <CheckCircleIcon className="h-3 w-3" />, label: 'Synced' },
-    error: { color: 'bg-red-100 text-red-700', icon: <ExclamationCircleIcon className="h-3 w-3" />, label: 'Error' },
-    idle: { color: 'bg-gray-100 text-gray-400', icon: null, label: 'Pending' },
+    saving: { color: 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-300', icon: <ArrowPathIcon className="h-3 w-3 animate-spin" />, label: 'Saving' },
+    saved: { color: 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300', icon: <CheckCircleIcon className="h-3 w-3" />, label: 'Synced' },
+    error: { color: 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300', icon: <ExclamationCircleIcon className="h-3 w-3" />, label: 'Error' },
+    idle: { color: 'bg-gray-100 dark:bg-slate-800 text-gray-400', icon: null, label: 'Pending' },
   };
 
   // Fallback to 'idle' if the status is missing or doesn't exist in our config

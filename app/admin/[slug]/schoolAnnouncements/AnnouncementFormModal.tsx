@@ -43,13 +43,13 @@ const TargetSelector: React.FC<TargetSelectorProps> = ({
   }, [options, search]);
 
   return (
-    <div className="md:col-span-2 bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+    <div className="md:col-span-2 bg-slate-50 dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-3">
       <div className="flex justify-between items-center flex-wrap gap-2">
-        <label className="text-sm font-semibold text-slate-800 flex items-center gap-1.5">
+        <label className="text-sm font-semibold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
           <span>{title}</span>
           <span className="text-rose-500">*</span>
         </label>
-        <span className="text-xs bg-indigo-100 text-indigo-800 font-bold px-2.5 py-0.5 rounded-full">
+        <span className="text-xs bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200 font-bold px-2.5 py-0.5 rounded-full">
           {selectedIds.length} selected
         </span>
       </div>
@@ -61,13 +61,13 @@ const TargetSelector: React.FC<TargetSelectorProps> = ({
           placeholder={placeholder}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
-          className="w-full pl-9 pr-4 py-1.5 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white"
+          className="w-full pl-9 pr-4 py-1.5 text-sm border border-slate-300 dark:border-slate-700 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 bg-white dark:bg-slate-900"
         />
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pr-1">
         {filtered.length === 0 ? (
-          <p className="text-xs text-slate-500 col-span-2 py-3 text-center">No matching options found.</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 col-span-2 py-3 text-center">No matching options found.</p>
         ) : (
           filtered.map(opt => {
             const isChecked = selectedIds.includes(opt.id);
@@ -76,8 +76,8 @@ const TargetSelector: React.FC<TargetSelectorProps> = ({
                 key={opt.id} 
                 className={`flex items-start space-x-2.5 p-2 rounded-lg border cursor-pointer transition-all select-none ${
                   isChecked 
-                    ? 'bg-indigo-50 border-indigo-300 shadow-2xs' 
-                    : 'bg-white border-slate-200 hover:bg-slate-100'
+                    ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-300 shadow-2xs' 
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
                 }`}
               >
                 <input
@@ -89,11 +89,11 @@ const TargetSelector: React.FC<TargetSelectorProps> = ({
                       : [...selectedIds, opt.id];
                     onChange(next);
                   }}
-                  className="mt-0.5 h-4 w-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer"
+                  className="mt-0.5 h-4 w-4 text-indigo-600 dark:text-indigo-400 border-slate-300 dark:border-slate-700 rounded focus:ring-indigo-500 cursor-pointer"
                 />
                 <div className="text-xs">
-                  <p className="font-semibold text-slate-800">{opt.primary}</p>
-                  {opt.secondary && <p className="text-slate-500 font-normal truncate max-w-[220px]">{opt.secondary}</p>}
+                  <p className="font-semibold text-slate-800 dark:text-slate-100">{opt.primary}</p>
+                  {opt.secondary && <p className="text-slate-500 dark:text-slate-400 font-normal truncate max-w-[220px]">{opt.secondary}</p>}
                 </div>
               </label>
             );
@@ -300,24 +300,24 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-slate-900/70 flex items-center justify-center z-50 p-4 backdrop-blur-xs">
-      <div className="bg-white rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-2xl relative max-h-[92vh] overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-6 sm:p-8 w-full max-w-2xl relative max-h-[92vh] overflow-y-auto">
         <button
           type="button"
           onClick={onClose}
-          className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 p-2 rounded-full hover:bg-slate-100 transition-colors"
+          className="absolute top-5 right-5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           aria-label="Close dialog"
         >
           <XMarkIcon className="h-6 w-6" />
         </button>
 
-        <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 mb-6 border-b pb-3 border-slate-100">
+        <h2 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white mb-6 border-b pb-3 border-slate-100 dark:border-slate-800">
           {formData.id ? `✏️ Edit: ${announcementData?.title || 'Announcement'}` : '📢 Write a New Announcement'}
         </h2>
 
         {(error || localWarning) && (
-          <div className="bg-amber-50 border border-amber-300 text-amber-900 px-4 py-3 rounded-xl mb-5 flex items-start justify-between gap-2 text-sm shadow-xs">
+          <div className="bg-amber-50 dark:bg-amber-950/40 border border-amber-300 text-amber-900 dark:text-amber-200 px-4 py-3 rounded-xl mb-5 flex items-start justify-between gap-2 text-sm shadow-xs">
             <div className="flex gap-2">
-              <ExclamationTriangleIcon className="h-5 w-5 text-amber-600 flex-shrink-0 mt-0.5" />
+              <ExclamationTriangleIcon className="h-5 w-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
               <span>{localWarning || error}</span>
             </div>
             <button
@@ -326,7 +326,7 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 resetError();
                 setLocalWarning(null);
               }}
-              className="text-amber-700 hover:text-amber-950 p-0.5 rounded-md hover:bg-amber-100 transition-colors"
+              className="text-amber-700 dark:text-amber-300 hover:text-amber-950 p-0.5 rounded-md hover:bg-amber-100 dark:hover:bg-amber-900/40 transition-colors"
             >
               <XMarkIcon className="h-5 w-5" />
             </button>
@@ -336,7 +336,7 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
-              <label htmlFor="title" className="block text-sm font-semibold text-slate-700 mb-1">
+              <label htmlFor="title" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Headline / Title <span className="text-rose-500">*</span>
               </label>
               <input
@@ -347,12 +347,12 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 onChange={handleChange}
                 required
                 placeholder="e.g., Campus Library Hours Extended"
-                className="block w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label htmlFor="summary" className="block text-sm font-semibold text-slate-700 mb-1">
+              <label htmlFor="summary" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Short Summary
               </label>
               <input
@@ -362,12 +362,12 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 value={formData.summary || ''}
                 onChange={handleChange}
                 placeholder="A brief context sentence shown in notification logs..."
-                className="block w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label htmlFor="content" className="block text-sm font-semibold text-slate-700 mb-1">
+              <label htmlFor="content" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Full Announcement Details
               </label>
               <textarea
@@ -377,12 +377,12 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 onChange={handleChange}
                 rows={4}
                 placeholder="Type the complete detailed message block here..."
-                className="block w-full px-4 py-2 border border-slate-300 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
 
             <div>
-              <label htmlFor="publishedAt" className="block text-sm font-semibold text-slate-700 mb-1">
+              <label htmlFor="publishedAt" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Launch Date <span className="text-rose-500">*</span>
               </label>
               <input
@@ -392,12 +392,12 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 value={formattedPublishDate}
                 onChange={handleChange}
                 required
-                className="block w-full px-4 py-2 border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
 
             <div>
-              <label htmlFor="expiresAt" className="block text-sm font-semibold text-slate-700 mb-1">
+              <label htmlFor="expiresAt" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Automatic Hide Date
               </label>
               <input
@@ -406,12 +406,12 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 id="expiresAt"
                 value={formattedExpiryDate}
                 onChange={handleChange}
-                className="block w-full px-4 py-2 border border-slate-300 rounded-xl bg-white focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               />
             </div>
 
             <div>
-              <label htmlFor="authorId" className="block text-sm font-semibold text-slate-700 mb-1">
+              <label htmlFor="authorId" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Sender Profile / Author <span className="text-rose-500">*</span>
               </label>
               <select
@@ -420,7 +420,7 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 value={formData.authorId}
                 onChange={handleChange}
                 required
-                className="block w-full px-4 py-2 border border-slate-300 rounded-xl bg-white cursor-pointer focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 cursor-pointer focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               >
                 <option value="">-- Choose Author --</option>
                 {allAuthors && allAuthors.length > 0 && allAuthors.map((author) => (
@@ -432,7 +432,7 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
             </div>
 
             <div>
-              <label htmlFor="status" className="block text-sm font-semibold text-slate-700 mb-1">
+              <label htmlFor="status" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Publish Status <span className="text-rose-500">*</span>
               </label>
               <select
@@ -441,7 +441,7 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 value={formData.status}
                 onChange={handleChange}
                 required
-                className="block w-full px-4 py-2 border border-slate-300 rounded-xl bg-white cursor-pointer focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 cursor-pointer focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               >
                 <option value="PENDING">⏳ Save as Rough Draft</option>
                 <option value="PUBLISHED">🚀 Publish Immediately (Live)</option>
@@ -450,7 +450,7 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
             </div>
 
             <div>
-              <label htmlFor="type" className="block text-sm font-semibold text-slate-700 mb-1">
+              <label htmlFor="type" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Category Type <span className="text-rose-500">*</span>
               </label>
               <select
@@ -459,7 +459,7 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 value={formData.type}
                 onChange={handleChange}
                 required
-                className="block w-full px-4 py-2 border border-slate-300 rounded-xl bg-white cursor-pointer focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 cursor-pointer focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               >
                 {Object.entries(TYPE_LABELS).map(([key, label]) => (
                   <option key={key} value={key}>
@@ -470,7 +470,7 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
             </div>
 
             <div>
-              <label htmlFor="audience" className="block text-sm font-semibold text-slate-700 mb-1">
+              <label htmlFor="audience" className="block text-sm font-semibold text-slate-700 dark:text-slate-200 mb-1">
                 Who Should See This? <span className="text-rose-500">*</span>
               </label>
               <select
@@ -479,7 +479,7 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
                 value={formData.audience}
                 onChange={handleChange}
                 required
-                className="block w-full px-4 py-2 border border-slate-300 rounded-xl bg-white cursor-pointer focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
+                className="block w-full px-4 py-2 border border-slate-300 dark:border-slate-700 rounded-xl bg-white dark:bg-slate-900 cursor-pointer focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500"
               >
                 {Object.entries(AUDIENCE_LABELS).map(([key, label]) => (
                   <option key={key} value={key}>
@@ -563,12 +563,12 @@ export const AnnouncementFormModal: React.FC<AnnouncementFormModalProps> = ({
             />
           )}
 
-          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 mt-6">
+          <div className="flex justify-end gap-3 pt-4 border-t border-slate-100 dark:border-slate-800 mt-6">
             <button
               type="button"
               onClick={onClose}
               disabled={isLoading}
-              className="px-5 py-2.5 border border-slate-300 rounded-xl text-slate-700 hover:bg-slate-50 transition-colors text-sm font-medium disabled:opacity-50 cursor-pointer"
+              className="px-5 py-2.5 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors text-sm font-medium disabled:opacity-50 cursor-pointer"
             >
               Cancel
             </button>

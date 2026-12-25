@@ -1,16 +1,7 @@
-// app/admin/[slug]/teacherclasslist/[academicLevelId]/[classId]/generate-reports/page.tsx
-import React from "react";
-import GenerateReportsPage from "./GenerateReportsPage";
+import { redirect } from "next/navigation";
 
-interface Props {
-  params: Promise<{
-    slug: string;
-    academicLevelId: string;
-    classId: string;
-  }>;
-}
-
-export default async function GenerateReportsPageServer({ params }: Props) {
-  const { classId } = await params;
-  return <GenerateReportsPage classId={classId} />;
+/** The class's report page reads the real marks. */
+export default async function Page({ params }: { params: Promise<{ slug: string; academicLevelId: string; classId: string }> }) {
+  const { slug, academicLevelId, classId } = await params;
+  redirect(`/admin/${slug}/teacherclasslist/${academicLevelId}/${classId}/class-reports`);
 }

@@ -106,13 +106,13 @@ interface Props {
 
 // Map key types to semantic UX configurations
 const ASSESSMENT_TYPE_CONFIG: Record<AssignmentData['type'], { label: string; bg: string; text: string; ring: string }> = {
-  FINAL: { label: 'Final Exam', bg: 'bg-rose-50', text: 'text-rose-700', ring: 'ring-rose-600/20' },
-  MIDTERM: { label: 'Midterm', bg: 'bg-orange-50', text: 'text-orange-700', ring: 'ring-orange-600/20' },
-  UNIT_TEST: { label: 'Unit Test', bg: 'bg-amber-50', text: 'text-amber-700', ring: 'ring-amber-600/20' },
-  QUIZ: { label: 'Quiz', bg: 'bg-violet-50', text: 'text-violet-700', ring: 'ring-violet-600/20' },
-  ASSIGNMENT_BASED: { label: 'Assignment', bg: 'bg-indigo-50', text: 'text-indigo-700', ring: 'ring-indigo-600/20' },
-  PRACTICE: { label: 'Practice', bg: 'bg-emerald-50', text: 'text-emerald-700', ring: 'ring-emerald-600/20' },
-  OTHER: { label: 'Other', bg: 'bg-slate-50', text: 'text-slate-700', ring: 'ring-slate-600/20' },
+  FINAL: { label: 'Final Exam', bg: 'bg-rose-50 dark:bg-rose-950/40', text: 'text-rose-700 dark:text-rose-300', ring: 'ring-rose-600/20' },
+  MIDTERM: { label: 'Midterm', bg: 'bg-orange-50 dark:bg-orange-950/40', text: 'text-orange-700 dark:text-orange-300', ring: 'ring-orange-600/20' },
+  UNIT_TEST: { label: 'Unit Test', bg: 'bg-amber-50 dark:bg-amber-950/40', text: 'text-amber-700 dark:text-amber-300', ring: 'ring-amber-600/20' },
+  QUIZ: { label: 'Quiz', bg: 'bg-violet-50 dark:bg-violet-950/40', text: 'text-violet-700 dark:text-violet-300', ring: 'ring-violet-600/20' },
+  ASSIGNMENT_BASED: { label: 'Assignment', bg: 'bg-indigo-50 dark:bg-indigo-950/40', text: 'text-indigo-700 dark:text-indigo-300', ring: 'ring-indigo-600/20' },
+  PRACTICE: { label: 'Practice', bg: 'bg-emerald-50 dark:bg-emerald-950/40', text: 'text-emerald-700 dark:text-emerald-300', ring: 'ring-emerald-600/20' },
+  OTHER: { label: 'Other', bg: 'bg-slate-50 dark:bg-slate-950', text: 'text-slate-700 dark:text-slate-200', ring: 'ring-slate-600/20' },
 };
 
 // =======================================================================
@@ -266,25 +266,25 @@ export default function AssignmentsPageClient({
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4 md:p-8 font-sans antialiased text-slate-900 selection:bg-indigo-600 selection:text-white">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 p-4 md:p-8 font-sans antialiased text-slate-900 dark:text-white selection:bg-indigo-600 selection:text-white">
       <div className="max-w-7xl mx-auto space-y-8">
         
         {/* Header */}
-        <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-slate-200/60 pb-6">
+        <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 border-b border-slate-200/60 dark:border-slate-800 pb-6">
           <div>
-            <div className="flex items-center gap-2 text-indigo-600 text-xs font-bold uppercase tracking-widest mb-1.5">
+            <div className="flex items-center gap-2 text-indigo-600 dark:text-indigo-400 text-xs font-bold uppercase tracking-widest mb-1.5">
               <AcademicCapIcon className="h-4 w-4" /> Academic Setup
             </div>
-            <h1 className="text-3xl font-black tracking-tight text-slate-900 sm:text-4xl">Assignments & Exams</h1>
-            <p className="text-slate-500 text-sm mt-1">Create, track, and manage all your student assignments and exams in one place.</p>
+            <h1 className="text-3xl font-black tracking-tight text-slate-900 dark:text-white sm:text-4xl">Assignments & Exams</h1>
+            <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">Create, track, and manage all your student assignments and exams in one place.</p>
           </div>
           
           <div className="flex items-center gap-3 self-end md:self-center">
-            <div className="inline-flex p-1 bg-slate-200/80 rounded-xl border border-slate-300/40 shadow-inner">
+            <div className="inline-flex p-1 bg-slate-200/80 dark:bg-slate-700/80 rounded-xl border border-slate-300/40 dark:border-slate-700 shadow-inner">
               <button
                 onClick={() => setViewMode('table')}
                 className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
-                  viewMode === 'table' ? 'bg-white shadow-sm text-indigo-600' : 'text-slate-600 hover:text-slate-900'
+                  viewMode === 'table' ? 'bg-white dark:bg-slate-900 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <Bars3BottomLeftIcon className="h-4 w-4 stroke-[2.5]" /> List View
@@ -292,7 +292,7 @@ export default function AssignmentsPageClient({
               <button
                 onClick={() => setViewMode('calendar')}
                 className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-black uppercase tracking-wider transition-all ${
-                  viewMode === 'calendar' ? 'bg-white shadow-sm text-indigo-600' : 'text-slate-600 hover:text-slate-900'
+                  viewMode === 'calendar' ? 'bg-white dark:bg-slate-900 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
                 }`}
               >
                 <CalendarIcon className="h-4 w-4 stroke-[2.5]" /> Calendar
@@ -310,22 +310,22 @@ export default function AssignmentsPageClient({
 
         {/* Quick Stats */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
-          <StatCard label="Total Assignments" value={assignments.length} icon={DocumentDuplicateIcon} color="text-indigo-600" bg="bg-indigo-50" ring="ring-indigo-600/10" />
-          <StatCard label="Upcoming" value={assignments.filter((a) => new Date(a.dueDate) >= new Date(new Date().setHours(0,0,0,0))).length} icon={ClockIcon} color="text-amber-600" bg="bg-amber-50" ring="ring-amber-600/10" />
-          <StatCard label="Published" value={assignments.filter((a) => a.isPublished).length} icon={CheckBadgeIcon} color="text-emerald-600" bg="bg-emerald-50" ring="ring-emerald-600/10" />
-          <StatCard label="Online Tests" value={assignments.filter((a) => a.isOnline).length} icon={GlobeAltIcon} color="text-sky-600" bg="bg-sky-50" ring="ring-sky-600/10" />
+          <StatCard label="Total Assignments" value={assignments.length} icon={DocumentDuplicateIcon} color="text-indigo-600 dark:text-indigo-400" bg="bg-indigo-50 dark:bg-indigo-950/40" ring="ring-indigo-600/10" />
+          <StatCard label="Upcoming" value={assignments.filter((a) => new Date(a.dueDate) >= new Date(new Date().setHours(0,0,0,0))).length} icon={ClockIcon} color="text-amber-600 dark:text-amber-400" bg="bg-amber-50 dark:bg-amber-950/40" ring="ring-amber-600/10" />
+          <StatCard label="Published" value={assignments.filter((a) => a.isPublished).length} icon={CheckBadgeIcon} color="text-emerald-600 dark:text-emerald-400" bg="bg-emerald-50 dark:bg-emerald-950/40" ring="ring-emerald-600/10" />
+          <StatCard label="Online Tests" value={assignments.filter((a) => a.isOnline).length} icon={GlobeAltIcon} color="text-sky-600 dark:text-sky-400" bg="bg-sky-50 dark:bg-sky-950/40" ring="ring-sky-600/10" />
         </div>
 
         {/* Error Message */}
         <AnimatePresence>
           {error && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
-              <div className="bg-rose-50 border border-rose-200 text-rose-800 p-4 rounded-2xl text-sm font-medium flex items-center justify-between">
+              <div className="bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200 p-4 rounded-2xl text-sm font-medium flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <ExclamationCircleIcon className="h-5 w-5 text-rose-600" />
+                  <ExclamationCircleIcon className="h-5 w-5 text-rose-600 dark:text-rose-400" />
                   <span>{error}</span>
                 </div>
-                <button onClick={() => setError(null)} className="p-1 text-rose-600 hover:bg-rose-100 rounded-lg">
+                <button onClick={() => setError(null)} className="p-1 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/40 rounded-lg">
                   <XMarkIcon className="h-4 w-4" />
                 </button>
               </div>
@@ -334,9 +334,9 @@ export default function AssignmentsPageClient({
         </AnimatePresence>
 
         {/* Filters */}
-        <div className="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 space-y-4">
+        <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-4">
           <div className="flex items-center gap-2 text-slate-400 text-xs font-bold uppercase tracking-wider">
-            <FunnelIcon className="h-4 w-4 text-slate-500" /> Filters
+            <FunnelIcon className="h-4 w-4 text-slate-500 dark:text-slate-400" /> Filters
           </div>
           
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -345,7 +345,7 @@ export default function AssignmentsPageClient({
               <input
                 type="text"
                 placeholder="Search assignments by title, course, or teacher..."
-                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 text-sm rounded-xl focus:bg-white focus:ring-4 focus:ring-indigo-600/10 focus:border-indigo-600 outline-none transition-all placeholder:text-slate-400 font-medium text-slate-800"
+                className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-indigo-600/10 focus:border-indigo-600 outline-none transition-all placeholder:text-slate-400 font-medium text-slate-800 dark:text-slate-100"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -397,11 +397,11 @@ export default function AssignmentsPageClient({
         <main>
           <AnimatePresence mode="wait">
             {viewMode === 'table' ? (
-              <motion.div key="table" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2 }} className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+              <motion.div key="table" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.2 }} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 text-[11px] font-bold uppercase tracking-wider">
+                      <tr className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500 dark:text-slate-400 text-[11px] font-bold uppercase tracking-wider">
                         <th className="px-6 py-4">Assignment Details</th>
                         <th className="px-6 py-4">Course & Classroom</th>
                         <th className="px-6 py-4">Date & Time</th>
@@ -409,7 +409,7 @@ export default function AssignmentsPageClient({
                         <th className="px-6 py-4 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {filteredAssignments.length === 0 ? (
                         <tr>
                           <td colSpan={5} className="px-6 py-12 text-center text-slate-400 text-sm font-medium">
@@ -420,10 +420,10 @@ export default function AssignmentsPageClient({
                         filteredAssignments.map((a) => {
                           const config = ASSESSMENT_TYPE_CONFIG[a.type] || ASSESSMENT_TYPE_CONFIG.OTHER;
                           return (
-                            <motion.tr layout key={a.id} className="hover:bg-slate-50/70 transition-colors group">
+                            <motion.tr layout key={a.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/70 transition-colors group">
                               <td className="px-6 py-4.5">
                                 <div className="flex flex-col gap-1">
-                                  <span className="font-bold text-slate-800 text-sm md:text-base tracking-tight">{a.title}</span>
+                                  <span className="font-bold text-slate-800 dark:text-slate-100 text-sm md:text-base tracking-tight">{a.title}</span>
                                   <div className="flex items-center gap-1.5 text-xs text-slate-400 font-medium">
                                     <UserCircleIcon className="h-4 w-4 text-slate-400" /> {a.courseInstructorName || 'Unassigned Teacher'}
                                   </div>
@@ -431,18 +431,18 @@ export default function AssignmentsPageClient({
                               </td>
                               <td className="px-6 py-4.5">
                                 <div className="flex flex-col gap-1.5">
-                                  <div className="flex items-center gap-1.5 text-slate-700 font-semibold text-sm">
+                                  <div className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 font-semibold text-sm">
                                     <AcademicCapIcon className="h-4 w-4 text-indigo-500 shrink-0" />
                                     <span>{a.courseTitle}</span>
                                   </div>
-                                  <span className="w-fit text-[10px] font-bold px-2 py-0.5 bg-slate-100 border border-slate-200 text-slate-600 rounded">
+                                  <span className="w-fit text-[10px] font-bold px-2 py-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 rounded">
                                     {a.classroom?.name || 'No Classroom'}
                                   </span>
                                 </div>
                               </td>
                               <td className="px-6 py-4.5">
                                 <div className="flex flex-col gap-1 text-sm">
-                                  <span className="font-bold text-slate-700">{new Date(a.dueDate).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
+                                  <span className="font-bold text-slate-700 dark:text-slate-200">{new Date(a.dueDate).toLocaleDateString(undefined, { dateStyle: 'medium' })}</span>
                                   <span className="text-xs text-slate-400 font-medium tracking-tight flex items-center gap-1">
                                     <ClockIcon className="h-3 w-3" /> {a.startTime || 'TBD'} — {a.endTime || 'Closing'}
                                   </span>
@@ -454,12 +454,12 @@ export default function AssignmentsPageClient({
                                     {config.label}
                                   </span>
                                   <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ring-1 ring-inset ${
-                                    a.isPublished ? 'bg-emerald-50 text-emerald-700 ring-emerald-600/20' : 'bg-slate-100 text-slate-600 ring-slate-600/20'
+                                    a.isPublished ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 ring-emerald-600/20' : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 ring-slate-600/20'
                                   }`}>
                                     {a.isPublished ? 'Published' : 'Draft'}
                                   </span>
                                   {a.isOnline && (
-                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-600 uppercase tracking-tight bg-sky-50 px-1.5 py-0.5 rounded border border-sky-100">
+                                    <span className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-600 dark:text-sky-400 uppercase tracking-tight bg-sky-50 dark:bg-sky-950/40 px-1.5 py-0.5 rounded border border-sky-100 dark:border-sky-900">
                                       <GlobeAltIcon className="h-3 w-3" /> Online Test
                                     </span>
                                   )}
@@ -467,27 +467,27 @@ export default function AssignmentsPageClient({
                               </td>
                               <td className="px-6 py-4.5 text-right">
                                 <div className="flex items-center justify-end gap-2">
-                                  <div className="flex items-center border-r border-slate-300 pr-3 gap-2">
+                                  <div className="flex items-center border-r border-slate-300 dark:border-slate-700 pr-3 gap-2">
                                     <ActionButton title="Questions" onClick={() => window.location.href = `/admin/${companyId}/assignments/${a.id}/questions`}>
-                                      <DocumentDuplicateIcon className="h-4 w-4 text-gray-700" />
+                                      <DocumentDuplicateIcon className="h-4 w-4 text-gray-700 dark:text-slate-200" />
                                     </ActionButton>
                                     <ActionButton title="Submissions" onClick={() => window.location.href = `/admin/${companyId}/assignments/${a.id}/submissions`}>
-                                      <ClipboardDocumentListIcon className="h-4 w-4 text-gray-700" />
+                                      <ClipboardDocumentListIcon className="h-4 w-4 text-gray-700 dark:text-slate-200" />
                                     </ActionButton>
                                   </div>
                                   
                                   <Link 
                                     href={`/admin/${companyId}/assignments/${a.id}/grades?courseId=${a.courseId}&classroomId=${a.classroomId || ''}`}
-                                    className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-indigo-700 border border-slate-200 rounded-lg transition-colors"
+                                    className="inline-flex items-center gap-1 text-xs font-bold px-3 py-1.5 bg-slate-100 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 text-slate-700 dark:text-slate-200 hover:text-indigo-700 dark:hover:text-indigo-300 border border-slate-200 dark:border-slate-800 rounded-lg transition-colors"
                                   >
-                                    <UsersIcon className="h-4 w-4 text-gray-700" /> <span>Grades</span>
+                                    <UsersIcon className="h-4 w-4 text-gray-700 dark:text-slate-200" /> <span>Grades</span>
                                   </Link>
 
                                   <ActionButton title="Edit" variant="primary" onClick={() => { setEditingAssignment(a); setShowModal(true); }}>
-                                    <PencilSquareIcon className="h-4 w-4 text-gray-700" />
+                                    <PencilSquareIcon className="h-4 w-4 text-gray-700 dark:text-slate-200" />
                                   </ActionButton>
                                   <ActionButton title="Delete" variant="danger" onClick={() => handleDeleteAssignment(a.id)}>
-                                    <TrashIcon className="h-4 w-4 text-gray-700" />
+                                    <TrashIcon className="h-4 w-4 text-gray-700 dark:text-slate-200" />
                                   </ActionButton>
                                 </div>
                               </td>
@@ -534,13 +534,13 @@ export default function AssignmentsPageClient({
 // =======================================================================
 function StatCard({ label, value, icon: Icon, color, bg, ring }: any) {
   return (
-    <div className="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex items-center gap-4 transition-all hover:shadow-md group">
+    <div className="bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-center gap-4 transition-all hover:shadow-md group">
       <div className={`${bg} ${color} p-3 rounded-xl ring-1 ${ring} transition-transform group-hover:scale-105`}>
         <Icon className="h-6 w-6 stroke-[2]" />
       </div>
       <div>
         <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{label}</p>
-        <p className="text-2xl font-black text-slate-900 mt-0.5 tracking-tight">{value}</p>
+        <p className="text-2xl font-black text-slate-900 dark:text-white mt-0.5 tracking-tight">{value}</p>
       </div>
     </div>
   );
@@ -554,7 +554,7 @@ function SelectFilter({ value, label, onChange, children, disabled = false }: { 
         value={value}
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full px-3 py-2 bg-slate-50 border border-slate-200 text-xs font-semibold rounded-xl focus:bg-white focus:ring-4 focus:ring-indigo-600/10 focus:border-indigo-600 text-slate-700 outline-none transition-all disabled:opacity-50 cursor-pointer"
+        className="w-full px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-semibold rounded-xl focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-indigo-600/10 focus:border-indigo-600 text-slate-700 dark:text-slate-200 outline-none transition-all disabled:opacity-50 cursor-pointer"
       >
         {children}
       </select>
@@ -564,9 +564,9 @@ function SelectFilter({ value, label, onChange, children, disabled = false }: { 
 
 function ActionButton({ children, onClick, title, variant = 'secondary' }: { children: React.ReactNode; onClick: () => void; title: string; variant?: 'primary' | 'secondary' | 'danger' }) {
   const themes = {
-    primary: 'text-indigo-600 bg-indigo-50 hover:bg-indigo-100 border-indigo-200',
-    secondary: 'text-slate-600 bg-slate-100 hover:bg-slate-200 border-slate-200',
-    danger: 'text-rose-600 bg-rose-50 hover:bg-rose-100 border-rose-200',
+    primary: 'text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border-indigo-200 dark:border-indigo-900',
+    secondary: 'text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border-slate-200 dark:border-slate-800',
+    danger: 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/40 border-rose-200 dark:border-rose-900',
   };
   return (
     <button onClick={onClick} title={title} className={`p-2 rounded-lg border transition-all hover:shadow-sm active:scale-95 ${themes[variant]}`}>
@@ -639,29 +639,29 @@ const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
 
   const isEdit = !!assignmentData;
   const labelClass = "text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-1 font-mono";
-  const inputClass = "w-full px-4 py-2.5 bg-slate-50 border border-slate-200 text-slate-800 rounded-xl text-sm transition-all focus:bg-white focus:ring-4 focus:ring-indigo-600/10 focus:border-indigo-600 outline-none font-medium";
+  const inputClass = "w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-100 rounded-xl text-sm transition-all focus:bg-white dark:focus:bg-slate-900 focus:ring-4 focus:ring-indigo-600/10 focus:border-indigo-600 outline-none font-medium";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-y-auto">
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0 bg-slate-900/50 backdrop-blur-sm" onClick={onClose} />
       
-      <motion.div initial={{ opacity: 0, scale: 0.97, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 8 }} className="relative bg-white w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] overflow-hidden">
+      <motion.div initial={{ opacity: 0, scale: 0.97, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.97, y: 8 }} className="relative bg-white dark:bg-slate-900 w-full max-w-3xl rounded-2xl shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden">
         
-        <header className="px-6 py-5 bg-slate-50 border-b border-slate-200/80 flex justify-between items-center">
+        <header className="px-6 py-5 bg-slate-50 dark:bg-slate-950 border-b border-slate-200/80 dark:border-slate-800 flex justify-between items-center">
           <div>
-            <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded border ${isEdit ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-indigo-50 border-indigo-200 text-indigo-700'}`}>
+            <span className={`text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded border ${isEdit ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300' : 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-900 text-indigo-700 dark:text-indigo-300'}`}>
               {isEdit ? 'Editing' : 'New'}
             </span>
-            <h2 className="text-xl font-black text-slate-900 mt-1">{isEdit ? 'Edit Assignment' : 'Create New Assignment'}</h2>
+            <h2 className="text-xl font-black text-slate-900 dark:text-white mt-1">{isEdit ? 'Edit Assignment' : 'Create New Assignment'}</h2>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-slate-200/60 rounded-xl text-slate-400 transition-colors"><XMarkIcon className="h-5 w-5" /></button>
+          <button onClick={onClose} className="p-2 hover:bg-slate-200/60 dark:hover:bg-slate-700/60 rounded-xl text-slate-400 transition-colors"><XMarkIcon className="h-5 w-5" /></button>
         </header>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-6">
           
           {/* Section 1: Basic Info */}
           <section className="space-y-4">
-            <h3 className="text-xs font-black text-indigo-600 uppercase tracking-widest border-b border-slate-100 pb-2">1. Basic Info</h3>
+            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800 pb-2">1. Basic Info</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
                 <label className={labelClass}>Title <span className="text-rose-500">*</span></label>
@@ -689,8 +689,8 @@ const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
           </section>
 
           {/* Section 2: Logistics */}
-          <section className="space-y-4 bg-slate-50/70 p-5 rounded-xl border border-slate-200/60">
-            <h3 className="text-xs font-black text-indigo-600 uppercase tracking-widest border-b border-slate-200 pb-2">2. Schedule & Location</h3>
+          <section className="space-y-4 bg-slate-50/70 dark:bg-slate-950/70 p-5 rounded-xl border border-slate-200/60 dark:border-slate-800">
+            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest border-b border-slate-200 dark:border-slate-800 pb-2">2. Schedule & Location</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
               <div>
                 <label className={labelClass}>Date Assigned</label>
@@ -736,49 +736,49 @@ const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
 
           {/* Section 3: Grading Strategy */}
           <section className="space-y-4">
-            <h3 className="text-xs font-black text-indigo-600 uppercase tracking-widest border-b border-slate-100 pb-2">3. Grading & Points</h3>
+            <h3 className="text-xs font-black text-indigo-600 dark:text-indigo-400 uppercase tracking-widest border-b border-slate-100 dark:border-slate-800 pb-2">3. Grading & Points</h3>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="p-4 border border-slate-200 rounded-xl flex items-center justify-between bg-white shadow-sm hover:border-slate-300 transition-colors">
+              <div className="p-4 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between bg-white dark:bg-slate-900 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
                 <div>
-                  <p className="text-xs font-bold text-slate-800">Total Points</p>
+                  <p className="text-xs font-bold text-slate-800 dark:text-slate-100">Total Points</p>
                   <p className="text-[10px] text-slate-400 mt-0.5">Maximum points available</p>
                 </div>
-                <input type="number" name="totalPoints" value={formData.totalPoints} onChange={handleChange} className="w-20 text-right font-mono font-bold text-sm text-indigo-600 bg-slate-50 border border-slate-200 px-2 py-1 rounded-lg" />
+                <input type="number" name="totalPoints" value={formData.totalPoints} onChange={handleChange} className="w-20 text-right font-mono font-bold text-sm text-indigo-600 dark:text-indigo-400 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-2 py-1 rounded-lg" />
               </div>
 
-              <div className="p-4 border border-slate-200 rounded-xl flex items-center justify-between bg-white shadow-sm hover:border-slate-300 transition-colors">
+              <div className="p-4 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between bg-white dark:bg-slate-900 shadow-sm hover:border-slate-300 dark:hover:border-slate-700 transition-colors">
                 <div>
-                  <p className="text-xs font-bold text-slate-800">Max Grade Value</p>
+                  <p className="text-xs font-bold text-slate-800 dark:text-slate-100">Max Grade Value</p>
                   <p className="text-[10px] text-slate-400 mt-0.5">e.g., scale to 100%</p>
                 </div>
-                <input type="number" name="maxGrade" value={formData.maxGrade} onChange={handleChange} className="w-20 text-right font-mono font-bold text-sm text-indigo-600 bg-slate-50 border border-slate-200 px-2 py-1 rounded-lg" />
+                <input type="number" name="maxGrade" value={formData.maxGrade} onChange={handleChange} className="w-20 text-right font-mono font-bold text-sm text-indigo-600 dark:text-indigo-400 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 px-2 py-1 rounded-lg" />
               </div>
 
-              <div className="p-4 border border-slate-200 rounded-xl flex items-center justify-between bg-white shadow-sm">
+              <div className="p-4 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between bg-white dark:bg-slate-900 shadow-sm">
                 <div>
-                  <p className="text-xs font-bold text-slate-800">Online Test</p>
+                  <p className="text-xs font-bold text-slate-800 dark:text-slate-100">Online Test</p>
                   <p className="text-[10px] text-slate-400 mt-0.5">Students take this test on their devices</p>
                 </div>
-                <input type="checkbox" name="isOnline" checked={formData.isOnline} onChange={handleChange} className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-slate-300" />
+                <input type="checkbox" name="isOnline" checked={formData.isOnline} onChange={handleChange} className="w-4 h-4 rounded text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500 border-slate-300 dark:border-slate-700" />
               </div>
 
               {formData.isOnline && (
-                <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="p-4 border border-indigo-100 rounded-xl flex items-center justify-between bg-indigo-50/40 shadow-inner">
+                <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="p-4 border border-indigo-100 dark:border-indigo-900 rounded-xl flex items-center justify-between bg-indigo-50/40 dark:bg-indigo-950/40 shadow-inner">
                   <div>
-                    <p className="text-xs font-bold text-indigo-900">Auto-Grade (Multiple Choice)</p>
+                    <p className="text-xs font-bold text-indigo-900 dark:text-indigo-200">Auto-Grade (Multiple Choice)</p>
                     <p className="text-[10px] text-indigo-500 mt-0.5">System grades it automatically</p>
                   </div>
-                  <input type="checkbox" name="autoGrade" checked={formData.autoGrade} onChange={handleChange} className="w-4 h-4 rounded text-indigo-600 focus:ring-indigo-500 border-indigo-300" />
+                  <input type="checkbox" name="autoGrade" checked={formData.autoGrade} onChange={handleChange} className="w-4 h-4 rounded text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500 border-indigo-300" />
                 </motion.div>
               )}
 
               {isEdit && (
-                <div className="p-4 border border-slate-200 rounded-xl flex items-center justify-between bg-white shadow-sm md:col-span-2">
+                <div className="p-4 border border-slate-200 dark:border-slate-800 rounded-xl flex items-center justify-between bg-white dark:bg-slate-900 shadow-sm md:col-span-2">
                   <div>
-                    <p className="text-xs font-bold text-slate-800">Publish Immediately</p>
+                    <p className="text-xs font-bold text-slate-800 dark:text-slate-100">Publish Immediately</p>
                     <p className="text-[10px] text-slate-400 mt-0.5">Make this visible to students right away</p>
                   </div>
-                  <input type="checkbox" name="isPublished" checked={formData.isPublished} onChange={handleChange} className="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-slate-300" />
+                  <input type="checkbox" name="isPublished" checked={formData.isPublished} onChange={handleChange} className="w-4 h-4 rounded text-emerald-600 dark:text-emerald-400 focus:ring-emerald-500 border-slate-300 dark:border-slate-700" />
                 </div>
               )}
             </div>
@@ -792,8 +792,8 @@ const AssignmentFormModal: React.FC<AssignmentFormModalProps> = ({
 
         </form>
 
-        <footer className="px-6 py-4 bg-slate-50 border-t border-slate-200/80 flex justify-end gap-3 items-center">
-          <button type="button" onClick={onClose} disabled={isLoading} className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-700 transition-colors disabled:opacity-40">
+        <footer className="px-6 py-4 bg-slate-50 dark:bg-slate-950 border-t border-slate-200/80 dark:border-slate-800 flex justify-end gap-3 items-center">
+          <button type="button" onClick={onClose} disabled={isLoading} className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors disabled:opacity-40">
             Cancel
           </button>
           <button
@@ -826,22 +826,22 @@ function AssignmentCalendar({ assignments, onEdit }: { assignments: AssignmentDa
   const handleNextMonth = () => setCurrentDate(new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1));
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
       
       {/* Calendar Header Control Bar */}
-      <div className="flex items-center justify-between p-5 border-b border-slate-200/60 bg-slate-50/50">
+      <div className="flex items-center justify-between p-5 border-b border-slate-200/60 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-950/50">
         <div className="flex items-center gap-2">
           <CalendarIcon className="h-5 w-5 text-indigo-500" />
-          <h2 className="text-lg font-black tracking-tight text-slate-800">{monthName} <span className="text-slate-400 font-medium font-mono">{year}</span></h2>
+          <h2 className="text-lg font-black tracking-tight text-slate-800 dark:text-slate-100">{monthName} <span className="text-slate-400 font-medium font-mono">{year}</span></h2>
         </div>
         <div className="flex gap-1.5">
-          <button onClick={handlePrevMonth} className="p-2 hover:bg-slate-100 rounded-lg border border-slate-200 text-slate-600 transition-colors"><ChevronLeftIcon className="h-4 w-4 stroke-[2.5]" /></button>
-          <button onClick={handleNextMonth} className="p-2 hover:bg-slate-100 rounded-lg border border-slate-200 text-slate-600 transition-colors"><ChevronRightIcon className="h-4 w-4 stroke-[2.5]" /></button>
+          <button onClick={handlePrevMonth} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition-colors"><ChevronLeftIcon className="h-4 w-4 stroke-[2.5]" /></button>
+          <button onClick={handleNextMonth} className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 transition-colors"><ChevronRightIcon className="h-4 w-4 stroke-[2.5]" /></button>
         </div>
       </div>
 
       {/* Weekday Labels */}
-      <div className="grid grid-cols-7 border-b border-slate-100 bg-slate-50/30">
+      <div className="grid grid-cols-7 border-b border-slate-100 dark:border-slate-800 bg-slate-50/30 dark:bg-slate-950/30">
         {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((day) => (
           <div key={day} className="py-2.5 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest font-mono">
             {day}
@@ -850,9 +850,9 @@ function AssignmentCalendar({ assignments, onEdit }: { assignments: AssignmentDa
       </div>
 
       {/* Calendar Grid */}
-      <div className="grid grid-cols-7 auto-rows-[130px] divide-x divide-y divide-slate-100">
+      <div className="grid grid-cols-7 auto-rows-[130px] divide-x divide-y divide-slate-100 dark:divide-slate-800">
         {Array.from({ length: firstDayOfMonth }).map((_, i) => (
-          <div key={`padding-cell-${i}`} className="bg-slate-50/30 border-t-0 first:border-l-0" />
+          <div key={`padding-cell-${i}`} className="bg-slate-50/30 dark:bg-slate-950/30 border-t-0 first:border-l-0" />
         ))}
 
         {Array.from({ length: daysInMonth }).map((_, i) => {
@@ -869,8 +869,8 @@ function AssignmentCalendar({ assignments, onEdit }: { assignments: AssignmentDa
           });
 
           return (
-            <div key={`active-day-${targetDayInteger}`} className="p-2 bg-white flex flex-col gap-1 hover:bg-slate-50/40 transition-colors overflow-hidden group">
-              <span className="text-xs font-bold text-slate-400 group-hover:text-slate-900 transition-colors font-mono">{targetDayInteger}</span>
+            <div key={`active-day-${targetDayInteger}`} className="p-2 bg-white dark:bg-slate-900 flex flex-col gap-1 hover:bg-slate-50/40 dark:hover:bg-slate-800/40 transition-colors overflow-hidden group">
+              <span className="text-xs font-bold text-slate-400 group-hover:text-slate-900 dark:group-hover:text-white transition-colors font-mono">{targetDayInteger}</span>
               <div className="flex-1 overflow-y-auto space-y-1 custom-scrollbar pr-0.5">
                 {dayAssignments.map((a) => {
                   const typeStyles = ASSESSMENT_TYPE_CONFIG[a.type] || ASSESSMENT_TYPE_CONFIG.OTHER;

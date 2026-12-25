@@ -22,10 +22,10 @@ const PERIOD_DATA: Record<string, {
 }> = {
   "Last 30 Days": {
     kpis: [
-      { label: 'Circulation Rate', value: '78.4%', trend: '+4.2%', icon: ArrowTrendingUpIcon, color: 'text-emerald-400', isPositive: true },
-      { label: 'Avg. Lending Time', value: '12 Days', trend: '-2 Days', icon: ChartBarIcon, color: 'text-indigo-400', isPositive: true },
-      { label: 'Revenue Collected', value: '$2,450', trend: '+18%', icon: PresentationChartLineIcon, color: 'text-cyan-400', isPositive: true },
-      { label: 'New Members', value: '142', trend: '+12%', icon: DocumentTextIcon, color: 'text-indigo-400', isPositive: true },
+      { label: 'Circulation Rate', value: '78.4%', trend: '+4.2%', icon: ArrowTrendingUpIcon, color: 'text-emerald-700 dark:text-emerald-400', isPositive: true },
+      { label: 'Avg. Lending Time', value: '12 Days', trend: '-2 Days', icon: ChartBarIcon, color: 'text-indigo-700 dark:text-indigo-400', isPositive: true },
+      { label: 'Revenue Collected', value: '$2,450', trend: '+18%', icon: PresentationChartLineIcon, color: 'text-cyan-700 dark:text-cyan-400', isPositive: true },
+      { label: 'New Members', value: '142', trend: '+12%', icon: DocumentTextIcon, color: 'text-indigo-700 dark:text-indigo-400', isPositive: true },
     ],
     categories: [
       { name: 'Fiction', count: 890 },
@@ -42,10 +42,10 @@ const PERIOD_DATA: Record<string, {
   },
   "Quarterly": {
     kpis: [
-      { label: 'Circulation Rate', value: '82.1%', trend: '+6.8%', icon: ArrowTrendingUpIcon, color: 'text-emerald-400', isPositive: true },
-      { label: 'Avg. Lending Time', value: '10 Days', trend: '-4 Days', icon: ChartBarIcon, color: 'text-indigo-400', isPositive: true },
-      { label: 'Revenue Collected', value: '$8,120', trend: '+22%', icon: PresentationChartLineIcon, color: 'text-cyan-400', isPositive: true },
-      { label: 'New Members', value: '498', trend: '+15%', icon: DocumentTextIcon, color: 'text-indigo-400', isPositive: true },
+      { label: 'Circulation Rate', value: '82.1%', trend: '+6.8%', icon: ArrowTrendingUpIcon, color: 'text-emerald-700 dark:text-emerald-400', isPositive: true },
+      { label: 'Avg. Lending Time', value: '10 Days', trend: '-4 Days', icon: ChartBarIcon, color: 'text-indigo-700 dark:text-indigo-400', isPositive: true },
+      { label: 'Revenue Collected', value: '$8,120', trend: '+22%', icon: PresentationChartLineIcon, color: 'text-cyan-700 dark:text-cyan-400', isPositive: true },
+      { label: 'New Members', value: '498', trend: '+15%', icon: DocumentTextIcon, color: 'text-indigo-700 dark:text-indigo-400', isPositive: true },
     ],
     categories: [
       { name: 'Fiction', count: 2450 },
@@ -62,10 +62,10 @@ const PERIOD_DATA: Record<string, {
   },
   "Year to Date": {
     kpis: [
-      { label: 'Circulation Rate', value: '85.7%', trend: '+9.1%', icon: ArrowTrendingUpIcon, color: 'text-emerald-400', isPositive: true },
-      { label: 'Avg. Lending Time', value: '9 Days', trend: '-5 Days', icon: ChartBarIcon, color: 'text-indigo-400', isPositive: true },
-      { label: 'Revenue Collected', value: '$24,980', trend: '+35%', icon: PresentationChartLineIcon, color: 'text-cyan-400', isPositive: true },
-      { label: 'New Members', value: '1,240', trend: '+28%', icon: DocumentTextIcon, color: 'text-indigo-400', isPositive: true },
+      { label: 'Circulation Rate', value: '85.7%', trend: '+9.1%', icon: ArrowTrendingUpIcon, color: 'text-emerald-700 dark:text-emerald-400', isPositive: true },
+      { label: 'Avg. Lending Time', value: '9 Days', trend: '-5 Days', icon: ChartBarIcon, color: 'text-indigo-700 dark:text-indigo-400', isPositive: true },
+      { label: 'Revenue Collected', value: '$24,980', trend: '+35%', icon: PresentationChartLineIcon, color: 'text-cyan-700 dark:text-cyan-400', isPositive: true },
+      { label: 'New Members', value: '1,240', trend: '+28%', icon: DocumentTextIcon, color: 'text-indigo-700 dark:text-indigo-400', isPositive: true },
     ],
     categories: [
       { name: 'Fiction', count: 9120 },
@@ -137,7 +137,7 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
   };
 
   return (
-    <main className="min-h-screen bg-[#05070A] text-slate-200 p-8 font-sans">
+    <main className="min-h-screen bg-[#05070A] text-slate-800 dark:text-slate-200 p-8 font-sans">
       <Toaster position="top-right" />
       
       {/* Analytics Glow Decoration */}
@@ -149,9 +149,9 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="h-1 w-12 bg-indigo-500 rounded-full" />
-              <span className="text-indigo-400 text-[10px] font-black uppercase tracking-[0.2em]">Data Insights</span>
+              <span className="text-indigo-700 dark:text-indigo-400 text-[10px] font-black uppercase tracking-[0.2em]">Data Insights</span>
             </div>
-            <h1 className="text-4xl font-extrabold text-white tracking-tight">
+            <h1 className="text-4xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Executive <span className="text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-cyan-400">Analytics.</span>
             </h1>
           </div>
@@ -162,7 +162,7 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
                <select 
                  value={reportRange}
                  onChange={(e) => setReportRange(e.target.value)}
-                 className="w-full bg-slate-900 border border-slate-800 text-white rounded-xl py-3 pl-10 pr-10 text-xs appearance-none focus:ring-2 focus:ring-indigo-500/50 outline-none cursor-pointer"
+                 className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-900 dark:text-white rounded-xl py-3 pl-10 pr-10 text-xs appearance-none focus:ring-2 focus:ring-indigo-500/50 outline-none cursor-pointer"
                >
                   <option value="Last 30 Days">Last 30 Days</option>
                   <option value="Quarterly">Quarterly</option>
@@ -189,21 +189,21 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
         {/* High-Level KPIs */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
           {currentData.kpis.map((kpi: any, i: number) => (
-            <div key={i} className="bg-slate-900/40 border border-slate-800 p-6 rounded-3xl hover:border-slate-700 transition-all group">
+            <div key={i} className="bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 p-6 rounded-3xl hover:border-slate-300 dark:hover:border-slate-700 transition-all group">
               <div className="flex justify-between items-start mb-4">
-                <div className="p-2 bg-slate-800 rounded-lg group-hover:bg-indigo-500/10 transition-colors">
+                <div className="p-2 bg-slate-100 dark:bg-slate-800 rounded-lg group-hover:bg-indigo-500/10 transition-colors">
                   {(() => {
                     const defaultIcons = [ArrowTrendingUpIcon, ChartBarIcon, PresentationChartLineIcon, DocumentTextIcon];
                     const IconComp = kpi.icon || defaultIcons[i % defaultIcons.length] || ChartBarIcon;
-                    return <IconComp className={`h-5 w-5 ${kpi.color || 'text-indigo-400'}`} />;
+                    return <IconComp className={`h-5 w-5 ${kpi.color || 'text-indigo-700 dark:text-indigo-400'}`} />;
                   })()}
                 </div>
-                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full bg-white/5 border border-white/10 ${kpi.color}`}>
+                <span className={`text-[10px] font-black px-2 py-0.5 rounded-full bg-slate-900/5 dark:bg-white/5 border border-slate-200 dark:border-white/10 ${kpi.color}`}>
                   {kpi.trend}
                 </span>
               </div>
               <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">{kpi.label}</p>
-              <h2 className="text-2xl font-black text-white mt-1 tracking-tight">{kpi.value}</h2>
+              <h2 className="text-2xl font-black text-slate-900 dark:text-white mt-1 tracking-tight">{kpi.value}</h2>
             </div>
           ))}
         </div>
@@ -212,18 +212,18 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 mb-8">
           
           {/* Module 1: Popular Categories */}
-          <div className="lg:col-span-1 bg-slate-900/20 border border-slate-800 rounded-3xl p-8 backdrop-blur-sm">
-            <h3 className="text-lg font-bold text-white mb-6">Popular Categories</h3>
+          <div className="lg:col-span-1 bg-white dark:bg-slate-900/20 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 backdrop-blur-sm">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6">Popular Categories</h3>
             <div className="space-y-6">
               {currentData?.categories?.map((cat: any, i: number) => {
                 const percentage = Math.round((cat.count / maxCategoryCount) * 100);
                 return (
                   <div key={i}>
                     <div className="flex justify-between text-sm mb-2">
-                      <span className="text-slate-300 font-medium">{cat.name}</span>
-                      <span className="text-indigo-400 font-bold">{cat.count.toLocaleString()} items</span>
+                      <span className="text-slate-700 dark:text-slate-300 font-medium">{cat.name}</span>
+                      <span className="text-indigo-700 dark:text-indigo-400 font-bold">{cat.count.toLocaleString()} items</span>
                     </div>
-                    <div className="h-1.5 w-full bg-slate-800 rounded-full">
+                    <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full">
                       <div 
                         className="h-full bg-indigo-500 rounded-full transition-all duration-500 ease-out" 
                         style={{ width: `${percentage}%` }} 
@@ -236,9 +236,9 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
           </div>
           
           {/* Module 2: Resource Utilization (Interactive Bar Chart) */}
-          <div className="lg:col-span-2 bg-slate-900/20 border border-slate-800 rounded-3xl p-8 backdrop-blur-sm">
+          <div className="lg:col-span-2 bg-white dark:bg-slate-900/20 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 backdrop-blur-sm">
              <div className="flex items-center justify-between mb-8">
-                <h3 className="text-lg font-bold text-white">Resource Utilization</h3>
+                <h3 className="text-lg font-bold text-slate-900 dark:text-white">Resource Utilization</h3>
                 <div className="flex items-center gap-2">
                   <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
                   <span className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Active</span>
@@ -271,18 +271,18 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           
           {/* Module 3: Trending Categories */}
-          <div className="lg:col-span-1 bg-slate-900/20 border border-slate-800 rounded-3xl p-8 backdrop-blur-sm">
-            <h3 className="text-lg font-bold text-white mb-6">Trending Categories</h3>
+          <div className="lg:col-span-1 bg-white dark:bg-slate-900/20 border border-slate-200 dark:border-slate-800 rounded-3xl p-8 backdrop-blur-sm">
+            <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-6">Trending Categories</h3>
             <div className="space-y-6">
               {currentData.trending.map((cat: any, i: number) => {
                 const percentage = Math.round((cat.count / maxTrendingCount) * 100);
                 return (
                   <div key={i}>
                     <div className="flex justify-between items-end mb-2">
-                      <span className="text-sm font-medium text-slate-300">{cat.name}</span>
-                      <span className="text-xs text-indigo-400 font-bold">{cat.growth}</span>
+                      <span className="text-sm font-medium text-slate-700 dark:text-slate-300">{cat.name}</span>
+                      <span className="text-xs text-indigo-700 dark:text-indigo-400 font-bold">{cat.growth}</span>
                     </div>
-                    <div className="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
+                    <div className="h-1.5 w-full bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
                       <div 
                         className="h-full bg-gradient-to-r from-indigo-500 to-cyan-500 rounded-full transition-all duration-500 ease-out"
                         style={{ width: `${percentage}%` }}
@@ -294,7 +294,7 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
             </div>
             <button 
               onClick={() => triggerAuditAction("Detailed Breakdown")}
-              className="mt-10 w-full py-4 border border-dashed border-slate-700 rounded-2xl text-[10px] font-black uppercase text-slate-500 hover:text-white hover:border-slate-500 hover:bg-slate-900/40 transition-all active:scale-95"
+              className="mt-10 w-full py-4 border border-dashed border-slate-300 dark:border-slate-700 rounded-2xl text-[10px] font-black uppercase text-slate-500 hover:text-slate-900 dark:hover:text-white hover:border-slate-500 hover:bg-white dark:hover:bg-slate-900/40 transition-all active:scale-95"
             >
               View Detailed Breakdown
             </button>
@@ -305,34 +305,34 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                <div 
                  onClick={() => triggerAuditAction("Fine Forecast")}
-                 className="p-6 bg-slate-900/40 border border-slate-800 rounded-3xl flex items-center justify-between group cursor-pointer hover:bg-slate-800/40 hover:border-slate-700 transition-all active:scale-98"
+                 className="p-6 bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-3xl flex items-center justify-between group cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700 transition-all active:scale-98"
                >
                   <div className="flex items-center gap-4">
                     <div className="p-3 bg-amber-500/10 rounded-2xl text-amber-500 group-hover:bg-amber-500/20 transition-all">
                       <FunnelIcon className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="font-bold text-sm text-slate-200">Fine Forecast</p>
+                      <p className="font-bold text-sm text-slate-800 dark:text-slate-200">Fine Forecast</p>
                       <p className="text-slate-500 text-[10px] mt-0.5">Project expected arrears</p>
                     </div>
                   </div>
-                  <ArrowUpRightIcon className="h-4 w-4 text-slate-600 group-hover:text-white transition-all" />
+                  <ArrowUpRightIcon className="h-4 w-4 text-slate-600 group-hover:text-slate-900 dark:group-hover:text-white transition-all" />
                </div>
 
                <div 
                  onClick={() => triggerAuditAction("Inventory Audit")}
-                 className="p-6 bg-slate-900/40 border border-slate-800 rounded-3xl flex items-center justify-between group cursor-pointer hover:bg-slate-800/40 hover:border-slate-700 transition-all active:scale-98"
+                 className="p-6 bg-white dark:bg-slate-900/40 border border-slate-200 dark:border-slate-800 rounded-3xl flex items-center justify-between group cursor-pointer hover:bg-slate-100 dark:hover:bg-slate-800/40 hover:border-slate-300 dark:hover:border-slate-700 transition-all active:scale-98"
                >
                   <div className="flex items-center gap-4">
-                    <div className="p-3 bg-cyan-500/10 rounded-2xl text-cyan-400 group-hover:bg-cyan-500/20 transition-all">
+                    <div className="p-3 bg-cyan-500/10 rounded-2xl text-cyan-700 dark:text-cyan-400 group-hover:bg-cyan-500/20 transition-all">
                       <ChartBarIcon className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="font-bold text-sm text-slate-200">Inventory Audit</p>
+                      <p className="font-bold text-sm text-slate-800 dark:text-slate-200">Inventory Audit</p>
                       <p className="text-slate-500 text-[10px] mt-0.5">Discrepancy validation checklist</p>
                     </div>
                   </div>
-                  <ArrowUpRightIcon className="h-4 w-4 text-slate-600 group-hover:text-white transition-all" />
+                  <ArrowUpRightIcon className="h-4 w-4 text-slate-600 group-hover:text-slate-900 dark:group-hover:text-white transition-all" />
                </div>
             </div>
 
@@ -340,8 +340,8 @@ const LibraryReportingClient = ({ initialStats, schoolId }: LibraryReportingClie
             <div className="p-6 bg-indigo-500/5 border border-indigo-500/20 rounded-3xl flex items-start gap-4">
                <span className="flex h-2 w-2 translate-y-1.5 rounded-full bg-indigo-500 shrink-0" />
                <div>
-                  <p className="text-xs font-semibold text-slate-200">System Recommendation</p>
-                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                  <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">System Recommendation</p>
+                  <p className="text-xs text-slate-600 dark:text-slate-400 mt-1 leading-relaxed">
                     Based on current trends, we recommend re-allocating physical shelving space from **Philosophy** to **Fiction** before the next academic quarter to balance density.
                   </p>
                </div>

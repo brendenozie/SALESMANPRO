@@ -1,7 +1,7 @@
 // app/api/teacher/courses/[courseId]/assignments/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
@@ -137,13 +137,9 @@ async function postAssignment(request: Request, context: any) {
 
   try {
 
-    const educator = await prisma.educator.findUnique({
-      where: { userId: educatorId },
-      select: { id: true, companyId: true, user: { select: { name: true, email: true, role: true } } },
-    });
-
-    if (!educator || !educator.user) {
-      return formatResponse(false, null, 'Educator not found', 404);
+    const educator = context.teacher;
+    if (id && !(await prisma.courseAssignment.findFirst({ where: { id, companyId: educator.companyId, courseId }, select: { id: true } }))) {
+      return formatResponse(false, null, 'Assignment not found', 404);
     }
 
     const assignmentData = {
@@ -153,24 +149,26 @@ async function postAssignment(request: Request, context: any) {
       maxGrade: maxGrade,
       type: examType,
       courseId,
-      createdById: educator.id,
+      ...(id ? {} : { createdById: educator.id }),
       companyId: educator.companyId,
       isOnline: isOnline || status === 'QUIZ',
       durationMinutes: durationMinutes ? parseInt(durationMinutes) : null,
       location: location || null,
       instructions: instructions || null,
-      startTime: startTime || null,
-      endTime: endTime || null,
+      startTime: null,
+      endTime: endTime && !isNaN(new Date(endTime).getTime()) ? new Date(endTime) : null,
       classroomId: classroomId || null,
       autoGrade: autoGrade || false,
       isPublished: isPublished || false,
+      // Pupils only see published work. A draft is saved with isPublished false.
+      status: isPublished === false ? ('Draft' as const) : ('Published' as const),
     };
 
     let assignment;
     if (id) {
       assignment = await prisma.courseAssignment.update({ where: { id }, data: { ...assignmentData, updatedAt: new Date() } });
     } else {
-      assignment = await prisma.courseAssignment.create({ data: assignmentData });
+      assignment = await prisma.courseAssignment.create({ data: { ...assignmentData, createdById: educator.id } });
     }
 
     const formattedAssignment = {
@@ -195,14 +193,10 @@ async function postAssignment(request: Request, context: any) {
 }
 
 // DELETE /api/teacher/assignments/[assignmentId]
-async function deleteAssignment(request: Request, { params }: { params: { assignmentId: string } }) {
-  const { assignmentId } = params;
-  const { searchParams } = new URL(request.url);
-  const educatorId = searchParams.get('educatorId');
-  const companyId = searchParams.get('companyId');
-
-  if (!assignmentId || !educatorId || !companyId) {
-    return formatResponse(false, null, 'Missing assignmentId, educatorId, or companyId', 400);
+async function deleteAssignment(request: Request, context: any) {
+  const assignmentId = context.params.assignmentId || new URL(request.url).searchParams.get('assignmentId');
+  if (!isValidObjectId(assignmentId)) {
+    return formatResponse(false, null, 'Missing assignmentId', 400);
   }
 
   try {
@@ -211,7 +205,7 @@ async function deleteAssignment(request: Request, { params }: { params: { assign
       select: { courseId: true, companyId: true, createdById: true },
     });
 
-    if (!assignmentToDelete || assignmentToDelete.companyId !== companyId || assignmentToDelete.createdById !== educatorId) {
+    if (!assignmentToDelete || assignmentToDelete.companyId !== context.companyId || (context.scope && assignmentToDelete.createdById !== context.teacher.id)) {
       return formatResponse(false, null, 'Assignment not found or unauthorized to delete', 404);
     }
 
@@ -225,6 +219,6 @@ async function deleteAssignment(request: Request, { params }: { params: { assign
 }
 
 // Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(getAssignments, { requireAuth: true });
-export const POST = withApiHandler(postAssignment, { requireAuth: true });
-export const DELETE = withApiHandler(deleteAssignment, { requireAuth: true });
+export const GET = withTeacherApi(getAssignments);
+export const POST = withTeacherApi(postAssignment);
+export const DELETE = withTeacherApi(deleteAssignment);

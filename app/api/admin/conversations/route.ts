@@ -67,7 +67,11 @@ const serializeConversation = (entry: any) => {
   };
 };
 
-async function handleGet(request: Request, context: { user?: any }) {
+/** Owners and administrators see every conversation of the business. Everyone else sees their own. */
+const seesEveryConversation = (context: any) =>
+  Boolean(context.authContext?.isSuperAdmin || context.authContext?.isCompanyOwner || ["ADMIN", "HEADTEACHER"].includes(context.authContext?.userRole));
+
+async function handleGet(request: Request, context: any) {
   
   // 1. Retrieve the authenticated user from the context
   const currentUser = context.user;
@@ -75,9 +79,10 @@ async function handleGet(request: Request, context: { user?: any }) {
   const { searchParams } = new URL(request.url);
   
   // 2. Safely access the user's ID
-  const userId = searchParams.get("userId") || currentUser?.id || null;
+  const all = seesEveryConversation(context);
+  const userId = (all && searchParams.get("userId")) || currentUser?.id || null;
 
-  const companyId = searchParams.get("companyId");
+  const companyId = context.companyId;
   const includeArchived = searchParams.get("includeArchived") === "true";
 
   if (!companyId) {
@@ -89,7 +94,7 @@ async function handleGet(request: Request, context: { user?: any }) {
 
   // 1️⃣ Normalize cache segment for company-wide vs user-specific views
   const userSegment = userId || "all";
-  const cacheKey = `admin:conversations:${companyId}:user:${userSegment}:archived:${includeArchived}`;
+  const cacheKey = `admin:conversations:${companyId}:user:${userSegment}:${all && !searchParams.get("userId") ? "every:" : ""}archived:${includeArchived}`;
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -102,7 +107,7 @@ async function handleGet(request: Request, context: { user?: any }) {
     where: {
       isDeleted: false,
       ...(includeArchived ? {} : { isArchived: false }),
-      ...(userId && currentUser?.role?.toLowerCase() !== "admin" ? { userId } : {}),
+      ...(all && !searchParams.get("userId") ? {} : { userId }),
       conversation: { companyId },
     },
     orderBy: {

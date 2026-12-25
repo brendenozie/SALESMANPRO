@@ -82,5 +82,5 @@ async function createStudentFee(req: Request, context: any) {
 }
 
 // Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(getAllStudentFees, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { studentId: "student" } });
+export const GET = withApiHandler(getAllStudentFees, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { studentId: "student" } });
 export const POST = withApiHandler(createStudentFee, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { studentId: "student" } });

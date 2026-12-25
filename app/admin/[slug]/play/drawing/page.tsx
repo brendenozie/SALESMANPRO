@@ -35,27 +35,27 @@ interface DrawingPromptItem {
 
 const CARD_THEMES = [
   {
-    wellBg: "bg-amber-100",
+    wellBg: "bg-amber-100 dark:bg-amber-900/40",
     iconColor: "text-amber-500",
-    borderBottom: "border-b-amber-200",
+    borderBottom: "border-b-amber-200 dark:border-b-amber-900",
     hoverRing: "hover:ring-amber-200",
   },
   {
-    wellBg: "bg-orange-100",
+    wellBg: "bg-orange-100 dark:bg-orange-900/40",
     iconColor: "text-orange-500",
-    borderBottom: "border-b-orange-200",
+    borderBottom: "border-b-orange-200 dark:border-b-orange-900",
     hoverRing: "hover:ring-orange-200",
   },
   {
-    wellBg: "bg-sky-100",
-    iconColor: "text-sky-600",
-    borderBottom: "border-b-sky-200",
+    wellBg: "bg-sky-100 dark:bg-sky-900/40",
+    iconColor: "text-sky-600 dark:text-sky-400",
+    borderBottom: "border-b-sky-200 dark:border-b-sky-900",
     hoverRing: "hover:ring-sky-200",
   },
   {
-    wellBg: "bg-violet-100",
-    iconColor: "text-violet-600",
-    borderBottom: "border-b-violet-200",
+    wellBg: "bg-violet-100 dark:bg-violet-900/40",
+    iconColor: "text-violet-600 dark:text-violet-400",
+    borderBottom: "border-b-violet-200 dark:border-b-violet-900",
     hoverRing: "hover:ring-violet-200",
   },
 ];
@@ -289,7 +289,7 @@ export default function DrawingPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8">
       {/* Persistent Sticker Album Dock */}
       <StickerAlbumModal schoolSlug={effectiveSlug} />
 
@@ -298,30 +298,30 @@ export default function DrawingPage() {
         <nav className="flex items-center justify-between gap-4">
           <Link
             href={slug ? `/admin/${slug}/play` : "/play"}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 transition active:scale-95"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 dark:border-slate-800 transition active:scale-95"
           >
-            <HiArrowLeft className="w-4 h-4 text-slate-500" />
+            <HiArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <span>Back to Play Hub</span>
           </Link>
 
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold shadow-sm">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] dark:bg-slate-950 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-extrabold shadow-sm">
             <HiStar className="w-4 h-4 text-amber-400" />
             <span>{stars} Stars</span>
           </div>
         </nav>
 
         {/* Art Studio Hero Header */}
-        <header className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <header className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-4 sm:gap-5">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-sky-100 border-2 border-sky-200 flex items-center justify-center text-sky-600 shrink-0">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-sky-100 dark:bg-sky-900/40 border-2 border-sky-200 dark:border-sky-900 flex items-center justify-center text-sky-600 dark:text-sky-400 shrink-0">
               <HiPaintBrush className="w-9 h-9 sm:w-10 sm:h-10" />
             </div>
 
             <div>
-              <h1 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
                 Art &amp; Drawing Studio
               </h1>
-              <p className="text-sm sm:text-base text-slate-500 font-medium mt-1">
+              <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium mt-1">
                 Choose a guided drawing adventure or test your crayons on the sketch pad
               </p>
             </div>
@@ -338,7 +338,7 @@ export default function DrawingPage() {
           <div className="flex items-center justify-between px-1">
             <h2
               id="drawing-prompts-heading"
-              className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight"
+              className="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight"
             >
               Guided Drawing Adventures
             </h2>
@@ -352,12 +352,12 @@ export default function DrawingPage() {
               {[1, 2, 3, 4].map((n) => (
                 <div
                   key={n}
-                  className="h-56 rounded-3xl bg-white border border-slate-200/80 p-6 animate-pulse flex flex-col justify-between"
+                  className="h-56 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-6 animate-pulse flex flex-col justify-between"
                 >
-                  <div className="w-16 h-16 rounded-2xl bg-slate-100" />
+                  <div className="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-slate-800" />
                   <div className="space-y-2">
-                    <div className="h-5 w-3/4 rounded-lg bg-slate-100" />
-                    <div className="h-4 w-full rounded-lg bg-slate-100" />
+                    <div className="h-5 w-3/4 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                    <div className="h-4 w-full rounded-lg bg-slate-100 dark:bg-slate-800" />
                   </div>
                 </div>
               ))}
@@ -369,7 +369,7 @@ export default function DrawingPage() {
                   key={prompt.id}
                   type="button"
                   onClick={() => handleStartDrawing(prompt)}
-                  className={`group bg-white rounded-3xl p-6 text-left border border-slate-200/80 border-b-4 ${prompt.theme.borderBottom} shadow-sm hover:shadow-md hover:-translate-y-1 active:translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between focus:outline-none focus:ring-4 ${prompt.theme.hoverRing}`}
+                  className={`group bg-white dark:bg-slate-900 rounded-3xl p-6 text-left border border-slate-200/80 dark:border-slate-800 border-b-4 ${prompt.theme.borderBottom} shadow-sm hover:shadow-md hover:-translate-y-1 active:translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between focus:outline-none focus:ring-4 ${prompt.theme.hoverRing}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div
@@ -378,16 +378,16 @@ export default function DrawingPage() {
                       {prompt.emoji || <HiSun className={`w-9 h-9 ${prompt.theme.iconColor}`} />}
                     </div>
 
-                    <div className="w-10 h-10 rounded-full bg-slate-100 group-hover:bg-[#5B46E8] text-slate-400 group-hover:text-white flex items-center justify-center transition-colors">
+                    <div className="w-10 h-10 rounded-full bg-slate-100 dark:bg-slate-800 group-hover:bg-[#5B46E8] text-slate-400 group-hover:text-white flex items-center justify-center transition-colors">
                       <HiPlay className="w-5 h-5 translate-x-0.5" />
                     </div>
                   </div>
 
                   <div className="mt-6">
-                    <h3 className="text-lg font-black text-slate-800 group-hover:text-[#5B46E8] transition-colors leading-snug">
+                    <h3 className="text-lg font-black text-slate-800 dark:text-slate-100 group-hover:text-[#5B46E8] transition-colors leading-snug">
                       {prompt.title}
                     </h3>
-                    <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1.5 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1.5 leading-relaxed">
                       {prompt.description}
                     </p>
                   </div>
@@ -403,17 +403,17 @@ export default function DrawingPage() {
             <div>
               <h2
                 id="quick-doodle-heading"
-                className="text-lg sm:text-xl font-black text-slate-800 tracking-tight"
+                className="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100 tracking-tight"
               >
                 Quick Crayon Warm-Up
               </h2>
-              <p className="text-xs font-medium text-slate-500">
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                 Try out your favorite colors right here with your finger or mouse
               </p>
             </div>
 
             {/* Crayon Palette & Brush Controls */}
-            <div className="flex flex-wrap items-center gap-2 bg-white p-2 rounded-2xl border border-slate-200/80 shadow-2xs">
+            <div className="flex flex-wrap items-center gap-2 bg-white dark:bg-slate-900 p-2 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs">
               <HiSwatch className="w-4 h-4 text-slate-400 ml-1" />
               <div className="flex items-center gap-1.5">
                 {CRAYON_COLORS.map((crayon) => {
@@ -435,7 +435,7 @@ export default function DrawingPage() {
                 })}
               </div>
 
-              <div className="h-5 w-px bg-slate-200 mx-1" />
+              <div className="h-5 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
 
               {/* Brush Sizes */}
               <div className="flex items-center gap-1">
@@ -450,7 +450,7 @@ export default function DrawingPage() {
                     onClick={() => setBrushSize(b.size)}
                     className={`px-2.5 py-1 rounded-xl text-xs font-bold transition cursor-pointer ${brushSize === b.size
                         ? "bg-[#ECE8FF] text-[#5B46E8]"
-                        : "text-slate-500 hover:bg-slate-100"
+                        : "text-slate-500 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
                       }`}
                   >
                     {b.label}
@@ -460,11 +460,11 @@ export default function DrawingPage() {
 
               {hasStrokes && (
                 <>
-                  <div className="h-5 w-px bg-slate-200 mx-1" />
+                  <div className="h-5 w-px bg-slate-200 dark:bg-slate-700 mx-1" />
                   <button
                     type="button"
                     onClick={clearSketchPad}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-50 transition cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
                   >
                     <HiTrash className="w-3.5 h-3.5" />
                     <span>Clear</span>
@@ -474,7 +474,7 @@ export default function DrawingPage() {
             </div>
           </div>
 
-          <div className="relative bg-white rounded-3xl border-2 border-slate-200/90 shadow-inner overflow-hidden h-56 sm:h-64">
+          <div className="relative bg-white dark:bg-slate-900 rounded-3xl border-2 border-slate-200/90 dark:border-slate-800 shadow-inner overflow-hidden h-56 sm:h-64">
             {!hasStrokes && (
               <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-slate-400">
                 <HiPaintBrush className="w-7 h-7 text-slate-300 mb-1.5" />

@@ -183,7 +183,7 @@ export class SchoolOperationsService {
     const todayDayName = days[new Date().getDay()];
 
     const courseFilter =
-      ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+      ctx.role === "TEACHER"
         ? { id: { in: ctx.assignedCourseIds } }
         : {};
 
@@ -220,7 +220,7 @@ export class SchoolOperationsService {
           assignment: {
             course: {
               companyId: ctx.companyId,
-              ...(ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+              ...(ctx.role === "TEACHER"
                 ? { id: { in: ctx.assignedCourseIds } }
                 : {}),
             },
@@ -242,7 +242,7 @@ export class SchoolOperationsService {
       prisma.grade.findMany({
         where: {
           companyId: ctx.companyId,
-          ...(ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+          ...(ctx.role === "TEACHER"
             ? { courseId: { in: ctx.assignedCourseIds } }
             : {}),
         },
@@ -258,7 +258,7 @@ export class SchoolOperationsService {
           module: {
             course: {
               companyId: ctx.companyId,
-              ...(ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+              ...(ctx.role === "TEACHER"
                 ? { id: { in: ctx.assignedCourseIds } }
                 : {}),
             },
@@ -1275,8 +1275,6 @@ Respond strictly in JSON matching this structure:
             description,
             instructions,
             durationMins: 15,
-            points: 15,
-            ageGroup,
             createdById: creatorUserId,
             isPublished: true,
             isAiGenerated: true,
@@ -1367,7 +1365,7 @@ Respond strictly in JSON matching this structure:
     );
 
     const cleanNote =
-      (res.content || "").trim().replace(/^["']|["']$/g, "") ||
+      (res.text || "").trim().replace(/^["']|["']$/g, "") ||
       `Wonderful effort on "${input.activityTitle}", ${input.studentName}! Your creativity and bright enthusiasm make our classroom shine! 🌟🎨`;
 
     return {
@@ -1534,7 +1532,7 @@ Respond strictly in JSON matching this structure:
         include: {
           course: true,
           academicLevel: true,
-          ExamSubmission: {
+          submissions: {
             include: {
               student: { select: { id: true, firstName: true, lastName: true, admissionNumber: true } },
             },
@@ -1542,12 +1540,12 @@ Respond strictly in JSON matching this structure:
         },
       });
       if (exam) {
-        resolvedCourseId = exam.courseId;
+        resolvedCourseId = exam.courseId || undefined;
         resolvedSubject = exam.course?.title || resolvedSubject;
         resolvedTopic = exam.title;
         resolvedGradeLevel = exam.academicLevel?.name || resolvedGradeLevel;
         const maxMarks = exam.totalPoints || 100;
-        for (const sub of exam.ExamSubmission) {
+        for (const sub of exam.submissions) {
           if (sub.score !== null && sub.score !== undefined) {
             const pct = Math.round((sub.score / maxMarks) * 100);
             if (pct < threshold) {

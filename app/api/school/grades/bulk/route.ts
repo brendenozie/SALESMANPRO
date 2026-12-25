@@ -12,6 +12,8 @@ import {
   getEffectiveGradingPolicy,
   resolveGradeLabel,
 } from "@/lib/school/assessmentPolicyService";
+import { isUnset } from "@/lib/isUnset";
+import { currentTerm } from "@/lib/school/marks";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -57,7 +59,7 @@ export const GET = withApiHandler(async (request: NextRequest) => {
     prisma.course.findMany({
       where: {
         companyId: ctx.companyId,
-        ...(ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+        ...(ctx.role === "TEACHER"
           ? { id: { in: ctx.assignedCourseIds } }
           : {}),
       },
@@ -73,7 +75,7 @@ export const GET = withApiHandler(async (request: NextRequest) => {
     prisma.student.findMany({
       where: {
         companyId: ctx.companyId,
-        ...(ctx.role === "TEACHER" && ctx.assignedClassroomIds.length > 0
+        ...(ctx.role === "TEACHER"
           ? {
               StudentAcademicLevel: {
                 some: { classRoomId: { in: ctx.assignedClassroomIds } },
@@ -163,19 +165,43 @@ export const POST = withApiHandler(async (request: NextRequest) => {
     }
   }
 
+  const classFilter = ctx.role === "TEACHER"
+    ? { OR: [{ StudentAcademicLevel: { some: { classRoomId: { in: ctx.assignedClassroomIds } } } }, { enrolledCourses: { some: { courseId: body.courseId } } }] }
+    : {};
+  const studentIds = Array.from(new Set(body.entries.map((e) => e.studentId)));
+  const [course, exam, pupils] = await Promise.all([
+    prisma.course.findFirst({ where: { id: body.courseId, companyId: ctx.companyId }, select: { id: true } }),
+    body.examId ? prisma.exam.findFirst({ where: { id: body.examId, courseId: body.courseId, companyId: ctx.companyId }, select: { totalPoints: true } }) : null,
+    prisma.student.count({ where: { id: { in: studentIds }, companyId: ctx.companyId, ...classFilter } }),
+  ]);
+  if (!course || (body.examId && !exam)) return formatResponse(false, null, "This assessment does not belong to the school.", 404);
+  if (pupils !== studentIds.length) return formatResponse(false, null, "Some of these pupils are not in your classes.", 403);
+  if (body.entries.some((e) => e.score > (exam?.totalPoints || e.maxScore || 100))) return formatResponse(false, null, "A mark is higher than what the assessment is out of.", 400);
+  const term = await currentTerm(ctx.companyId, body.termId);
+
   const policy = await getEffectiveGradingPolicy(ctx.companyId);
   let savedCount = 0;
   let amendedCount = 0;
 
   for (const entry of body.entries) {
-    const maxScore = entry.maxScore || 100;
+    const maxScore = exam?.totalPoints || entry.maxScore || 100;
     const pct = Math.max(0, Math.min(100, (entry.score / maxScore) * 100));
     const resolved = resolveGradeLabel(pct, policy);
     const status = entry.assessmentStatus;
 
-    if (entry.existingGradeId) {
+    {
+      // Without the mark's id, the pupil's mark for this same assessment is the one being corrected.
       const existing = await prisma.grade.findFirst({
-        where: { id: entry.existingGradeId, companyId: ctx.companyId },
+        where: {
+          companyId: ctx.companyId,
+          studentId: entry.studentId,
+          courseId: body.courseId,
+          ...(entry.existingGradeId
+            ? { id: entry.existingGradeId }
+            : body.examId
+              ? { examId: body.examId }
+              : { AND: [isUnset("examId"), isUnset("courseAssignmentId"), ...(term ? [{ termId: term.id }] : [])] as any[] }),
+        },
       });
       if (existing) {
         if (existing.isPublished) {
@@ -216,8 +242,8 @@ export const POST = withApiHandler(async (request: NextRequest) => {
         companyId: ctx.companyId,
         studentId: entry.studentId,
         courseId: body.courseId,
-        termId: body.termId || undefined,
-        academicYearId: body.academicYearId || undefined,
+        termId: term?.id,
+        academicYearId: term?.academicYearId || undefined,
         examId: body.examId || undefined,
         recordedById: ctx.educatorId || undefined,
         score: entry.score,

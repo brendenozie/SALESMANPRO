@@ -117,13 +117,19 @@ How it works:
 | Concern | File |
 | --- | --- |
 | Who the caller is in the school | `lib/school/schoolAuthContext.ts` |
+| Which pupils a person may reach, and what a teacher teaches | `lib/school/portalAccess.ts`; `/api/teacher` through `lib/school/teacherApi.ts` |
+| What parents and pupils see | `lib/school/portalData.ts`, for the portal pages and their API |
+| Saving a mark, a register, handed-in work | `marks.ts`, `register.ts`, `handIn.ts` in `lib/school/`. Do not write these records elsewhere |
+| Family messages, notices, results and fee receipts | `lib/school/communication.ts` |
+| Applications for a place | `lib/school/admissions.ts`: an `Inquiry` of kind ADMISSION from the website, enrolled from Enquiries |
+| Reports page figures | `lib/school/schoolReports.ts` |
 | Competency-based curriculum assessment | `lib/school/cbcEngine.ts` |
 | Promotion and term closing | `lib/school/academicProgressionService.ts`, `lib/school/termClosingService.ts` |
 | Payroll | `lib/school/payrollService.ts` |
 | Adaptive learning | `lib/learning-engine/` |
 | Online courses | `lib/lms/`, see below |
 
-Parents may see only their own children, and teachers their assigned classes; the actor context is what enforces that.
+Parents may see only their own children, and teachers their assigned classes and subjects. A teacher nobody has assigned reaches no pupil. A mark stays with staff until its term or exam is published, except homework marks, which show at once (`RELEASED_GRADES`). Registers are stored once per pupil and day, at midnight UTC; a rate without a register is null, never 100%. A paybill payment whose admission number exists in two schools is left for the office. Report: [school-management-certification](../school-management-certification.md), test: `npm run test:school`.
 
 ### Online courses
 

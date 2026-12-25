@@ -2,7 +2,6 @@ import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { notFound } from 'next/navigation';
 import {
   UsersIcon,
-  AcademicCapIcon,
   ClockIcon,
   CheckBadgeIcon,
 } from '@heroicons/react/24/outline';
@@ -52,10 +51,11 @@ export default async function ParentChildrenPage({ params }: { params: Promise<{
 
   let stats = {
     totalChildren: 0,
-    avgFamilyAttendance: 0,
+    avgFamilyAttendance: null as number | null,
     totalFamilyPending: 0,
   };
   let children: any[] = [];
+  let loadFailed = false;
 
   if (parentId) {
     const res = await serverFetchJson(
@@ -65,6 +65,8 @@ export default async function ParentChildrenPage({ params }: { params: Promise<{
     if (res.ok && res.data) {
       stats = res.data.stats || stats;
       children = res.data.children || [];
+    } else {
+      loadFailed = true;
     }
   }
 
@@ -80,7 +82,7 @@ export default async function ParentChildrenPage({ params }: { params: Promise<{
       </div>
 
       {/* 2. Using Stats from the API */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         <SummaryCard 
           title="Total Children" 
           value={stats.totalChildren} 
@@ -89,7 +91,7 @@ export default async function ParentChildrenPage({ params }: { params: Promise<{
         />
         <SummaryCard 
           title="Avg. Attendance" 
-          value={`${stats.avgFamilyAttendance}%`} 
+          value={stats.avgFamilyAttendance === null ? "—" : `${stats.avgFamilyAttendance}%`} 
           icon={CheckBadgeIcon} 
           colorClass="bg-emerald-500" 
         />
@@ -99,16 +101,16 @@ export default async function ParentChildrenPage({ params }: { params: Promise<{
           icon={ClockIcon} 
           colorClass="bg-amber-500" 
         />
-        <SummaryCard 
-          title="Overall Status" 
-          value="Healthy" 
-          icon={AcademicCapIcon} 
-          colorClass="bg-rose-500" 
-        />
       </div>
 
       {/* 3. Passing dynamic data to the Client Page */}
-      <ChildrenClientPage adminSlug={slug} initialData={children} />
+      {children.length > 0 ? (
+        <ChildrenClientPage adminSlug={slug} initialData={children} />
+      ) : (
+        <p className="rounded-3xl border border-dashed border-slate-200 dark:border-slate-700 p-10 text-center text-slate-500 dark:text-slate-400">
+          {loadFailed ? "Your children's records could not be loaded. Please refresh the page." : "No children are linked to your account yet. Ask the school office to link them."}
+        </p>
+      )}
     </div>
   );
 }

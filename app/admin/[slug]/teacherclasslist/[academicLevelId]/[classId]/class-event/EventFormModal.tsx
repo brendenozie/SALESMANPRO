@@ -465,24 +465,24 @@ export default function EventFormModal({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-3xl transform transition-all duration-300 scale-100 opacity-100 relative max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-3xl transform transition-all duration-300 scale-100 opacity-100 relative max-h-[90vh] overflow-y-auto">
         {/* Close Button */}
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-2 rounded-full transition-colors duration-200"
+          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 p-2 rounded-full transition-colors duration-200"
           title="Close"
         >
           <XMarkIcon className="h-6 w-6" />
         </button>
 
-        <h2 className="text-3xl font-bold text-gray-900 mb-6 border-b pb-4 border-gray-200">
+        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-6 border-b pb-4 border-gray-200 dark:border-slate-800">
           {isEdit ? `Edit Event: ${eventData?.title}` : 'Create New Event'}
         </h2>
 
         {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative mb-4 flex items-center justify-between">
+          <div className="bg-red-100 dark:bg-red-900/40 border border-red-400 text-red-700 dark:text-red-300 px-4 py-3 rounded-xl relative mb-4 flex items-center justify-between">
             <span className="block sm:inline">{error}</span>
-            <button onClick={resetError} className="text-red-500 hover:text-red-800 focus:outline-none">
+            <button onClick={resetError} className="text-red-500 hover:text-red-800 dark:hover:text-red-200 focus:outline-none">
               <XMarkIcon className="h-5 w-5" />
             </button>
           </div>
@@ -491,60 +491,60 @@ export default function EventFormModal({
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="md:col-span-2">
-              <label htmlFor="title" className="block text-sm font-medium text-gray-700 mb-1">Event Title <span className="text-red-500">*</span></label>
+              <label htmlFor="title" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Event Title <span className="text-red-500">*</span></label>
               <input type="text" name="title" id="title" value={formData.title} onChange={handleChange} required
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div>
 
             <div className="md:col-span-2">
-              <label htmlFor="summary" className="block text-sm font-medium text-gray-700 mb-1">Summary (Optional)</label>
+              <label htmlFor="summary" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Summary (Optional)</label>
               <input type="text" name="summary" id="summary" value={formData.summary || ''} onChange={handleChange}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div>
 
             <div className="md:col-span-2">
-              <label htmlFor="description" className="block text-sm font-medium text-gray-700 mb-1">Description</label>
+              <label htmlFor="description" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Description</label>
               <textarea name="description" id="description" value={formData.description || ''} onChange={handleChange} rows={3}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base"></textarea>
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base"></textarea>
             </div>
 
             <div>
-              <label htmlFor="startDateTime" className="block text-sm font-medium text-gray-700 mb-1">Start Date & Time <span className="text-red-500">*</span></label>
+              <label htmlFor="startDateTime" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Start Date & Time <span className="text-red-500">*</span></label>
               <input type="datetime-local" name="startDateTime" id="startDateTime" value={formData.startDateTime} onChange={handleChange} required
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div>
 
             <div>
-              <label htmlFor="endDateTime" className="block text-sm font-medium text-gray-700 mb-1">End Date & Time (Optional)</label>
+              <label htmlFor="endDateTime" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">End Date & Time (Optional)</label>
               <input type="datetime-local" name="endDateTime" id="endDateTime" value={formData.endDateTime || ''} onChange={handleChange}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div>
 
             <div>
-              <label htmlFor="location" className="block text-sm font-medium text-gray-700 mb-1">Location (e.g., "Auditorium", "Online")</label>
+              <label htmlFor="location" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Location (e.g., "Auditorium", "Online")</label>
               <input type="text" name="location" id="location" value={formData.location || ''} onChange={handleChange}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div>
 
             <div>
-              <label htmlFor="onlineMeetingLink" className="block text-sm font-medium text-gray-700 mb-1">Online Meeting Link (Optional)</label>
+              <label htmlFor="onlineMeetingLink" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Online Meeting Link (Optional)</label>
               <input type="url" name="onlineMeetingLink" id="onlineMeetingLink" value={formData.onlineMeetingLink || ''} onChange={handleChange} placeholder="https://zoom.us/j/..."
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div>
 
             {/* <div>
-              <label htmlFor="imageUrl" className="block text-sm font-medium text-gray-700 mb-1">Image URL (Optional)</label>
+              <label htmlFor="imageUrl" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Image URL (Optional)</label>
               <input type="url" name="imageUrl" id="imageUrl" value={formData.imageUrl || ''} onChange={handleChange} placeholder="https://example.com/event.jpg"
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div> */}
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">
                 Event Image
               </label>
 
               <input type="file" accept="image/*" onChange={handleImageFileChange} />
 
-              <p className="text-xs mt-1 text-gray-500">
+              <p className="text-xs mt-1 text-gray-500 dark:text-slate-400">
                 {imageFile ? `Selected: ${imageFile.name}` : formData.imageUrl || "Upload or paste URL below"}
               </p>
 
@@ -559,13 +559,13 @@ export default function EventFormModal({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
+              <label className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">
                 Event Video
               </label>
 
               <input type="file" accept="video/*" onChange={handleVideoFileChange} />
 
-              <p className="text-xs mt-1 text-gray-500">
+              <p className="text-xs mt-1 text-gray-500 dark:text-slate-400">
                 {videoFile ? `Selected: ${videoFile.name}` : formData.videoUrl || "Upload or paste URL below"}
               </p>
 
@@ -579,15 +579,15 @@ export default function EventFormModal({
               />
             </div>
             {/* <div>
-              <label htmlFor="videoUrl" className="block text-sm font-medium text-gray-700 mb-1">Video URL (Optional)</label>
+              <label htmlFor="videoUrl" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Video URL (Optional)</label>
               <input type="url" name="videoUrl" id="videoUrl" value={formData.videoUrl || ''} onChange={handleChange} placeholder="https://example.com/event.mp4"
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div> */}
 
             <div>
-              <label htmlFor="eventType" className="block text-sm font-medium text-gray-700 mb-1">Event Type <span className="text-red-500">*</span></label>
+              <label htmlFor="eventType" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Event Type <span className="text-red-500">*</span></label>
               <select name="eventType" id="eventType" value={formData.eventType} onChange={handleChange} required
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900"
               >
                 <option value="">-- Select Type --</option>
                 <option value="GENERAL">General</option>
@@ -603,9 +603,9 @@ export default function EventFormModal({
             </div>
 
             <div>
-              <label htmlFor="eventStatus" className="block text-sm font-medium text-gray-700 mb-1">Event Status <span className="text-red-500">*</span></label>
+              <label htmlFor="eventStatus" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Event Status <span className="text-red-500">*</span></label>
               <select name="eventStatus" id="eventStatus" value={formData.eventStatus} onChange={handleChange} required
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900"
               >
                 <option value="SCHEDULED">Scheduled</option>
                 <option value="POSTPONED">Postponed</option>
@@ -615,9 +615,9 @@ export default function EventFormModal({
             </div>
 
             <div>
-              <label htmlFor="organizerId" className="block text-sm font-medium text-gray-700 mb-1">Organizer <span className="text-red-500">*</span></label>
+              <label htmlFor="organizerId" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Organizer <span className="text-red-500">*</span></label>
               <select name="organizerId" id="organizerId" value={formData.organizerId} onChange={handleChange} required
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900"
               >
                 <option value="">-- Select Organizer --</option>
                 {allOrganizers.map(organizer => (
@@ -627,9 +627,9 @@ export default function EventFormModal({
             </div>
 
             <div>
-              <label htmlFor="audience" className="block text-sm font-medium text-gray-700 mb-1">Audience <span className="text-red-500">*</span></label>
+              <label htmlFor="audience" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Audience <span className="text-red-500">*</span></label>
               <select name="audience" id="audience" value={formData.audience} onChange={handleChange} required
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900"
               >
                 <option value="">-- Select Audience --</option>
                 <option value="ALL">All Users</option>
@@ -647,9 +647,9 @@ export default function EventFormModal({
           {/* Dynamic Audience Selection Fields */}
           {formData.audience === 'ACADEMIC_LEVEL' && (
             <div className="md:col-span-2">
-              <label htmlFor="targetAcademicLevelIds" className="block text-sm font-medium text-gray-700 mb-1">Target Academic Level(s) <span className="text-red-500">*</span></label>
+              <label htmlFor="targetAcademicLevelIds" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Target Academic Level(s) <span className="text-red-500">*</span></label>
               <select multiple name="targetAcademicLevelIds" id="targetAcademicLevelIds" value={formData.targetAcademicLevelIds} onChange={handleMultiSelectChange} required={formData.audience === 'ACADEMIC_LEVEL'}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white h-32"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900 h-32"
               >
                 {allAcademicLevels.map(level => (
                   <option key={level.id} value={level.id}>{level.name}</option>
@@ -659,9 +659,9 @@ export default function EventFormModal({
           )}
           {formData.audience === 'COURSE' && (
             <div className="md:col-span-2">
-              <label htmlFor="targetCourseIds" className="block text-sm font-medium text-gray-700 mb-1">Target Course(s) <span className="text-red-500">*</span></label>
+              <label htmlFor="targetCourseIds" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Target Course(s) <span className="text-red-500">*</span></label>
               <select multiple name="targetCourseIds" id="targetCourseIds" value={formData.targetCourseIds} onChange={handleMultiSelectChange} required={formData.audience === 'COURSE'}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white h-32"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900 h-32"
               >
                 {allCourses.map(course => (
                   <option key={course.id} value={course.id}>{course.title}</option>
@@ -671,9 +671,9 @@ export default function EventFormModal({
           )}
           {formData.audience === 'EDUCATOR' && (
             <div className="md:col-span-2">
-              <label htmlFor="targetEducatorIds" className="block text-sm font-medium text-gray-700 mb-1">Target Educator(s) <span className="text-red-500">*</span></label>
+              <label htmlFor="targetEducatorIds" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Target Educator(s) <span className="text-red-500">*</span></label>
               <select multiple name="targetEducatorIds" id="targetEducatorIds" value={formData.targetEducatorIds} onChange={handleMultiSelectChange} required={formData.audience === 'EDUCATOR'}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white h-32"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900 h-32"
               >
                 {allEducators.map(educator => (
                   <option key={educator.id} value={educator.id}>{educator.name} ({educator.email})</option>
@@ -683,9 +683,9 @@ export default function EventFormModal({
           )}
           {formData.audience === 'STUDENT' && (
             <div className="md:col-span-2">
-              <label htmlFor="targetStudentIds" className="block text-sm font-medium text-gray-700 mb-1">Target Student(s) <span className="text-red-500">*</span></label>
+              <label htmlFor="targetStudentIds" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Target Student(s) <span className="text-red-500">*</span></label>
               <select multiple name="targetStudentIds" id="targetStudentIds" value={formData.targetStudentIds} onChange={handleMultiSelectChange} required={formData.audience === 'STUDENT'}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white h-32"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900 h-32"
               >
                 {allStudents.map(student => (
                   <option key={student.id} value={student.id}>{student.name} ({student.email})</option>
@@ -695,9 +695,9 @@ export default function EventFormModal({
           )}
           {formData.audience === 'DEPARTMENT' && (
             <div className="md:col-span-2">
-              <label htmlFor="targetDepartmentIds" className="block text-sm font-medium text-gray-700 mb-1">Target Department(s) <span className="text-red-500">*</span></label>
+              <label htmlFor="targetDepartmentIds" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Target Department(s) <span className="text-red-500">*</span></label>
               <select multiple name="targetDepartmentIds" id="targetDepartmentIds" value={formData.targetDepartmentIds} onChange={handleMultiSelectChange} required={formData.audience === 'DEPARTMENT'}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white h-32"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900 h-32"
               >
                 {allDepartments.map(department => (
                   <option key={department.id} value={department.id}>{department.name}</option>
@@ -707,9 +707,9 @@ export default function EventFormModal({
           )}
           {formData.audience === 'PARENT' && (
             <div className="md:col-span-2">
-              <label htmlFor="targetParentIds" className="block text-sm font-medium text-gray-700 mb-1">Target Parent(s) <span className="text-red-500">*</span></label>
+              <label htmlFor="targetParentIds" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Target Parent(s) <span className="text-red-500">*</span></label>
               <select multiple name="targetParentIds" id="targetParentIds" value={formData.targetParentIds} onChange={handleMultiSelectChange} required={formData.audience === 'PARENT'}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white h-32"
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white dark:bg-slate-900 h-32"
               >
                 {allParents.map(parent => (
                   <option key={parent.id} value={parent.id}>{parent.name} ({parent.email})</option>
@@ -720,51 +720,51 @@ export default function EventFormModal({
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label htmlFor="isRegistrationRequired" className="flex items-center text-sm font-medium text-gray-700">
+              <label htmlFor="isRegistrationRequired" className="flex items-center text-sm font-medium text-gray-700 dark:text-slate-200">
                 <input type="checkbox" name="isRegistrationRequired" id="isRegistrationRequired" checked={formData.isRegistrationRequired} onChange={handleChange}
-                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded mr-2" />
+                  className="h-4 w-4 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500 border-gray-300 dark:border-slate-700 rounded mr-2" />
                 Registration Required?
               </label>
             </div>
             {formData.isRegistrationRequired && (
               <div>
-                <label htmlFor="maxCapacity" className="block text-sm font-medium text-gray-700 mb-1">Max Capacity (Optional)</label>
+                <label htmlFor="maxCapacity" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Max Capacity (Optional)</label>
                 <input type="number" name="maxCapacity" id="maxCapacity" value={formData.maxCapacity || ''} onChange={handleChange} min="1"
-                  className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                  className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
               </div>
             )}
 
             <div>
-              <label htmlFor="isPaid" className="flex items-center text-sm font-medium text-gray-700">
+              <label htmlFor="isPaid" className="flex items-center text-sm font-medium text-gray-700 dark:text-slate-200">
                 <input type="checkbox" name="isPaid" id="isPaid" checked={formData.isPaid} onChange={handleChange}
-                  className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded mr-2" />
+                  className="h-4 w-4 text-indigo-600 dark:text-indigo-400 focus:ring-indigo-500 border-gray-300 dark:border-slate-700 rounded mr-2" />
                 Paid Event?
               </label>
             </div>
             {formData.isPaid && (
               <div>
-                <label htmlFor="price" className="block text-sm font-medium text-gray-700 mb-1">Price <span className="text-red-500">*</span></label>
+                <label htmlFor="price" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Price <span className="text-red-500">*</span></label>
                 <input type="number" name="price" id="price" value={formData.price || ''} onChange={handleChange} step="0.01" min="0" required={formData.isPaid}
-                  className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                  className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
               </div>
             )}
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
-              <label htmlFor="contactPerson" className="block text-sm font-medium text-gray-700 mb-1">Contact Person (Optional)</label>
+              <label htmlFor="contactPerson" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Contact Person (Optional)</label>
               <input type="text" name="contactPerson" id="contactPerson" value={formData.contactPerson || ''} onChange={handleChange}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div>
             <div>
-              <label htmlFor="contactEmail" className="block text-sm font-medium text-gray-700 mb-1">Contact Email (Optional)</label>
+              <label htmlFor="contactEmail" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Contact Email (Optional)</label>
               <input type="email" name="contactEmail" id="contactEmail" value={formData.contactEmail || ''} onChange={handleChange}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div>
             <div>
-              <label htmlFor="contactPhone" className="block text-sm font-medium text-gray-700 mb-1">Contact Phone (Optional)</label>
+              <label htmlFor="contactPhone" className="block text-sm font-medium text-gray-700 dark:text-slate-200 mb-1">Contact Phone (Optional)</label>
               <input type="tel" name="contactPhone" id="contactPhone" value={formData.contactPhone || ''} onChange={handleChange}
-                className="mt-1 block w-full px-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
+                className="mt-1 block w-full px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
             </div>
           </div>
 
@@ -774,7 +774,7 @@ export default function EventFormModal({
                 <span>Uploading...</span>
                 <span>{uploadProgress}%</span>
               </div>
-              <div className="w-full bg-gray-200 rounded-full h-2">
+              <div className="w-full bg-gray-200 dark:bg-slate-700 rounded-full h-2">
                 <div
                   className="bg-indigo-600 h-2 rounded-full"
                   style={{ width: `${uploadProgress}%` }}
@@ -783,11 +783,11 @@ export default function EventFormModal({
             </div>
           )}
 
-          <div className="flex justify-end gap-3 pt-6 border-t border-gray-200">
+          <div className="flex justify-end gap-3 pt-6 border-t border-gray-200 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 border border-gray-300 rounded-md shadow-sm text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
+              className="px-6 py-2 border border-gray-300 dark:border-slate-700 rounded-md shadow-sm text-sm font-medium text-gray-700 dark:text-slate-200 bg-white dark:bg-slate-900 hover:bg-gray-50 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500"
               disabled={isUploading || isLoading}
             >
               Cancel

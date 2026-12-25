@@ -12,11 +12,11 @@ import {
   ArrowRightIcon,
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
-import { useEditableContent } from "@/contexts/EditableContentContext";
+import { useSchoolLinks } from "../schoolLinks";
 
 export default function SchoolHeader() {
   const { storeFormData } = useStoreContext();
-  const { buildUrl } = useEditableContent();
+  const links = useSchoolLinks();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const schoolName = storeFormData?.name || "Institutional Academy";
@@ -24,15 +24,14 @@ export default function SchoolHeader() {
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#1E3A8A";
   const accentColor = storeFormData?.themeSettings?.secondaryColor || "#D97706";
   const logoUrl = storeFormData?.logoUrl;
-  const slug = storeFormData?.slug || "";
 
   const navItems = [
-    { label: "Home", href: buildUrl("/") },
-    { label: "Academics", href: "#academics" },
-    { label: "Admissions", href: "#admissions" },
-    { label: "Portals", href: "#portals" },
-    { label: "Notices", href: "#notices" },
-    { label: "Contact", href: buildUrl("/courses/contact") },
+    { label: "Home", href: links.home },
+    { label: "Academics", href: links.section("academics") },
+    { label: "Admissions", href: links.section("admissions") },
+    { label: "Portals", href: links.section("portals") },
+    { label: "Notices", href: links.section("notices") },
+    { label: "Contact", href: links.contact },
   ];
 
   return (
@@ -65,12 +64,12 @@ export default function SchoolHeader() {
           </div>
 
           <div className="flex items-center gap-4 font-medium">
-            <Link href="/school" className="hover:underline text-amber-200">
+            <Link href={links.portal} className="hover:underline text-amber-200">
               Parent &amp; Student Portal
             </Link>
             <span className="opacity-40">|</span>
             <Link
-              href={slug ? `/admin/${slug}` : "/signin"}
+              href={links.portal}
               className="inline-flex items-center gap-1 hover:underline text-white"
             >
               <UserCircleIcon className="w-4 h-4" />
@@ -82,7 +81,7 @@ export default function SchoolHeader() {
 
       {/* Main Navigation Bar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
-        <Link href={buildUrl("/")} className="flex items-center gap-3 min-w-0 group">
+        <Link href={links.home} className="flex items-center gap-3 min-w-0 group">
           {logoUrl ? (
             <img
               src={logoUrl}
@@ -121,13 +120,13 @@ export default function SchoolHeader() {
 
         <div className="hidden md:flex items-center gap-3">
           <Link
-            href="/school"
+            href={links.portal}
             className="px-4 py-2.5 text-sm font-semibold rounded-xl border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
           >
             Portals
           </Link>
           <Link
-            href={buildUrl("/courses/contact")}
+            href={links.apply}
             className="inline-flex items-center gap-2 px-5 py-2.5 text-sm font-bold rounded-xl text-white shadow-md hover:opacity-95 transition-all"
             style={{ backgroundColor: accentColor }}
           >
@@ -161,14 +160,14 @@ export default function SchoolHeader() {
           ))}
           <div className="pt-3 flex flex-col gap-2.5 border-t border-slate-200 dark:border-slate-800">
             <Link
-              href="/school"
+              href={links.portal}
               onClick={() => setMobileOpen(false)}
               className="w-full text-center py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-sm font-semibold"
             >
               Parent &amp; Student Portal
             </Link>
             <Link
-              href={buildUrl("/courses/contact")}
+              href={links.apply}
               onClick={() => setMobileOpen(false)}
               className="w-full text-center py-2.5 rounded-xl text-white text-sm font-bold"
               style={{ backgroundColor: primaryColor }}

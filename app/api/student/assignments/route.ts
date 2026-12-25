@@ -1,23 +1,25 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { cacheSet, cacheGet, cacheDel } from "@/lib/cache";
+import { authorizeStudent } from "@/lib/school/portalAccess";
+import { cacheSet, cacheGet } from "@/lib/cache";
+import { handInHomework } from "@/lib/school/handIn";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const requestPayloadSchema = z.object({}).passthrough();
 // ✅ GET student assignments based on Classroom & Academic Level
-const getAssignments = async (req: Request) => {
+const getAssignments = async (req: Request, context: any) => {
   const { searchParams } = new URL(req.url);
-  const userId = searchParams.get("studentId"); // Passed as userId from frontend
+  const requested = searchParams.get("studentId") || context.user?.id;
   const courseId = searchParams.get("courseId");
 
-  if (!userId) {
-    return formatResponse(false, null, "Missing studentId", 400);
-  }
+  const access = await authorizeStudent(context.user, requested);
+  if (!access.ok) return formatResponse(false, null, access.message, access.status);
+  const { student: pupil } = access;
 
-  const cacheKey = `student:${userId}:assignments`;
+  const cacheKey = `student:${pupil.userId || pupil.id}:assignments:${courseId || "all"}`;
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -29,7 +31,7 @@ const getAssignments = async (req: Request) => {
   try {
     // 1. Fetch Student and their current Classroom/Grade anchor
     const student = await prisma.student.findUnique({
-      where: { userId: userId },
+      where: { id: pupil.id },
       select: {
         id: true,
         companyId: true,
@@ -72,14 +74,9 @@ const getAssignments = async (req: Request) => {
         // 3. Fetch assignments filtered by Classroom
         assignments: {
           where: {
-            // status: "Published",
-            OR: [
-              { classroomId: classRoomId }, // Room-specific homework
-              { classroomId: { isSet: false } },
-              { classroomId: null },        // General course-wide assignments
-              { status: "Upcoming" },      // New filter for upcoming assignments
-              { status: "Published" },     // Include published assignments regardless of room
-            ],
+            // Published work for the whole subject or for this pupil's classroom. Drafts stay with the teacher.
+            status: "Published",
+            OR: [...(classRoomId ? [{ classroomId: classRoomId }] : []), { classroomId: { isSet: false } }, { classroomId: null }],
           },
           include: {
             submissions: {
@@ -141,7 +138,7 @@ const getAssignments = async (req: Request) => {
 
     try {
       await cacheSet(cacheKey, {
-      studentName: student.user.name || student.user.email,
+      studentName: `${pupil.firstName} ${pupil.lastName}`.trim(),
       studentGradeLevel: activeLevel.academicLevel.name,
       assignments,
     }, 300); // Cache for 5 minutes
@@ -150,7 +147,7 @@ const getAssignments = async (req: Request) => {
     }
 
     return formatResponse(true, {
-      studentName: student.user.name || student.user.email,
+      studentName: `${pupil.firstName} ${pupil.lastName}`.trim(),
       studentGradeLevel: activeLevel.academicLevel.name,
       assignments,
     });
@@ -164,58 +161,9 @@ const getAssignments = async (req: Request) => {
 const submitAssignment = async (req: Request, context: any) => {
   const parsed_body = await parseJsonBody(req, requestPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const { studentId, assignmentId, submissionUrl, submissionContent } = body;
-
-  if (!studentId || !assignmentId || !companyId) {
-    return formatResponse(false, null, "Missing required data", 400);
-  }
-
-  try {
-    const assignment = await prisma.courseAssignment.findUnique({
-      where: { id: assignmentId },
-      select: { courseId: true },
-    });
-
-    if (!assignment) {
-      return formatResponse(false, null, "Assignment not found", 404);
-    }
-
-    // Upsert submission
-    const now = new Date();
-    const submission = await prisma.assignmentSubmission.upsert({
-      where: {
-        assignmentId_studentId: { assignmentId, studentId },
-      },
-      update: {
-        submissionUrl,
-        submissionContent,
-        submittedAt: now,
-        updatedAt: now,
-      },
-      create: {
-        studentId,
-        assignmentId,
-        courseId: assignment.courseId,
-        submissionUrl,
-        submissionContent,
-        submittedAt: now,
-        companyId,
-      },
-    });
-
-    //clear cache for this student's assignments to reflect the new submission status on next GET
-    try {
-      await cacheDel(`student:${studentId}:assignments`);
-    }                                                     catch (e) {
-      console.error("Failed to invalidate assignments cache after submission:", e);
-    }
-    return formatResponse(true, { message: "Assignment submitted successfully", submission });
-  } catch (error) {
-    console.error("POST Submission Error:", error);
-    return formatResponse(false, null, "Failed to submit assignment", 500);
-  }
+  const result = await handInHomework(context.user, parsed_body.data as any);
+  if (!result.ok) return formatResponse(false, null, result.message, result.status);
+  return formatResponse(true, { message: "Assignment submitted successfully", submission: result.submission });
 };
 
 export const GET = withApiHandler(getAssignments);
