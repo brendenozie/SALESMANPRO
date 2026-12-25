@@ -6,7 +6,7 @@ import { ArrowLeftIcon, ArrowRightIcon, MapIcon, Squares2X2Icon, ScaleIcon, XMar
 import { MarketListingForm } from "@/types/typings";
 import Link from "next/link";
 import Image from "next/image";
-import PropertyCard from "@/components/site/layouts/RealEstateLayout/body/components/PropertyCard";
+import RealEstateCard from "@/components/site/layouts/RealEstateLayout/body/components/PropertyCard";
 import PropertyMapView from "@/components/site/PropertyMapView";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { countBedrooms, isRental } from "@/lib/properties/propertyStatus";
@@ -81,6 +81,9 @@ interface ListingsClientProps {
   pageSize: number;
   currentPage: number;
   companyId: string;
+  /** The Property Management theme shows the same page with its own card. */
+  basePath?: "realestate" | "propertymanagement";
+  Card?: React.ComponentType<any>;
 }
 
 export default function ListingsClient({
@@ -89,6 +92,8 @@ export default function ListingsClient({
   pageSize,
   currentPage,
   companyId,
+  basePath = "realestate",
+  Card = RealEstateCard,
 }: ListingsClientProps) {
   const router = useRouter();
   const routeParams = useParams();
@@ -189,7 +194,7 @@ export default function ListingsClient({
 
       {viewMode === "map" ? (
         <div className="mb-12">
-          <PropertyMapView listings={initialListings} basePath="realestate" slug={slug} />
+          <PropertyMapView listings={initialListings} basePath={basePath} slug={slug} />
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 mb-12 md:mb-16">
@@ -197,7 +202,7 @@ export default function ListingsClient({
             const isSelected = compareItems.some((c) => c.id === listing.id);
             return (
               <div key={`${listing.id}-${index}`} className="relative flex flex-col">
-                <PropertyCard item={listing} companyId={companyId} />
+                <Card item={listing} companyId={companyId} />
                 <button
                   type="button"
                   onClick={() => toggleCompare(listing)}

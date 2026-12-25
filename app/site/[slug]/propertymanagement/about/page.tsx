@@ -1,69 +1,55 @@
-// Directory: pages/site/[slug]
+"use client";
 
-// 1. About Page (about.tsx)
-import React from 'react';
-import Section from '@/components/site/Section/Section';
-import { motion } from 'framer-motion';
-import { useStore } from '@/contexts/StoreContext';
+import React from "react";
+import Link from "next/link";
+import { EnvelopeIcon, MapPinIcon, PhoneIcon } from "@heroicons/react/24/outline";
+import { useStoreContext } from "@/contexts/StoreContext";
+import { EditableElement } from "@/contexts/EditableContentContext";
 
-// Type definitions
-interface Promo { id: string; title: string; subtitle: string; imageUrl: string; }
-interface Category { id: string; name: string; imageUrl: string; }
-interface StoreCategoryUI { id: string; name: string; imageUrl: string; slug: string; icon?: string }
-interface SocialLink { channel: string; url: string }
-interface Policy { type: string; title?: string; content: string }
-interface FAQ { question: string; answer: string }
-interface Testimonial { author: string; quote: string; avatarUrl?: string; rating?: number }
-interface ThemeSettings { primaryColor?: string; secondaryColor?: number }
-interface Banner { imageUrl: string; headline?: string; subline?: string; ctaText?: string; ctaLink?: string }
-interface Promotion { code?: string; title: string; description?: string; startsAt?: string; endsAt?: string; bannerUrl?: string }
-interface Product { id: string; name: string; price: number; imageUrl: string; slug?: string }
+const CARD = "rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-8";
 
-interface Store {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string;
-  category: string;
-  logoUrl?: string;
-  bannerUrl?: string;
-  contactEmail: string;
-  contactPhone?: string;
-  address?: string;
-  themeSettings:any;
-  StoreCategory: StoreCategoryUI[];
-  socialLinks: SocialLink[];
-  policies: Policy[];
-  faqs: FAQ[];
-  testimonials: Testimonial[];
-  heroSlides: Banner[];
-  promotions: Promotion[];
-  products: Product[];
-}
-
-
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => `${src}?w=${width}&q=${quality || 75}`;
-
-
-const AboutPage: React.FC = () => {
-
-  const store = useStore();
+export default function PropertyManagementAboutPage() {
+  const store: any = useStoreContext()?.storeFormData;
+  if (!store) return null;
+  const address = store.address || store.addresses?.[0]?.address;
+  const values: any[] = Array.isArray(store.CoreValues) ? store.CoreValues : [];
 
   return (
-      <Section title="About Us" background="none">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="max-w-3xl mx-auto space-y-4 text-lg"
-        >
-          <p>Our store’s story—mission, vision, and values.</p>
-          <p>What makes us unique: quality, selection, and service.</p>
-          <p>Meet the team behind the scenes.</p>
-        </motion.div>
-      </Section>
-  )
+    <main className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
+      <section className="mx-auto max-w-5xl px-6 pt-20 pb-16 text-center">
+        <EditableElement targetId="propertymanagement.about.hero.title" componentKey="AboutSection" elementKey="title" label="About Title" defaultValue={`About ${store.name}`} type="text">
+          {(val) => <h1 className="text-4xl sm:text-6xl font-black tracking-tight">{val || `About ${store.name}`}</h1>}
+        </EditableElement>
+        <EditableElement targetId="propertymanagement.about.hero.description" componentKey="AboutSection" elementKey="description" label="About Text" defaultValue={store.description || store.tagline || ""} type="textarea">
+          {(val) => <p className="mx-auto mt-6 max-w-2xl whitespace-pre-line text-lg text-gray-600 dark:text-gray-300">{val || store.description || store.tagline}</p>}
+        </EditableElement>
+        <div className="mt-10 flex flex-wrap justify-center gap-4">
+          <Link href="/propertymanagement/listings" className="rounded-full bg-emerald-600 px-8 py-4 font-bold text-white hover:bg-emerald-700">Browse properties</Link>
+          <Link href="/propertymanagement/contact" className="rounded-full border border-gray-300 dark:border-gray-700 px-8 py-4 font-bold hover:bg-gray-100 dark:hover:bg-gray-800">Contact us</Link>
+        </div>
+      </section>
+
+      {values.length > 0 && (
+        <section className="mx-auto grid max-w-6xl grid-cols-1 gap-6 px-6 pb-16 md:grid-cols-3">
+          {values.map((value) => (
+            <div key={value.id || value.title} className={CARD}>
+              <h2 className="text-xl font-bold">{value.title}</h2>
+              <p className="mt-3 text-gray-600 dark:text-gray-300">{value.description}</p>
+            </div>
+          ))}
+        </section>
+      )}
+
+      {(address || store.contactPhone || store.contactEmail) && (
+        <section className="mx-auto max-w-5xl px-6 pb-24">
+          <div className={`${CARD} flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:justify-center sm:gap-10`}>
+            {address && <span className="inline-flex items-center gap-2"><MapPinIcon className="h-5 w-5 text-emerald-600" />{address}</span>}
+            {store.contactPhone && <a href={`tel:${store.contactPhone}`} className="inline-flex items-center gap-2 hover:underline"><PhoneIcon className="h-5 w-5 text-emerald-600" />{store.contactPhone}</a>}
+            {store.contactEmail && <a href={`mailto:${store.contactEmail}`} className="inline-flex items-center gap-2 hover:underline"><EnvelopeIcon className="h-5 w-5 text-emerald-600" />{store.contactEmail}</a>}
+          </div>
+        </section>
+      )}
+    </main>
+  );
 }
-;
-export default AboutPage;
 

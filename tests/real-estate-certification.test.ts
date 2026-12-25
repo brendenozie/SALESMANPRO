@@ -395,7 +395,7 @@ const tests: Record<string, (w: World) => Promise<void>> = {
     assert.equal(mine.json.maintenanceRequests.length, 1);
   },
   "F4 a guest can reserve a short stay": async (w) => {
-    const p = await listing(w.a.co.id, { listingTransactionType: "RENT", finalPrice: 5_000 });
+    const p = await listing(w.a.co.id, { listingTransactionType: "RENT", finalPrice: 5_000, duration: "night" });
     const body = { checkIn: nextDay(30).slice(0, 10), checkOut: nextDay(32).slice(0, 10), guestName: "Guest", guestEmail: `guest-${tag}@example.test`, guestPhone: "0712" };
     const book = (guest: string) => call("properties/[id]/book", "POST", { params: { id: p.id }, body: { ...body, guestEmail: `${guest}-${tag}@example.test` } });
     const both = await Promise.all([book("guest1"), book("guest2")]);

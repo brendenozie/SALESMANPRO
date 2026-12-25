@@ -9,6 +9,8 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { findLeadCompany, formatViewingTime, leadEvent, notifyTeam } from "@/lib/properties/leads";
 import { NotificationService } from "@/lib/notifications/notificationService";
+import { cacheDel } from "@/lib/cache";
+import { clearPropertyCaches } from "@/lib/properties/units";
 
 /** Tells the people who run the business about something a tenant did. */
 function tellBusiness(company: { id: string; slug: string | null }, page: string, id: string, key: string, title: string, message: string) {
@@ -96,17 +98,40 @@ export async function POST(
       return NextResponse.json({ success: true, data: changed, message: canceled ? "Viewing canceled" : "New time requested. We will confirm it shortly." });
     }
 
+    if (action === "SEND_MESSAGE") {
+      const { kind, id, text } = body;
+      const words = String(text || "").trim().slice(0, 4000);
+      if (!isValidObjectId(id) || !["inquiry", "offerContract"].includes(kind) || !words) return NextResponse.json({ success: false, message: "Write a message first" }, { status: 400 });
+      const me = session.user.id;
+      const lead = kind === "inquiry"
+        ? await prisma.inquiry.findFirst({ where: { id, companyId: company.id, OR: [{ clientId: me }, { consumerId: me }] } })
+        : await prisma.offerContract.findFirst({ where: { id, companyId: company.id, clientId: me } });
+      if (!lead) return NextResponse.json({ success: false, message: "Conversation not found" }, { status: 404 });
+      const entry = leadEvent("CUSTOMER_MESSAGE", words, { by: session.user.name || "Customer" });
+      if (kind === "inquiry") await prisma.inquiry.update({ where: { id }, data: { status: "New", activity: { push: entry as any } } });
+      else await prisma.offerContract.update({ where: { id }, data: { activity: { push: entry as any } } });
+      await Promise.all([cacheDel(`tenant:${company.id}:inquiries:*`), cacheDel(`tenant:${company.id}:offers:*`)]).catch(() => {});
+      const leadCompany = await findLeadCompany(company.id);
+      if (leadCompany) {
+        notifyTeam({
+          company: leadCompany, model: kind, id, key: `message-${entry.id}`, agentId: "assignedToAgentId" in lead ? lead.assignedToAgentId : lead.agentId,
+          title: `${lead.clientName} wrote back`, message: `${lead.propertyName || "General inquiry"}: ${words}`,
+        });
+      }
+      return NextResponse.json({ success: true, data: { id: entry.id, text: words, at: entry.at, from: "ME" }, message: "Message sent" }, { status: 201 });
+    }
+
     if (action === "SUBMIT_NOTICE_TO_VACATE") {
       if (!isValidObjectId(leaseId) || !moveOutDate) {
         return NextResponse.json({ success: false, message: "Valid leaseId and moveOutDate are required" }, { status: 400 });
       }
+      if (!(new Date(moveOutDate).getTime() > Date.now())) {
+        return NextResponse.json({ success: false, message: "Choose a move-out date in the future" }, { status: 400 });
+      }
 
-      const consumer = await prisma.consumer.findFirst({
-        where: { userId: session.user.id, companyId: company.id },
-        include: { hostelMember: true },
-      });
+      const resident = await prisma.hostelMember.findFirst({ where: { companyId: company.id, consumer: { is: { userId: session.user.id } } }, select: { id: true } });
 
-      if (!consumer?.hostelMember) {
+      if (!resident) {
         return NextResponse.json({ success: false, message: "No tenant profile found" }, { status: 404 });
       }
 
@@ -114,7 +139,7 @@ export async function POST(
         where: {
           id: leaseId,
           companyId: company.id,
-          hostelMemberId: consumer.hostelMember.id,
+          hostelMemberId: resident.id,
           status: { in: ["ACTIVE", "EXPIRING_SOON"] },
         },
       });
@@ -146,18 +171,15 @@ export async function POST(
         return NextResponse.json({ success: false, message: "Issue description is required" }, { status: 400 });
       }
 
-      const consumer = await prisma.consumer.findFirst({
-        where: { userId: session.user.id, companyId: company.id },
-        include: { hostelMember: true },
-      });
-      if (!consumer?.hostelMember) {
+      const resident = await prisma.hostelMember.findFirst({ where: { companyId: company.id, consumer: { is: { userId: session.user.id } } }, select: { id: true } });
+      if (!resident) {
         return NextResponse.json({ success: false, message: "No tenant profile found" }, { status: 404 });
       }
 
       const activeLease = await prisma.propertyLease.findFirst({
         where: {
           companyId: company.id,
-          hostelMemberId: consumer.hostelMember.id,
+          hostelMemberId: resident.id,
           ...(roomId && isValidObjectId(roomId) ? { roomId } : {}),
           status: { in: ["ACTIVE", "EXPIRING_SOON"] },
         },
@@ -168,9 +190,13 @@ export async function POST(
         return NextResponse.json({ success: false, message: "No active lease found for this unit" }, { status: 404 });
       }
 
-      const descWithPhoto = photoUrl
-        ? `${String(description).trim()} [Photo: ${String(photoUrl).trim()}]`
-        : String(description).trim();
+      const photo = /^https:\/\/\S+$/.test(String(photoUrl || "").trim()) ? String(photoUrl).trim().slice(0, 1000) : "";
+      const descWithPhoto = `${String(description).trim().slice(0, 3000)}${photo ? ` [Photo: ${photo}]` : ""}`;
+      // A second press of the button is the same request.
+      const same = await prisma.hostelMaintenanceRequest.findFirst({
+        where: { roomId: activeLease.roomId, reportedBy: session.user.id, description: descWithPhoto, createdAt: { gte: new Date(Date.now() - 60_000) } },
+      });
+      if (same) return NextResponse.json({ success: true, data: same, message: "Maintenance request submitted successfully" }, { status: 201 });
 
       const ticket = await prisma.hostelMaintenanceRequest.create({
         data: {
@@ -181,8 +207,10 @@ export async function POST(
           priority: (["LOW", "MEDIUM", "HIGH", "URGENT"].includes(String(priority)) ? priority : "MEDIUM") as any,
           description: descWithPhoto,
           status: "PENDING",
+          activity: [leadEvent("STATUS", "Reported by the tenant", { by: session.user.name || "Tenant" })] as any,
         },
       });
+      await clearPropertyCaches(company.id);
 
       tellBusiness(company, "property-maintenance-requests", ticket.id, "new", `Maintenance request: ${ticket.category}`, ticket.description);
 

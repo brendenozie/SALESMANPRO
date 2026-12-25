@@ -93,9 +93,10 @@ function run() {
   const analyticsApi = read("app/api/admin/property/analytics/route.ts");
   assert.ok(analyticsApi.includes("invoicedRevenue") && analyticsApi.includes("collectedRevenue"), "Analytics API must separate invoiced vs collected revenue");
   const leasesApi = read("app/api/admin/property/leases/route.ts");
-  assert.ok(leasesApi.includes("isAvailable: false"), "Creating active lease must mark unit unavailable");
+  // What a lease does to its unit is tested for real in property-management-business.test.ts.
+  assert.ok(leasesApi.includes("createLease(companyId"), "Creating a lease must go through lib/properties/tenancies");
   const leaseIdApi = read("app/api/admin/property/leases/[id]/route.ts");
-  assert.ok(leaseIdApi.includes("isAvailable: true"), "Terminating/expiring lease must release unit when no other active occupancy exists");
+  assert.ok(leaseIdApi.includes("changeLeaseStatus(companyId"), "Changing a lease must go through lib/properties/tenancies");
   const catIdApi = read("app/api/admin/properties-categories/[id]/route.ts");
   assert.ok(!catIdApi.includes("formattedCategory"), "properties-categories/[id] must not be a commented stub");
   const locIdApi = read("app/api/admin/properties-locations/[id]/route.ts");
@@ -106,7 +107,7 @@ function run() {
   const cronWorker = read("workers/cron-worker.ts");
   assert.ok(cronWorker.includes("runPropertyRentAutomationSweep") && cronWorker.includes("cron:property_rent_automation"), "cron-worker.ts must run PropertyRentAutomation with distributed lock");
   const rentWorker = read("lib/properties/rentAutomationWorker.ts");
-  assert.ok(rentWorker.includes("RENT-${lease.leaseNumber}-${periodKey}") && rentWorker.includes('status: "OVERDUE"'), "rentAutomationWorker must generate idempotent rent invoices and mark overdue");
+  assert.ok(rentWorker.includes("RENT-${lease.leaseNumber}-${getBillingPeriodKey(") && rentWorker.includes('status: "OVERDUE"'), "rentAutomationWorker must generate idempotent rent invoices and mark overdue");
   const payLinkApi = read("app/api/admin/property/fees/[id]/send-payment-link/route.ts");
   assert.ok(payLinkApi.includes("dispatchPropertyNotification") && payLinkApi.includes("checkout?feeId="), "send-payment-link API must dispatch checkout link");
   const ownerStmtApi = read("app/api/admin/property/owners/[id]/statement/route.ts");
@@ -114,7 +115,7 @@ function run() {
   const propWorkspace = read("app/admin/[slug]/properties/[id]/page.tsx");
   assert.ok(propWorkspace.includes("PropertyWorkspaceClient"), "Unified property workspace /properties/[id] must exist");
   const syncUnitApi = read("app/api/admin/properties/sync-vacant-unit/route.ts");
-  assert.ok(syncUnitApi.includes("marketplaceListings"), "sync-vacant-unit API must sync vacant units to marketplaceListings");
+  assert.ok(syncUnitApi.includes("publishUnit(") && read("lib/properties/units.ts").includes("marketplaceListings"), "sync-vacant-unit API must publish vacant units to marketplaceListings");
   const invRedirect = read("app/admin/[slug]/property-inventory/page.tsx");
   assert.ok(invRedirect.includes("redirect("), "Orphaned property-inventory must redirect cleanly");
   const floorPlan = read("app/admin/[slug]/property-rooms/FloorPlanClient.tsx");

@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { 
   BuildingOfficeIcon, 
   PlusIcon, 
@@ -226,13 +227,13 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
           </div>
           {/* Slide-over Backdrop */}
           <div className={`fixed inset-0 z-[70] transition-opacity duration-300 ${selectedRoom ? "opacity-100 visible" : "opacity-0 invisible"}`}>
-            <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setSelectedRoom(null)} />
+            <div className="absolute inset-0 bg-slate-50 dark:bg-black/60 backdrop-blur-sm" onClick={() => setSelectedRoom(null)} />
             {/* The Panel */}
             <div className={`absolute right-0 top-0 h-full w-full max-w-md bg-white dark:bg-slate-900 border-l border-slate-200 dark:border-slate-800 shadow-2xl transform transition-transform duration-500 ease-out ${selectedRoom ? "translate-x-0" : "translate-x-full"}`}>
               {selectedRoom && (
                 <div className="flex flex-col h-full">
                   {/* Header */}
-                  <div className="p-8 border-b border-slate-200 dark:border-slate-800 bg-slate-900/50">
+                  <div className="p-8 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50">
                     <div className="flex justify-between items-start mb-4">
                       <div className="h-12 w-12 bg-purple-600 rounded-xl flex items-center justify-center font-black text-xl text-white">
                         {selectedRoom.roomNumber}
@@ -257,7 +258,7 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                           </div>
               
                           {/* <div className="px-8 pt-6">
-                            <div className="flex bg-slate-800/50 p-1 rounded-2xl mb-6">
+                            <div className="flex bg-slate-100 dark:bg-slate-800/50 p-1 rounded-2xl mb-6">
                               {(['CONSUMER'] as const).map(type => (
                                 <button 
                                   key={type}
@@ -279,15 +280,15 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                                   value={query}
                                   onChange={(e) => setQuery(e.target.value)}
                                   placeholder={`Search ${userType}...`}
-                                  className="w-full bg-slate-800/50 border border-slate-700 rounded-2xl px-5 py-4 mt-2 outline-none focus:border-indigo-500 transition-all text-white" 
+                                  className="w-full bg-slate-100 dark:bg-slate-800/50 border border-slate-300 dark:border-slate-700 rounded-2xl px-5 py-4 mt-2 outline-none focus:border-indigo-500 transition-all text-slate-900 dark:text-white" 
                                 />
                                 {searchMembersResults.length > 0 && (
-                                  <div className="absolute z-10 w-full mt-2 bg-slate-800 border border-slate-700 rounded-2xl shadow-2xl max-h-48 overflow-y-auto">
+                                  <div className="absolute z-10 w-full mt-2 bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-2xl shadow-2xl max-h-48 overflow-y-auto">
                                     {searchMembersResults.map(res => (
                                       <div 
                                         key={res.id} 
                                         onClick={() => setSelectedProfile(res)}
-                                        className="p-4 hover:bg-indigo-500/10 cursor-pointer border-b border-slate-700/50 last:border-0 flex justify-between items-center"
+                                        className="p-4 hover:bg-indigo-500/10 cursor-pointer border-b border-slate-300 dark:border-slate-700/50 last:border-0 flex justify-between items-center"
                                       >
                                         <div>
                                           <p className="text-sm font-bold text-white">{res.name}</p>
@@ -319,7 +320,7 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                                 required 
                                 defaultValue={selectedProfile?.identifier}
                                 placeholder="RES-XXXX" 
-                                className="w-full bg-slate-800/50 border border-slate-700 rounded-2xl px-5 py-4 mt-2 outline-none focus:border-emerald-500 transition-all text-white font-mono uppercase" 
+                                className="w-full bg-slate-100 dark:bg-slate-800/50 border border-slate-300 dark:border-slate-700 rounded-2xl px-5 py-4 mt-2 outline-none focus:border-emerald-500 transition-all text-slate-900 dark:text-white font-mono uppercase" 
                               />
                             </div>
               
@@ -352,7 +353,7 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                             >
                               {/* Avatar Section */}
                               <div className="relative">
-                                <div className="h-12 w-12 rounded-2xl bg-slate-800 flex items-center justify-center text-slate-500 group-hover:bg-purple-600/20 group-hover:text-purple-400 transition-colors">
+                                <div className="h-12 w-12 rounded-2xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 group-hover:bg-purple-600/20 group-hover:text-purple-400 transition-colors">
                                   <UserCircleIcon className="h-6 w-6" />
                                 </div>
                                 <div className={`absolute -top-1 -right-1 h-3 w-3 rounded-full border-2 border-white dark:border-slate-900 ${resident.type === 'STUDENT' ? 'bg-blue-500' : 'bg-amber-500'}`} />
@@ -362,7 +363,7 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
                                   <p className="text-sm font-black text-white truncate">{resident.name}</p>
-                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 font-bold uppercase tracking-tighter">
+                                  <span className="text-[9px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-400 font-bold uppercase tracking-tighter">
                                     {resident.type}
                                   </span>
                                 </div>
@@ -394,10 +395,10 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                   )}
 
                   {/* Footer Actions */}
-                  <div className="p-8 border-t border-slate-200 dark:border-slate-800 bg-black/40 grid grid-cols-2 gap-4">
-                    <button className="py-4 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-sm transition-all">
+                  <div className="p-8 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-black/40 grid grid-cols-2 gap-4">
+                    <Link href="property-maintenance-requests" className="py-4 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold text-sm transition-all text-center">
                       Maintenance
-                    </button>
+                    </Link>
                     <button onClick={()=>{
                       setIsAssigning(true);
                     }} className="py-4 rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-sm transition-all shadow-lg shadow-purple-900/20">
@@ -428,9 +429,9 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {blocks.map((block: any) => (
-              <div key={block.id} className="bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] p-8 relative overflow-hidden group">
+              <div key={block.id} className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-[2.5rem] p-8 relative overflow-hidden group">
                 {/* Type Badge */}
-                <div className="absolute top-0 right-0 px-6 py-2 bg-slate-800 text-[10px] font-black uppercase tracking-widest text-slate-400 rounded-bl-2xl">
+                <div className="absolute top-0 right-0 px-6 py-2 bg-slate-100 dark:bg-slate-800 text-[10px] font-black uppercase tracking-widest text-slate-400 rounded-bl-2xl">
                   {block.type}
                 </div>
 
@@ -446,11 +447,11 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
 
                 {/* Aggregated Stats */}
                 <div className="grid grid-cols-2 gap-4 mb-8">
-                  <div className="bg-black/30 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                  <div className="bg-slate-50 dark:bg-black/30 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
                     <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">Total Capacity</p>
                     <p className="text-xl font-black text-white">{block.totalCapacity}</p>
                   </div>
-                  <div className="bg-black/30 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
+                  <div className="bg-slate-50 dark:bg-black/30 p-4 rounded-2xl border border-slate-200 dark:border-slate-800">
                     <p className="text-[10px] font-bold text-slate-500 uppercase mb-1">Current Residents</p>
                     <p className="text-xl font-black text-purple-400">{block.totalOccupancy}</p>
                   </div>
@@ -460,7 +461,7 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                 <div className="flex gap-2">
                   <button 
                     onClick={() => { setSelectedBlock(block); setIsModalOpen(true); }}
-                    className="flex-1 py-3 bg-slate-800 hover:bg-slate-700 text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2"
+                    className="flex-1 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-900 dark:text-white rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2"
                   >
                     <PencilSquareIcon className="h-4 w-4 text-slate-400" /> Edit
                   </button>
@@ -517,7 +518,7 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                   <select 
                     name="marketplace" 
                     defaultValue={selectedBlock?.marketplaceId || marketPlace[0]?.id || ""}
-                    className="w-full bg-black/50 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-purple-500 outline-none appearance-none"
+                    className="w-full bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none appearance-none"
                   >
                     <option value="">Select Marketplace</option>
                     {marketPlace.map((mp: any) => (
@@ -531,7 +532,7 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                     name="name" 
                     defaultValue={selectedBlock?.name}
                     placeholder="e.g., Kilimanjaro Wing"
-                    className="w-full bg-black/50 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-purple-500 outline-none" 
+                    className="w-full bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none" 
                     required 
                   />
                 </div>
@@ -541,7 +542,7 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                   <select 
                     name="type" 
                     defaultValue={selectedBlock?.type || "STUDIO"}
-                    className="w-full bg-black/50 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-4 text-white focus:ring-2 focus:ring-purple-500 outline-none appearance-none"
+                    className="w-full bg-slate-50 dark:bg-black/50 border border-slate-200 dark:border-slate-800 rounded-2xl px-6 py-4 text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500 outline-none appearance-none"
                   >
                     <option value="STUDIO">Studio / Micro-Apartments</option>
                     <option value="STANDARD_RESIDENTIAL">Standard Residential (Mid-Market)</option>
@@ -555,7 +556,7 @@ export default function PropertyBlocksPage({ initialBlocks, companyId, initialMa
                   <button 
                     type="button" 
                     onClick={() => setIsModalOpen(false)}
-                    className="flex-1 px-6 py-4 bg-slate-800 text-white rounded-2xl font-bold text-sm"
+                    className="flex-1 px-6 py-4 bg-slate-100 dark:bg-slate-800 text-slate-900 dark:text-white rounded-2xl font-bold text-sm"
                   >
                     Cancel
                   </button>

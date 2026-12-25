@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
+import { CONSUMER_CONTACT, flattenConsumer } from "@/lib/properties/tenants";
 import PropertyLeasesClient from "./PropertyLeasesClient";
 
 interface PageProps {
@@ -35,7 +36,7 @@ export default async function PropertyLeasesPage({ params }: PageProps) {
     prisma.hostelMember.findMany({
       where: { companyId: company.id },
       include: {
-        consumer: { select: { name: true, email: true } },
+        consumer: CONSUMER_CONTACT,
         student: { select: { firstName: true, lastName: true } },
       },
     }),
@@ -66,7 +67,7 @@ export default async function PropertyLeasesPage({ params }: PageProps) {
       initialExpenses={JSON.parse(JSON.stringify(expenses))}
       initialInspections={JSON.parse(JSON.stringify(inspections))}
       rooms={JSON.parse(JSON.stringify(rooms))}
-      members={JSON.parse(JSON.stringify(members))}
+      members={JSON.parse(JSON.stringify(members.map((m) => ({ ...m, consumer: flattenConsumer(m.consumer) }))))}
     />
   );
 }

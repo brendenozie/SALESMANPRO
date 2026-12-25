@@ -1,8 +1,9 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import Link from "next/link";
 import { useStoreContext } from "@/contexts/StoreContext";
+import { EditableElement } from "@/contexts/EditableContentContext";
 import {
   EnvelopeIcon,
   PhoneIcon,
@@ -30,8 +31,9 @@ interface SocialLink {
 export default function Footer() {
   const { storeFormData } = useStoreContext() || {};
   const {
-    name = "Your Business Name",
+    name = "",
     slug,
+    description,
     themeSettings,
     contactEmail,
     contactPhone,
@@ -45,19 +47,37 @@ export default function Footer() {
   const regionalAddresses: StoreAddress[] =
     addresses?.length > 0
       ? addresses.slice(0, 3)
-      : [
-          {
-            id: "primary-fallback",
-            label: "Global Headquarters",
-            address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
-            contactPhone: contactPhone,
-            contactEmail: contactEmail,
-          },
-        ];
+      : legacyAddress
+        ? [{ id: "primary-fallback", label: "Main Office", address: legacyAddress, contactPhone, contactEmail }]
+        : [];
 
   const primary = themeSettings?.primaryColor || "#10B981"; // emerald-500
   const secondary = themeSettings?.secondaryColor || "#F59E0B"; // amber-500
-  const baseSlug = slug || "propertymanagement";
+  const [email, setEmail] = useState("");
+  const [note, setNote] = useState("");
+  const [subscribing, setSubscribing] = useState(false);
+
+  const subscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email.trim() || !slug) return;
+    setSubscribing(true);
+    setNote("");
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(slug)}/newsletter/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim() }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || json?.success === false) throw new Error(json?.message || json?.error || "Could not subscribe. Please try again.");
+      setNote("Subscribed. You will hear about new listings.");
+      setEmail("");
+    } catch (err: any) {
+      setNote(err.message);
+    } finally {
+      setSubscribing(false);
+    }
+  };
 
   return (
     <footer className="bg-gray-900 text-gray-200 border-t border-gray-800 font-sans">
@@ -77,7 +97,9 @@ export default function Footer() {
               </span>
             </Link>
             <p className="text-sm text-gray-400 leading-relaxed">
-              Delivering exceptional properties and personalized service to help you find your dream home.
+              <EditableElement targetId="footer.about" componentKey="Footer" elementKey="about" label="Footer Text" type="textarea" defaultValue={description || "Homes to rent and buy, and property management for owners."}>
+                {(text) => <>{text}</>}
+              </EditableElement>
             </p>
             
             {/* Social Links */}
@@ -116,7 +138,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href={`/${baseSlug}/listings`}
+                  href="/propertymanagement/listings"
                   className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
                 >
                   <BuildingOfficeIcon className="h-5 w-5 mr-2 text-gray-500" />
@@ -125,7 +147,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href={`/${baseSlug}/about`}
+                  href="/propertymanagement/about"
                   className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
                 >
                   <InformationCircleIcon className="h-5 w-5 mr-2 text-gray-500" />
@@ -134,7 +156,7 @@ export default function Footer() {
               </li>
               <li>
                 <Link
-                  href={`/${baseSlug}/contact`}
+                  href="/propertymanagement/contact"
                   className="flex items-center text-gray-400 hover:text-white transition-colors text-sm"
                 >
                   <BuildingStorefrontIcon className="h-5 w-5 mr-2 text-gray-500" />
@@ -179,20 +201,25 @@ export default function Footer() {
             <p className="text-sm text-gray-400 mb-4">
               Sign up to receive updates on new listings and market insights.
             </p>
-            <form className="flex flex-col space-y-3" onSubmit={(e) => e.preventDefault()}>
+            <form className="flex flex-col space-y-3" onSubmit={subscribe}>
               <input
                 type="email"
                 placeholder="Your email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 className="px-4 py-2 rounded-md bg-gray-800 text-gray-200 placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-amber-500 text-sm border border-gray-700"
                 aria-label="Email for newsletter"
               />
               <button
                 type="submit"
+                disabled={subscribing}
                 className="inline-flex items-center justify-center px-4 py-2 text-gray-900 font-semibold rounded-md hover:opacity-90 transition-opacity text-sm"
                 style={{ backgroundColor: secondary }}
               >
-                Subscribe
+                {subscribing ? "Subscribing..." : "Subscribe"}
               </button>
+              {note && <p role="status" className="text-xs text-gray-300">{note}</p>}
             </form>
           </div>
         </div>
@@ -201,7 +228,7 @@ export default function Footer() {
         {regionalAddresses.length > 0 && (
           <div className="pt-8 border-t border-gray-800">
             <h4 className="text-xs font-bold uppercase tracking-widest text-gray-500 mb-6">
-              Our Offices & Regional Nodes
+              Our Offices
             </h4>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {regionalAddresses.map((office, idx) => (
@@ -259,13 +286,13 @@ export default function Footer() {
           <p>© {new Date().getFullYear()} {name}. All rights reserved.</p>
           <div className="flex items-center space-x-6">
             <Link
-              href={`/${baseSlug}/privacy`}
+              href="/propertymanagement/privacypolicy"
               className="hover:text-white transition-colors"
             >
               Privacy Policy
             </Link>
             <Link
-              href={`/${baseSlug}/terms`}
+              href="/propertymanagement/termsofservice"
               className="hover:text-white transition-colors"
             >
               Terms of Service

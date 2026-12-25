@@ -5,6 +5,7 @@ import { startOfDay, subDays } from "date-fns";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { rentReceivedBetween } from "@/lib/properties/payments";
 import HostelReportsClient from "./HostelReportsClient";
 
 interface PageProps {
@@ -65,6 +66,14 @@ export default async function PropertyReportsPage({ params }: PageProps) {
       }),
     ]);
 
+  const now = new Date();
+  const monthStarts = [5, 4, 3, 2, 1, 0].map((back) => new Date(now.getFullYear(), now.getMonth() - back, 1));
+  const recentFees = await prisma.hostelFee.findMany({
+    where: { companyId, OR: [{ dueDate: { gte: monthStarts[0] } }, { updatedAt: { gte: monthStarts[0] } }] },
+    select: { totalAmount: true, amountPaid: true, payments: true, dueDate: true, updatedAt: true },
+    take: 5000,
+  });
+
   const totalCapacity = totalBeds._sum.capacity || 0;
   const occupancyRate = totalCapacity > 0 ? ((activeAllocations / totalCapacity) * 100).toFixed(1) : "0";
 
@@ -102,6 +111,14 @@ export default async function PropertyReportsPage({ params }: PageProps) {
     visitors: visitorCount,
     activeStaff: onDutyStaff,
     wingData,
+    months: monthStarts.map((from, i) => {
+      const to = new Date(from.getFullYear(), from.getMonth() + 1, 1);
+      return {
+        label: from.toLocaleDateString("en-GB", { month: "short", ...(i === 0 || from.getMonth() === 0 ? { year: "2-digit" } : {}) }),
+        invoiced: recentFees.filter((f) => f.dueDate >= from && f.dueDate < to).reduce((sum, f) => sum + f.totalAmount, 0),
+        collected: recentFees.reduce((sum, f) => sum + rentReceivedBetween(f, from, to), 0),
+      };
+    }),
   };
 
   return <HostelReportsClient schoolId={companyId} initialData={initialData} />;

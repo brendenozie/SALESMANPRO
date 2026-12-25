@@ -35,6 +35,17 @@ export default function PropertyLeasesClient({
   const [inspections, setInspections] = useState<any[]>(initialInspections);
   const [showLeaseModal, setShowLeaseModal] = useState(false);
   const [showOwnerModal, setShowOwnerModal] = useState(false);
+  const [endTarget, setEndTarget] = useState<any>(null);
+  const [endReason, setEndReason] = useState('');
+  const nameOf = (m: any) => m?.consumer?.name || (m?.student ? `${m.student.firstName} ${m.student.lastName}` : m?.memberId) || 'Tenant';
+  const tenantOf = (lease: any) => nameOf(members.find((m) => m.id === lease.hostelMemberId));
+  const unitOf = (lease: any) => {
+    const r = rooms.find((x) => x.id === lease.roomId);
+    return r ? `${r.block?.name ? `${r.block.name} · ` : ''}${r.roomNumber}` : 'Unit';
+  };
+  const isLive = (lease: any) => lease.status === 'ACTIVE' || lease.status === 'EXPIRING_SOON';
+  const heldFor = (leaseId: string) => deposits.filter((d) => d.leaseId === leaseId).reduce((sum, d) => sum + Number(d.amountHeld || 0), 0);
+  const vacant = rooms.filter((r) => r.isAvailable !== false && !leases.some((l) => l.roomId === r.id && isLive(l)));
   const [statementData, setStatementData] = useState<any>(null);
   const [loadingStatement, setLoadingStatement] = useState(false);
   const [settleTarget, setSettleTarget] = useState<any>(null);
@@ -158,14 +169,17 @@ export default function PropertyLeasesClient({
   };
 
   const [leaseForm, setLeaseForm] = useState({
-    roomId: rooms[0]?.id || '',
-    hostelMemberId: members[0]?.id || '',
-    ownerId: initialOwners[0]?.id || '',
+    roomId: '',
+    hostelMemberId: '',
+    ownerId: '',
     startDate: new Date().toISOString().split('T')[0],
     endDate: new Date(new Date().setFullYear(new Date().getFullYear() + 1)).toISOString().split('T')[0],
     rentAmount: '',
     depositAmount: '',
     paymentFrequency: 'MONTHLY',
+    dueDay: '5',
+    depositReceived: false,
+    terms: '',
   });
 
   const [ownerForm, setOwnerForm] = useState({
@@ -189,8 +203,52 @@ export default function PropertyLeasesClient({
       const json = await res.json();
       if (!res.ok || !json.success) throw new Error(json.message || 'Failed to create lease');
       setLeases([json.data, ...leases]);
+      if (leaseForm.depositReceived && Number(leaseForm.depositAmount) > 0) await refreshDeposits();
       setShowLeaseModal(false);
       toast.success('Lease created!', { id: toastId });
+    } catch (err: any) {
+      toast.error(err.message, { id: toastId });
+    }
+  };
+
+  const refreshDeposits = async () => {
+    const json = await fetch(`/api/admin/property/deposits?companyId=${encodeURIComponent(companyId)}`).then((r) => r.json()).catch(() => null);
+    if (json?.success) setDeposits(json.data);
+  };
+
+  const handleDepositReceived = async (lease: any) => {
+    const toastId = toast.loading('Recording deposit...');
+    try {
+      const res = await fetch(`/api/admin/property/deposits?companyId=${encodeURIComponent(companyId)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leaseId: lease.id, amount: Number(lease.depositAmount) - heldFor(lease.id) }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || 'The deposit could not be recorded');
+      await refreshDeposits();
+      toast.success('Deposit recorded as held', { id: toastId });
+    } catch (err: any) {
+      toast.error(err.message, { id: toastId });
+    }
+  };
+
+  const handleEndLease = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!endTarget) return;
+    const toastId = toast.loading('Ending lease...');
+    try {
+      const res = await fetch(`/api/admin/property/leases/${encodeURIComponent(endTarget.id)}?companyId=${encodeURIComponent(companyId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ status: 'TERMINATED', terminationReason: endReason || undefined }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) throw new Error(json.message || 'The lease could not be ended');
+      setLeases(leases.map((l) => (l.id === endTarget.id ? { ...l, ...json.data } : l)));
+      setEndTarget(null);
+      setEndReason('');
+      toast.success('Lease ended. The unit is vacant again', { id: toastId });
     } catch (err: any) {
       toast.error(err.message, { id: toastId });
     }
@@ -335,24 +393,35 @@ export default function PropertyLeasesClient({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {leases.map((lease) => (
                     <tr key={lease.id}>
-                      <td className="p-4 font-bold">{lease.leaseNumber}</td>
                       <td className="p-4">
-                        <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-indigo-100 text-indigo-800">
-                          {lease.status}
+                        <p className="font-bold">{lease.leaseNumber}</p>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">{tenantOf(lease)} · {unitOf(lease)}</p>
+                      </td>
+                      <td className="p-4">
+                        <span className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${isLive(lease) ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300'}`}>
+                          {String(lease.status).replace(/_/g, ' ')}
                         </span>
+                        {isLive(lease) && lease.noticeMoveOutDate && (
+                          <p className="mt-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400">Leaving {new Date(lease.noticeMoveOutDate).toLocaleDateString()}</p>
+                        )}
                       </td>
                       <td className="p-4 font-semibold">
                         {lease.currency || currency} {Number(lease.rentAmount).toLocaleString()}
                       </td>
                       <td className="p-4">
                         {lease.currency || currency} {Number(lease.depositAmount || 0).toLocaleString()}
+                        {Number(lease.depositAmount) > 0 && (
+                          <p className={`text-xs font-semibold ${heldFor(lease.id) >= Number(lease.depositAmount) ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}`}>
+                            {heldFor(lease.id) >= Number(lease.depositAmount) ? 'Received' : 'Not received'}
+                          </p>
+                        )}
                       </td>
                       <td className="p-4 text-xs text-slate-500">
                         {new Date(lease.startDate).toLocaleDateString()} – {new Date(lease.endDate).toLocaleDateString()}
                       </td>
                       <td className="p-4 text-right space-x-2">
-                        {lease.status === 'ACTIVE' && (
-                          <>
+                        {isLive(lease) && (
+                          <div className="inline-flex flex-wrap justify-end gap-2">
                             <button
                               onClick={() => handleGenerateInvoice(lease.id)}
                               className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
@@ -365,7 +434,15 @@ export default function PropertyLeasesClient({
                             >
                               <ArrowPathIcon className="w-3.5 h-3.5" /> Renew
                             </button>
-                          </>
+                            {heldFor(lease.id) < Number(lease.depositAmount || 0) && (
+                              <button onClick={() => handleDepositReceived(lease)} className="px-3 py-1.5 rounded-lg bg-slate-200 dark:bg-slate-700 text-xs font-bold">
+                                Deposit Received
+                              </button>
+                            )}
+                            <button onClick={() => setEndTarget(lease)} className="px-3 py-1.5 rounded-lg border border-rose-300 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/40">
+                              End Lease
+                            </button>
+                          </div>
                         )}
                       </td>
                     </tr>
@@ -373,7 +450,7 @@ export default function PropertyLeasesClient({
                   {leases.length === 0 && (
                     <tr>
                       <td colSpan={6} className="p-8 text-center text-slate-500">
-                        No leases recorded yet. Click &ldquo;New Lease&rdquo; to create your first tenancy agreement.
+                        No leases yet. Create one here, or start a tenancy from an accepted application.
                       </td>
                     </tr>
                   )}
@@ -602,19 +679,39 @@ export default function PropertyLeasesClient({
           </div>
         )}
 
+        {endTarget && (
+          <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
+            <form onSubmit={handleEndLease} className="bg-white dark:bg-slate-900 p-6 rounded-2xl max-w-md w-full space-y-4">
+              <h2 className="text-xl font-bold">End lease {endTarget.leaseNumber}?</h2>
+              <p className="text-sm text-slate-600 dark:text-slate-400">
+                {tenantOf(endTarget)} will be checked out of {unitOf(endTarget)}, rent stops being billed, and the unit goes back on the website if it was listed. Settle the deposit under Deposits.
+              </p>
+              <input type="text" value={endReason} onChange={(e) => setEndReason(e.target.value)} placeholder="Reason (optional)" className="w-full p-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-800 text-sm" />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setEndTarget(null)} className="px-4 py-2 rounded-xl border dark:border-slate-700 text-sm font-bold">Keep Lease</button>
+                <button type="submit" className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold">End Lease</button>
+              </div>
+            </form>
+          </div>
+        )}
+
         {showLeaseModal && (
           <div className="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-            <form onSubmit={handleCreateLease} className="bg-white dark:bg-slate-900 p-6 rounded-2xl max-w-md w-full space-y-4">
+            <form onSubmit={handleCreateLease} className="bg-white dark:bg-slate-900 p-6 rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto space-y-4">
               <h2 className="text-xl font-bold">Create Tenancy Lease</h2>
               <div>
                 <label className="text-xs font-bold block mb-1">Unit / Room</label>
                 <select
                   value={leaseForm.roomId}
-                  onChange={(e) => setLeaseForm({ ...leaseForm, roomId: e.target.value })}
+                  onChange={(e) => {
+                    const unit = rooms.find((r) => r.id === e.target.value);
+                    setLeaseForm({ ...leaseForm, roomId: e.target.value, ...(unit?.rentPerMonth > 0 ? { rentAmount: String(unit.rentPerMonth) } : {}) });
+                  }}
                   className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm"
                   required
                 >
-                  {rooms.map((r) => (
+                  <option value="">{vacant.length ? 'Choose a vacant unit' : 'No vacant units'}</option>
+                  {vacant.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.block?.name} — {r.roomNumber}
                     </option>
@@ -629,9 +726,10 @@ export default function PropertyLeasesClient({
                   className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm"
                   required
                 >
+                  <option value="">Choose the tenant</option>
                   {members.map((m) => (
                     <option key={m.id} value={m.id}>
-                      {m.consumer?.name || (m.student ? `${m.student.firstName} ${m.student.lastName}` : m.memberId)}
+                      {nameOf(m)}
                     </option>
                   ))}
                 </select>
@@ -660,7 +758,7 @@ export default function PropertyLeasesClient({
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="text-xs font-bold block mb-1">Monthly Rent ({currency})</label>
+                  <label className="text-xs font-bold block mb-1">Rent per period ({currency})</label>
                   <input
                     type="number"
                     value={leaseForm.rentAmount}
@@ -678,6 +776,37 @@ export default function PropertyLeasesClient({
                     className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm"
                   />
                 </div>
+              </div>
+              {Number(leaseForm.depositAmount) > 0 && (
+                <label className="flex items-center gap-2 text-sm">
+                  <input type="checkbox" checked={leaseForm.depositReceived} onChange={(e) => setLeaseForm({ ...leaseForm, depositReceived: e.target.checked })} />
+                  The deposit has been received
+                </label>
+              )}
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold block mb-1">Rent is billed</label>
+                  <select value={leaseForm.paymentFrequency} onChange={(e) => setLeaseForm({ ...leaseForm, paymentFrequency: e.target.value })} className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm">
+                    <option value="MONTHLY">Monthly</option>
+                    <option value="QUARTERLY">Quarterly</option>
+                    <option value="ANNUALLY">Yearly</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold block mb-1">Due on day</label>
+                  <input type="number" min={1} max={28} value={leaseForm.dueDay} onChange={(e) => setLeaseForm({ ...leaseForm, dueDay: e.target.value })} className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm" />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-bold block mb-1">Landlord (optional)</label>
+                <select value={leaseForm.ownerId} onChange={(e) => setLeaseForm({ ...leaseForm, ownerId: e.target.value })} className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm">
+                  <option value="">Not set</option>
+                  {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="text-xs font-bold block mb-1">Terms the tenant sees (optional)</label>
+                <textarea rows={3} value={leaseForm.terms} onChange={(e) => setLeaseForm({ ...leaseForm, terms: e.target.value })} className="w-full p-2.5 rounded-xl border dark:bg-slate-800 text-sm resize-none" />
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button type="button" onClick={() => setShowLeaseModal(false)} className="px-4 py-2 rounded-xl border text-sm font-bold">

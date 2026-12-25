@@ -30,9 +30,12 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
         onSuccess(data);
         toast.success("Ticket logged successfully");
         onClose();
+      } else {
+        const json = await res.json().catch(() => null);
+        toast.error(json?.message || json?.error || "The ticket could not be saved");
       }
     } catch (err) {
-      toast.error("Internal server error");
+      toast.error("No connection. Please try again");
     } finally {
       setLoading(false);
     }
@@ -40,7 +43,7 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-xl p-4">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-xl rounded-[3rem] p-10 shadow-2xl relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 w-full max-w-xl rounded-[2rem] sm:rounded-[3rem] p-6 sm:p-10 shadow-2xl relative overflow-y-auto max-h-[90vh]">
         {/* Decorative background glow */}
         <div className="absolute -top-24 -right-24 h-48 w-48 bg-orange-500/10 blur-[80px] rounded-full" />
         
@@ -62,33 +65,35 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
               <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Location / Room</label>
               <select 
                 required
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-orange-500 outline-none appearance-none"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-orange-500 outline-none appearance-none"
                 onChange={(e) => setFormData({...formData, roomId: e.target.value})}
               >
                 <option value="">Select Room...</option>
                 {rooms.map((r: any) => (
-                  <option key={r.id} value={r.id}>Room {r.roomNumber}</option>
+                  <option key={r.id} value={r.id}>{r.block?.name ? `${r.block.name} · ` : ""}Unit {r.roomNumber}</option>
                 ))}
               </select>
             </div>
             <div className="space-y-2">
               <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Category</label>
               <select 
-                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-orange-500 outline-none appearance-none"
+                className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-orange-500 outline-none appearance-none"
                 onChange={(e) => setFormData({...formData, category: e.target.value})}
               >
                 <option value="PLUMBING">Plumbing</option>
                 <option value="ELECTRICAL">Electrical</option>
                 <option value="FURNITURE">Furniture</option>
                 <option value="STRUCTURAL">Structural</option>
+                <option value="APPLIANCE">Appliance</option>
+                <option value="GENERAL">General</option>
               </select>
             </div>
           </div>
 
           <div className="space-y-2">
             <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Priority Level</label>
-            <div className="grid grid-cols-3 gap-3">
-              {['LOW', 'MEDIUM', 'HIGH'].map((p) => (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {['LOW', 'MEDIUM', 'HIGH', 'URGENT'].map((p) => (
                 <button
                   key={p}
                   type="button"
@@ -109,7 +114,7 @@ const FileRequestModal = ({ rooms, onClose, onSuccess }: any) => {
               required
               rows={3}
               placeholder="Describe the leak, broken item, or electrical fault..."
-              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-orange-500 outline-none resize-none"
+              className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-orange-500 outline-none resize-none"
               onChange={(e) => setFormData({...formData, description: e.target.value})}
             />
           </div>

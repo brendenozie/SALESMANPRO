@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import HostelRoomsClient from "./HostelRoomsClient";
 
 interface PageProps {
@@ -63,6 +64,8 @@ export default async function PropertyRoomsPage({ params }: PageProps) {
       initiablocks={JSON.parse(JSON.stringify(blocks))}
       initialProperties={JSON.parse(JSON.stringify(properties))}
       companyId={companyId}
+      currency={(company as any).currency || "KES"}
+      canManage={hasAnyPermission(await resolveAuthorizationContext(session?.user as any, companyId), ["property.manage"])}
     />
   );
 }

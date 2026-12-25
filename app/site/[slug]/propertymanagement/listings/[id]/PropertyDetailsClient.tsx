@@ -14,9 +14,14 @@ import {
 import { HeartIcon as HeartSolid } from "@heroicons/react/24/solid";
 
 import WhatsAppInquiry from '@/components/site/layouts/EcommerceLayout/body/components/WhatsAppInquiry';
-import { resolveProductMedia } from '@/lib/product-media-resolver';
+import { propertyMedia } from '@/lib/properties/media';
 import { extractPropertyVariants, PropertyVariant } from '@/lib/properties/variantBooking';
 import { useSession } from "next-auth/react";
+import Link from "next/link";
+import { useStoreContext } from "@/contexts/StoreContext";
+import { countBedrooms, getPropertyStage, isPropertyOpen, isRental, isShortStay, STAGE_LABELS } from "@/lib/properties/propertyStatus";
+import PropertyCard from "@/components/site/layouts/PropertyManagementLayout/body/components/PropertyCard";
+import PropertyMapView from "@/components/site/PropertyMapView";
 
 const FormField = ({ label, icon: Icon, children }: any) => (
   <div className="space-y-1.5">
@@ -49,7 +54,16 @@ const getAmenityIcon = (value: string) => {
 
 const customLoader = ({ src }: { src: string }) => src;
 
-export default function PropertyDetailsClient({ data }: { data: any }) {
+interface PublicUnits { total: number; vacant: number; units: { id: string; name: string; type: string; floor: number | null; rent: number | null; available: boolean }[] }
+
+export default function PropertyDetailsClient({ data, similar = [], units = null }: { data: any; similar?: any[]; units?: PublicUnits | null }) {
+  const store = useStoreContext()?.storeFormData as any;
+  const currency = store?.currency || "KES";
+  const open = isPropertyOpen(data);
+  const rental = isRental(data);
+  // Nights are sold only where the price is for a night.
+  const shortStay = open && isShortStay(data);
+  const offerWord = rental ? "application" : "offer";
   const [isGalleryOpen, setIsGalleryOpen] = useState(false);
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
 
@@ -93,9 +107,11 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
     preferredDate: "",
     preferredTime: "09:00",
     guests: 1,
+    website: "",
   });
 
   useEffect(() => {
+    if (!session?.user) return;
     async function checkWishlist() {
       try {
         const res = await fetch("/api/me/wishlist");
@@ -107,7 +123,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
       } catch (e) {}
     }
     checkWishlist();
-  }, [data.id]);
+  }, [data.id, session?.user]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -159,7 +175,10 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
     return () => { active = false; };
   }, [checkInDate, checkOutDate, data.id, selectedVariantKey]);
 
+  const [saveNote, setSaveNote] = useState("");
   const toggleWishlist = async () => {
+    if (!session?.user) return setSaveNote("Sign in to save properties");
+    setSaveNote("");
     setIsSavingWishlist(true);
     try {
       if (isSaved) {
@@ -172,9 +191,10 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
           body: JSON.stringify({ listingId: data.id }),
         });
         if (res.ok) setIsSaved(true);
+        else setSaveNote("It could not be saved. Please try again");
       }
     } catch (e) {
-      console.error("Wishlist error:", e);
+      setSaveNote("It could not be saved. Please try again");
     } finally {
       setIsSavingWishlist(false);
     }
@@ -200,17 +220,16 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
         clientName: formData.clientName,
         clientEmail: formData.clientEmail,
         clientPhone: formData.clientPhone,
-        consumerId: formData.consumerId,
         message: formData.message,
-        assignedToAgentId: data.agentId,
-        assignedToAgentName: data.contactName,
+        website: formData.website,
       }),
     });
     return response.json();
   };
 
   const submitShowing = async () => {
-    const combinedDate = new Date(`${formData.preferredDate}T${formData.preferredTime}`);
+    // The time is the property's, wherever the visitor is.
+    const combinedDate = new Date(`${formData.preferredDate}T${formData.preferredTime}:00+03:00`);
     const response = await fetch("/api/admin/showings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -218,15 +237,12 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
         companyId: data.companyId,
         propertyId: data.id,
         propertyName: data.name,
-        consumerId: formData.consumerId || "",
-        clientId: formData.consumerId || data.userId || "",
         clientName: formData.clientName,
         clientEmail: formData.clientEmail,
         clientPhone: formData.clientPhone,
-        agentId: data.agentId,
-        agentName: data.contactName,
         dateTime: combinedDate.toISOString(),
-        notes: `Guest Count: ${formData.guests}\nPhone: ${formData.clientPhone}\nMessage: ${formData.message}`,
+        notes: [`People: ${formData.guests}`, formData.message].filter(Boolean).join("\n"),
+        website: formData.website,
       }),
     });
     return response.json();
@@ -242,8 +258,8 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
         propertyName: data.name,
         clientName: formData.clientName,
         clientEmail: formData.clientEmail,
-        clientId: formData.consumerId || undefined,
-        agentId: data.agentId || undefined,
+        clientPhone: formData.clientPhone,
+        website: formData.website,
         offerAmount: Number(offerAmount),
         closureDate: closureDate ? new Date(closureDate).toISOString() : undefined,
         notes: formData.message,
@@ -279,20 +295,25 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
       let result;
       if (modalType === "showing") {
         result = await submitShowing();
-        setSuccessMessage("Tour requested! The property manager will reach out shortly.");
+        setSuccessMessage("Viewing requested. We will confirm the time with you.");
       } else if (modalType === "offer") {
         result = await submitOffer();
-        setSuccessMessage("Your formal offer has been received and presented to the seller!");
+        setSuccessMessage(`We have received your ${offerWord}${result?.data?.reference ? ` (${result.data.reference})` : ""}. We will let you know the decision. Sign in with the same email to follow it.`);
       } else if (modalType === "booking") {
         result = await submitBooking();
-        setSuccessMessage("Your stay reservation is held! Please proceed to checkout.");
+        if (result?.booking && result.checkoutUrl) {
+          // Paying is the next step, and the dates are held for half an hour.
+          const prefix = window.location.pathname.match(/^\/site\/[^/]+/)?.[0] || "";
+          window.location.href = `${prefix}${result.checkoutUrl}`;
+          return;
+        }
       } else {
         result = await submitInquiry();
-        setSuccessMessage("Inquiry sent successfully!");
+        setSuccessMessage("Message sent. We will reply shortly.");
       }
 
       if (!result.success && !result.booking) {
-        throw new Error(result.error || result.message || "Failed to process request");
+        throw new Error(result.message || result.error || "Failed to process request");
       }
 
       setIsSuccess(true);
@@ -307,7 +328,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
           preferredTime: "09:00",
           guests: 1,
         }));
-      }, 2500);
+      }, 6000);
     } catch (err: any) {
       setError(err.message || "Something went wrong");
     } finally {
@@ -315,19 +336,22 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
     }
   };
 
-  const resolvedMedia = useMemo(() => resolveProductMedia(data), [data]);
+  const resolvedMedia = useMemo(() => propertyMedia(data), [data]);
   const gallery = resolvedMedia.gallery;
 
   const host = {
-    name: data.contactName || "Authorized Agent",
-    role: "Property Consultant",
-    phone: data.contact,
+    name: data.contactName || store?.name || "Our team",
+    role: "Property Manager",
+    phone: data.contact || store?.contactPhone,
     email: data.email
   };
 
   const amenitiesList = data.amenities || [];
-  const bedroomCount = data.bedrooms?.length > 0 ? data.bedrooms[0].type : "N/A";
-  const displayArea = data.area ? `${data.area.toLocaleString()} sqft` : "TBD";
+  const bedroomCount = countBedrooms(data.bedrooms) ?? "Not stated";
+  const displayArea = data.area ? (/[a-z]/i.test(String(data.area)) ? data.area : `${Number(data.area).toLocaleString()} sq ft`) : "Not stated";
+  const stage = getPropertyStage(data);
+  const price = (selectedVariant && selectedVariant.price > 0 ? selectedVariant.price : null) ?? (data.finalPrice || data.sellingPrice || 0);
+  const money = (n: number) => `${currency} ${Number(n || 0).toLocaleString("en-US")}`;
 
   const nextImage = (e?: React.MouseEvent) => {
     e?.stopPropagation();
@@ -407,23 +431,27 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
             <div className="flex flex-wrap items-center gap-4 md:gap-6 text-slate-500 dark:text-slate-400 font-medium text-sm md:text-base">
               <div className="flex items-center gap-1.5 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors cursor-pointer">
                 <MapPinIcon className="w-5 h-5" />
-                <span>{data.location?.name || data.locationName || "Nairobi"}, {data.location?.state || "Kenya"}</span>
+                <span>{data.locationName || data.location?.name || "Location on request"}</span>
               </div>
-              <div className="flex items-center gap-1.5">
+              {data.providerRating > 0 && <div className="flex items-center gap-1.5">
                 <StarIcon className="w-5 h-5 text-amber-400 fill-amber-400" />
-                <span className="text-slate-900 dark:text-white font-bold">{data.providerRating || "5.0"}</span>
-              </div>
+                <span className="text-slate-900 dark:text-white font-bold">{data.providerRating}</span>
+              </div>}
+              <span className={`px-3 py-1 rounded-full text-xs font-black uppercase tracking-wider ${open ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300" : "bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-300"}`}>
+                {units && open ? `${units.vacant} of ${units.total} ${units.total === 1 ? "unit" : "units"} available` : STAGE_LABELS[stage]}
+              </span>
             </div>
           </div>
           
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            {saveNote && <span role="status" className="text-xs font-semibold text-slate-500 dark:text-slate-400">{saveNote}</span>}
             <button 
               onClick={() => {
                 if (navigator.share) {
-                  navigator.share({ title: data.name, url: window.location.href });
+                  navigator.share({ title: data.name, url: window.location.href }).catch(() => {});
                 } else {
                   navigator.clipboard.writeText(window.location.href);
-                  alert("Property link copied to clipboard!");
+                  setSaveNote("Link copied");
                 }
               }}
               className="flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-900 dark:text-white font-semibold text-sm transition-colors shadow-sm"
@@ -447,7 +475,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
 
         {/* --- BENTO GALLERY --- */}
         <div className="grid grid-cols-4 grid-rows-2 gap-2 md:gap-4 h-[300px] md:h-[600px] rounded-2xl md:rounded-[2rem] overflow-hidden mb-12 md:mb-16 shadow-2xl shadow-indigo-100/50 dark:shadow-none bg-slate-200 dark:bg-slate-800">
-          <div className="col-span-4 md:col-span-2 row-span-2 relative group cursor-pointer overflow-hidden" onClick={() => { setCurrentImageIndex(0); setIsGalleryOpen(true); }}>
+          <div className={`col-span-4 ${gallery.length > 1 ? "md:col-span-2" : ""} row-span-2 relative group cursor-pointer overflow-hidden`} onClick={() => { setCurrentImageIndex(0); setIsGalleryOpen(true); }}>
             {gallery[0]?.type === "VIDEO" ? (
               <div className="relative w-full h-full">
                 <Image
@@ -472,7 +500,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
             )}
           </div>
           {gallery.slice(1, 5).map((item, idx: number) => (
-            <div key={idx} className="relative group cursor-pointer hidden md:block overflow-hidden" onClick={() => { setCurrentImageIndex(idx + 1); setIsGalleryOpen(true); }}>
+            <div key={idx} className={`relative group cursor-pointer hidden md:block overflow-hidden ${gallery.length === 2 ? "col-span-2 row-span-2" : gallery.length === 3 ? "col-span-2" : gallery.length === 4 && idx === 2 ? "col-span-2" : ""}`} onClick={() => { setCurrentImageIndex(idx + 1); setIsGalleryOpen(true); }}>
               <Image src={item.thumbnailUrl || item.posterUrl || item.url} loader={customLoader} alt={`View ${idx}`} fill className="object-cover transition-transform duration-1000 group-hover:scale-110" />
               {item.type === "VIDEO" && (
                 <div className="absolute inset-0 bg-black/40 flex items-center justify-center pointer-events-none">
@@ -494,9 +522,9 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
             
             {/* Highlights Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-4 p-6 md:p-8 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm">
-               <StatItem icon={<HomeIcon className="w-6 h-6" />} label="Category" value={data.category || "Managed Property"} />
-               <StatItem icon={<CheckCircleIcon className="w-6 h-6" />} label="Configuration" value={bedroomCount} />
-               <StatItem icon={<BeakerIcon className="w-6 h-6" />} label="Bathrooms" value={data.bathrooms || "1"} />
+               <StatItem icon={<HomeIcon className="w-6 h-6" />} label="Category" value={data.subCategoryName || data.category || "Managed Property"} />
+               <StatItem icon={<CheckCircleIcon className="w-6 h-6" />} label="Bedrooms" value={bedroomCount} />
+               <StatItem icon={<BeakerIcon className="w-6 h-6" />} label="Bathrooms" value={data.bathrooms || "Not stated"} />
                <StatItem icon={<Square2StackIcon className="w-6 h-6" />} label="Total Area" value={displayArea} />
             </div>
 
@@ -508,8 +536,32 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                 </div>
                 <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">Property Overview</h2>
               </div>
-              <p className="text-slate-600 dark:text-slate-300 text-base md:text-lg leading-relaxed">{data.description}</p>
+              <p className="text-slate-600 dark:text-slate-300 text-base md:text-lg leading-relaxed whitespace-pre-line">{data.description || "Ask us for more details about this property."}</p>
             </section>
+
+            {units && units.total > 0 && (
+              <section>
+                <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white mb-2">Units</h2>
+                <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">{units.vacant ? `${units.vacant} of ${units.total} available now` : "All units are let at the moment"}</p>
+                <div className="overflow-x-auto rounded-2xl border border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-900">
+                  <table className="w-full text-left text-sm">
+                    <thead className="text-[11px] uppercase tracking-wider text-slate-400 dark:text-slate-500">
+                      <tr><th className="p-4">Unit</th><th className="p-4">Type</th><th className="p-4">Rent</th><th className="p-4 text-right">Status</th></tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {units.units.map((u) => (
+                        <tr key={u.id}>
+                          <td className="p-4 font-bold text-slate-900 dark:text-white">{u.name}{u.floor !== null && <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">Floor {u.floor}</span>}</td>
+                          <td className="p-4 text-slate-600 dark:text-slate-300">{u.type}</td>
+                          <td className="p-4 text-slate-600 dark:text-slate-300 whitespace-nowrap">{u.rent ? `${money(u.rent)} / month` : "On request"}</td>
+                          <td className={`p-4 text-right font-bold ${u.available ? "text-emerald-600 dark:text-emerald-400" : "text-slate-400 dark:text-slate-500"}`}>{u.available ? "Available" : "Let"}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            )}
 
             {(data.bedrooms?.length > 0 || data.studios?.length > 0) && (
               <section className="space-y-6 md:space-y-8">
@@ -517,7 +569,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                   <div className="p-2 bg-indigo-50 dark:bg-indigo-500/10 rounded-lg">
                     <HomeIcon className="w-6 h-6 text-indigo-600 dark:text-indigo-400" />
                   </div>
-                  <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">Available Configurations</h2>
+                  <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">Unit Types</h2>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 md:gap-6">
@@ -526,6 +578,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                       key={variant.key}
                       unit={variant}
                       type={variant.category}
+                      currency={currency}
                       isSelected={variant.key === selectedVariantKey}
                       onSelect={() => setSelectedVariantKey(variant.key)}
                     />
@@ -535,7 +588,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
             )}
 
             {/* Amenities Section */}
-            <section>
+            {amenitiesList.length > 0 && <section>
               <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white mb-6 md:mb-8">Features & Amenities</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
                 {amenitiesList.map((item: string, idx: number) => {
@@ -550,7 +603,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                   );
                 })}
               </div>
-            </section>
+            </section>}
 
             {/* Host Card */}
             <div className="bg-slate-900 dark:bg-slate-800 rounded-3xl md:rounded-[2.5rem] p-6 md:p-12 text-white relative overflow-hidden shadow-xl dark:shadow-none border border-transparent dark:border-slate-700">
@@ -562,7 +615,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                   <h3 className="text-xl md:text-2xl font-black mb-1">{host.name}</h3>
                   <p className="text-indigo-300 dark:text-indigo-400 text-xs uppercase tracking-widest mb-6">{host.role}</p>
                   <div className="flex flex-col sm:flex-row justify-center md:justify-start gap-3 md:gap-4">
-                    <button 
+                    {open && <button 
                       onClick={() => {
                         setModalType("inquiry");
                         setIsScheduleOpen(true);
@@ -570,7 +623,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                       className="flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-500 transition-colors rounded-xl font-bold w-full sm:w-auto"
                     >
                       <ChatBubbleLeftRightIcon className="w-5 h-5" /> Message
-                    </button>
+                    </button>}
                     {host.phone && (
                       <a href={`tel:${host.phone}`} className="flex items-center justify-center gap-2 px-5 py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors">
                         <PhoneIcon className="w-5 h-5" />
@@ -589,28 +642,20 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
               
               <div className="mb-6">
                 <p className="text-slate-400 dark:text-slate-500 text-xs font-black uppercase tracking-wider mb-1">
-                  {selectedVariant ? `${selectedVariant.type} Price` : "Listed Price"}
+                  {selectedVariant && selectedVariant.price > 0 ? selectedVariant.type : rental ? "Rent" : "Price"}
                 </p>
                 <div className="flex items-baseline gap-2">
                   <span className="text-3xl md:text-4xl font-black text-slate-900 dark:text-white">
-                    {new Intl.NumberFormat('en-KE', { 
-                      style: 'currency', 
-                      currency: 'KES',
-                      maximumFractionDigits: 0 
-                    }).format(
-                      (selectedVariant && selectedVariant.price > 0
-                        ? selectedVariant.price
-                        : null) ?? (data.finalPrice || data.sellingPrice || 0)
-                    )}
+                    {price > 0 ? money(price) : "On request"}
                   </span>
                   <span className="text-xs font-bold text-slate-500">
-                    {data.duration ? `/${data.duration}` : "/month or stay"}
+                    {rental && price > 0 ? `/ ${data.duration || "month"}` : ""}
                   </span>
                 </div>
               </div>
 
               {/* Short-Term Stay Date Picker */}
-              <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 mb-6 space-y-3">
+              {shortStay && <div className="p-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 mb-6 space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-black uppercase tracking-wider text-indigo-600 dark:text-indigo-400">
                     Stay Reservation
@@ -633,7 +678,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                       {variants.map((v) => (
                         <option key={v.key} value={v.key}>
                           {v.type}
-                          {v.price > 0 ? ` — KES ${v.price.toLocaleString()}` : ""}
+                          {v.price > 0 ? ` — ${money(v.price)}` : ""}
                         </option>
                       ))}
                     </select>
@@ -645,6 +690,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                     <label className="text-[10px] font-bold text-slate-500 block mb-1">Check-in</label>
                     <input 
                       type="date"
+                      min={new Date().toISOString().slice(0, 10)}
                       value={checkInDate}
                       onChange={(e) => setCheckInDate(e.target.value)}
                       className="w-full text-xs font-bold py-2 px-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 outline-none"
@@ -654,6 +700,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                     <label className="text-[10px] font-bold text-slate-500 block mb-1">Check-out</label>
                     <input 
                       type="date"
+                      min={checkInDate || new Date().toISOString().slice(0, 10)}
                       value={checkOutDate}
                       onChange={(e) => setCheckOutDate(e.target.value)}
                       className="w-full text-xs font-bold py-2 px-2.5 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-700 outline-none"
@@ -670,16 +717,20 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                     <div className="pt-2 border-t border-slate-200 dark:border-slate-700 space-y-1 text-xs">
                       <div className="flex justify-between text-slate-600 dark:text-slate-400">
                         <span>{availabilityQuote.pricing?.nights} Nights</span>
-                        <span>${availabilityQuote.pricing?.subtotal}</span>
+                        <span>{money(availabilityQuote.pricing?.subtotal)}</span>
                       </div>
                       <div className="flex justify-between text-slate-600 dark:text-slate-400">
                         <span>Cleaning fee</span>
-                        <span>${availabilityQuote.pricing?.cleaningFee}</span>
+                        <span>{money(availabilityQuote.pricing?.cleaningFee)}</span>
+                      </div>
+                      <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                        <span>Service fee and taxes</span>
+                        <span>{money((availabilityQuote.pricing?.serviceFee || 0) + (availabilityQuote.pricing?.taxes || 0))}</span>
                       </div>
                       <div className="flex justify-between font-black text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-slate-700">
                         <span>Total (inc. taxes)</span>
                         <span className="text-indigo-600 dark:text-indigo-400 text-sm">
-                          ${availabilityQuote.pricing?.total}
+                          {money(availabilityQuote.pricing?.total)}
                         </span>
                       </div>
                     </div>
@@ -700,10 +751,16 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                 >
                   <CalendarDaysIcon className="w-4 h-4" /> Book Stay Now
                 </button>
-              </div>
+              </div>}
+
+              {!open && (
+                <p className="p-4 rounded-2xl bg-slate-100 dark:bg-slate-800 text-sm text-slate-700 dark:text-slate-200">
+                  This property is no longer available. <Link href="/propertymanagement/listings" className="font-bold text-indigo-600 dark:text-indigo-400 underline">See what is</Link>.
+                </p>
+              )}
 
               {/* Core Actions */}
-              <div className="space-y-3">
+              {open && <div className="space-y-3">
                 <button
                   onClick={() => {
                     setModalType("showing");
@@ -711,7 +768,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                   }}
                   className="w-full py-3.5 bg-indigo-600 hover:bg-indigo-700 transition-colors text-white rounded-xl font-black text-sm shadow-lg shadow-indigo-100 dark:shadow-none flex items-center justify-center gap-2"
                 >
-                  <CalendarIcon className="w-4 h-4" /> Schedule a Tour
+                  <CalendarIcon className="w-4 h-4" /> Request a Viewing
                 </button>
 
                 <button  
@@ -721,7 +778,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                   }}
                   className="w-full py-3.5 border-2 border-indigo-600 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition-colors rounded-xl font-black text-sm flex items-center justify-center gap-2"
                 >
-                  <BanknotesIcon className="w-4 h-4" /> Place an Offer
+                  <BanknotesIcon className="w-4 h-4" /> {rental ? "Apply to Rent" : "Make an Offer"}
                 </button>
 
                 <button  
@@ -733,12 +790,28 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                 >
                   <ChatBubbleLeftRightIcon className="w-4 h-4" /> Send Direct Inquiry
                 </button>
-              </div>
+              </div>}
 
             </div>
           </div>
 
         </div>
+
+        {data.latitude && data.longitude ? (
+          <section className="mt-16 space-y-4">
+            <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">Location</h2>
+            <PropertyMapView listings={[data]} basePath="propertymanagement" slug={store?.slug || ""} />
+          </section>
+        ) : null}
+
+        {similar.length > 0 && (
+          <section className="mt-16 space-y-6">
+            <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white">Similar properties</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {similar.map((item) => <PropertyCard key={item.id} item={item} />)}
+            </div>
+          </section>
+        )}
       </main>
 
       {/* --- ACTION MODAL --- */}
@@ -778,7 +851,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                       <CheckCircleIcon className="w-10 h-10 md:w-12 md:h-12 text-green-500" />
                     </div>
                     <h3 className="text-2xl md:text-3xl font-black text-slate-900 dark:text-white mb-2 md:mb-3">
-                      Action Completed!
+                      Thank you
                     </h3>
                     <p className="text-slate-500 dark:text-slate-400 max-w-[280px] mx-auto leading-relaxed text-sm md:text-base">
                       {successMessage}
@@ -788,8 +861,8 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                   <>
                     <header className="mb-6 md:mb-8">
                       <h3 className="text-2xl md:text-4xl font-black text-slate-900 dark:text-white leading-tight">
-                        {modalType === "showing" && "Book a Showing Tour"}
-                        {modalType === "offer" && "Submit Formal Offer"}
+                        {modalType === "showing" && "Request a Viewing"}
+                        {modalType === "offer" && (rental ? "Apply to Rent" : "Make an Offer")}
                         {modalType === "booking" && "Confirm Stay Reservation"}
                         {modalType === "inquiry" && "Inquire About Property"}
                       </h3>
@@ -842,6 +915,8 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                         />
                       </FormField>
 
+                      <input name="website" value={formData.website} onChange={handleChange} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+
                       {modalType === "showing" && (
                         <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-2xl space-y-4 border border-slate-100 dark:border-slate-800">
                           <FormField label="Preferred Date" icon={CalendarIcon}>
@@ -850,13 +925,14 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                               value={formData.preferredDate}
                               onChange={handleChange}
                               required
+                              min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}
                               type="date" 
                               className="w-full pl-12 pr-4 py-3 bg-white dark:bg-slate-900 rounded-xl outline-none font-bold text-sm"
                             />
                           </FormField>
 
                           <div className="grid grid-cols-2 gap-4">
-                            <FormField label="Time Slot" icon={ClockIcon}>
+                            <FormField label="Time (Nairobi)" icon={ClockIcon}>
                               <select 
                                 name="preferredTime"
                                 value={formData.preferredTime}
@@ -885,10 +961,11 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
 
                       {modalType === "offer" && (
                         <div className="p-4 bg-indigo-50/50 dark:bg-indigo-950/30 rounded-2xl space-y-4 border border-indigo-100 dark:border-indigo-900">
-                          <FormField label="Your Offer Amount (KES)" icon={CurrencyDollarIcon}>
+                          <FormField label={rental ? `Rent you offer a month (${currency})` : `Your offer (${currency})`} icon={CurrencyDollarIcon}>
                             <input 
                               type="number"
                               required
+                              min={1}
                               value={offerAmount}
                               onChange={(e) => setOfferAmount(e.target.value)}
                               placeholder="e.g. 15000000"
@@ -896,7 +973,7 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                             />
                           </FormField>
 
-                          <FormField label="Target Closing Date" icon={CalendarIcon}>
+                          <FormField label={rental ? "Preferred move-in date" : "Target closing date"} icon={CalendarIcon}>
                             <input 
                               type="date"
                               value={closureDate}
@@ -921,15 +998,15 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                           </div>
                           <div className="flex justify-between text-slate-500">
                             <span>{availabilityQuote.pricing.nights} Nights Stay</span>
-                            <span>${availabilityQuote.pricing.subtotal}</span>
+                            <span>{money(availabilityQuote.pricing.subtotal)}</span>
                           </div>
                           <div className="flex justify-between text-slate-500">
-                            <span>Cleaning & Service Fees</span>
-                            <span>${availabilityQuote.pricing.cleaningFee + availabilityQuote.pricing.serviceFee}</span>
+                            <span>Cleaning, service & taxes</span>
+                            <span>{money(availabilityQuote.pricing.cleaningFee + availabilityQuote.pricing.serviceFee + availabilityQuote.pricing.taxes)}</span>
                           </div>
                           <div className="flex justify-between font-black text-sm text-emerald-600 dark:text-emerald-400 pt-2 border-t border-emerald-200 dark:border-emerald-800">
                             <span>Total Due</span>
-                            <span>${availabilityQuote.pricing.total}</span>
+                            <span>{money(availabilityQuote.pricing.total)}</span>
                           </div>
                         </div>
                       )}
@@ -939,7 +1016,8 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                           value={formData.message}
                           onChange={handleChange}
                           name="message"
-                          placeholder="Additional requests, terms, or questions..."
+                          required={modalType === "inquiry"}
+                          placeholder={modalType === "offer" && rental ? "Tell us about yourself: work, who will live here, when you would like to move in..." : "Your questions or requests..."}
                           rows={3}
                           className="w-full pl-12 pr-4 py-3 bg-slate-50 dark:bg-slate-800 border-2 border-transparent focus:border-indigo-600 text-slate-900 dark:text-white rounded-xl outline-none font-bold resize-none text-sm"
                         />
@@ -951,9 +1029,9 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
                         className="w-full py-4 bg-slate-900 dark:bg-indigo-600 text-white rounded-xl font-black text-base shadow-xl hover:bg-indigo-600 dark:hover:bg-indigo-500 transition-all active:scale-[0.98] disabled:opacity-70"
                       >
                         {isSubmitting ? "Submitting..." : 
-                          modalType === "showing" ? "Confirm Showing Appointment" : 
-                          modalType === "offer" ? "Submit Formal Offer" : 
-                          modalType === "booking" ? "Hold & Proceed to Booking" : 
+                          modalType === "showing" ? "Request Viewing" : 
+                          modalType === "offer" ? (rental ? "Send Application" : "Send Offer") : 
+                          modalType === "booking" ? "Hold Dates and Pay" : 
                           "Send Inquiry"
                         }
                       </button>
@@ -966,12 +1044,12 @@ export default function PropertyDetailsClient({ data }: { data: any }) {
         )}
       </AnimatePresence>
 
-      {pageUrl && (
+      {pageUrl && open && host.phone && (
         <WhatsAppInquiry 
           productName={data.name}
           productPrice={data.finalPrice || data.sellingPrice || 0}
           productUrl={pageUrl}
-          phoneNumber="254712345678"
+          phoneNumber={String(host.phone).replace(/\D/g, "").replace(/^0(?=\d{9}$)/, "254")}
         />
       )}
     </div>
@@ -991,19 +1069,17 @@ function StatItem({ icon, label, value }: { icon: React.ReactNode, label: string
 function UnitCard({
   unit,
   type,
+  currency,
   isSelected,
   onSelect,
 }: {
   unit: any;
   type: string;
+  currency: string;
   isSelected?: boolean;
   onSelect?: () => void;
 }) {
-  const formattedPrice = new Intl.NumberFormat('en-KE', {
-    style: 'currency',
-    currency: 'KES',
-    maximumFractionDigits: 0,
-  }).format(Number(unit.price || 0));
+  const formattedPrice = Number(unit.price) > 0 ? `${currency} ${Number(unit.price).toLocaleString("en-US")}` : "On request";
 
   return (
     <motion.div 
@@ -1047,7 +1123,7 @@ function UnitCard({
       <div className="space-y-3 md:space-y-4">
         <div className="flex items-center justify-between text-xs md:text-sm">
           <span className="text-slate-400 dark:text-slate-500 font-medium">Total Area</span>
-          <span className="text-slate-900 dark:text-white font-bold">{Number(unit.size || 0).toLocaleString()} sqft</span>
+          <span className="text-slate-900 dark:text-white font-bold">{Number(unit.size) > 0 ? `${Number(unit.size).toLocaleString()} sq ft` : "Not stated"}</span>
         </div>
         <div className="h-px bg-slate-50 dark:bg-slate-800" />
         <div className="flex items-center justify-between">

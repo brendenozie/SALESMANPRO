@@ -1,5 +1,4 @@
-import { EmailService } from "@/lib/email/emailService";
-import { sendSms } from "@/lib/sms";
+import { deliverToCustomer } from "@/lib/services/bookingNotifier";
 
 export interface PropertyNotificationPayload {
   companyId: string;
@@ -8,45 +7,19 @@ export interface PropertyNotificationPayload {
   recipientName?: string | null;
   subject: string;
   message: string;
-  template?: string;
-  data?: Record<string, any>;
+  /** The same key is delivered once. */
+  key?: string;
 }
 
+/** Messages a tenant on the first channel that accepts it (WhatsApp, email, then SMS) and says what really happened. */
 export async function dispatchPropertyNotification(payload: PropertyNotificationPayload) {
-  const results = { emailSent: false, smsSent: false, errors: [] as string[] };
-
-  if (payload.recipientEmail && payload.recipientEmail.includes("@")) {
-    try {
-      const res = await EmailService.sendEmail({
-        tenantType: "STORE",
-        companyId: payload.companyId,
-        template: (payload.template || "INQUIRY_REPLY") as any,
-        recipient: payload.recipientEmail,
-        data: {
-          clientName: payload.recipientName || "Valued Client",
-          replyMessage: payload.message,
-          subject: payload.subject,
-          ...(payload.data || {}),
-        },
-        async: true,
-      });
-      results.emailSent = Boolean(res?.success);
-    } catch (err: any) {
-      results.errors.push(`Email: ${err.message}`);
-    }
-  }
-
-  if (payload.recipientPhone) {
-    try {
-      await sendSms({
-        mobile: payload.recipientPhone,
-        message: payload.message,
-      });
-      results.smsSent = true;
-    } catch (err: any) {
-      results.errors.push(`SMS: ${err.message}`);
-    }
-  }
-
-  return results;
+  const result = await deliverToCustomer({
+    companyId: payload.companyId, name: payload.recipientName, email: payload.recipientEmail, phone: payload.recipientPhone,
+    subject: payload.subject, text: payload.message, ...(payload.key ? { idempotencyKey: payload.key } : {}),
+  });
+  const sent = result.status === "SENT";
+  return {
+    sent, channel: result.channel || null, emailSent: sent && result.channel === "EMAIL", smsSent: sent && result.channel !== "EMAIL",
+    errors: result.error ? [result.error] : [],
+  };
 }

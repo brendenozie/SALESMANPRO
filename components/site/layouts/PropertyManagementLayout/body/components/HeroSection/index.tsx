@@ -14,8 +14,6 @@ import {
   WrenchScrewdriverIcon,
   SparklesIcon,
   ArrowUpRightIcon,
-  SunIcon,
-  MoonIcon,
   XMarkIcon,
   BuildingOfficeIcon,
 } from "@heroicons/react/24/outline";
@@ -23,10 +21,13 @@ import { MagnifyingGlassIcon, CheckBadgeIcon } from "@heroicons/react/24/solid";
 import Image from "next/image";
 import { HeroSlide, IStoreCategory, ISubcategory, StoreForm } from "@/types/typings";
 import { useEditableContent, EditableElement } from "@/contexts/EditableContentContext";
+import { usePropertyInsights } from "../../../../RealEstateLayout/usePropertyInsights";
+import ManagementQuoteModal, { type QuoteDetails } from "../../../ManagementQuoteModal";
+import { Words } from "../../../sectionText";
 
 export type ListingIntent = "rent" | "buy" | "manage";
 
-interface SearchFilters {
+export interface SearchFilters {
   intent?: ListingIntent;
   location: string;
   minPrice: string;
@@ -38,17 +39,7 @@ interface SearchFilters {
 interface HeroSectionProps {
   store?: StoreForm | null;
   onSearch: (filters: SearchFilters) => void;
-  onRequestManagementQuote?: (propertyDetails: {
-    location: string;
-    propertyType: string;
-    minUnits?: string;
-    maxUnits?: string;
-  }) => void;
   trendingLocations?: { name: string }[];
-  /** Optional external theme control; if omitted, uses internal toggle + document class sync */
-  theme?: "light" | "dark";
-  onThemeToggle?: () => void;
-  showThemeToggle?: boolean;
 }
 
 const defaultHeroSlides: HeroSlide[] = [
@@ -57,7 +48,7 @@ const defaultHeroSlides: HeroSlide[] = [
       "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=2670&auto=format&fit=crop",
     headline: "Effortless Living.\nElevated Management.",
     subline:
-      "Discover verified residential and commercial spaces backed by 24/7 digital property management, transparent leasing, and dedicated care.",
+      "Discover verified residential and commercial spaces backed by digital property management, transparent leasing, and dedicated care.",
     id: "1",
     companyId: "",
     type: null,
@@ -87,7 +78,7 @@ const defaultHeroSlides: HeroSlide[] = [
     ctaText: null,
     ctaLink: null,
     videoLink: null,
-    badgeText: "98.4% Average Portfolio Occupancy",
+    badgeText: "Tenancies, Rent & Repairs in One Place",
     endsAt: null,
     iconKey: null,
     backgroundColor: null,
@@ -96,56 +87,23 @@ const defaultHeroSlides: HeroSlide[] = [
   },
 ];
 
-const defaultTrendingLocations = [
-  { name: "Westlands" },
-  { name: "Kilimani" },
-  { name: "Karen" },
-  { name: "Upper Hill" },
-  { name: "Kileleshwa" },
-  { name: "Lavington" },
-];
-
 const SLIDE_DURATION_MS = 7000;
 
 export default function HeroSection({
   store,
   onSearch,
-  onRequestManagementQuote,
-  trendingLocations = defaultTrendingLocations,
-  theme: controlledTheme,
-  onThemeToggle,
-  showThemeToggle = true,
+  trendingLocations = [],
 }: HeroSectionProps) {
   const { isEditorMode, isPreviewMode } = useEditableContent();
 
-  // --- Theme State (Supports both Global Tailwind `dark` class & Controlled Props) ---
-  const [internalDark, setInternalDark] = useState<boolean>(true);
-  const isDark = controlledTheme ? controlledTheme === "dark" : internalDark;
-
-  useEffect(() => {
-    if (controlledTheme) return;
-    // Detect system or existing document class on mount
-    const root = document.documentElement;
-    if (root.classList.contains("dark")) {
-      setInternalDark(true);
-    } else if (root.classList.contains("light")) {
-      setInternalDark(false);
-    }
-  }, [controlledTheme]);
-
-  const handleToggleTheme = () => {
-    if (onThemeToggle) {
-      onThemeToggle();
-      return;
-    }
-    setInternalDark((prev) => {
-      const next = !prev;
-      const root = document.documentElement;
-      root.classList.toggle("dark", next);
-      root.classList.toggle("light", !next);
-      return next;
-    });
-  };
+  const insights = usePropertyInsights();
+  const homes = insights ? insights.open.rent + insights.open.sale : null;
+  const areas = insights ? Object.keys(insights.locations).length : null;
+  const figures = [
+    { key: "homes", value: homes, label: homes === 1 ? "Property available" : "Properties available" },
+    { key: "areas", value: areas, label: areas === 1 ? "Area covered" : "Areas covered" },
+  ];
+  const [quote, setQuote] = useState<QuoteDetails | null>(null);
 
   // --- Data Initialization ---
   const heroSlides = store?.heroSlides?.length ? store.heroSlides : defaultHeroSlides;
@@ -181,10 +139,10 @@ export default function HeroSection({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (activeIntent === "manage" && onRequestManagementQuote) {
-      onRequestManagementQuote({
+    if (activeIntent === "manage") {
+      setQuote({
         location,
-        propertyType: selectedCategory?.displayName || "Residential / Commercial",
+        propertyType: selectedCategory?.displayName || "",
         minUnits: minPrice,
         maxUnits: maxPrice,
       });
@@ -197,7 +155,7 @@ export default function HeroSection({
       minPrice,
       maxPrice,
       category: selectedCategory?.categoryId || selectedCategory?.id,
-      subcategory: selectedSubcategory?.slug || selectedSubcategory?.id,
+      subcategory: selectedSubcategory?.name,
     });
   };
 
@@ -237,6 +195,18 @@ export default function HeroSection({
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, []);
 
+  // Links elsewhere on the site lead landlords here.
+  useEffect(() => {
+    const open = () => {
+      if (window.location.hash !== "#management-quote") return;
+      setActiveIntent("manage");
+      document.getElementById("management-quote")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    open();
+    window.addEventListener("hashchange", open);
+    return () => window.removeEventListener("hashchange", open);
+  }, []);
+
   // --- Auto Advance ---
   useEffect(() => {
     if ((isEditorMode && !isPreviewMode) || isPaused || heroSlides.length <= 1) return;
@@ -259,8 +229,7 @@ export default function HeroSection({
       aria-label="Featured Properties & Search"
       onMouseEnter={() => setIsPaused(true)}
       onMouseLeave={() => setIsPaused(false)}
-      className={`${isDark ? "dark" : ""
-        } relative min-h-[92vh] w-full overflow-hidden bg-stone-50 dark:bg-gray-950 text-slate-900 dark:text-white flex flex-col justify-between pt-24 sm:pt-28 pb-8 sm:pb-10 transition-colors duration-500`}
+      className={`relative min-h-[92vh] w-full overflow-hidden bg-stone-50 dark:bg-gray-950 text-slate-900 dark:text-white flex flex-col justify-between pt-24 sm:pt-28 pb-8 sm:pb-10 transition-colors duration-500`}
     >
       {/* EDITOR SLIDE SWITCHER */}
       {isEditorMode && !isPreviewMode && heroSlides.length > 1 && (
@@ -282,30 +251,6 @@ export default function HeroSection({
               #{idx + 1}
             </button>
           ))}
-        </div>
-      )}
-
-      {/* THEME SWITCHER PILL (OPTIONAL / SELF-CONTAINED) */}
-      {showThemeToggle && (
-        <div className="relative z-30 max-w-7xl mx-auto w-full px-4 sm:px-6 flex justify-end mb-2 sm:mb-0">
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/80 dark:bg-gray-900/75 text-slate-700 dark:text-gray-200 border border-slate-200/80 dark:border-white/15 backdrop-blur-xl shadow-sm hover:scale-[1.02] active:scale-[0.98] transition-all cursor-pointer"
-          >
-            {isDark ? (
-              <>
-                <SunIcon className="w-3.5 h-3.5 text-amber-400" />
-                <span>Light Mode</span>
-              </>
-            ) : (
-              <>
-                <MoonIcon className="w-3.5 h-3.5 text-emerald-600" />
-                <span>Dark Mode</span>
-              </>
-            )}
-          </button>
         </div>
       )}
 
@@ -395,7 +340,7 @@ export default function HeroSection({
                     <span
                       key={i}
                       className={`block ${i === 1
-                          ? "text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 dark:from-emerald-300 dark:via-emerald-400 dark:to-teal-200"
+                          ? "pb-[0.12em] text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 via-teal-600 to-emerald-500 dark:from-emerald-300 dark:via-emerald-400 dark:to-teal-200"
                           : ""
                         }`}
                     >
@@ -428,18 +373,12 @@ export default function HeroSection({
 
             {/* MOBILE & TABLET COMPACT TRUST METRICS STRIP */}
             <div className="flex lg:hidden flex-wrap items-center gap-3 pt-1">
-              <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 backdrop-blur-md">
-                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                <span className="text-xs font-bold text-slate-900 dark:text-white">
-                  98.4% Occupancy
-                </span>
-              </div>
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 backdrop-blur-md">
-                <WrenchScrewdriverIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span className="text-xs font-bold text-slate-900 dark:text-white">
-                  &lt; 2hr Maintenance SLA
-                </span>
-              </div>
+              {figures.filter((f) => f.value).map((f) => (
+                <div key={f.key} className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/80 dark:bg-white/[0.06] border border-slate-200/80 dark:border-white/10 backdrop-blur-md">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
+                  <span className="text-xs font-bold text-slate-900 dark:text-white">{f.value} {f.label.toLowerCase()}</span>
+                </div>
+              ))}
             </div>
           </div>
 
@@ -453,7 +392,7 @@ export default function HeroSection({
             <div className="p-6 rounded-3xl bg-white/85 dark:bg-white/[0.07] border border-slate-200/90 dark:border-white/15 backdrop-blur-2xl shadow-[0_20px_50px_-15px_rgba(15,23,42,0.12)] dark:shadow-2xl space-y-5 transition-colors">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  Managed Portfolio Live
+                  <Words id="home.hero-card.title" section="HeroCard" name="title" label="Card Title" text="Managed Portfolio Live" />
                 </span>
                 <span className="flex items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-gray-300">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 dark:bg-emerald-400 animate-pulse" />
@@ -462,39 +401,31 @@ export default function HeroSection({
               </div>
 
               <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-2xl bg-slate-100/90 dark:bg-black/30 border border-slate-200/70 dark:border-white/10">
-                  <p className="text-2xl font-black text-slate-900 dark:text-white">98.4%</p>
-                  <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-                    Occupancy Rate
-                  </p>
-                </div>
-                <div className="p-3.5 rounded-2xl bg-slate-100/90 dark:bg-black/30 border border-slate-200/70 dark:border-white/10">
-                  <p className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-                    &lt; 2 hrs
-                  </p>
-                  <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">
-                    Maintenance SLA
-                  </p>
-                </div>
+                {figures.map((f, i) => (
+                  <div key={f.key} className="p-3.5 rounded-2xl bg-slate-100/90 dark:bg-black/30 border border-slate-200/70 dark:border-white/10">
+                    <p className={`text-2xl font-black ${i ? "text-emerald-600 dark:text-emerald-400" : "text-slate-900 dark:text-white"}`}>{f.value ?? "–"}</p>
+                    <p className="text-xs text-slate-500 dark:text-gray-400 mt-0.5">{f.label}</p>
+                  </div>
+                ))}
               </div>
 
               <div className="space-y-2.5 pt-1 text-xs text-slate-600 dark:text-gray-300">
                 <div className="flex items-center gap-2.5">
                   <ShieldCheckIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>Verified landlords & digital lease agreements</span>
+                  <span><Words id="home.hero-card.point1" section="HeroCard" name="point1" label="Card Point 1" text="Leases, rent and receipts in your online portal" /></span>
                 </div>
                 <div className="flex items-center gap-2.5">
                   <WrenchScrewdriverIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  <span>In-house facility inspection & 24/7 dispatch</span>
+                  <span><Words id="home.hero-card.point2" section="HeroCard" name="point2" label="Card Point 2" text="Report repairs online and follow their progress" /></span>
                 </div>
               </div>
 
               <button
                 type="button"
-                onClick={() => setActiveIntent("manage")}
+                onClick={() => { setActiveIntent("manage"); setQuote({ location, propertyType: selectedCategory?.displayName || "" }); }}
                 className="w-full py-3 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white/10 dark:hover:bg-white/15 border border-slate-900/10 dark:border-white/15 text-white text-xs font-bold flex items-center justify-between transition-all group cursor-pointer"
               >
-                <span>Own property? Get a management proposal</span>
+                <span><Words id="home.hero-card.cta" section="HeroCard" name="cta" label="Card Button" text="Own property? Get a management proposal" /></span>
                 <ArrowUpRightIcon className="w-4 h-4 text-emerald-400 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
               </button>
             </div>
@@ -506,7 +437,8 @@ export default function HeroSection({
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.35, duration: 0.6 }}
-          className="mt-8 sm:mt-10 w-full"
+          id="management-quote"
+          className="mt-8 sm:mt-10 w-full scroll-mt-32"
         >
           {/* SCROLLABLE MOBILE-FRIENDLY INTENT TABS WITH SPRING INDICATOR */}
           <div className="flex overflow-x-auto no-scrollbar max-w-full">
@@ -810,7 +742,7 @@ export default function HeroSection({
           </form>
 
           {/* QUICK LOCATION CHIPS */}
-          <div className="mt-3.5 flex items-center gap-2 text-xs overflow-x-auto no-scrollbar pb-1">
+          {trendingLocations.length > 0 && <div className="mt-3.5 flex items-center gap-2 text-xs overflow-x-auto no-scrollbar pb-1">
             <span className="text-slate-500 dark:text-gray-400 font-semibold shrink-0">
               Popular zones:
             </span>
@@ -821,12 +753,12 @@ export default function HeroSection({
                 onClick={() => {
                   setLocation(loc.name);
                   onSearch({
-                    intent: activeIntent,
+                    intent: activeIntent === "manage" ? undefined : activeIntent,
                     location: loc.name,
                     minPrice,
                     maxPrice,
                     category: selectedCategory?.categoryId || selectedCategory?.id,
-                    subcategory: selectedSubcategory?.slug || selectedSubcategory?.id,
+                    subcategory: selectedSubcategory?.name,
                   });
                 }}
                 className="px-3 py-1.5 rounded-full bg-white/80 dark:bg-white/5 hover:bg-emerald-600 dark:hover:bg-emerald-500/20 border border-slate-200/80 dark:border-white/10 hover:border-emerald-600 dark:hover:border-emerald-400/40 text-slate-700 dark:text-gray-300 hover:text-white dark:hover:text-emerald-300 font-medium shrink-0 transition-all cursor-pointer"
@@ -834,9 +766,11 @@ export default function HeroSection({
                 {loc.name}
               </button>
             ))}
-          </div>
+          </div>}
         </motion.div>
       </div>
+
+      {quote && <ManagementQuoteModal details={quote} onClose={() => setQuote(null)} />}
 
       {/* BOTTOM SLIDE CONTROLS & PROGRESS INDICATORS */}
       <div className="relative z-20 max-w-7xl mx-auto w-full px-4 sm:px-6 pt-6 sm:pt-8 flex items-center justify-between">

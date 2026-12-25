@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 import { countBedrooms, getPropertyStage, STAGE_LABELS } from "@/lib/properties/propertyStatus";
+import { conversationOf } from "@/lib/properties/leads";
+import { entriesOf } from "@/lib/travel/bookingRules";
 
 export async function GET(
   request: NextRequest,
@@ -34,11 +36,14 @@ export async function GET(
     if (slug) {
       company = await prisma.company.findFirst({
         where: {
-          OR: [{ slug }, { id: /^[0-9a-fA-F]{24}$/.test(slug) ? slug : undefined }],
+          ...(/^[0-9a-fA-F]{24}$/.test(slug) ? { OR: [{ slug }, { id: slug }] } : { slug }),
         },
         select: { id: true, name: true, slug: true, currency: true },
       });
     }
+
+    if (!company) return NextResponse.json({ error: "Business not found" }, { status: 404 });
+    const here = company.id;
 
     // 1. Fetch User Profile
     const user = await prisma.user.findFirst({
@@ -152,10 +157,12 @@ export async function GET(
     const bookings = await prisma.booking.findMany({
       where: {
         OR: [
-          { clientId: activeUserId },
-          { consumer: { userId: activeUserId } },
+          { client: { is: { userId: activeUserId } } },
+          { consumer: { is: { userId: activeUserId } } },
+          // Booked as a guest. The address counts once the person has proved it is theirs.
+          ...(provenEmail ? [{ contactEmail: provenEmail.toLowerCase() }] : []),
         ],
-        ...(company?.id ? { companyId: company.id } : {}),
+        companyId: here,
         bookingType: "ACCOMMODATION_BOOKING",
       },
       orderBy: { startDate: "desc" },
@@ -164,6 +171,7 @@ export async function GET(
     // 7. Fetch Long-Term Tenancies / Allocations
     const tenancies = await prisma.hostelAllocation.findMany({
       where: {
+        room: { block: { companyId: here } },
         hostelMember: {
           OR: [
             { consumer: { userId: activeUserId } },
@@ -185,6 +193,7 @@ export async function GET(
     const maintenanceRequests = await prisma.hostelMaintenanceRequest.findMany({
       where: {
         reportedBy: activeUserId,
+        room: { block: { companyId: here } },
       },
       include: {
         room: {
@@ -198,12 +207,15 @@ export async function GET(
 
     // 9. Fetch Fee Invoices
     const invoices = await prisma.hostelFee.findMany({
-      where: {
-        hostelMember: {
-          consumer: { userId: activeUserId },
-        },
-      },
+      where: { companyId: here, hostelMember: { is: { consumer: { is: { userId: activeUserId } } } } },
+      include: { room: { select: { roomNumber: true } } },
       orderBy: { dueDate: "desc" },
+      take: 200,
+    });
+    const leases = await prisma.propertyLease.findMany({
+      where: { companyId: here, hostelMemberId: { in: [...new Set(tenancies.map((t) => t.hostelMemberId).filter((x): x is string => Boolean(x)))] }, status: { in: ["ACTIVE", "EXPIRING_SOON", "RENEWED", "TERMINATED", "EXPIRED"] } },
+      select: { id: true, leaseNumber: true, roomId: true, status: true, startDate: true, endDate: true, rentAmount: true, depositAmount: true, currency: true, paymentFrequency: true, dueDay: true, noticePeriodDays: true, noticeSubmittedAt: true, noticeMoveOutDate: true, terms: true, deposits: { select: { amountHeld: true, amountDeducted: true, amountRefunded: true, status: true } } },
+      orderBy: { startDate: "desc" },
     });
 
     // 10. Compute Summary Statistics
@@ -232,13 +244,15 @@ export async function GET(
       stats,
       savedProperties,
       // The history holds staff notes. They stay with the staff.
-      inquiries: inquiries.map(({ activity: _notes, ...rest }) => rest),
+      inquiries: inquiries.map(({ activity, ...rest }) => ({ ...rest, messages: conversationOf(activity) })),
       showings: showings.map(({ activity: _notes, ...rest }) => rest),
-      offers: offers.map(({ activity: _notes, ...rest }) => rest),
-      bookings,
-      tenancies,
-      maintenanceRequests,
-      invoices,
+      offers: offers.map(({ activity, documents, ...rest }) => ({ ...rest, messages: conversationOf(activity), documents: (documents as any[]).map((d) => ({ id: d.id, name: d.name, at: d.at })) })),
+      bookings: bookings.map((b) => ({ id: b.id, title: b.title, startDate: b.startDate, endDate: b.endDate, status: b.status, totalPrice: b.totalPrice, price: b.price, amountPaid: b.amountPaid, balanceDue: b.balanceDue || Math.max(0, (b.totalPrice || 0) - (b.amountPaid || 0)), currency: b.currency })),
+      tenancies: tenancies.map((t) => ({ ...t, lease: leases.find((l) => l.roomId === t.roomId && ["ACTIVE", "EXPIRING_SOON"].includes(l.status)) || null })),
+      leases,
+      // Who the staff are and what they note to each other stays with them.
+      maintenanceRequests: maintenanceRequests.map(({ activity: _history, assignedToId: _who, ...rest }) => rest),
+      invoices: invoices.map(({ payments, paymentRefs: _refs, ...rest }) => ({ ...rest, payments: entriesOf({ payments }).filter((p) => p.status === "PAID").map((p) => ({ type: p.type, amount: p.amount, method: p.method, receipt: p.receipt || null, at: p.settledAt || p.at })) })),
     });
   } catch (error: any) {
     console.error("[PROPERTIES_DASHBOARD_API_ERROR]", error);

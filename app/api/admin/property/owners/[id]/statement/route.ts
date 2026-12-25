@@ -143,5 +143,5 @@ async function getOwnerStatement(req: Request, context: HandlerContext) {
 export const GET = withApiHandler(getOwnerStatement, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"],
+  requireRateLimit: true, requiredPermissions: ["property.manage", "finance.view"],
 });

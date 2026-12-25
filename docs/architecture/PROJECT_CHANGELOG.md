@@ -6,6 +6,11 @@ Format: **Change** → architectural impact. Affected docs.
 
 ## 2026-12-25
 
+- **A tenancy has one service** → `lib/properties/tenancies.ts` and `units.ts` keep lease, occupant, unit and website listing in step. New optional fields on `HostelRoom`, `HostelFee`, `HostelMaintenanceRequest` and `OfferContract`: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE, ADR-040.
+- **Rent and short stays settle from the gateway** → `lib/properties/payments.ts`, called by the M-Pesa handler and the Paystack webhook. `/me/property-checkout` no longer marks anything paid. BUSINESS_LOGIC.
+- **Property money is closed to agents** → leases, invoices, deposits, landlords and reports need `property.manage` or `finance.view`. AUTH, ADR-041.
+- **Repairs can be assigned** → `lib/properties/maintenance.ts`; the worker, the office and the tenant are told. BUSINESS_LOGIC.
+- **The Property Management website shows live data** → real counts and prices, its own builder sections, and the site-wide light and dark setting. ROUTES.
 - **Logistics bookings have one service** → `lib/logistics/shipments.ts` books, quotes, approves, cancels and settles them for the website, the admin and drivers. New optional fields on `Delivery` and `StoreDeliveryConfig`, with two indexes: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE, ADR-039. `npm run test:logistics`. Reference: `docs/logistics.md`.
 - **A shipment is paid through `syncAuthoritativePayment`** → which calls `afterShipmentPayment`. M-Pesa payments for shipments are matched for the first time, and card payments use the business's own account and are checked for the amount. BUSINESS_LOGIC.
 - **A handover PIN that was only issued is no longer proof of delivery** → `requirePin` in `transitionDeliveryStatus`, set for drivers and riders. Shop and restaurant deliveries completed by managers are unchanged. AUTH.

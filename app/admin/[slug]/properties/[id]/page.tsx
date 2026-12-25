@@ -5,6 +5,7 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
 import PropertyWorkspaceClient from "./PropertyWorkspaceClient";
 
 interface PageProps {
@@ -47,20 +48,23 @@ export default async function PropertyWorkspacePage({ params }: PageProps) {
 
   const roomIds = blocks.flatMap((b) => b.rooms.map((r) => r.id));
 
+  // Agents open this page too. Rents, leases and costs are for managers and finance.
+  const showMoney = hasAnyPermission(await resolveAuthorizationContext(session?.user as any, company.id), ["property.manage", "finance.view"]);
+
   const [leases, fees, expenses, inspections] = roomIds.length
     ? await Promise.all([
-        prisma.propertyLease.findMany({
+        !showMoney ? [] : prisma.propertyLease.findMany({
           where: { companyId: company.id, roomId: { in: roomIds } },
           include: { owner: { select: { name: true } } },
           orderBy: { createdAt: "desc" },
         }),
-        prisma.hostelFee.findMany({
+        !showMoney ? [] : prisma.hostelFee.findMany({
           where: { companyId: company.id, roomId: { in: roomIds } },
           include: { room: { select: { roomNumber: true } } },
           orderBy: { dueDate: "desc" },
           take: 100,
         }),
-        prisma.propertyExpense.findMany({
+        !showMoney ? [] : prisma.propertyExpense.findMany({
           where: {
             companyId: company.id,
             OR: [{ blockId: { in: blocks.map((b) => b.id) } }, { roomId: { in: roomIds } }],
@@ -79,8 +83,9 @@ export default async function PropertyWorkspacePage({ params }: PageProps) {
   return (
     <PropertyWorkspaceClient
       slug={slug}
+      showMoney={showMoney}
       currency={company.currency || "KES"}
-      property={JSON.parse(JSON.stringify(property))}
+      property={JSON.parse(JSON.stringify(showMoney ? property : { ...property, buyingPrice: undefined, profitMargin: undefined }))}
       blocks={JSON.parse(JSON.stringify(blocks))}
       leases={JSON.parse(JSON.stringify(leases))}
       fees={JSON.parse(JSON.stringify(fees))}

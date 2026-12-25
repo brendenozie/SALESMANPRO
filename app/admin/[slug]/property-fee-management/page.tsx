@@ -130,6 +130,7 @@ export default async function FeeManagementPage({ params }: PageProps) {
   return (
     <FeeManagementClient 
       companyId={companyId}
+      currency={(company as any).currency || "KES"}
       initialFees={initialFees}
       analytics={formattedAnalytics}
       activeMembers={activeMembers}

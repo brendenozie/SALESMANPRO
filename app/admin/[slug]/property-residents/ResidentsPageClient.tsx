@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import Link from "next/link";
 import { toast, Toaster } from "react-hot-toast";
 import { 
   UserCircleIcon, 
@@ -44,6 +45,9 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
       if (res.ok) {
         toast.success("Checkout Complete");
         setResidents(prev => prev.filter(r => r.id !== userId));
+      } else {
+        const json = await res.json().catch(() => null);
+        toast.error(json?.message || "The checkout could not be completed");
       }
     } catch (error) {
       toast.error("Network error");
@@ -53,9 +57,7 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
   };
 
   const filteredResidents = residents.filter((r) =>
-    r.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.room.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    r.studentId.toLowerCase().includes(searchTerm.toLowerCase())
+    [r.name, r.room, r.displayId, r.phone].some((value) => String(value || "").toLowerCase().includes(searchTerm.toLowerCase()))
   );
 
   return (
@@ -81,11 +83,11 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
               <input 
                 type="text" 
                 placeholder="Search by name, room or ID..." 
-                className="w-full bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl pl-12 pr-4 py-4 text-sm text-white focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 outline-none transition-all placeholder:text-slate-600"
+                className="w-full bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl pl-12 pr-4 py-4 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-purple-500/50 focus:border-purple-500 outline-none transition-all placeholder:text-slate-600"
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
             </div>
-            <button className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-400 hover:text-white hover:border-slate-600 transition-all active:scale-95">
+            <button className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-400 hover:text-slate-900 dark:hover:text-white hover:border-slate-600 transition-all active:scale-95">
               <FunnelIcon className="h-5 w-5" />
             </button>
           </div>
@@ -105,7 +107,7 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
                 {/* Identity Section */}
                 <div className="flex items-start gap-5 mb-8">
                   <div className="relative">
-                    <div className="h-20 w-20 bg-gradient-to-br from-slate-800 to-slate-900 rounded-3xl flex items-center justify-center border border-slate-700 overflow-hidden">
+                    <div className="h-20 w-20 bg-gradient-to-br from-slate-800 to-slate-900 rounded-3xl flex items-center justify-center border border-slate-300 dark:border-slate-700 overflow-hidden">
                        <UserCircleIcon className="h-12 w-12 text-slate-600 group-hover:text-purple-500 transition-colors duration-500" />
                     </div>
                     <div className="absolute -bottom-2 -right-2 h-8 w-8 bg-purple-600 rounded-xl flex items-center justify-center text-white border-4 border-white dark:border-slate-950">
@@ -115,23 +117,23 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
                   
                   <div className="flex-1 min-w-0">
                     <h3 className="text-xl font-black text-slate-900 dark:text-white truncate group-hover:text-purple-400 transition-colors">{resident.name}</h3>
-                    <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">{resident.studentId}</p>
-                    <div className="inline-flex items-center gap-1.5 mt-3 px-2 py-1 bg-slate-800 rounded-lg text-[10px] font-bold text-slate-400">
+                    <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">{resident.displayId}</p>
+                    <div className="inline-flex items-center gap-1.5 mt-3 px-2 py-1 bg-slate-100 dark:bg-slate-800 rounded-lg text-[10px] font-bold text-slate-400">
                       <MapPinIcon className="h-3 w-3" />
-                      GRADE {resident.grade}
+                      {resident.block || "Unit"}
                     </div>
                   </div>
                 </div>
 
                 {/* Info Bento Blocks */}
                 <div className="grid grid-cols-2 gap-4 mb-8">
-                  <div className="bg-black/20 rounded-3xl p-5 border border-slate-200 dark:border-slate-800/40 group-hover:border-purple-500/20 transition-colors">
+                  <div className="bg-slate-50 dark:bg-black/20 rounded-3xl p-5 border border-slate-200 dark:border-slate-800/40 group-hover:border-purple-500/20 transition-colors">
                     <p className="text-[10px] font-black text-slate-600 uppercase tracking-tighter mb-2">Location</p>
-                    <p className="text-lg font-black text-white italic tracking-tight leading-none">№ {resident.room}</p>
+                    <p className="text-lg font-black text-slate-900 dark:text-white italic tracking-tight leading-none">№ {resident.room}</p>
                   </div>
-                  <div className="bg-black/20 rounded-3xl p-5 border border-slate-200 dark:border-slate-800/40 group-hover:border-purple-500/20 transition-colors">
-                    <p className="text-[10px] font-black text-slate-600 uppercase tracking-tighter mb-2">Medical</p>
-                    <p className="text-lg font-black text-rose-500/80 tracking-tight leading-none">{resident.bloodGroup}</p>
+                  <div className="bg-slate-50 dark:bg-black/20 rounded-3xl p-5 border border-slate-200 dark:border-slate-800/40 group-hover:border-purple-500/20 transition-colors">
+                    <p className="text-[10px] font-black text-slate-600 uppercase tracking-tighter mb-2">Since</p>
+                    <p className="text-lg font-black text-slate-900 dark:text-white tracking-tight leading-none">{resident.since ? new Date(resident.since).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "-"}</p>
                   </div>
                 </div>
 
@@ -139,7 +141,7 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
                 <div className="mt-auto flex items-center gap-3">
                   <a 
                     href={`tel:${resident.phone}`}
-                    className="flex-1 flex items-center justify-center gap-3 py-4 bg-slate-800 hover:bg-purple-600 text-white rounded-2xl text-xs font-black transition-all group/btn"
+                    className="flex-1 flex items-center justify-center gap-3 py-4 bg-slate-100 dark:bg-slate-800 hover:bg-purple-600 text-slate-700 dark:text-white hover:text-white rounded-2xl text-xs font-black transition-all group/btn"
                   >
                     <PhoneIcon className="h-4 w-4" />
                     CONTACT
@@ -151,19 +153,19 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
                         e.stopPropagation();
                         setOpenMenuId(openMenuId === resident.id ? null : resident.id);
                       }}
-                      className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-500 hover:text-white transition-all"
+                      className="p-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-500 hover:text-slate-900 dark:hover:text-white transition-all"
                     >
                       <EllipsisVerticalIcon className="h-5 w-5" />
                     </button>
 
                     {openMenuId === resident.id && (
                       <div className="absolute right-0 bottom-full mb-4 w-56 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-[2rem] shadow-2xl z-50 py-3 overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-300">
-                        <button className="w-full flex items-center justify-between px-6 py-3 text-[11px] font-black text-slate-700 dark:text-slate-300 hover:bg-slate-800 transition-colors">
-                          VIEW DOSSIER <ArrowUpRightIcon className="h-3 w-3" />
-                        </button>
-                        <button className="w-full flex items-center justify-between px-6 py-3 text-[11px] font-black text-slate-700 dark:text-slate-300 hover:bg-slate-800 transition-colors">
+                        <Link href="property-leases" className="w-full flex items-center justify-between px-6 py-3 text-[11px] font-black text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
+                          LEASE & DEPOSIT <ArrowUpRightIcon className="h-3 w-3" />
+                        </Link>
+                        <Link href="property-room-assignments" className="w-full flex items-center justify-between px-6 py-3 text-[11px] font-black text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors">
                           TRANSFER ROOM <ArrowUpRightIcon className="h-3 w-3" />
-                        </button>
+                        </Link>
                         <div className="mx-4 my-2 border-t border-slate-200 dark:border-slate-800" />
                         <button 
                           onClick={() => handleCheckOut(resident.id)}
@@ -183,8 +185,8 @@ const ResidentsPageClient = ({ initialResidents, schoolId }: Props) => {
 
         {/* Empty State Redesign */}
         {filteredResidents.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-32 bg-slate-900/10 rounded-[4rem] border-2 border-dashed border-slate-200 dark:border-slate-800/50">
-            <div className="h-20 w-20 bg-slate-800/50 rounded-full flex items-center justify-center mb-6">
+          <div className="flex flex-col items-center justify-center py-32 bg-slate-50 dark:bg-slate-900/10 rounded-[4rem] border-2 border-dashed border-slate-200 dark:border-slate-800/50">
+            <div className="h-20 w-20 bg-slate-100 dark:bg-slate-800/50 rounded-full flex items-center justify-center mb-6">
                <MagnifyingGlassIcon className="h-10 w-10 text-slate-700" />
             </div>
             <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-2">No matching records</h3>

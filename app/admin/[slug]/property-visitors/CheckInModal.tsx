@@ -1,42 +1,32 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { XMarkIcon, MagnifyingGlassIcon, UserIcon, AcademicCapIcon, UserGroupIcon, CameraIcon } from "@heroicons/react/24/outline";
+import { XMarkIcon, MagnifyingGlassIcon, UserIcon, UserGroupIcon } from "@heroicons/react/24/outline";
 import toast from "react-hot-toast";
 
 const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
   const [loading, setLoading] = useState(false);
   const [personSearch, setPersonSearch] = useState("");
-  const [searchResults, setSearchResults] = useState([]);
+  const [searchResults, setSearchResults] = useState<any[]>([]);
   const [selectedPerson, setSelectedPerson] = useState<any>(null);
-  const [idImage, setIdImage] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-
-  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      setIdImage(file);
-      setPreviewUrl(URL.createObjectURL(file));
-    }
-  };
-    
   const [formData, setFormData] = useState({
     name: "",
     relation: "Parent",
     idType: "National ID",
+    idNumber: "",
+    contactNumber: "",
   });
 
-  // Unified Search for Students and Educators
   useEffect(() => {
     const delayDebounceFn = setTimeout(() => {
-      if (personSearch.length > 2 && !selectedPerson) {
+      if (personSearch.length > 1 && !selectedPerson) {
         const fetchPeople = async () => {
           try {
-            // Updated endpoint to the unified search we discussed
-            const res = await fetch(`/api/admin/students/search?q=${personSearch}&companyId=${schoolId}`);
+            const res = await fetch(`/api/admin/property/residents?companyId=${schoolId}`);
             const json = await res.json();
             if (json.success) {
-              setSearchResults(json.data);
+              const wanted = personSearch.toLowerCase();
+              setSearchResults(json.data.filter((r: any) => `${r.name} ${r.room} ${r.displayId}`.toLowerCase().includes(wanted)).slice(0, 10).map((r: any) => ({ id: r.id, type: "RESIDENT", name: r.name, subtext: `Unit ${r.room}`, identifier: r.displayId })));
             }
           } catch (err) {
             // console.error("Search failed", err);
@@ -55,29 +45,10 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
     e.preventDefault();
     if (!selectedPerson) return toast.error("Please select the person being visited");
 
-    let idImageUrl = "";
-
-    // If an image is selected, upload it first (e.g., to Cloudinary or S3)
-    if (idImage) {
-      // const formDataUpload = new FormData();
-      // formDataUpload.append("file", idImage);
-      // formDataUpload.append("upload_preset", "your_preset"); // Adjust based on your provider
-      
-      // const uploadRes = await fetch("https://api.cloudinary.com/v1_1/your_cloud/image/upload", {
-      //   method: "POST",
-      //   body: formDataUpload,
-      // });
-      // const uploadData = await uploadRes.json();
-      // idImageUrl = uploadData.secure_url;
-    }
-
     const payload = {
       ...formData,
       companyId: schoolId,
-      idImageUrl,
-      // Assign ID based on the selected type from the unified search
-      studentId: selectedPerson.type === 'STUDENT' ? selectedPerson.id : null,
-      educatorId: selectedPerson.type === 'EDUCATOR' ? selectedPerson.id : null,
+      hostelMemberId: selectedPerson.id,
     };
 
     setLoading(true);
@@ -115,7 +86,7 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
             Visitor <span className="text-blue-500">Entry.</span>
           </h2>
           <p className="text-sm text-slate-500 font-medium mt-2">
-            Verify identification and link to a resident student or staff member.
+            Verify identification and link to a resident.
           </p>
         </header>
 
@@ -129,7 +100,7 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
                 <input 
                   required
                   placeholder="Visitor's Legal Name"
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-blue-500 outline-none transition-all"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-blue-500 outline-none transition-all"
                   onChange={(e) => setFormData({...formData, name: e.target.value})}
                 />
               </div>
@@ -137,13 +108,13 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
               <div className="space-y-2">
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">ID Type Provided</label>
                 <select 
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-blue-500 outline-none appearance-none"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-blue-500 outline-none appearance-none"
                   onChange={(e) => setFormData({...formData, idType: e.target.value})}
                 >
                   <option>National ID</option>
                   <option>Driver's License</option>
                   <option>Passport</option>
-                  <option>Work/Student ID</option>
+                  <option>Work ID</option>
                 </select>
               </div>
             </div>
@@ -156,7 +127,7 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
                   <MagnifyingGlassIcon className="h-4 w-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input 
                     placeholder="Search Name..."
-                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-white focus:border-blue-500 outline-none transition-all"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-slate-900 dark:text-white focus:border-blue-500 outline-none transition-all"
                     value={selectedPerson ? selectedPerson.name : personSearch}
                     onChange={(e) => {
                       setPersonSearch(e.target.value);
@@ -167,7 +138,7 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
 
                 {/* Search Dropdown */}
                 {searchResults.length > 0 && !selectedPerson && (
-                  <div className="absolute w-full mt-2 bg-[#11141b] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-20 py-2 max-h-48 overflow-y-auto">
+                  <div className="absolute w-full mt-2 bg-white dark:bg-[#11141b] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-20 py-2 max-h-48 overflow-y-auto">
                     {searchResults.map((person: any) => (
                       <button
                         key={person.id}
@@ -175,12 +146,12 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
                         onClick={() => setSelectedPerson(person)}
                         className="w-full text-left px-4 py-3 text-xs text-slate-700 dark:text-slate-300 hover:bg-blue-500/10 hover:text-blue-400 border-b border-slate-200 dark:border-slate-800/50 last:border-0 flex items-center gap-3"
                       >
-                        <div className="h-6 w-6 rounded bg-slate-800 flex items-center justify-center">
-                          {person.type === 'STUDENT' ? <UserIcon className="h-3 w-3" /> : <AcademicCapIcon className="h-3 w-3" />}
+                        <div className="h-6 w-6 rounded bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
+                          <UserIcon className="h-3 w-3" />
                         </div>
                         <div className="flex flex-col">
                           <span className="font-bold">{person.name}</span>
-                          <span className="text-[9px] uppercase tracking-tighter opacity-60">{person.type}</span>
+                          <span className="text-[9px] uppercase tracking-tighter opacity-60">{person.subtext}</span>
                         </div>
                       </button>
                     ))}
@@ -192,46 +163,23 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Relationship</label>
                 <input 
                   placeholder="e.g. Parent, Sibling, Courier"
-                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-blue-500 outline-none transition-all"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-blue-500 outline-none transition-all"
                   onChange={(e) => setFormData({...formData, relation: e.target.value})}
                 />
               </div>
 
-              {/* Photo Upload Section */}
-              <div className="pt-4 border-t border-slate-200 dark:border-slate-800/50">
-                <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1 mb-3 block">
-                  ID Document Capture
-                </label>
-                
-                <div className="flex items-center gap-4">
-                  <label className="flex-grow flex flex-col items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-4 hover:border-blue-500/50 hover:bg-blue-500/5 transition-all cursor-pointer group">
-                    {previewUrl ? (
-                      <img src={previewUrl} alt="ID Preview" className="h-24 w-full object-cover rounded-xl" />
-                    ) : (
-                      <>
-                        <CameraIcon className="h-6 w-6 text-slate-500 group-hover:text-blue-400 mb-2" />
-                        <span className="text-[10px] font-bold text-slate-400">Tap to Capture ID</span>
-                      </>
-                    )}
-                    <input 
-                      type="file" 
-                      accept="image/*" 
-                      capture="environment" // This triggers the rear camera on mobile
-                      className="hidden" 
-                      onChange={handleImageChange}
+              <div className="grid grid-cols-2 gap-3">
+                {([["idNumber", "ID Number"], ["contactNumber", "Phone"]] as const).map(([name, label]) => (
+                  <div key={name} className="space-y-2">
+                    <label htmlFor={`visitor-${name}`} className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">{label}</label>
+                    <input
+                      id={`visitor-${name}`}
+                      value={formData[name]}
+                      className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-blue-500 outline-none"
+                      onChange={(e) => setFormData({ ...formData, [name]: e.target.value })}
                     />
-                  </label>
-                  
-                  {previewUrl && (
-                    <button 
-                      type="button"
-                      onClick={() => {setPreviewUrl(null); setIdImage(null);}}
-                      className="text-[10px] font-bold text-rose-500 hover:text-rose-400"
-                    >
-                      Reset Photo
-                    </button>
-                  )}
-                </div>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

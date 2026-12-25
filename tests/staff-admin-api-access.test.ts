@@ -78,7 +78,7 @@ const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"];
 /** Finds the company by its slug, then checks permissions for that company itself. */
 const CHECKS_INSIDE = new Set(["[slug]/content-finance", "[slug]/search-analytics"]);
 /** Needs a stored file or a connected provider, which the test does not have. */
-const NO_FILE = new Set(["documents/[id]/download", "email/oauth/[provider]/start"]);
+const NO_FILE = new Set(["documents/[id]/download", "offers/[offerId]/documents/[documentId]", "email/oauth/[provider]/start"]);
 /** Handlers that check rights in lib/blog/access.ts instead of `requiredPermissions`. `npm run test:blog` covers them. */
 const OWN_CHECK = /^(post-blog|get-all-blogs|dashboard\/blog|\[slug\]\/(blog|newsletter)|inquiries|writers)/;
 
@@ -249,7 +249,8 @@ const PARAM_MODEL: Record<string, string> = {
 const ROUTE_MODEL: Record<string, string> = { "exams/[id]/eligible-students": "courseAssignment" };
 
 /** Path segments that are a fixed choice, not a record. */
-const FIXED_PARAM: Record<string, string> = { provider: "google" };
+// A document is stored inside its application: the guard is on the application, and no file exists here to open.
+const FIXED_PARAM: Record<string, string> = { provider: "google", documentId: "none" };
 
 /** Reference lists every company shares. */
 const SHARED = new Set(["properties-categories", "site-categories"]);

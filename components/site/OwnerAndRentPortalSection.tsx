@@ -15,9 +15,13 @@ interface Props {
   basePath: 'realestate' | 'propertymanagement';
   invoices?: any[];
   tenancies?: any[];
+  currency?: string;
+  /** Called after a request is saved, so the page shows it. */
+  onChanged?: () => void;
 }
 
-export default function OwnerAndRentPortalSection({ slug, basePath, invoices = [], tenancies = [] }: Props) {
+export default function OwnerAndRentPortalSection({ slug, basePath, invoices = [], tenancies = [], currency = 'KES', onChanged }: Props) {
+  const leased = tenancies.filter((t) => t.lease);
   const [ownerData, setOwnerData] = useState<any>(null);
   const [noticeLeaseId, setNoticeLeaseId] = useState<string>('');
   const [moveOutDate, setMoveOutDate] = useState<string>('');
@@ -73,6 +77,7 @@ export default function OwnerAndRentPortalSection({ slug, basePath, invoices = [
       setNoticeLeaseId('');
       setMoveOutDate('');
       setNoticeReason('');
+      onChanged?.();
     } catch (err: any) {
       setNoticeMsg(err.message || 'Could not submit notice.');
     } finally {
@@ -98,6 +103,7 @@ export default function OwnerAndRentPortalSection({ slug, basePath, invoices = [
       if (!res.ok || !json.success) throw new Error(json.message || 'Failed to submit request');
       setMaintMsg('Maintenance request submitted! Our operations team has been notified.');
       setMaintForm({ category: 'GENERAL', priority: 'NORMAL', description: '', photoUrl: '' });
+      onChanged?.();
     } catch (err: any) {
       setMaintMsg(err.message || 'Could not submit maintenance request.');
     } finally {
@@ -133,7 +139,7 @@ export default function OwnerAndRentPortalSection({ slug, basePath, invoices = [
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span className="font-black text-sm text-slate-900 dark:text-white">
-                      KES {balance.toLocaleString()}
+                      {currency} {balance.toLocaleString()}
                     </span>
                     {hasPayment && (
                       <button
@@ -145,7 +151,7 @@ export default function OwnerAndRentPortalSection({ slug, basePath, invoices = [
                     )}
                     {isUnpaid && (
                       <Link
-                        href={`/site/${slug}/${basePath}/checkout?feeId=${encodeURIComponent(inv.id)}`}
+                        href={`/${basePath}/checkout?feeId=${encodeURIComponent(inv.id)}`}
                         className="px-4 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
                       >
                         Pay Rent
@@ -216,23 +222,21 @@ export default function OwnerAndRentPortalSection({ slug, basePath, invoices = [
       )}
 
       {/* Submit Notice to Vacate */}
-      {tenancies.length > 0 && (
+      {leased.length > 0 && (
         <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-100 dark:border-slate-800 p-6 space-y-4">
           <div className="flex items-center gap-2">
             <DocumentTextIcon className="w-5 h-5 text-indigo-600" />
             <h3 className="text-lg font-black text-slate-900 dark:text-white">Submit Notice to Vacate</h3>
           </div>
           <form onSubmit={handleNoticeSubmit} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <input
-              type="text"
-              placeholder="Lease ID"
-              value={noticeLeaseId}
-              onChange={(e) => setNoticeLeaseId(e.target.value)}
-              className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm"
-              required
-            />
+            <select value={noticeLeaseId} onChange={(e) => setNoticeLeaseId(e.target.value)} aria-label="Lease" className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm" required>
+              <option value="">Choose your lease</option>
+              {leased.map((t) => <option key={t.lease.id} value={t.lease.id}>{t.lease.leaseNumber}, unit {t.room?.roomNumber}</option>)}
+            </select>
             <input
               type="date"
+              aria-label="Move-out date"
+              min={new Date(Date.now() + 86_400_000).toISOString().slice(0, 10)}
               value={moveOutDate}
               onChange={(e) => setMoveOutDate(e.target.value)}
               className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 dark:bg-slate-800 text-sm"
@@ -326,10 +330,16 @@ export default function OwnerAndRentPortalSection({ slug, basePath, invoices = [
             </div>
             <div className="space-y-2 text-sm">
               <div className="flex justify-between"><span className="text-slate-500">Unit</span><span className="font-bold">Unit {receiptInvoice.room?.roomNumber || 'N/A'}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Total Billed</span><span>KES {Number(receiptInvoice.totalAmount || 0).toLocaleString()}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Amount Paid</span><span className="font-bold text-emerald-600">KES {Number(receiptInvoice.amountPaid || 0).toLocaleString()}</span></div>
-              <div className="flex justify-between"><span className="text-slate-500">Balance Remaining</span><span className="font-bold">KES {Math.max(0, Number(receiptInvoice.totalAmount || 0) - Number(receiptInvoice.amountPaid || 0)).toLocaleString()}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Total Billed</span><span>{currency} {Number(receiptInvoice.totalAmount || 0).toLocaleString()}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Amount Paid</span><span className="font-bold text-emerald-600">{currency} {Number(receiptInvoice.amountPaid || 0).toLocaleString()}</span></div>
+              <div className="flex justify-between"><span className="text-slate-500">Balance Remaining</span><span className="font-bold">{currency} {Math.max(0, Number(receiptInvoice.totalAmount || 0) - Number(receiptInvoice.amountPaid || 0)).toLocaleString()}</span></div>
               <div className="flex justify-between"><span className="text-slate-500">Status</span><span className="font-bold">{receiptInvoice.status}</span></div>
+              {receiptInvoice.payments?.map((p: any, i: number) => (
+                <div key={i} className="flex justify-between gap-4 text-xs text-slate-500 dark:text-slate-400">
+                  <span>{new Date(p.at).toLocaleDateString()}, {p.type === 'REFUND' ? 'refund' : String(p.method).replace(/_/g, ' ').toLowerCase()}{p.receipt ? ` ${p.receipt}` : ''}</span>
+                  <span>{p.type === 'REFUND' ? '-' : ''}{currency} {Number(p.amount).toLocaleString()}</span>
+                </div>
+              ))}
             </div>
           </div>
         </div>

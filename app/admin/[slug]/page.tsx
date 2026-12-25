@@ -943,7 +943,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
           },
         ],
         [BarbershopDashboardClient, () => getBarbershopDashboardData(companyId)],
-        [PropertyManagementDashboardClient, () => getPropertyManagementDashboardData(companyId)],
+        [PropertyManagementDashboardClient, async () => getPropertyManagementDashboardData(companyId, await resolveAuthorizationContext(session.user as any, companyId))],
         [DrycleaningDashboardClient, () => getDrycleaningDashboardData(companyId)],
         [SecurityDashboardClient, () => getSecurityServicesDashboardData(companyId)],
         [AurumCommoditiesDashboardClient, () => getAurumCommoditiesDashboardData(companyId)],

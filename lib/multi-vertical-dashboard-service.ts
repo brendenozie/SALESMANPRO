@@ -8,6 +8,10 @@
  * and header/cookie serialization bottlenecks in Next.js Server Components.
  */
 
+import { hasAnyPermission, type AuthorizationContext } from "@/lib/rbac";
+import { visibleLeads } from "@/lib/properties/leads";
+import { rentReceivedBetween } from "@/lib/properties/payments";
+import { rentPerMonth } from "@/lib/properties/units";
 import { memberWhere } from "@/lib/fitness/members";
 import { listIncome, outstandingBalance as gymBalanceDue, sumIncome } from "@/lib/fitness/reports";
 import { currentWhere, FITNESS_BOOKING, historyOf, pastWhere } from "@/lib/fitness/rules";
@@ -465,9 +469,12 @@ export async function getBarbershopDashboardData(
 // -------------------------------------------------------------
 // 4. PROPERTY MANAGEMENT DATA
 // -------------------------------------------------------------
-export async function getPropertyManagementDashboardData(companyId: string) {
+export async function getPropertyManagementDashboardData(companyId: string, access?: AuthorizationContext | null) {
+  // Left out: a caller that has already checked. Otherwise rents, deposits and results are for managers and finance.
+  const hideMoney = access !== undefined && !hasAnyPermission(access, ["property.manage", "finance.view"]);
   const now = new Date();
   const monthStart = getMonthStart();
+  const nextMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 1);
   const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
   const in30Days = new Date(now.getTime() + 30 * 86400000);
   const in60Days = new Date(now.getTime() + 60 * 86400000);
@@ -488,12 +495,15 @@ export async function getPropertyManagementDashboardData(companyId: string) {
     maintenanceAllRaw,
     ownersCount,
     scheduledInspectionsCount,
+    newInquiries,
+    viewingsToConfirm,
+    openApplications,
   ] = await Promise.all([
     prisma.company.findUnique({ where: { id: companyId }, select: { currency: true, name: true } }).catch(() => null),
     prisma.marketplaceListings
       .findMany({
         where: { companyId },
-        select: { id: true, name: true, type: true, createdAt: true },
+        select: { id: true, name: true, type: true, listingTransactionType: true, createdAt: true },
         orderBy: { createdAt: "desc" },
         take: 200,
       })
@@ -543,7 +553,7 @@ export async function getPropertyManagementDashboardData(companyId: string) {
         take: 6,
         orderBy: { createdAt: "desc" },
         include: {
-          consumer: { select: { email: true, user: { select: { name: true, email: true, phone: true } } } },
+          consumer: { select: { user: { select: { name: true, email: true, phone: true } } } },
           student: { select: { firstName: true, lastName: true, phone: true, user: { select: { email: true } } } },
           educator: { select: { phone: true, user: { select: { name: true, email: true } } } },
         },
@@ -589,6 +599,9 @@ export async function getPropertyManagementDashboardData(companyId: string) {
       .catch(() => []),
     prisma.propertyOwner.count({ where: { companyId, isActive: true } }).catch(() => 0),
     prisma.propertyInspection.count({ where: { companyId, status: "SCHEDULED" } }).catch(() => 0),
+    prisma.inquiry.count({ where: { companyId, status: "New", ...(access ? visibleLeads({ authContext: access }, "inquiry") : {}) } }).catch(() => 0),
+    prisma.showing.count({ where: { companyId, status: "Requested", ...(access ? visibleLeads({ authContext: access }, "showing") : {}) } }).catch(() => 0),
+    prisma.offerContract.count({ where: { companyId, status: "Pending", ...(access ? visibleLeads({ authContext: access }, "offerContract") : {}) } }).catch(() => 0),
   ]);
 
   const currency = company?.currency || "KES";
@@ -619,7 +632,7 @@ export async function getPropertyManagementDashboardData(companyId: string) {
   const expiredActiveLeases = activeLeases.filter((l) => l.endDate < now);
 
   // Financial Metrics (strictly separated)
-  const monthlyExpectedRent = activeLeases.reduce((sum, l) => sum + (l.rentAmount || 0), 0);
+  const monthlyExpectedRent = activeLeases.reduce((sum, l) => sum + rentPerMonth(l), 0);
   const unitRentPotential = roomsRaw.reduce((sum, r) => sum + (r.rentPerMonth || 0), 0);
 
   let invoicedThisMonth = 0;
@@ -635,12 +648,10 @@ export async function getPropertyManagementDashboardData(companyId: string) {
     const total = fee.totalAmount || 0;
     const balance = Math.max(total - paid, 0);
 
-    if (due && due >= monthStart) {
+    if (due && due >= monthStart && due < nextMonth) {
       invoicedThisMonth += total;
     }
-    if (paid > 0 && (fee.updatedAt >= monthStart || (due && due >= monthStart))) {
-      rentCollectedThisMonth += paid;
-    }
+    rentCollectedThisMonth += rentReceivedBetween(fee, monthStart, nextMonth);
     if (balance > 0 && fee.status !== "PAID") {
       outstandingBalance += balance;
       const isOverdue = fee.status === "OVERDUE" || (due !== null && due < now);
@@ -696,7 +707,7 @@ export async function getPropertyManagementDashboardData(companyId: string) {
     monthlySeries.push({
       month: label,
       invoiced: Math.round(monthFees.reduce((s, f) => s + (f.totalAmount || 0), 0)),
-      collected: Math.round(monthFees.reduce((s, f) => s + (f.amountPaid || 0), 0)),
+      collected: Math.round(feesRaw.reduce((s, f) => s + rentReceivedBetween(f, d, nextD), 0)),
       expenses: Math.round(monthExps.reduce((s, e) => s + (e.amount || 0), 0)),
     });
   }
@@ -750,10 +761,10 @@ export async function getPropertyManagementDashboardData(companyId: string) {
   }
   activityEvents.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
 
-  const rentalListingsCount = listingsRaw.filter((l) => String(l.type || "").toLowerCase().includes("rent")).length;
-  const saleListingsCount = listingsRaw.filter((l) => String(l.type || "").toLowerCase().includes("sale")).length;
+  const rentalListingsCount = listingsRaw.filter((l) => isRental(l)).length;
+  const saleListingsCount = listingsRaw.length - rentalListingsCount;
 
-  return {
+  const data = {
     currency,
     companyName: company?.name || undefined,
     metrics: {
@@ -789,6 +800,9 @@ export async function getPropertyManagementDashboardData(companyId: string) {
       completedMaintenanceThisMonth,
       ownersCount,
       scheduledInspectionsCount,
+      newInquiries,
+      viewingsToConfirm,
+      openApplications,
     },
     monthlySeries,
     blocksSummary: blocksRaw.map((b) => {
@@ -852,7 +866,21 @@ export async function getPropertyManagementDashboardData(companyId: string) {
       date: new Date(a.date).toLocaleDateString(),
     })),
   };
+  if (!hideMoney) return data;
+  const { metrics } = data;
+  return {
+    ...data,
+    hideMoney: true,
+    metrics: {
+      ...metrics, monthlyExpectedRent: 0, unitRentPotential: 0, invoicedThisMonth: 0, rentCollectedThisMonth: 0, outstandingBalance: 0, overdueBalance: 0, overdueCount: 0,
+      depositsHeld: 0, maintenanceExpensesThisMonth: 0, operatingExpensesThisMonth: 0, totalExpensesThisMonth: 0, netRentalIncomeThisMonth: 0,
+    },
+    monthlySeries: [], arrearsList: [], expiringLeases: [],
+    blocksSummary: data.blocksSummary.map((b: any) => ({ id: b.id, name: b.name, type: b.type, totalUnits: b.totalUnits, occupiedUnits: b.occupiedUnits })),
+    recentActivities: data.recentActivities.filter((a: any) => a.type === "Maintenance"),
+  };
 }
+
 
 // -------------------------------------------------------------
 // 5. DRY CLEANING & GARMENT CARE DATA

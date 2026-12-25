@@ -356,3 +356,21 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: A shipment model, which would repeat drivers, vehicles, stops, proof and tracking, and need its own desktop sync. Refusing bookings without a position, which would turn away customers whose address is not on the map.
 - **Affects**: `lib/logistics/`, `lib/logistics-pricing.ts`, `lib/delivery-lifecycle.ts`, `lib/payments/syncPayment.ts`, the cron worker, the logistics website, the admin delivery routes.
 - **Migration**: `npx prisma db push`. New fields are optional. A business that has not saved its rates is charged for by the earlier fixed amounts until it does; the settings page says so. Shipments booked earlier have no PIN until a manager sends one.
+
+## ADR-040: A tenancy is one thing, and rent settles by itself
+
+- **Date**: 2026-12-25
+- **Decision**: Leases, occupants and a unit's availability change together in `lib/properties/tenancies.ts`, and the website listing follows (`units.ts`). Rent invoices and short stays keep their own payments (`HostelFee.payments`, `Booking.payments`) and are settled by `lib/properties/payments.ts` from the gateway's notice, with the business's own gateway account when it has one. Money the platform collects is credited less the same commission as tickets (ADR-030). An accepted rental application becomes a tenancy on its `OfferContract`, with files as private media. This supersedes the last part of ADR-031: applications now take documents.
+- **Reason**: A lease did not put anyone in the unit, ending one did not empty it, two leases could hold one unit, and a published unit never reached the website. A payment counted only if the payer's browser came back to report it, and went to the platform's account with no credit to the business.
+- **Alternatives**: `syncAuthoritativePayment`, which works on orders, and an invoice is not one. A separate application model, which would repeat the offer screens.
+- **Affects**: `lib/properties/`, `/api/admin/property`, `/api/admin/offers`, `/api/site/[slug]/me`, the M-Pesa and Paystack callbacks, the cron worker, the Property Management website and admin pages.
+- **Migration**: `npx prisma db push` for new optional fields and indexes. A unit's availability corrects itself the next time its lease or occupant changes. Units published before this must be published again to appear.
+
+## ADR-041: Rents and results need a manager or finance permission
+
+- **Date**: 2026-12-25
+- **Decision**: `property.view` opens properties, leads and assigned repairs. Leases, invoices, deposits, expenses, landlords, reports and the money on the dashboard need `property.manage` or `finance.view`; recording money needs `property.manage` or `finance.transactions`. Staff with `property.view` update the repairs assigned to them. No new permission or role.
+- **Reason**: Every agent could read all rents and landlords' payout accounts, while the staff who do repairs could not update them.
+- **Alternatives**: New permissions per job as in ADR-032. The existing ones already separate these jobs.
+- **Affects**: `lib/rbac/routePolicies.ts`, `/api/admin/property`, the property pages.
+- **Migration**: Give `finance.view` to staff who need the figures but do not manage properties.

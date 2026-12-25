@@ -2,6 +2,9 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { runBalanceTransaction } from "@/lib/payments/ledgerService";
+import { holdDeposit } from "@/lib/properties/tenancies";
+import { PropertyError } from "@/lib/properties/units";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -83,6 +86,33 @@ async function settleDeposit(req: Request, context: HandlerContext) {
   return formatResponse(true, updated, "Deposit settlement updated successfully", 200);
 }
 
+/** The tenant has paid the deposit agreed in the lease. */
+async function receiveDeposit(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const { leaseId, amount } = parsed_body.data as any;
+  const received = Number(amount);
+  if (!isValidObjectId(leaseId) || !(received > 0)) return formatResponse(false, null, "Choose the lease and enter the amount received", 400);
+  try {
+    const deposit = await runBalanceTransaction(async (tx) => {
+      const lease = await tx.propertyLease.findFirst({ where: { id: leaseId, companyId }, include: { deposits: true } });
+      if (!lease) throw new PropertyError("Lease not found", 404);
+      const held = lease.deposits.reduce((sum, d) => sum + d.amountHeld, 0);
+      if (lease.depositAmount > 0 && held + received > lease.depositAmount + 0.01) throw new PropertyError(`The deposit agreed is ${lease.depositAmount.toLocaleString("en-US")}, and ${held.toLocaleString("en-US")} is already held`, 409);
+      // Two people recording it at once both write to the lease, so it is counted once.
+      await tx.propertyLease.update({ where: { id: lease.id }, data: { updatedAt: new Date() } });
+      return holdDeposit(tx, lease, received);
+    });
+    return formatResponse(true, deposit, "Deposit recorded", 201);
+  } catch (error) {
+    if (error instanceof PropertyError) return formatResponse(false, null, error.message, error.status);
+    throw error;
+  }
+}
+
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getDeposits, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const GET = withApiHandler(getDeposits, { ...handlerOptions, requiredPermissions: ["property.manage", "finance.view"] });
 export const PATCH = withApiHandler(settleDeposit, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+export const POST = withApiHandler(receiveDeposit, { ...handlerOptions, requiredPermissions: ["property.manage", "finance.transactions"] });

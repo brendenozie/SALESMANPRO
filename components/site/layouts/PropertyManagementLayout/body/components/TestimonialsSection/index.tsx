@@ -4,6 +4,7 @@ import { EditableElement } from '@/contexts/EditableContentContext';
 import React, { useRef } from 'react';
 import { motion, useScroll, useTransform } from 'framer-motion'; // Added useScroll and useTransform for parallax
 import Image from 'next/image';
+import { EmptySection, Words } from "../../../sectionText";
 import { StarIcon } from '@heroicons/react/24/solid'; // For star ratings
 
 // Mocking the image loader for demonstration purposes
@@ -42,7 +43,8 @@ const cardVariants = {
 //──────────────────────────────────────────────────────────────────────────────
 // TestimonialsSection
 //──────────────────────────────────────────────────────────────────────────────
-export default function TestimonialsSection({ testimonials }: any) {
+export default function TestimonialsSection({ testimonials: all, sectionContent }: any) {
+  const testimonials = (all || []).filter((t: any) => t?.quote).map((t: any) => ({ ...t, author: t.author || t.authorName || "Client", role: t.role || t.authorTitle }));
   const carouselRef = useRef(null); // Ref for the scrollable container
 
   // Optional: Parallax effect for background elements
@@ -55,13 +57,7 @@ export default function TestimonialsSection({ testimonials }: any) {
 
 
   // Handle empty testimonials array gracefully
-  if (!testimonials || testimonials.length === 0) {
-    return (
-      <section className="bg-gradient-to-b from-white to-gray-50 dark:from-gray-900 dark:to-gray-950 py-16 sm:py-24 text-center text-gray-700 dark:text-gray-300">
-        <p className="text-xl">No testimonials available at the moment. Be the first to share your experience!</p>
-      </section>
-    );
-  }
+  if (!testimonials.length) return <EmptySection>What your clients say appears here.</EmptySection>;
 
   return (
     <section className="relative bg-gradient-to-b from-white to-gray-50 dark:from-gray-900 dark:to-gray-950 py-20 sm:py-28 overflow-hidden">
@@ -77,10 +73,10 @@ export default function TestimonialsSection({ testimonials }: any) {
 
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         {/* Section Heading */}
-        <EditableElement targetId="home.testimonials.title" label="Section Title" defaultValue="Hear From Our Happy Clients"><motion.h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 dark:text-gray-50 text-center mb-16 relative" variants={headingVariants} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.5 }}>
-          Hear From Our <span className="text-amber-500 dark:text-amber-400">Happy Clients</span>
+        <motion.h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 dark:text-gray-50 text-center mb-16 relative" variants={headingVariants} initial="hidden" whileInView="visible" viewport={{ once: true, amount: 0.5 }}>
+          <Words id="home.testimonials.title" section="TestimonialsSection" name="title" label="Section Title" value={sectionContent?.title} text="Hear From Our Happy Clients" accent="text-amber-500 dark:text-amber-400" words={2} />
           <span className="block w-40 h-1 bg-emerald-600 mx-auto mt-4 rounded-full" /> {/* Accent line */}
-        </motion.h2></EditableElement>
+        </motion.h2>
 
         {/* Testimonials Carousel */}
         <div className="relative">

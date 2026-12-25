@@ -1,78 +1,32 @@
-import { cacheDel } from "@/lib/cache";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { leadEvent } from "@/lib/properties/leads";
+import { TICKET_INCLUDE, TICKET_PRIORITIES, ticketView } from "@/lib/properties/maintenance";
+import { clearPropertyCaches } from "@/lib/properties/units";
 
-import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
+const schema = z.object({
+  roomId: z.string().refine(isValidObjectId), category: z.string().trim().min(1).max(60),
+  priority: z.enum(TICKET_PRIORITIES), description: z.string().trim().min(1).max(4000),
+}).passthrough();
 
-const portalPayloadSchema = z.object({}).passthrough();
-  async function createMaintenanceTicket(req: Request, context: HandlerContext) {
-    const companyId = context.companyId;
-    const userId = context.user?.id;
-
-    if (!userId || !companyId) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    try {
-      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-      if (!parsed_body.success) return parsed_body.response;
-      const body = parsed_body.data as any;
-      const { roomId, category, priority, description } = body;
-
-      if (!roomId || !isValidObjectId(roomId) || !category || !priority || !description) {
-        return NextResponse.json({ error: "Missing required fields" }, { status: 400 });
-      }
-
-        const room = await prisma.hostelRoom.findFirst({
-          where: { id: roomId, block: { companyId } },
-          select: { id: true },
-        });
-        if (!room) {
-          return NextResponse.json({ error: "Room/unit not found for this tenant" }, { status: 404 });
-        }
-
-        const newTicket = await prisma.hostelMaintenanceRequest.create({
-          data: {
-            roomId,
-            category,
-            priority,
-            description,
-            reportedBy: userId,
-            status: "PENDING",
-          },
-          include: {
-        room: { select: { roomNumber: true } },
-          reporter: { select: { name: true } },
-        },
-    });
-
-      try {
-        await cacheDel(`tenant:${companyId}:maintenance:*`);
-        await cacheDel(`admin:maintenance:*`);
-      } catch (e) { }
-
-      const formatted = {
-        id: `TKT-${newTicket.id.slice(-4).toUpperCase()}`,
-        dbId: newTicket.id,
-        room: newTicket.room.roomNumber,
-        category: newTicket.category,
-        issue: newTicket.description,
-        priority: newTicket.priority,
-        status: newTicket.status,
-      reportedBy: { name: newTicket.reporter.name },
-      };
-
-      return NextResponse.json({ data: formatted }, { status: 201 });
-    } catch (error) {
-      return NextResponse.json({ error: "Creation failed" }, { status: 500 });
-    }
-  }
-
-  export const POST = withApiHandler(createMaintenanceTicket, {
-    requireAuth: true,
-    requireTenant: true,
-    requireRateLimit: true, requiredPermissions: ["property.manage"],
+async function createMaintenanceTicket(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  const userId = context.user?.id;
+  if (!userId || !companyId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const parsed = schema.safeParse(await req.json().catch(() => null));
+  if (!parsed.success) return NextResponse.json({ error: "Choose the unit, category and priority, and describe the problem" }, { status: 400 });
+  const { roomId, category, priority, description } = parsed.data;
+  const room = await prisma.hostelRoom.findFirst({ where: { id: roomId, block: { companyId } }, select: { id: true } });
+  if (!room) return NextResponse.json({ error: "Unit not found" }, { status: 404 });
+  const ticket = await prisma.hostelMaintenanceRequest.create({
+    data: { roomId, category, priority, description, reportedBy: userId, status: "PENDING", activity: [leadEvent("STATUS", "Filed by the office", { by: context.user?.name })] as any },
+    include: TICKET_INCLUDE,
   });
+  await clearPropertyCaches(companyId);
+  return NextResponse.json({ success: true, data: ticketView(ticket) }, { status: 201 });
+}
+
+export const POST = withApiHandler(createMaintenanceTicket, { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["property.manage"] });

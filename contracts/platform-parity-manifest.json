@@ -394,6 +394,12 @@
       "api": "/api/admin/automotive/*, /api/admin/offers, /api/admin/my-market-place, /api/admin/post-market-list, prisma: Inquiry, OfferContract, TradeInAppraisal, FinancingApplication",
       "change": "Car dealerships only. Saving a listing no longer changes its status or availability: use /api/admin/automotive/status or a deal. OfferContract status changes hold, release or sell the vehicle and can return 409 or 422. depositAmount is read-only: record money at /api/admin/automotive/deals/[offerId]/payments. New optional fields: Inquiry.kind and followUpAt, OfferContract.kind, reference and payments.",
       "desktopAction": "Do not change a dealership vehicle's status offline. Queue it for the status API and show a refused change to the user."
+    },
+    {
+      "date": "2026-12-25",
+      "api": "/api/admin/property/*, /api/admin/offers/[offerId]/tenancy, /api/admin/offers/[offerId]/request-info, /api/properties/[id]/book, prisma: HostelRoom, HostelFee, HostelMaintenanceRequest, OfferContract, PropertyLease",
+      "change": "Property businesses. A lease puts its tenant in the unit and ending it empties the unit; a second live lease, a full unit or a checkout during a lease returns 409. HostelRoom.isAvailable is set by the server only. HostelFee.status follows its payments and is not accepted from a client: record money at /fees/[id]/pay. A lease holds a deposit only with depositReceived, or through POST /deposits. Rooms return rentPerMonth instead of costPerMonth. Leases, landlords, invoices, deposits and expenses, also in sync, need property.manage or finance.view. Stays are booked only for listings priced by the night. New optional fields: HostelRoom.listingId, HostelFee.payments, paymentRefs and reminderSentAt, HostelMaintenanceRequest.assignedToId, assignedToName and activity, OfferContract.leaseId and documents",
+      "desktopAction": "Do not set unit availability or invoice status offline: queue the action and show a refusal. Add the new columns in a forward-only migration. Hide rents from staff without the permissions above."
     }
   ]
 }

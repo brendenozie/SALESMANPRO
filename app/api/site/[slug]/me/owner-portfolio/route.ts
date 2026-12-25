@@ -3,6 +3,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import prisma from "@/server/db/prismadb";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
+import { rentPerMonth } from "@/lib/properties/units";
 
 export async function GET(
   _req: Request,
@@ -89,7 +90,7 @@ export async function GET(
 
     const portfolios = ownerProfiles.map((owner) => {
       const activeLeases = owner.leases.filter((l) => l.status === "ACTIVE" || l.status === "EXPIRING_SOON");
-      const monthlyExpectedRent = activeLeases.reduce((sum, l) => sum + l.rentAmount, 0);
+      const monthlyExpectedRent = activeLeases.reduce((sum, l) => sum + rentPerMonth(l), 0);
       const approvedExpensesList = owner.expenses.filter(
         (e) => (e.status === "APPROVED" || e.status === "PAID") && e.incurredAt >= periodStart && e.incurredAt < periodEnd
       );
@@ -118,7 +119,7 @@ export async function GET(
         monthlyExpectedRent,
         approvedExpenses,
         managementFee,
-        netProjectedIncome: monthlyExpectedRent - managementFee - approvedExpenses,
+        netProjectedIncome: monthlyExpectedRent - managementFee - periodExpenses,
         leases: owner.leases,
         expenses: owner.expenses,
         statement: {

@@ -1,5 +1,5 @@
 "use client";
-import { EditableElement } from "@/components/site/EditableElement";
+import { EmptySection, Words } from "../../../sectionText";
 
 import React, { useState } from 'react'; // Ensure useState is imported
 import { motion, AnimatePresence } from 'framer-motion'; // Added AnimatePresence for smooth exit animations
@@ -48,7 +48,7 @@ const answerVariants = {
 //──────────────────────────────────────────────────────────────────────────────
 // FAQSection
 //──────────────────────────────────────────────────────────────────────────────
-export default function FAQSection({ faqs }: any) {
+export default function FAQSection({ faqs, sectionContent }: any) {
   const [openIndex, setOpenIndex] = useState<number | null>(null);
 
   const toggle = (index: number) => {
@@ -56,13 +56,7 @@ export default function FAQSection({ faqs }: any) {
   };
 
   // Handle empty FAQs array gracefully
-  if (!faqs || faqs.length === 0) {
-    return (
-      <section className="bg-gradient-to-t from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 py-16 sm:py-24 text-center text-gray-700 dark:text-gray-300">
-        <p className="text-xl">No frequently asked questions available at the moment.</p>
-      </section>
-    );
-  }
+  if (!faqs?.length) return <EmptySection>Your questions and answers appear here.</EmptySection>;
 
   return (
     <section className="bg-gradient-to-t from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 py-20 sm:py-28 relative overflow-hidden">
@@ -79,9 +73,7 @@ export default function FAQSection({ faqs }: any) {
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 0.7, ease: "easeOut" }}
         >
-          <EditableElement targetId="home.faq.title" label="FAQ Section Title" defaultValue="Frequently Asked Questions" inline>
-            Frequently Asked <span className="text-emerald-600 dark:text-teal-400">Questions</span>
-          </EditableElement>
+          <Words id="home.faq.title" section="FAQSection" name="title" label="Section Title" value={sectionContent?.title} text="Frequently Asked Questions" accent="text-emerald-600 dark:text-teal-400" />
           <span className="block w-36 h-1 bg-amber-500 mx-auto mt-4 rounded-full" /> {/* Accent line */}
         </motion.h2>
 

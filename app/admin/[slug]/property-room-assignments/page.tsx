@@ -1,9 +1,10 @@
 import React from "react";
 import { notFound } from "next/navigation";
-import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
+import { roomAssignments } from "@/lib/properties/roomAssignments";
 import RoomAssignmentsClient from "./RoomAssignmentsClient";
 
 interface PageProps {
@@ -25,40 +26,15 @@ export default async function RoomAssignmentsPage({ params }: PageProps) {
 
   const companyId = company.id;
 
-  const [unassigned, rooms] = await Promise.all([
-    prisma.hostelMember
-      .findMany({
-        where: {
-          companyId,
-          status: "ACTIVE",
-          allocations: { none: { status: "ACTIVE" } },
-        },
-        include: {
-          student: { select: { firstName: true, lastName: true } },
-          educator: { include: { user: { select: { name: true } } } },
-          consumer: { include: { user: { select: { name: true } } } },
-        },
-        take: 200,
-      })
-      .catch(() => []),
-    prisma.hostelRoom
-      .findMany({
-        where: { block: { companyId } },
-        include: {
-          block: { select: { name: true } },
-          allocations: { where: { status: "ACTIVE" }, select: { id: true } },
-        },
-        orderBy: { roomNumber: "asc" },
-        take: 200,
-      })
-      .catch(() => []),
-  ]);
+  const { unassigned, rooms } = await roomAssignments(companyId);
+  const canManage = hasAnyPermission(await resolveAuthorizationContext(session?.user as any, companyId), ["property.manage"]);
 
   return (
     <RoomAssignmentsClient
-      initialUnassigned={JSON.parse(JSON.stringify(unassigned))}
-      initialRooms={JSON.parse(JSON.stringify(rooms))}
-      schoolId={companyId}
+      initialUnassigned={unassigned}
+      initialRooms={rooms}
+      companyId={companyId}
+      canManage={canManage}
     />
   );
 }

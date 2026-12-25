@@ -47,6 +47,11 @@ export type OfferContract = {
   clientEmail?: string | null;
   clientPhone?: string | null;
   activity?: LeadActivity[];
+  reference?: string | null;
+  /** Set once an accepted rental application became a tenancy. */
+  leaseId?: string | null;
+  rental?: boolean;
+  documents?: { id: string; name: string; at: string }[];
 };
 
 // New type for properties, clients, and agents lists
@@ -352,7 +357,7 @@ export default function OffersClientPage({
               </div>
             ) : (
               <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
-                <thead className="bg-gradient-to-r from-gray-100 to-gray-200">
+                <thead className="bg-gradient-to-r from-gray-100 to-gray-200 dark:from-slate-800 dark:to-slate-800">
                   <tr>
                     <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Property</th>
                     <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">Client</th>
@@ -365,11 +370,14 @@ export default function OffersClientPage({
                 </thead>
                 <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                   {filteredOffers.map((offer) => (
-                    <tr key={offer.id} className="hover:bg-indigo-50 transition-colors duration-200 ease-in-out">
+                    <tr key={offer.id} className="hover:bg-indigo-50 dark:hover:bg-slate-800/60 transition-colors duration-200 ease-in-out">
                       <td className="px-6 py-4 whitespace-nowrap text-md font-medium text-gray-900 dark:text-white">
                         <div className="flex items-center gap-2">
                           <BuildingOfficeIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 flex-shrink-0" />
-                          <span className="truncate max-w-[150px]">{offer.propertyName}</span>
+                          <span className="min-w-0">
+                            <span className="block truncate max-w-[180px]">{offer.propertyName}</span>
+                            <span className="block text-xs font-normal text-gray-500 dark:text-slate-400">{offer.rental ? 'Rental application' : 'Offer'}{offer.reference ? ` ${offer.reference}` : ''}</span>
+                          </span>
                         </div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
@@ -530,6 +538,10 @@ export default function OffersClientPage({
           setOfferToView(null); 
         }}
         offer={offerToView} 
+        onChanged={(change) => {
+          setOfferToView((current) => (current ? { ...current, ...change } : current));
+          setOffers((all) => all.map((o) => (o.id === offerToView?.id ? { ...o, ...change } : o)));
+        }}
       />
     </>
   );

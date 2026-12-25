@@ -127,7 +127,18 @@ Parents may see only their own children, and teachers their assigned classes; th
 
 ## 7. Property, hospitality and restaurants
 
-Leases and rent automation: `lib/properties/rentAutomationWorker.ts`. Room and unit booking: `lib/properties/variantBooking.ts`. Restaurants and travel have their own sections below.
+Property Management has its own reference: [property-management](../property-management.md). Restaurants and travel have their own sections below.
+
+### Tenancies, rent and repairs
+
+| Question | Answer |
+| --- | --- |
+| Who changes a lease, an occupant or a unit's availability | `lib/properties/tenancies.ts` and `syncUnit` in `lib/properties/units.ts`. The website listing follows |
+| When is rent or a stay paid | `settlePropertyPayment` in `lib/properties/payments.ts`, after the gateway confirms, or `recordRentPayment` when staff received it |
+| Which references are ours | `PRPR-` for rent and `PRPS-` for stays. M-Pesa prompts are found through `paymentRefs` |
+| How an application becomes a tenancy | `startTenancy`, from `/api/admin/offers/[offerId]/tenancy` |
+| Who may update a repair | A manager, or the person it is assigned to: `changeTicket` in `lib/properties/maintenance.ts` |
+| Invoices and reminders | `lib/properties/rentAutomationWorker.ts`. One invoice per lease and period; one reminder before the due date, then weekly while overdue |
 
 ### Property listings and leads
 

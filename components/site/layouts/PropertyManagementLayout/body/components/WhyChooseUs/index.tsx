@@ -1,8 +1,8 @@
 "use client";
 import { EditableElement } from '@/contexts/EditableContentContext';
 
-import React, { useEffect } from 'react';
-import { motion, useAnimation, Variants } from 'framer-motion';
+import React from 'react';
+import { motion, Variants } from 'framer-motion';
 import Image from 'next/image';
 import {
   SparklesIcon,
@@ -69,10 +69,10 @@ function FeatureCardV2({ item, index }: { item: ICoreValue; index: number }) {
   
   // Custom theme colors for rotating cards (Emerald, Amber, Indigo)
   const colors = [
-    { primary: 'emerald', secondary: 'green', ring: 'ring-emerald-500' },
-    { primary: 'amber', secondary: 'yellow', ring: 'ring-amber-500' },
-    { primary: 'indigo', secondary: 'purple', ring: 'ring-indigo-500' },
-    { primary: 'rose', secondary: 'pink', ring: 'ring-rose-500' },
+    { border: 'from-emerald-500 to-green-500', icon: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-800/30 dark:text-emerald-400' },
+    { border: 'from-amber-500 to-yellow-500', icon: 'bg-amber-100 text-amber-600 dark:bg-amber-800/30 dark:text-amber-400' },
+    { border: 'from-indigo-500 to-purple-500', icon: 'bg-indigo-100 text-indigo-600 dark:bg-indigo-800/30 dark:text-indigo-400' },
+    { border: 'from-rose-500 to-pink-500', icon: 'bg-rose-100 text-rose-600 dark:bg-rose-800/30 dark:text-rose-400' },
   ];
   const theme = colors[index % colors.length];
 
@@ -81,15 +81,14 @@ function FeatureCardV2({ item, index }: { item: ICoreValue; index: number }) {
       variants={itemVariants}
       whileHover={{ scale: 1.02, boxShadow: "0 15px 30px rgba(0,0,0,0.15)" }}
       className={`relative rounded-xl p-0.5 shadow-2xl transition-all duration-300 transform-gpu
-                  bg-gradient-to-br from-${theme.primary}-500 to-${theme.secondary}-500
+                  bg-gradient-to-br ${theme.border}
                   dark:bg-gradient-to-br dark:from-gray-800 dark:to-gray-900 
                   hover:scale-105 hover:z-10`}
     >
       <div
-        className="bg-white dark:bg-gray-800 rounded-[10px] p-8 h-full flex flex-col items-center text-center 
-                   focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-offset-4 focus-visible:${theme.ring} focus-visible:ring-offset-white dark:focus-visible:ring-offset-gray-900"
+        className="bg-white dark:bg-gray-800 rounded-[10px] p-8 h-full flex flex-col items-center text-center"
       >
-        <div className={`p-4 rounded-full bg-${theme.primary}-100 text-${theme.primary}-600 dark:bg-${theme.primary}-800/30 dark:text-${theme.primary}-400 mb-6`}>
+        <div className={`p-4 rounded-full ${theme.icon} mb-6`}>
           <Icon className="w-8 h-8" />
         </div>
         <EditableElement
@@ -125,11 +124,12 @@ function FeatureCardV2({ item, index }: { item: ICoreValue; index: number }) {
 }
 
 // --- Main Component ---
-export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValues: ICoreValue[]; metrics: Metric[] | null; awards: Award[] | null }) {
+export default function WhyChooseUs({ CoreValues, metrics, awards, sectionContent }: { CoreValues: ICoreValue[]; metrics: Metric[] | null; awards: Award[] | null; sectionContent?: SectionText }) {
   const featuresToRender: ICoreValue[] = Array.isArray(CoreValues) ? CoreValues : [];
   const metricsToRender: Metric[] = Array.isArray(metrics) ? metrics : [];
   const awardsToRender: Award[] = Array.isArray(awards) ? awards : [];
-  
+  if (!featuresToRender.length && !metricsToRender.length && !awardsToRender.length) return <EmptySection>Add your core values, figures or awards and they appear here.</EmptySection>;
+
   return (
     <section className="bg-gray-50 dark:bg-gray-900 py-20 sm:py-28 relative overflow-hidden">
       {/* Background radial glow */}
@@ -145,7 +145,7 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 0.7, ease: "easeOut" }}
         >
-          Your Trusted Partner in <span className="text-emerald-600 dark:text-teal-400">Real Estate</span>
+          <Words id="home.why-choose-us.title" section="WhyChooseUs" name="title" label="Section Title" value={sectionContent?.title} text="Your Trusted Partner in Property Management" accent="text-emerald-600 dark:text-teal-400" words={2} />
         </motion.h2>
         <motion.p
             className="text-lg sm:text-xl text-gray-600 dark:text-gray-400 max-w-3xl mx-auto mb-16"
@@ -154,7 +154,7 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
             viewport={{ once: true, amount: 0.5 }}
             transition={{ delay: 0.2, duration: 0.7 }}
           >
-            Discover the core values and exceptional results that make us the preferred choice for property owners and investors.
+            <Words id="home.why-choose-us.description" section="WhyChooseUs" name="description" label="Section Text" value={sectionContent?.subtitle} text="What owners and tenants can expect when they work with us." long />
         </motion.p>
         
         {/* Core Value Proposition Cards */}
@@ -170,10 +170,9 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
           ))}
         </motion.div>
         
-        <hr className="my-16 border-gray-200 dark:border-gray-800" />
+        {featuresToRender.length > 0 && metricsToRender.length > 0 && <hr className="my-16 border-gray-200 dark:border-gray-800" />}
 
-        {/* Metrics/Stats Section (Count-Up Effect) */}
-        <div className="mb-20">
+        {metricsToRender.length > 0 && <div className="mb-20">
           <motion.h3
             className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-gray-50 mb-12"
             initial={{ opacity: 0, y: -20 }}
@@ -194,7 +193,7 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
               <MetricCounterCard key={m.id || idx} metric={m} index={idx} />
             ))}
           </motion.div>
-        </div>
+        </div>}
 
         {/* Awards Section (Reduced size, higher impact) */}
         {awardsToRender.length > 0 && (
@@ -248,21 +247,6 @@ export default function WhyChooseUs({ CoreValues, metrics, awards }: { CoreValue
 // This is critical for the "engaging" requirement
 function MetricCounterCard({ metric, index }: { metric: Metric, index: number }) {
   const Icon = getIconComponent(metric.icon || 'ChartBarSquareIcon');
-  const [inView, setInView] = useState(false);
-  const controls = useAnimation();
-  const ref = useRef(null);
-  
-  // Custom hook or manual logic for number animation
-  // Since we cannot use a 3rd party counter hook here, we'll simulate the effect
-  // by simply displaying the final number when the component is in view.
-  // In a full environment, this would be replaced by a react-countup component.
-
-  useEffect(() => {
-    // Basic simulation: ensures the component is in view before setting the state/triggering animation
-    // In a real app, use the `useInView` hook from `framer-motion` for this.
-    // We assume `whileInView` on the parent container handles visibility.
-    setInView(true);
-  }, []); 
 
   return (
     <motion.div
@@ -277,7 +261,7 @@ function MetricCounterCard({ metric, index }: { metric: Metric, index: number })
       </div>
       
       <p className="text-4xl font-extrabold text-gray-900 dark:text-gray-50 mb-2">
-        {inView ? metric.value.toLocaleString() : '0'}+
+        {Number(metric.value || 0).toLocaleString()}{Number.isInteger(Number(metric.value)) ? '+' : ''}
       </p>
       <p className="mt-2 text-lg font-medium text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
         {metric.label}
@@ -286,8 +270,5 @@ function MetricCounterCard({ metric, index }: { metric: Metric, index: number })
   );
 }
 
-// NOTE: Since I can't import React hooks (useState, useRef) directly in the final output block, 
-// I must simulate or simplify. I will keep the MetricCounterCard simplified for safety.
-// Re-importing necessary hooks for the MetricCounterCard component simulation
-import { useState, useRef } from 'react';
+import { EmptySection, Words, type SectionText } from "../../../sectionText";
 import { Award, ICoreValue, Metric } from '@/types/typings';

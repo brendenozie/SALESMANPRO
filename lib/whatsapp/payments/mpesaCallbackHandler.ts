@@ -23,6 +23,7 @@ import { closeMpesaPrompt, settleMpesaPrompt } from "@/lib/payments/mpesaPrompt"
 import { settlePurchase } from "@/lib/media/purchases";
 import { settleTravelPayment } from "@/lib/travel/payments";
 import { settleFitnessPayment } from "@/lib/fitness/payments";
+import { settlePropertyPayment } from "@/lib/properties/payments";
 import { handleDarajaWebhookCallback as handlePosMpesaCallback } from "@/lib/pos/mpesaService";
 
 export interface MpesaStkCallbackPayload {
@@ -421,6 +422,21 @@ async function applyMpesaResult(payload: MpesaStkCallbackPayload): Promise<Mpesa
   });
   if (gym.matched) {
     return { success: isSuccess, message: isSuccess ? `Gym payment confirmed (${mpesaReceipt})` : "Gym payment was not completed" };
+  }
+
+  // =========================================================================
+  // 1E. MATCH RENT INVOICE OR SHORT STAY
+  // =========================================================================
+  const rent = await settlePropertyPayment({
+    reference: CheckoutRequestID || "",
+    paid: isSuccess,
+    amount: isSuccess ? amountPaid : undefined,
+    currency: "KES",
+    receipt: isSuccess ? mpesaReceipt : undefined,
+    reason: isSuccess ? undefined : ResultCode === 1032 ? "Cancelled on the phone" : ResultDesc || "Not paid",
+  });
+  if (rent.matched) {
+    return { success: isSuccess, message: isSuccess ? `Property payment confirmed (${mpesaReceipt})` : "Property payment was not completed" };
   }
 
   // =========================================================================

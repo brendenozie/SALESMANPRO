@@ -100,7 +100,6 @@ const FEE_SELECT = {
       rentAmount,
       messAmount = 0,
       dueDate,
-      status,
     } = body;
 
       if (!invoiceNumber || !hostelMemberId || !roomId || rentAmount === undefined || !dueDate) {
@@ -121,6 +120,12 @@ const FEE_SELECT = {
       }
 
       const totalAmount = Number(rentAmount) + Number(messAmount || 0);
+      if (!(totalAmount > 0) || Number(rentAmount) < 0 || Number(messAmount || 0) < 0) {
+        return NextResponse.json({ message: "Enter the amount to bill" }, { status: 400 });
+      }
+      if (await prisma.hostelFee.findUnique({ where: { invoiceNumber: String(invoiceNumber) }, select: { id: true } })) {
+        return NextResponse.json({ message: "This invoice number is already used" }, { status: 409 });
+      }
 
       const newFee = await prisma.hostelFee.create({
         data: {
@@ -129,7 +134,7 @@ const FEE_SELECT = {
           messAmount: Number(messAmount || 0),
           totalAmount,
           dueDate: new Date(dueDate),
-          status: status ?? "PENDING",
+          status: "PENDING",
           hostelMember: { connect: { id: hostelMemberId } },
           room: { connect: { id: roomId } },
           companyId,
@@ -146,5 +151,5 @@ const FEE_SELECT = {
     };
 
     const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const GET = withApiHandler(getFees, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+    export const GET = withApiHandler(getFees, { ...handlerOptions, requiredPermissions: ["property.manage", "finance.view"] });
     export const POST = withApiHandler(createFee, { ...handlerOptions, requiredPermissions: ["property.manage"] });

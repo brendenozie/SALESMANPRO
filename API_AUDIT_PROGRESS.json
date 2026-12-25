@@ -1,40 +1,40 @@
 {
   "summary": {
-    "gitCommit": "234886f5c",
-    "discoveredAt": "2026-12-25T01:03:51.994Z",
-    "totalRouteFiles": 1599,
-    "totalHandlers": 2653,
-    "totalBatches": 152,
+    "gitCommit": "311acb79d",
+    "discoveredAt": "2026-12-25T04:14:48.004Z",
+    "totalRouteFiles": 1603,
+    "totalHandlers": 2660,
+    "totalBatches": 154,
     "byPriorityTier": {
-      "P0": 1850,
+      "P0": 1856,
       "P1": 248,
-      "P2": 429,
+      "P2": 430,
       "P3": 126
     },
     "byMethod": {
-      "GET": 1088,
-      "POST": 814,
+      "GET": 1090,
+      "POST": 818,
       "PATCH": 215,
       "DELETE": 269,
-      "PUT": 192,
+      "PUT": 193,
       "UNKNOWN": 1,
       "OPTIONS": 74
     },
     "byAccessLevel": {
       "unclassified_or_public": 405,
-      "authenticated": 527,
-      "admin": 1546,
+      "authenticated": 528,
+      "admin": 1552,
       "webhook": 14,
       "super-admin": 132,
       "cron": 21,
       "public": 8
     },
-    "withPrismaAccess": 1217,
-    "withExternalDeps": 309,
-    "withCacheSignals": 597,
-    "withRateLimit": 1533,
+    "withPrismaAccess": 1213,
+    "withExternalDeps": 308,
+    "withCacheSignals": 594,
+    "withRateLimit": 1537,
     "auditStatusCounts": {
-      "NOT VERIFIED": 371,
+      "NOT VERIFIED": 378,
       "IN PROGRESS": 0,
       "PASS": 2282,
       "PASS WITH WARNINGS": 0,
@@ -1203,7 +1203,7 @@
         "app/api/admin/property/infrastructure/route.ts",
         "app/api/admin/property/inspections/route.ts"
       ],
-      "handlerCount": 22
+      "handlerCount": 24
     },
     {
       "batchId": "BATCH-059",
@@ -3252,6 +3252,30 @@
         "app/api/site/[slug]/logistics-info/route.ts"
       ],
       "handlerCount": 2
+    },
+    {
+      "batchId": "BATCH-153",
+      "priorityTier": "P0",
+      "categories": [
+        "admin"
+      ],
+      "routeFiles": [
+        "app/api/admin/offers/[offerId]/documents/[documentId]/route.ts",
+        "app/api/admin/offers/[offerId]/request-info/route.ts",
+        "app/api/admin/offers/[offerId]/tenancy/route.ts"
+      ],
+      "handlerCount": 4
+    },
+    {
+      "batchId": "BATCH-154",
+      "priorityTier": "P2",
+      "categories": [
+        "site"
+      ],
+      "routeFiles": [
+        "app/api/site/[slug]/me/applications/[offerId]/documents/route.ts"
+      ],
+      "handlerCount": 1
     }
   ],
   "handlers": [
@@ -150278,6 +150302,360 @@
         "NO_AUTH_DETECTED"
       ],
       "lineCount": 35,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1606-GET",
+      "routeFile": "app/api/admin/offers/[offerId]/documents/[documentId]/route.ts",
+      "endpoint": "/api/admin/offers/[offerId]/documents/[documentId]",
+      "httpMethod": "GET",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-153",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "auditLog",
+        "offerContract"
+      ],
+      "prismaOps": [
+        "auditLog.create",
+        "offerContract.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "Cache-Control"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 26,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1607-POST",
+      "routeFile": "app/api/admin/offers/[offerId]/request-info/route.ts",
+      "endpoint": "/api/admin/offers/[offerId]/request-info",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-153",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "offerContract"
+      ],
+      "prismaOps": [
+        "offerContract.findFirst",
+        "offerContract.findUnique",
+        "offerContract.update"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 38,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1608-GET",
+      "routeFile": "app/api/admin/offers/[offerId]/tenancy/route.ts",
+      "endpoint": "/api/admin/offers/[offerId]/tenancy",
+      "httpMethod": "GET",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-153",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "ownershipCheck",
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "hostelRoom",
+        "offerContract"
+      ],
+      "prismaOps": [
+        "hostelRoom.findMany",
+        "hostelRoom.findUnique",
+        "offerContract.findFirst",
+        "offerContract.update"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 67,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1608-POST",
+      "routeFile": "app/api/admin/offers/[offerId]/tenancy/route.ts",
+      "endpoint": "/api/admin/offers/[offerId]/tenancy",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-153",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "ownershipCheck",
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "hostelRoom",
+        "offerContract"
+      ],
+      "prismaOps": [
+        "hostelRoom.findMany",
+        "hostelRoom.findUnique",
+        "offerContract.findFirst",
+        "offerContract.update"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 67,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-0572-PUT",
+      "routeFile": "app/api/admin/property/blocks/route.ts",
+      "endpoint": "/api/admin/property/blocks",
+      "httpMethod": "PUT",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-058",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "hostelBlock",
+        "hostelRoom",
+        "propertyLease"
+      ],
+      "prismaOps": [
+        "hostelBlock.count",
+        "hostelBlock.create",
+        "hostelBlock.delete",
+        "hostelBlock.findFirst",
+        "hostelBlock.findMany",
+        "hostelBlock.update",
+        "hostelRoom.count",
+        "hostelRoom.findFirst",
+        "propertyLease.count"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 147,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-0574-POST",
+      "routeFile": "app/api/admin/property/deposits/route.ts",
+      "endpoint": "/api/admin/property/deposits",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-058",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "propertyDeposit",
+        "propertyLease"
+      ],
+      "prismaOps": [
+        "propertyDeposit.findFirst",
+        "propertyDeposit.findMany",
+        "propertyDeposit.update",
+        "propertyLease.findFirst",
+        "propertyLease.update"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 119,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1609-POST",
+      "routeFile": "app/api/site/[slug]/me/applications/[offerId]/documents/route.ts",
+      "endpoint": "/api/site/[slug]/me/applications/[offerId]/documents",
+      "httpMethod": "POST",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-154",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "getServerSession"
+      ],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [
+        "lib/cache"
+      ],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [],
+      "lineCount": 44,
       "codeInspected": false,
       "securityTested": false,
       "functionalTested": false,

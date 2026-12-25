@@ -111,6 +111,6 @@ async function updateExpense(req: Request, context: HandlerContext) {
 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getExpenses, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
-export const POST = withApiHandler(createExpense, { ...handlerOptions, requiredPermissions: ["property.manage"] });
-export const PATCH = withApiHandler(updateExpense, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+export const GET = withApiHandler(getExpenses, { ...handlerOptions, requiredPermissions: ["property.manage", "finance.view"] });
+export const POST = withApiHandler(createExpense, { ...handlerOptions, requiredPermissions: ["property.manage", "finance.transactions"] });
+export const PATCH = withApiHandler(updateExpense, { ...handlerOptions, requiredPermissions: ["property.manage", "finance.transactions"] });

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, useSearchParams, useRouter } from 'next/navigation';
 import toast, { Toaster } from 'react-hot-toast';
 import { CheckCircleIcon, CreditCardIcon, DevicePhoneMobileIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
@@ -16,6 +16,7 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
 
   const [item, setItem] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [refused, setRefused] = useState<{ status: number; message: string } | null>(null);
   const [provider, setProvider] = useState<'MPESA' | 'PAYSTACK'>('MPESA');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [email, setEmail] = useState('');
@@ -33,8 +34,12 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
       const qs = bookingId ? `bookingId=${encodeURIComponent(bookingId)}` : `feeId=${encodeURIComponent(feeId!)}`;
       const res = await fetch(`/api/site/${encodeURIComponent(slug)}/me/property-checkout?${qs}`);
       const json = await res.json();
-      if (!res.ok || !json.success) throw new Error(json.message || 'Unable to load payment details');
+      if (!res.ok || !json.success) {
+        setRefused({ status: res.status, message: json.message || 'Unable to load payment details' });
+        return;
+      }
       setItem(json.data);
+      if (json.data.methods && !json.data.methods.MPESA && json.data.methods.PAYSTACK) setProvider('PAYSTACK');
       if (json.data.paymentStatus === 'PAID') setPaid(true);
     } catch (err: any) {
       toast.error(err.message || 'Failed to load checkout');
@@ -47,10 +52,11 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
     loadCheckout();
   }, [loadCheckout]);
 
+  const checked = useRef<string | null>(null);
   const verifyPayment = useCallback(
-    async (prov: 'MPESA' | 'PAYSTACK', reference: string) => {
+    async (reference: string) => {
       if (!item) return;
-      const toastId = toast.loading('Verifying payment with provider...');
+      const toastId = toast.loading('Checking your payment...');
       try {
         const res = await fetch(`/api/site/${encodeURIComponent(slug)}/me/property-checkout`, {
           method: 'PATCH',
@@ -58,7 +64,6 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
           body: JSON.stringify({
             kind: item.kind,
             targetId: item.id,
-            provider: prov,
             reference,
           }),
         });
@@ -67,7 +72,7 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
           throw new Error(json.message || 'Payment not yet confirmed');
         }
         setPaid(true);
-        toast.success('Payment verified and settled!', { id: toastId });
+        toast.success(json.message || 'We have received your payment', { id: toastId });
         await loadCheckout();
       } catch (err: any) {
         toast.error(err.message, { id: toastId });
@@ -77,8 +82,10 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
   );
 
   useEffect(() => {
-    if (paystackRef && item && !paid) {
-      verifyPayment('PAYSTACK', paystackRef);
+    if (paystackRef && item && !paid && checked.current !== paystackRef) {
+      // Once: the check changes `item`, which would start it again.
+      checked.current = paystackRef;
+      verifyPayment(paystackRef);
     }
   }, [paystackRef, item, paid, verifyPayment]);
 
@@ -97,7 +104,13 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
           provider,
           phoneNumber,
           email,
-          callbackUrl: window.location.href,
+          callbackUrl: (() => {
+            // Without a reference left over from an earlier attempt.
+            const url = new URL(window.location.href);
+            url.searchParams.delete('reference');
+            url.searchParams.delete('trxref');
+            return url.toString();
+          })(),
         }),
       });
       const json = await res.json();
@@ -133,12 +146,20 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
   if (!item) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 text-center space-y-4">
-        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">No Active Payment Selected</h1>
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white">{refused?.status === 401 ? 'Sign in to pay your rent' : refused ? 'This payment cannot be opened' : 'Nothing to pay'}</h1>
         <p className="text-slate-500 max-w-md">
-          Select a property booking or rent invoice from your portal to complete payment.
+          {refused?.status === 401 ? 'This invoice belongs to a tenant account. Sign in with the email your property manager has for you.' : refused?.message || 'Choose a stay or rent invoice in your portal to pay it.'}
         </p>
+        {refused?.status === 401 && (
+          <button
+            onClick={() => { window.location.href = `https://auth.salesmanpro.store/signin?callbackUrl=${encodeURIComponent(window.location.href)}`; }}
+            className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm"
+          >
+            Sign In
+          </button>
+        )}
         <button
-          onClick={() => router.push(`/site/${slug}/${basePath}/profile`)}
+          onClick={() => router.push(`/${basePath}/profile`)}
           className="px-5 py-2.5 rounded-xl bg-indigo-600 text-white font-bold text-sm"
         >
           Go to My Portal
@@ -177,7 +198,7 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
               Your payment has been verified and recorded.
             </p>
             <button
-              onClick={() => router.push(`/site/${slug}/${basePath}/profile`)}
+              onClick={() => router.push(`/${basePath}/profile`)}
               className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm"
             >
               Return to Portal
@@ -188,10 +209,11 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
             <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
+                disabled={item.methods?.MPESA === false}
                 onClick={() => setProvider('MPESA')}
-                className={`p-3.5 rounded-xl border text-left flex items-center gap-2.5 font-bold text-sm ${
+                className={`disabled:opacity-40 disabled:cursor-not-allowed p-3.5 rounded-xl border text-left flex items-center gap-2.5 font-bold text-sm ${
                   provider === 'MPESA'
-                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700'
+                    ? 'border-emerald-600 bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
                     : 'border-slate-200 dark:border-slate-700'
                 }`}
               >
@@ -199,10 +221,11 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
               </button>
               <button
                 type="button"
+                disabled={item.methods?.PAYSTACK === false}
                 onClick={() => setProvider('PAYSTACK')}
-                className={`p-3.5 rounded-xl border text-left flex items-center gap-2.5 font-bold text-sm ${
+                className={`disabled:opacity-40 disabled:cursor-not-allowed p-3.5 rounded-xl border text-left flex items-center gap-2.5 font-bold text-sm ${
                   provider === 'PAYSTACK'
-                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700'
+                    ? 'border-indigo-600 bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300'
                     : 'border-slate-200 dark:border-slate-700'
                 }`}
               >
@@ -238,16 +261,20 @@ export default function PropertyCheckoutClient({ basePath = 'realestate' }: { ba
 
             <button
               type="submit"
-              disabled={processing}
+              disabled={processing || (item.methods && !item.methods[provider])}
               className="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-bold text-sm"
             >
               {processing ? 'Processing...' : `Pay ${item.currency} ${Number(item.amountDue).toLocaleString()}`}
             </button>
 
+            {item.methods && !item.methods.MPESA && !item.methods.PAYSTACK && (
+              <p className="text-sm text-slate-600 dark:text-slate-300">Online payment is not set up here yet. Please pay the office.</p>
+            )}
+
             {pendingRef && (
               <button
                 type="button"
-                onClick={() => verifyPayment('MPESA', pendingRef)}
+                onClick={() => verifyPayment(pendingRef)}
                 className="w-full py-2.5 rounded-xl border border-emerald-600 text-emerald-700 font-bold text-sm"
               >
                 I Have Entered My M-Pesa PIN — Verify Payment

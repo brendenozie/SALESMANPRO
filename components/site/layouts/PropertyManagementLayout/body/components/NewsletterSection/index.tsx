@@ -1,9 +1,10 @@
 "use client";
-import { EditableElement } from "@/components/site/EditableElement";
 
 import React from 'react';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { contactPayload } from "../../../../RealEstateLayout/contactPayload";
+import { Words, type SectionText } from "../../../sectionText";
 
 // Animation variants for text elements
 const textVariants = {
@@ -32,12 +33,10 @@ const formVariants = {
   },
 };
 
-export default function ContactSection() {
+export default function ContactSection({ sectionContent }: { sectionContent?: SectionText }) {
   const { storeFormData } = useStoreContext() || {};
-  const { themeSettings = {} } = storeFormData || {};
-  const primaryColor = themeSettings?.primaryColor || '#000000';
   
-  const [formData, setFormData] = React.useState({ name: '', email: '', message: '' });
+  const [formData, setFormData] = React.useState({ name: '', email: '', phone: '', message: '', website: '' });
   const [status, setStatus] = React.useState<'idle' | 'loading' | 'error' | 'success'>('idle');
   const [errorMessage, setErrorMessage] = React.useState('');
 
@@ -54,15 +53,12 @@ export default function ContactSection() {
     setErrorMessage('');
 
     try {
-      const response = await fetch('/api/conversations/send-to-admin', {
+      const response = await fetch('/api/admin/inquiries', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          storeId: storeFormData?._id || storeFormData?.id,
-          ...formData,
-        }),
+        body: JSON.stringify(contactPayload(storeFormData, formData)),
       });
 
       if (!response.ok) {
@@ -71,7 +67,7 @@ export default function ContactSection() {
       }
 
       setStatus('success');
-      setFormData({ name: '', email: '', message: '' });
+      setFormData({ name: '', email: '', phone: '', message: '', website: '' });
     } catch (err: any) {
       console.error('Contact Submission Error:', err);
       setStatus('error');
@@ -81,6 +77,7 @@ export default function ContactSection() {
 
   return (
     <motion.section
+      id="contact"
       className="contact relative py-20 sm:py-28 bg-gradient-to-br from-blue-500 to-indigo-600 dark:from-gray-900 dark:to-black overflow-hidden"
       initial="hidden"
       whileInView="visible"
@@ -98,9 +95,7 @@ export default function ContactSection() {
             className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-white mb-6 drop-shadow-lg"
             variants={textVariants}
           >
-            <EditableElement targetId="home.contact.title" label="Contact Section Title" defaultValue="Get in Touch!" inline>
-              Get in <span className="text-amber-300 dark:text-amber-400">Touch!</span>
-            </EditableElement>
+            <Words id="home.contact.title" section="ContactSection" name="title" label="Section Title" value={sectionContent?.title} text="Get in Touch!" accent="text-amber-300 dark:text-amber-400" />
           </motion.h2>
 
           {/* Description */}
@@ -109,9 +104,7 @@ export default function ContactSection() {
             variants={textVariants}
             transition={{ delay: 0.2, duration: 0.7, ease: "easeOut" }}
           >
-            <EditableElement targetId="home.contact.description" label="Contact Description" defaultValue="Have questions about a listing, market trends, or looking to partner up? Drop us a message below and we will get right back to you." multiline>
-              Have questions about a listing, market trends, or looking to partner up? Drop us a message below and we will get right back to you.
-            </EditableElement>
+            <Words id="home.contact.description" section="ContactSection" name="description" label="Section Text" value={sectionContent?.subtitle || sectionContent?.description} text="Have questions about a listing, or looking for someone to manage your property? Drop us a message below and we will get right back to you." long />
           </motion.p>
         </div>
 
@@ -159,6 +152,24 @@ export default function ContactSection() {
             </div>
           </div>
 
+          <div>
+            <label htmlFor="phone" className="block text-sm font-medium text-indigo-100 dark:text-gray-300 mb-2">Phone (optional)</label>
+            <input
+              type="tel"
+              id="phone"
+              name="phone"
+              value={formData.phone}
+              onChange={handleChange}
+              placeholder="0712 345 678"
+              disabled={status === 'loading'}
+              className="w-full p-4 rounded-xl bg-white/90 dark:bg-gray-800/90 border-2 border-transparent
+                         text-gray-900 dark:text-white placeholder-gray-400 dark:placeholder-gray-500
+                         focus:outline-none focus:ring-4 focus:ring-amber-400 focus:border-transparent
+                         transition duration-300 ease-in-out shadow-inner disabled:opacity-50"
+            />
+            <input name="website" value={formData.website} onChange={handleChange} tabIndex={-1} autoComplete="off" aria-hidden="true" className="hidden" />
+          </div>
+
           {/* Message Area */}
           <div>
             <label htmlFor="message" className="block text-sm font-medium text-indigo-100 dark:text-gray-300 mb-2">Your Message</label>
@@ -181,7 +192,7 @@ export default function ContactSection() {
           {/* Messages Alerts */}
           {status === 'success' && (
             <div className="p-4 rounded-xl bg-emerald-500/20 border border-emerald-500 text-emerald-200 text-sm font-medium">
-              Thank you! Your message has been sent successfully.
+              Thank you! We have received your message and will reply shortly.
             </div>
           )}
 
@@ -201,7 +212,7 @@ export default function ContactSection() {
                        shadow-xl hover:shadow-2xl focus:outline-none focus:ring-4 focus:ring-amber-400/70
                        transition duration-300 ease-in-out transform disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {status === 'loading' ? 'Sending Message...' : 'Send Message'}
+            {status === 'loading' ? 'Sending Message...' : <Words id="home.contact.button" section="ContactSection" name="button" label="Button" value={sectionContent?.buttonText} text="Send Message" />}
           </motion.button>
         </motion.form>
       </div>

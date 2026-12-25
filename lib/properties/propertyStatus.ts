@@ -61,3 +61,7 @@ export function countBedrooms(raw: unknown): number | null {
   const counts = raw.map((b: any) => countBedrooms(typeof b === "object" && b ? b.type ?? b.count : b)).filter((n): n is number => n !== null);
   return counts.length ? Math.max(...counts) : null;
 }
+
+/** Let by the night. Any other rental is by the month, and its price must never be multiplied by nights. */
+export const isShortStay = (listing: Kind & { duration?: string | null }) =>
+  isRental(listing) && /day|night|short/i.test(`${listing.duration || ""} ${listing.type || ""}`);

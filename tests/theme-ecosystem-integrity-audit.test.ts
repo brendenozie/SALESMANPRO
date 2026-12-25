@@ -128,7 +128,6 @@ test("B2: applyWebsiteConfigToStoreData preserves saved DB heroSlides when websi
 
 test("B3: Tenant detail pages enforce companyId isolation and strip buyingPrice", () => {
   const guardedPages = [
-    "propertymanagement/listings/[id]/page.tsx",
     "fitness/listings/[id]/page.tsx",
     "fitness/products/[id]/page.tsx",
   ];
@@ -137,9 +136,11 @@ test("B3: Tenant detail pages enforce companyId isolation and strip buyingPrice"
     assert.ok(content.includes("companyId: company.id"), `${rel} missing companyId: company.id tenant guard`);
     assert.ok(!content.includes("Number(listing.buyingPrice"), `${rel} leaks listing.buyingPrice to client`);
   }
-  // Real Estate reads through one guarded function.
-  const page = fs.readFileSync(path.join(APP_SITE_DIR, "realestate/listings/[id]/page.tsx"), "utf8");
-  assert.ok(page.includes("findPublicProperty(company.id,") && !page.includes("prisma"), "realestate detail page must read through findPublicProperty");
+  // Real Estate and Property Management read through one guarded function.
+  for (const theme of ["realestate", "propertymanagement"]) {
+    const page = fs.readFileSync(path.join(APP_SITE_DIR, `${theme}/listings/[id]/page.tsx`), "utf8");
+    assert.ok(page.includes("findPublicProperty(company.id,") && !page.includes("prisma"), `${theme} detail page must read through findPublicProperty`);
+  }
   const search = fs.readFileSync(path.join(process.cwd(), "lib/properties/publicSearch.ts"), "utf8");
   assert.ok(/findFirst\(\{ where: \{ id, companyId \}, select: PUBLIC_PROPERTY_SELECT/.test(search), "findPublicProperty must match companyId and select public columns");
   assert.ok(!/buyingPrice|costPrice|profitMargin/.test(search.split("PUBLIC_PROPERTY_SELECT = {")[1].split("}")[0]), "public columns must not include costs");

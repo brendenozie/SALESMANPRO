@@ -128,6 +128,25 @@ export const REAL_ESTATE_SECTIONS: AuthenticSectionDefinition[] = [
   },
 ];
 
+/** The same components in the Property Management theme, named and worded for landlords and tenants. */
+const PM_WORDS: Record<string, { name?: string; editableProps?: string[]; content: Record<string, unknown> }> = {
+  "realestate-hero": { content: { headline: "Effortless Living.\nElevated Management.", subline: "Homes and commercial space to rent or buy, and full management for owners.", buttonText: "Find Spaces" } },
+  "property-categories": { content: { badgeText: "Discover More", title: "Explore by Category", subtitle: "Browse our wide range of property classes to find exactly what you need." } },
+  "featured-listings": { content: { title: "Exclusive Featured Listings", subtitle: "Discover hand-picked properties chosen for their exceptional value and appeal.", limit: 8 } },
+  "trending-locations": { content: { badgeText: "Hotspots", title: "Trending Destinations", subtitle: "See what is available in each neighborhood, and what it costs on average." } },
+  "all-listings": { content: { title: "Browse All Listings", subtitle: "Every property that is available right now.", limit: 12 } },
+  "why-choose-us": { name: "Values, Figures & Awards", content: { title: "Your Trusted Partner in Property Management", subtitle: "What owners and tenants can expect when they work with us." } },
+  "realestate-agents": { name: "Property Agents", content: { title: "Meet Our Expert Agents", subtitle: "" } },
+  "realestate-testimonials": { content: { title: "Hear From Our Happy Clients" } },
+  "realestate-faqs": { name: "Tenant & Owner FAQs", content: { title: "Frequently Asked Questions" } },
+  "realestate-blog": { content: { title: "Our Latest Insights" } },
+  "realestate-newsletter": { content: { title: "Get in Touch!", subtitle: "Have questions about a listing, or looking for someone to manage your property? Drop us a message below and we will get right back to you.", buttonText: "Send Message" } },
+};
+export const PROPERTY_MANAGEMENT_SECTIONS: AuthenticSectionDefinition[] = REAL_ESTATE_SECTIONS.map((section) => {
+  const words = PM_WORDS[section.id];
+  return words ? { ...section, ...(words.name ? { name: words.name } : {}), defaultContent: { ...section.defaultContent, ...words.content } } : section;
+});
+
 /* =========================================================================
    TEMPLATE DEFINITIONS
    ========================================================================= */
@@ -187,14 +206,17 @@ export const PROPERTY_TEMPLATES: Record<string, TemplateDefinition> = {
     },
     defaultPages: [
       { id: "p-home", slug: "home", title: "Home", pageType: "HOME", isHomepage: true },
-      { id: "p-listings", slug: "listings", title: "Managed Listings", pageType: "PROPERTY_LIST", nativeSubpath: "propertymanagement/products" },
+      { id: "p-listings", slug: "listings", title: "Managed Listings", pageType: "PROPERTY_LIST", nativeSubpath: "propertymanagement/listings" },
+      { id: "p-about", slug: "about", title: "About", pageType: "ABOUT", nativeSubpath: "propertymanagement/about" },
       { id: "p-contact", slug: "contact", title: "Contact", pageType: "CONTACT", nativeSubpath: "propertymanagement/contact" },
     ],
-    authenticSections: REAL_ESTATE_SECTIONS,
+    authenticSections: PROPERTY_MANAGEMENT_SECTIONS,
     shell: makeShell("Header", "Footer", [
-      { id: "nav-properties", label: "Managed Properties", url: "/listings" },
-      { id: "nav-services", label: "Management Services", url: "/services" },
-      { id: "nav-contact", label: "Contact Us", url: "/contact" },
+      { id: "nav-properties", label: "Properties", url: "/propertymanagement/listings" },
+      { id: "nav-services", label: "Management Services", url: "/#management-quote" },
+      { id: "nav-agents", label: "Our Agents", url: "/#agents" },
+      { id: "nav-about", label: "About", url: "/propertymanagement/about" },
+      { id: "nav-contact", label: "Contact", url: "/propertymanagement/contact" },
     ]),
   },
 };

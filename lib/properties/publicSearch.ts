@@ -120,6 +120,8 @@ export function listedBy(user: { email?: string | null; name?: string | null }):
 }
 
 export interface PropertyInsights {
+  /** How many can be rented and bought now. */
+  open: { rent: number; sale: number };
   /** By lower-case location name. */
   locations: Record<string, { listings: number; avgPrice: number; perMonth: boolean }>;
   /** By SalesAgent id. */
@@ -143,7 +145,9 @@ export async function getPropertyInsights(companyId: string): Promise<PropertyIn
     t.listings++;
     if (l.finalPrice) (isRental(l) ? t.rent : t.sale).push(l.finalPrice);
   }
+  const rent = listings.filter(isRental).length;
   return {
+    open: { rent, sale: listings.length - rent },
     locations: Object.fromEntries(Object.entries(totals).map(([k, t]) => [k, { listings: t.listings, avgPrice: average(t.sale.length ? t.sale : t.rent), perMonth: !t.sale.length && t.rent.length > 0 }])),
     agents: Object.fromEntries(agents.map((a) => [a.id, { listings: listings.filter((l) => same(l.email, a.user?.email) || same(l.contactName, a.user?.name)).length }])),
   };
