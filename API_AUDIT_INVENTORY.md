@@ -1,67 +1,67 @@
 # API Audit Inventory
 
-- **Git Commit**: `819ee6aab`
-- **Discovered At**: `2026-12-24T12:42:42.561Z`
-- **Total Route Files**: **1594**
-- **Total HTTP Method Handlers (Audit Denominator)**: **2646**
-- **Total Audit Batches**: **149**
+- **Git Commit**: `234886f5c`
+- **Discovered At**: `2026-12-25T01:03:51.994Z`
+- **Total Route Files**: **1599**
+- **Total HTTP Method Handlers (Audit Denominator)**: **2653**
+- **Total Audit Batches**: **152**
 
 ## Denominator Breakdown
 
 ### By HTTP Method
 | Method | Handler Count |
 |---|---:|
-| GET | 1084 |
-| POST | 812 |
+| GET | 1088 |
+| POST | 814 |
 | DELETE | 269 |
 | PATCH | 215 |
-| PUT | 191 |
+| PUT | 192 |
 | OPTIONS | 74 |
 | UNKNOWN | 1 |
 
 ### By Priority Tier
 | Tier | Handler Count |
 |---|---:|
-| P0 (Critical Security & Financial) | 1847 |
-| P1 (Core Multi-Tenant Operations) | 246 |
-| P2 (Platform & Verticals) | 427 |
+| P0 (Critical Security & Financial) | 1850 |
+| P1 (Core Multi-Tenant Operations) | 248 |
+| P2 (Platform & Verticals) | 429 |
 | P3 (System, Cron & Utilities) | 126 |
 
 ### By Access Level (Static Initial Classification)
 | Access Level | Handler Count |
 |---|---:|
-| admin | 1543 |
+| admin | 1546 |
 | authenticated | 527 |
-| unclassified_or_public | 401 |
+| unclassified_or_public | 405 |
 | super-admin | 132 |
 | cron | 21 |
 | webhook | 14 |
 | public | 8 |
 
 ### Infrastructure Signals (Route Files)
-- **Routes accessing Prisma/MongoDB**: 1220 / 1594
-- **Routes with external dependencies**: 309 / 1594
-- **Routes with cache signals**: 597 / 1594
-- **Routes with rate-limiting signals**: 1528 / 1594
+- **Routes accessing Prisma/MongoDB**: 1217 / 1599
+- **Routes with external dependencies**: 309 / 1599
+- **Routes with cache signals**: 597 / 1599
+- **Routes with rate-limiting signals**: 1533 / 1599
 
 ### Static Risk Flags (Initial Automated Triage — Requires Batch Verification)
 | Static Flag | Route Files Flagged |
 |---|---:|
-| `WILDCARD_CORS` | 1178 |
-| `NO_AUTH_DETECTED` | 283 |
+| `WILDCARD_CORS` | 1181 |
+| `NO_AUTH_DETECTED` | 286 |
 | `NO_SCHEMA_VALIDATION_DETECTED` | 101 |
 | `BODY_COMPANY_ID_TRUST_RISK` | 85 |
 | `NO_RATE_LIMIT` | 66 |
 | `UNBOUNDED_FINDMANY_RISK` | 28 |
-| `NO_TRY_CATCH` | 27 |
+| `NO_TRY_CATCH` | 28 |
 | `POTENTIAL_N_PLUS_1_LOOP` | 6 |
 
 ## Category Breakdown
 | Category | Priority | Route Files | HTTP Handlers |
 |---|---|---:|---:|
-| admin | P0 | 855 | 1543 |
+| admin | P0 | 857 | 1546 |
 | super-admin | P0 | 89 | 132 |
-| site | P2 | 90 | 130 |
+| site | P2 | 92 | 132 |
 | ai | P2 | 58 | 75 |
 | pos | P0 | 26 | 52 |
 | shop | P2 | 31 | 49 |
@@ -92,6 +92,7 @@
 | devices | P3 | 4 | 9 |
 | search | P2 | 4 | 8 |
 | pay-links | P0 | 2 | 7 |
+| logistics | P1 | 6 | 7 |
 | patient | P1 | 6 | 7 |
 | ads | P2 | 4 | 7 |
 | documents | P2 | 6 | 7 |
@@ -99,7 +100,6 @@
 | public | P3 | 5 | 7 |
 | learning | P2 | 4 | 6 |
 | marketing | P2 | 4 | 6 |
-| logistics | P1 | 5 | 5 |
 | parent | P1 | 5 | 5 |
 | seo | P2 | 4 | 5 |
 | integrations | P3 | 5 | 5 |
@@ -2797,3 +2797,10 @@
 | API-1598-GET | BATCH-149 | P2 | `/api/site/[slug]/fitness/programs/[id]` | GET | authenticated | getServerSession | consumer, courseEnrollment | NO_RATE_LIMIT | NOT VERIFIED |
 | API-1599-POST | BATCH-149 | P2 | `/api/site/[slug]/fitness/reviews` | POST | unclassified_or_public | None | booking, gymCheckIn, testimonial | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |
 | API-1600-POST | BATCH-149 | P2 | `/api/site/[slug]/me/fitness/membership` | POST | unclassified_or_public | None | fitnessMembership | NO_AUTH_DETECTED, NO_RATE_LIMIT | NOT VERIFIED |
+| API-1601-POST | BATCH-150 | P0 | `/api/admin/deliveries/[deliveryId]/shipment` | POST | admin | withApiHandler(auth) |  | WILDCARD_CORS | NOT VERIFIED |
+| API-1602-GET | BATCH-150 | P0 | `/api/admin/logistics-settings` | GET | admin | withApiHandler(auth) | company, storeDeliveryConfig | WILDCARD_CORS | NOT VERIFIED |
+| API-1602-PUT | BATCH-150 | P0 | `/api/admin/logistics-settings` | PUT | admin | withApiHandler(auth) | company, storeDeliveryConfig | WILDCARD_CORS | NOT VERIFIED |
+| API-1603-GET | BATCH-151 | P1 | `/api/logistics/places` | GET | unclassified_or_public | None |  | NO_AUTH_DETECTED, NO_TRY_CATCH | NOT VERIFIED |
+| API-0975-POST | BATCH-096 | P1 | `/api/logistics/track/[trackingNumber]` | POST | unclassified_or_public | None | delivery | NO_AUTH_DETECTED | NOT VERIFIED |
+| API-1604-GET | BATCH-152 | P2 | `/api/site/[slug]/booking-info` | GET | unclassified_or_public | None |  | NO_AUTH_DETECTED, WILDCARD_CORS | NOT VERIFIED |
+| API-1605-GET | BATCH-152 | P2 | `/api/site/[slug]/logistics-info` | GET | unclassified_or_public | None |  | NO_AUTH_DETECTED | NOT VERIFIED |
