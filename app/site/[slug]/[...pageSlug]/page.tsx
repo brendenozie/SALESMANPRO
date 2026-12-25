@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { academyPageFor, isCourseBusiness } from "@/lib/lms/courseBusiness";
 import { headers } from "next/headers";
 import { buildTenantUrl } from "@/lib/tenant/tenant-router";
 import { bookingPageFor, serviceBaseForTemplate } from "@/lib/services/serviceBase";
@@ -119,6 +120,13 @@ export default async function CustomStorePage({ params }: CustomStorePageProps) 
   if (canonicalTemplate?.id === LOGISTICS_TEMPLATE_ID) {
     const own = (raw?.website?.publishedConfig as any)?.pages?.some((p: any) => p.slug === currentSlug && p.pageType === "CUSTOM" && (p.sections || []).length > 0 && !p.isHomepage);
     const page = own && !currentSlug.startsWith("track") ? null : logisticsPageFor(currentSlug);
+    if (page) redirect(buildTenantUrl({ slug, path: page, context: { host: (await headers()).get("host") || undefined } }));
+  }
+
+  // The same for an online academy: the builder's menus and buttons lead to its real pages.
+  if (isCourseBusiness(raw)) {
+    const own = (raw?.website?.publishedConfig as any)?.pages?.some((p: any) => p.slug === currentSlug && p.pageType === "CUSTOM" && (p.sections || []).length > 0 && !p.isHomepage);
+    const page = own ? null : academyPageFor(currentSlug);
     if (page) redirect(buildTenantUrl({ slug, path: page, context: { host: (await headers()).get("host") || undefined } }));
   }
 

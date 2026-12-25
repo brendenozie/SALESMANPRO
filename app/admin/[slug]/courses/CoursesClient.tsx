@@ -81,6 +81,8 @@ export type CourseType = {
   price?: number | null;
   status?: string | null;
   isPublicStorefront?: boolean;
+  duration?: string | null;
+  publicInfo?: any;
   totalLessons: number; // Calculated on backend
   studentsEnrolled: number; // Calculated on backend
   companyId: string;
@@ -98,6 +100,7 @@ interface CoursesClientProps {
   allEducators: EducatorOption[];
   allDepartments: DepartmentOption[];
   allAcademicLevels: AcademicLevelOption[];
+  categories?: Array<{ id: string; name: string }>;
   companyId: string;
   slug?: string;
   currency?: string;
@@ -105,7 +108,7 @@ interface CoursesClientProps {
   apiBaseUrl: string;
 }
 
-export default function CoursesClient({ initialCourses, allEducators, allDepartments, allAcademicLevels, companyId, slug, currency = "KES", isOnlineCourses = false, apiBaseUrl }: CoursesClientProps) {
+export default function CoursesClient({ initialCourses, allEducators, allDepartments, allAcademicLevels, categories = [], companyId, slug, currency = "KES", isOnlineCourses = false, apiBaseUrl }: CoursesClientProps) {
   const effectiveSlug = slug || companyId;
   const [courses, setCourses] = useState<CourseType[]>(initialCourses || []);
   const [educators, setEducators] = useState<EducatorOption[]>(allEducators || []);
@@ -631,6 +634,7 @@ export default function CoursesClient({ initialCourses, allEducators, allDepartm
           companyId={companyId}
           allEducators={educators}
           allDepartments={departments}
+          categories={categories}
           allAcademicLevels={academicLevels}
           isOnlineCourses={isOnlineCourses}
           currency={currency}

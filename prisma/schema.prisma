@@ -6270,6 +6270,8 @@ model Course {
   rating             Float? // Can still be stored as an average, or calculated from a separate Rating model
   price              Float? // Add this field
   duration           String? // Add this field
+  /// Online courses only: { level, audience, categoryId, outcomes[], requirements[], faqs[{q,a}] }. See lib/lms/courseInfo.ts
+  publicInfo         Json?
   status             CourseStatus @default(DRAFT) // Add this enum and field
   courseType         CourseType   @default(ACADEMIC)
   isPublicStorefront Boolean      @default(false)

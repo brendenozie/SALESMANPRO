@@ -15,7 +15,7 @@ import {
   Squares2X2Icon,
 } from '@heroicons/react/24/outline';
 import { useStoreContext } from '@/contexts/StoreContext';
-import { EditableElement } from '@/contexts/EditableContentContext';
+import { EditableElement, useEditableContent } from '@/contexts/EditableContentContext';
 import { useSession } from 'next-auth/react';
 import Link from 'next/link';
 import StoreHeaderSearch from '@/components/search/StoreHeaderSearch';
@@ -31,6 +31,7 @@ interface CategoryItem {
 
 export default function Header() {
   const router = useRouter();
+  const { buildUrl } = useEditableContent();
   const { storeFormData } = useStoreContext() || {};
   const { data: session } = useSession();
   
@@ -46,6 +47,7 @@ export default function Header() {
     themeSettings = {},
   } = storeFormData || {};
 
+  const isAcademy = Boolean((storeFormData as any)?.isCourseBusiness);
   const primaryColor = themeSettings?.primaryColor || '#1e3a8a';
   
   const [scrolled, setScrolled] = useState(false);
@@ -84,6 +86,8 @@ export default function Header() {
   const handleUserAction = () => {
     setMobileMenuOpen(false);
     if (!user) return router.push(`/courses/login`);
+    // Learners have their account on the website. The admin is for the academy's own people.
+    if ((storeFormData as any)?.isCourseBusiness && ['USER', 'CONSUMER', 'CLIENT', 'STUDENT'].includes(String(user?.role || 'USER').toUpperCase())) return router.push(buildUrl('/courses/profile'));
     const targetSlug = slug || (user as any)?.companySlug;
     if (targetSlug) {
       router.push(`/admin/${targetSlug}`);
@@ -139,7 +143,7 @@ export default function Header() {
                   )}
                 </EditableElement>
                 <span className="text-[8px] font-black uppercase tracking-[0.18em] text-slate-400 dark:text-slate-500 mt-0.5 hidden sm:block truncate">
-                  Foundations of Excellence
+                  {isAcademy ? (storeFormData as any)?.tagline || 'Online courses' : 'Foundations of Excellence'}
                 </span>
               </div>
             </div>
@@ -226,8 +230,8 @@ export default function Header() {
             {/* 3. UTILITIES & CONTROLS */}
             <div className="flex items-center gap-2 sm:gap-4 shrink-0">
               <div className="hidden xl:flex flex-col text-right pr-4 border-r border-slate-200 dark:border-slate-800">
-                <p className="text-[11px] font-black text-slate-900 dark:text-white tracking-tight">{contactPhone || '+1 (555) 000-1234'}</p>
-                <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 lowercase mt-0.5">{contactEmail || 'admissions@academy.edu'}</p>
+                <p className="text-[11px] font-black text-slate-900 dark:text-white tracking-tight">{contactPhone || (isAcademy ? '' : '+1 (555) 000-1234')}</p>
+                <p className="text-[9px] font-bold text-slate-400 dark:text-slate-500 lowercase mt-0.5">{contactEmail || (isAcademy ? '' : 'admissions@academy.edu')}</p>
               </div>
 
               <StoreHeaderSearch
@@ -330,11 +334,11 @@ export default function Header() {
                 <div className="space-y-2.5 px-2">
                   <a href={`tel:${contactPhone || '+15550001234'}`} className="flex items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
                     <PhoneIcon className="w-4 h-4 opacity-60" style={{ color: primaryColor }} />
-                    <span className="truncate">{contactPhone || '+1 (555) 000-1234'}</span>
+                    <span className="truncate">{contactPhone || (isAcademy ? '' : '+1 (555) 000-1234')}</span>
                   </a>
-                  <a href={`mailto:${contactEmail || 'admissions@academy.edu'}`} className="flex items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white break-all">
+                  <a href={`mailto:${contactEmail || (isAcademy ? '' : 'admissions@academy.edu')}`} className="flex items-center gap-3 text-xs font-bold text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white break-all">
                     <EnvelopeIcon className="w-4 h-4 opacity-60" style={{ color: primaryColor }} />
-                    <span className="truncate">{contactEmail || 'admissions@academy.edu'}</span>
+                    <span className="truncate">{contactEmail || (isAcademy ? '' : 'admissions@academy.edu')}</span>
                   </a>
                 </div>
 

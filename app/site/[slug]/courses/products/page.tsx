@@ -7,6 +7,9 @@ import Section from '@/components/site/Section/Section';
 import ProductGrid from '@/components/site/productGrid/ProductGrid';
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { isCourseBusiness } from '@/lib/lms/courseBusiness';
+import { filterCourses, publicCourses } from '@/lib/lms/publicCourses';
+import Catalogue from '@/components/site/courses/Catalogue';
 import { applyDestinationQueryFilters } from "@/lib/website-builder/apply-list-destination-filters";
 
 type Category = { id: string; name: string };
@@ -39,6 +42,26 @@ export default async function ProductListPage({ params, searchParams }: PageProp
   // Ensure store exists
   const baseCompany = await findCompanyCached(slug, "lean");
   if (!baseCompany) notFound();
+
+  // An academy sells courses, not shop listings.
+  if (isCourseBusiness(baseCompany)) {
+    const { search, category, sort, ids, level, price } = resolvedSp as Record<string, string | undefined>;
+    const filter = { search, category, sort, ids, level, price };
+    const [courses, categories] = await Promise.all([
+      publicCourses(baseCompany.id),
+      prisma.storeCategory.findMany({ where: { companyId: baseCompany.id }, select: { id: true, displayName: true }, orderBy: { displayName: 'asc' } }),
+    ]);
+    const found = filterCourses(courses, filter);
+    const pages = Math.max(1, Math.ceil(found.length / pageSize));
+    const current = Math.min(Math.max(1, pageNum || 1), pages);
+    const used = new Set(courses.map((c) => c.categoryId));
+    return (
+      <Catalogue
+        courses={found.slice((current - 1) * pageSize, current * pageSize)} filter={filter} page={current} pages={pages} total={found.length}
+        categories={categories.filter((c) => used.has(c.id)).map((c) => ({ id: c.id, name: c.displayName || 'Other' }))} currency={baseCompany.currency || 'KES'}
+      />
+    );
+  }
 
   // Build filters
   const where: any = { companyId: baseCompany.id };

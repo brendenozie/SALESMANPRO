@@ -1,7 +1,8 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { verifyAuth } from "@/lib/verifyAuth";
-import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { LMS_MONEY } from "@/lib/lms/access";
+import { courseRevenue } from "@/lib/lms/revenue";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import { z } from "zod";
@@ -29,18 +30,8 @@ async function ensureLmsAgent(companyId: string) {
   });
 }
 
-export const GET = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success || !auth.user?.id) {
-    return formatResponse(false, null, auth.error || "Unauthorized", 401);
-  }
-
-  const { searchParams } = new URL(request.url);
-  const scope = await resolveAuthorizedCompany(auth.user, searchParams.get("companyId"));
-  if (!scope.authorized || !scope.companyId) {
-    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
-  }
-  const companyId = scope.companyId;
+export const GET = withApiHandler(async (_request: Request, context: any) => {
+  const companyId = context.companyId;
 
   try {
     await assertEducationModel(companyId, [...ALLOWED_LMS_MODELS], "Instructor payouts");
@@ -51,7 +42,7 @@ export const GET = withApiHandler(async (request: Request) => {
     throw err;
   }
 
-  const [educators, enrollments, payoutTasks, shareTasks] = await Promise.all([
+  const [educators, revenue, payoutTasks, shareTasks] = await Promise.all([
     prisma.educator.findMany({
       where: { user: { companyId } },
       select: {
@@ -62,47 +53,18 @@ export const GET = withApiHandler(async (request: Request) => {
         },
       },
     }),
-    prisma.courseEnrollment.findMany({
-      where: { course: { companyId }, orderId: { not: null } },
-      select: { courseId: true, orderId: true },
-    }),
+    courseRevenue(companyId),
     prisma.aIAgentTask.findMany({
       where: { companyId, taskType: "LMS_INSTRUCTOR_PAYOUT" },
       orderBy: { createdAt: "desc" },
-      take: 100,
     }),
     prisma.aIAgentTask.findMany({
       where: { companyId, taskType: "LMS_INSTRUCTOR_SHARE_CONFIG" },
       orderBy: { createdAt: "desc" },
-      take: 100,
     }),
   ]);
 
-  const orderIds = Array.from(new Set(enrollments.map((e) => e.orderId).filter(Boolean))) as string[];
-  const orders = orderIds.length
-    ? await prisma.customerOrder.findMany({
-        where: { companyId, id: { in: orderIds } },
-        select: { id: true, status: true, totalFinalPrice: true, totalPrice: true },
-      })
-    : [];
-
-  const orderById = new Map(orders.map((o) => [o.id, o]));
-  const grossByCourseId = new Map<string, number>();
-  let totalGross = 0;
-  let totalRefundedOrCancelled = 0;
-
-  for (const enr of enrollments) {
-    if (!enr.orderId) continue;
-    const ord = orderById.get(enr.orderId);
-    if (!ord) continue;
-    const amt = Number(ord.totalFinalPrice ?? ord.totalPrice ?? 0);
-    if (ord.status === "CANCELLED") {
-      totalRefundedOrCancelled += amt;
-      continue;
-    }
-    totalGross += amt;
-    grossByCourseId.set(enr.courseId, (grossByCourseId.get(enr.courseId) || 0) + amt);
-  }
+  const { byCourse: grossByCourseId, total: totalGross, returned: totalRefundedOrCancelled } = revenue;
 
   const shareByEducator = new Map<string, number>();
   for (const st of shareTasks as any[]) {
@@ -168,28 +130,14 @@ export const GET = withApiHandler(async (request: Request) => {
     "Instructor payouts retrieved",
     200
   );
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: LMS_MONEY });
 
-export const POST = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success || !auth.user?.id) {
-    return formatResponse(false, null, auth.error || "Unauthorized", 401);
-  }
-
-  const userRole = String(auth.user.role || "").toUpperCase();
-  if (!["SUPER_ADMIN", "ADMIN", "FINANCE", "FINANCE_OFFICER"].includes(userRole)) {
-    return formatResponse(false, null, "Forbidden: Admin or Finance role required", 403);
-  }
-
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const parsedBody = await parseJsonBody(request, payloadSchema);
   if (!parsedBody.success) return parsedBody.response;
   const body = parsedBody.data as any;
 
-  const scope = await resolveAuthorizedCompany(auth.user, body.companyId);
-  if (!scope.authorized || !scope.companyId) {
-    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
-  }
-  const companyId = scope.companyId;
+  const companyId = context.companyId;
 
   try {
     await assertEducationModel(companyId, [...ALLOWED_LMS_MODELS], "Instructor payouts");
@@ -224,7 +172,7 @@ export const POST = withApiHandler(async (request: Request) => {
       data: {
         agentId: agent.id,
         companyId,
-        userId: auth.user.id,
+        userId: context.user.id,
         taskType: "LMS_INSTRUCTOR_SHARE_CONFIG",
         title: `Share ${sharePct}% for ${educator.user?.name || "Instructor"}`,
         status: "COMPLETED",
@@ -243,7 +191,7 @@ export const POST = withApiHandler(async (request: Request) => {
       data: {
         agentId: agent.id,
         companyId,
-        userId: auth.user.id,
+        userId: context.user.id,
         taskType: "LMS_INSTRUCTOR_PAYOUT",
         title: `Payout ${amount} to ${educator.user?.name || "Instructor"}`,
         status: "COMPLETED",
@@ -260,4 +208,4 @@ export const POST = withApiHandler(async (request: Request) => {
   }
 
   return formatResponse(false, null, "Unsupported payout action", 400);
-});
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"] });

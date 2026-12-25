@@ -54,11 +54,11 @@ export default function TestimonialSection({ storeFormData: propStoreFormData }:
   const prev = () => setCurrentIndex((prev) => (prev - 1 + testimonials.length) % testimonials.length);
 
   return (
-    <section className="relative py-24 lg:py-40 bg-white overflow-hidden">
+    <section className="relative py-24 lg:py-40 bg-white dark:bg-slate-950 overflow-hidden">
       {/* Editor mode toolbar */}
       {isEditorMode && testimonials.length > 1 && (
         <div className="absolute top-4 left-6 z-50 flex items-center gap-2 bg-black/80 text-white px-3 py-1.5 rounded-full text-xs shadow-lg backdrop-blur-md">
-          <span className="font-semibold text-gray-300">Edit Testimonial:</span>
+          <span className="font-semibold text-gray-300 dark:text-slate-400">Edit Testimonial:</span>
           {testimonials.map((_: any, idx: number) => (
             <button
               key={idx}
@@ -78,7 +78,7 @@ export default function TestimonialSection({ storeFormData: propStoreFormData }:
 
       {/* Background Stylized Quote Mark */}
       <div className="absolute top-20 left-1/2 -translate-x-1/2 pointer-events-none select-none">
-        <span className="text-[25rem] font-serif font-black text-gray-50 leading-none">“</span>
+        <span className="text-[25rem] font-serif font-black text-gray-50 dark:text-slate-900 leading-none">“</span>
       </div>
 
       <div className="max-w-6xl mx-auto px-6 relative z-10">
@@ -86,15 +86,15 @@ export default function TestimonialSection({ storeFormData: propStoreFormData }:
         {/* Header Alignment */}
         <div className="text-center mb-20">
           <div className="flex items-center justify-center gap-4 mb-6">
-            <div className="h-px w-8 bg-gray-200" />
+            <div className="h-px w-8 bg-gray-200 dark:bg-slate-700" />
             <EditableElement targetId="courses3.home.testimonials.badge" fieldType="text" label="Testimonials Badge">
-              <span className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-400">Community Voices</span>
+              <span className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-400 dark:text-slate-400">Community Voices</span>
             </EditableElement>
-            <div className="h-px w-8 bg-gray-200" />
+            <div className="h-px w-8 bg-gray-200 dark:bg-slate-700" />
           </div>
           <EditableElement targetId="courses3.home.testimonials.title" fieldType="text" label="Testimonials Title">
-            <h2 className="text-5xl lg:text-6xl font-serif font-bold text-gray-900 tracking-tighter">
-              Voices of <span className="italic font-light text-gray-400">Excellence.</span>
+            <h2 className="text-5xl lg:text-6xl font-serif font-bold text-gray-900 dark:text-white tracking-tighter">
+              Voices of <span className="italic font-light text-gray-400 dark:text-slate-400">Excellence.</span>
             </h2>
           </EditableElement>
         </div>
@@ -150,17 +150,17 @@ export default function TestimonialSection({ storeFormData: propStoreFormData }:
                   </div>
 
                   <EditableElement targetId={`home.testimonials.items.${currentIndex}.quote`} fieldType="textarea" label="Testimonial Quote">
-                    <blockquote className="text-2xl lg:text-4xl font-serif font-medium text-gray-800 leading-[1.4] mb-10 italic">
+                    <blockquote className="text-2xl lg:text-4xl font-serif font-medium text-gray-800 dark:text-white leading-[1.4] mb-10 italic">
                       “{active.quote}”
                     </blockquote>
                   </EditableElement>
 
                   <div>
                     <EditableElement targetId={`home.testimonials.items.${currentIndex}.author`} fieldType="text" label="Author Name">
-                      <h4 className="text-xl font-bold text-gray-900 mb-1">{active.name}</h4>
+                      <h4 className="text-xl font-bold text-gray-900 dark:text-white mb-1">{active.name}</h4>
                     </EditableElement>
                     <EditableElement targetId={`home.testimonials.items.${currentIndex}.role`} fieldType="text" label="Author Role">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">
+                      <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-400">
                         {active.role}
                       </span>
                     </EditableElement>
@@ -174,23 +174,23 @@ export default function TestimonialSection({ storeFormData: propStoreFormData }:
                   <button 
                     type="button"
                     onClick={prev}
-                    className="w-12 h-12 rounded-full border border-gray-100 flex items-center justify-center hover:bg-gray-50 transition-colors group"
+                    className="w-12 h-12 rounded-full border border-gray-100 dark:border-slate-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors group"
                   >
-                    <ChevronLeftIcon className="w-5 h-5 text-gray-400 group-hover:text-gray-900" />
+                    <ChevronLeftIcon className="w-5 h-5 text-gray-400 dark:text-slate-400 group-hover:text-gray-900 dark:group-hover:text-white" />
                   </button>
                   <button 
                     type="button"
                     onClick={next}
-                    className="w-12 h-12 rounded-full border border-gray-100 flex items-center justify-center hover:bg-gray-50 transition-colors group"
+                    className="w-12 h-12 rounded-full border border-gray-100 dark:border-slate-800 flex items-center justify-center hover:bg-gray-50 dark:hover:bg-slate-800 transition-colors group"
                   >
-                    <ChevronRightIcon className="w-5 h-5 text-gray-400 group-hover:text-gray-900" />
+                    <ChevronRightIcon className="w-5 h-5 text-gray-400 dark:text-slate-400 group-hover:text-gray-900 dark:group-hover:text-white" />
                   </button>
                 </div>
 
                 {/* Counter / Progress */}
                 <div className="flex items-center gap-4">
-                  <span className="text-[10px] font-black text-gray-900">0{currentIndex + 1}</span>
-                  <div className="w-20 h-px bg-gray-100 relative overflow-hidden">
+                  <span className="text-[10px] font-black text-gray-900 dark:text-white">0{currentIndex + 1}</span>
+                  <div className="w-20 h-px bg-gray-100 dark:bg-slate-800 relative overflow-hidden">
                     <motion.div 
                       className="absolute inset-y-0 left-0"
                       initial={{ width: "0%" }}
@@ -198,7 +198,7 @@ export default function TestimonialSection({ storeFormData: propStoreFormData }:
                       style={{ backgroundColor: primaryColor }}
                     />
                   </div>
-                  <span className="text-[10px] font-black text-gray-300">0{testimonials.length}</span>
+                  <span className="text-[10px] font-black text-gray-300 dark:text-slate-400">0{testimonials.length}</span>
                 </div>
               </div>
             </div>

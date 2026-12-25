@@ -38,6 +38,10 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
     email: '',
     message: ''
   });
+  // An academy's own courses are the subjects a visitor can ask about.
+  const subjects: Array<{ id: string; label: string; code: string }> = (storeFormData as any)?.isCourseBusiness
+    ? [{ id: 'general', label: 'General Inquiry', code: 'GENERAL' }, ...((storeFormData as any).courses || []).slice(0, 3).map((c: any) => ({ id: c.id, label: c.title, code: c.title }))]
+    : (INQUIRY_TRACKS as any[]).map((x) => ({ code: x.label, ...x }));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   
@@ -52,7 +56,9 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
          const handleSubmit = async (e: React.FormEvent) => {
                 e.preventDefault();
                 setIsSubmitting(true);
-                const formattedContent = `NEW INQUIRY\n\nName: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.message}`;
+    setStatus('loading');
+    setSubmitStatus('idle');
+                const formattedContent = `NEW INQUIRY\n\nName: ${formData.name}\nEmail: ${formData.email}\nAbout: ${(subjects.find((x) => x.id === activeTrack) || subjects[0])?.label || "General"}\n\nMessage:\n${formData.message}`;
         
                 try {
                     const res = await fetch(`${apiBaseUrl}/conversations/send-to-admin`, {
@@ -62,9 +68,11 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                     });
                     if (!res.ok) throw new Error("API Error");
                     setSubmitStatus('success');
+        setStatus('success');
                     setFormData({ name: '', email: '', message: '' });
                 } catch (error) {
                     setSubmitStatus('error');
+        setStatus('idle');
                 } finally {
                     setIsSubmitting(false);
                 }
@@ -152,7 +160,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                     </EditableElement>
 
                     <EditableElement targetId="courses.home.cta.description" fieldType="textarea" label="CTA Description">
-                      <p className="text-gray-400 text-sm mb-8 font-light leading-relaxed">
+                      <p className="text-gray-400 dark:text-slate-400 text-sm mb-8 font-light leading-relaxed">
                         Transmit your details below to sync with academic planners, schedule a workspace demo, or lock in curriculum tracks.
                       </p>
                     </EditableElement>
@@ -162,7 +170,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                       {/* Name & Email Fields */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="relative">
-                          <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 pointer-events-none" />
+                          <UserIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 dark:text-slate-300 pointer-events-none" />
                           <input 
                             type="text"
                             name="name"
@@ -176,7 +184,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                         </div>
 
                         <div className="relative">
-                          <EnvelopeIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 pointer-events-none" />
+                          <EnvelopeIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-500 dark:text-slate-300 pointer-events-none" />
                           <input 
                             type="email"
                             name="email"
@@ -192,12 +200,12 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
 
                       {/* Course / Program Focus Selector */}
                       <div className="space-y-2">
-                        <label className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-gray-400 ml-1">
+                        <label className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-gray-400 dark:text-slate-400 ml-1">
                           <AcademicCapIcon className="h-3.5 w-3.5" style={{ color: accentColor }} />
                           Select Track Program
                         </label>
                         <div className="grid grid-cols-3 gap-2">
-                          {INQUIRY_TRACKS.map((track) => {
+                          {subjects.map((track) => {
                             const isSelected = activeTrack === track.id;
                             return (
                               <button
@@ -220,7 +228,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
 
                       {/* Message Box */}
                       <div className="relative">
-                        <ChatBubbleLeftRightIcon className="absolute left-4 top-4 h-4 w-4 text-gray-500 pointer-events-none" />
+                        <ChatBubbleLeftRightIcon className="absolute left-4 top-4 h-4 w-4 text-gray-500 dark:text-slate-300 pointer-events-none" />
                         <textarea 
                           name="message"
                           required
@@ -232,6 +240,8 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                           style={{ ['--tw-ring-color' as any]: primaryColor }}
                         />
                       </div>
+
+                      {submitStatus === 'error' && <p role="alert" className="text-sm font-semibold text-rose-300">Your message was not sent. Please check your connection and try again.</p>}
 
                       <motion.button
                         whileHover={{ scale: 1.01 }}
@@ -253,7 +263,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                         )}
                       </motion.button>
                       
-                      <p className="text-center text-[10px] text-gray-500 uppercase tracking-widest">
+                      <p className="text-center text-[10px] text-gray-500 dark:text-slate-300 uppercase tracking-widest">
                         High-value communication. Zero spam vectors.
                       </p>
                     </form>
@@ -272,13 +282,13 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                     
                     <div className="space-y-3 max-w-sm">
                       <h3 className="text-2xl font-bold text-white uppercase tracking-tight">Transmission Verified</h3>
-                      <p className="text-sm text-gray-400 leading-relaxed font-light">
+                      <p className="text-sm text-gray-400 dark:text-slate-400 leading-relaxed font-light">
                         Telemetry routed. Our team will establish an interface track with you at <span className="text-white font-semibold underline underline-offset-4">{formData.email}</span> within 12 hours.
                       </p>
                     </div>
 
-                    <div className="w-full bg-white/5 border border-white/10 rounded-2xl p-4 text-left font-mono text-[10px] text-gray-400 space-y-1 max-w-xs">
-                      <p className="text-[8px] font-black uppercase text-gray-500 tracking-widest">Route Metadata</p>
+                    <div className="w-full bg-white/5 border border-white/10 rounded-2xl p-4 text-left font-mono text-[10px] text-gray-400 dark:text-slate-400 space-y-1 max-w-xs">
+                      <p className="text-[8px] font-black uppercase text-gray-500 dark:text-slate-300 tracking-widest">Route Metadata</p>
                       <p><span className="text-white/60">OPERATOR:</span> {formData.name.toUpperCase()}</p>
                       <p><span className="text-white/60">PROGRAM_TRACK:</span> {activeTrack.toUpperCase()}</p>
                     </div>

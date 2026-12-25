@@ -693,7 +693,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
           taxonomy.educationModel === 'ONLINE_COURSES' ||
           taxonomy.educationModel === 'TRAINING_INSTITUTE'
         ) {
-          const instructorData = await getOnlineInstructorDashboardData(companyId, currentUserId);
+          const instructorData = await getOnlineInstructorDashboardData(companyId, currentUserId, await resolveAuthorizationContext(session.user as any, companyId).catch(() => null));
           return (
             <OnlineInstructorDashboard
               slug={slug}
@@ -716,7 +716,7 @@ export default async function AdminDashboardPage({ params }: DashboardProps) {
         }
 
         if (taxonomy.educationModel === 'HYBRID') {
-          const lmsInstructorData = await getOnlineInstructorDashboardData(companyId, currentUserId);
+          const lmsInstructorData = await getOnlineInstructorDashboardData(companyId, currentUserId, await resolveAuthorizationContext(session.user as any, companyId).catch(() => null));
           return (
             <HybridTeacherDashboardClient
               slug={slug}

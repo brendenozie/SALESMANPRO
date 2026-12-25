@@ -24,6 +24,8 @@ export type ProcessOrderPaymentInput = {
   phone?: string;
   mpesaPhone?: string | null;
   paymentData?: Record<string, any>;
+  /** Page a card gateway sends the customer back to. Build it on the server; never pass one from the browser. */
+  returnUrl?: string;
 };
 
 export async function processOrderPayment(input: ProcessOrderPaymentInput) {
@@ -254,6 +256,7 @@ export async function processOrderPayment(input: ProcessOrderPaymentInput) {
       order,
       email,
       resolved.credentials as PaystackCredentials,
+      input.returnUrl,
     );
 
     const reference =

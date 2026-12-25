@@ -4,6 +4,9 @@ import { NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { Prisma } from "@prisma/client";
+import { courseWriteRefusal } from "@/lib/lms/teaching";
+import { cleanCourseInfo } from "@/lib/lms/courseInfo";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { formatResponse } from "@/lib/formatResponse";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
@@ -26,6 +29,8 @@ const COURSE_SELECT = {
   status: true,
   courseType: true,
   isPublicStorefront: true,
+  duration: true,
+  publicInfo: true,
   companyId: true,
   departmentId: true,
   createdAt: true,
@@ -124,6 +129,10 @@ export const PATCH = withApiHandler(async (req, context: any) => {
   const body = parsed_body.data as any;
   const { academicLevelIds, educatorIds, id: updatedId, companyId: _ignoredCompanyId, ...data } = body;
   const targetCourseId = oldId;
+  const refusal = await courseWriteRefusal(context.authContext, existingCourse.companyId, oldId, body);
+  if (refusal) return formatResponse(false, null, refusal.message, refusal.status);
+  if (data.price !== undefined && !(Number(data.price) >= 0)) return formatResponse(false, null, "Price must be zero or more.", 400);
+  if (data.publicInfo !== undefined) data.publicInfo = cleanCourseInfo(data.publicInfo);
 
   if (data.price !== undefined) {
     data.price = Number(data.price);
@@ -160,6 +169,7 @@ export const PATCH = withApiHandler(async (req, context: any) => {
     });
 
       try {
+        await revalidateCompanyCache(existingCourse.companyId);
         await cacheDel(`tenant:${existingCourse.companyId}:courses:*`);
         await cacheDel(`admin:courses:*`);
       } catch (e) {}
@@ -197,6 +207,9 @@ export const DELETE = withApiHandler(async (req, context: any) => {
       return formatResponse(false, null, scope.error || "Forbidden", scope.status);
     }
 
+    const refusal = await courseWriteRefusal(context.authContext, existingCourse.companyId, courseId, { delete: true });
+    if (refusal) return formatResponse(false, null, refusal.message, refusal.status);
+
     await prisma.$transaction(async (tx) => {
       await tx.courseAcademicLevel.deleteMany({ where: { courseId } });
       await tx.courseEducatorAssignment.deleteMany({ where: { courseId } });
@@ -204,6 +217,7 @@ export const DELETE = withApiHandler(async (req, context: any) => {
     });
     
     try {
+      await revalidateCompanyCache(existingCourse.companyId);
       await cacheDel(`tenant:${existingCourse.companyId}:courses:*`);
       await cacheDel(`admin:courses:*`);
     } catch (e) {}

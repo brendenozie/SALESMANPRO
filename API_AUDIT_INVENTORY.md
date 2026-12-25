@@ -1,20 +1,20 @@
 # API Audit Inventory
 
-- **Git Commit**: `311acb79d`
-- **Discovered At**: `2026-12-25T04:14:48.004Z`
-- **Total Route Files**: **1603**
-- **Total HTTP Method Handlers (Audit Denominator)**: **2660**
-- **Total Audit Batches**: **154**
+- **Git Commit**: `61e937abf`
+- **Discovered At**: `2026-12-25T06:11:25.434Z`
+- **Total Route Files**: **1609**
+- **Total HTTP Method Handlers (Audit Denominator)**: **2671**
+- **Total Audit Batches**: **155**
 
 ## Denominator Breakdown
 
 ### By HTTP Method
 | Method | Handler Count |
 |---|---:|
-| GET | 1090 |
-| POST | 818 |
-| DELETE | 269 |
-| PATCH | 215 |
+| GET | 1095 |
+| POST | 820 |
+| DELETE | 271 |
+| PATCH | 217 |
 | PUT | 193 |
 | OPTIONS | 74 |
 | UNKNOWN | 1 |
@@ -24,35 +24,35 @@
 |---|---:|
 | P0 (Critical Security & Financial) | 1856 |
 | P1 (Core Multi-Tenant Operations) | 248 |
-| P2 (Platform & Verticals) | 430 |
+| P2 (Platform & Verticals) | 441 |
 | P3 (System, Cron & Utilities) | 126 |
 
 ### By Access Level (Static Initial Classification)
 | Access Level | Handler Count |
 |---|---:|
 | admin | 1552 |
-| authenticated | 528 |
-| unclassified_or_public | 405 |
+| authenticated | 538 |
+| unclassified_or_public | 406 |
 | super-admin | 132 |
 | cron | 21 |
 | webhook | 14 |
 | public | 8 |
 
 ### Infrastructure Signals (Route Files)
-- **Routes accessing Prisma/MongoDB**: 1213 / 1603
-- **Routes with external dependencies**: 308 / 1603
-- **Routes with cache signals**: 594 / 1603
-- **Routes with rate-limiting signals**: 1537 / 1603
+- **Routes accessing Prisma/MongoDB**: 1218 / 1609
+- **Routes with external dependencies**: 308 / 1609
+- **Routes with cache signals**: 594 / 1609
+- **Routes with rate-limiting signals**: 1543 / 1609
 
 ### Static Risk Flags (Initial Automated Triage — Requires Batch Verification)
 | Static Flag | Route Files Flagged |
 |---|---:|
-| `WILDCARD_CORS` | 1184 |
+| `WILDCARD_CORS` | 1190 |
 | `NO_AUTH_DETECTED` | 286 |
 | `NO_SCHEMA_VALIDATION_DETECTED` | 101 |
-| `BODY_COMPANY_ID_TRUST_RISK` | 85 |
+| `BODY_COMPANY_ID_TRUST_RISK` | 89 |
 | `NO_RATE_LIMIT` | 66 |
-| `UNBOUNDED_FINDMANY_RISK` | 28 |
+| `UNBOUNDED_FINDMANY_RISK` | 29 |
 | `NO_TRY_CATCH` | 28 |
 | `POTENTIAL_N_PLUS_1_LOOP` | 5 |
 
@@ -60,18 +60,18 @@
 | Category | Priority | Route Files | HTTP Handlers |
 |---|---|---:|---:|
 | admin | P0 | 860 | 1552 |
-| site | P2 | 93 | 133 |
+| site | P2 | 94 | 135 |
 | super-admin | P0 | 89 | 132 |
 | ai | P2 | 58 | 75 |
 | pos | P0 | 26 | 52 |
 | shop | P2 | 31 | 49 |
 | ghuba | P1 | 30 | 45 |
 | teacher | P1 | 26 | 37 |
+| lms | P2 | 18 | 34 |
 | school | P1 | 20 | 31 |
 | agent | P3 | 29 | 29 |
 | payments | P0 | 23 | 26 |
 | stores | P0 | 12 | 25 |
-| lms | P2 | 13 | 25 |
 | benefits | P3 | 15 | 24 |
 | services | P1 | 11 | 23 |
 | notifications | P2 | 9 | 22 |
@@ -2811,3 +2811,14 @@
 | API-0572-PUT | BATCH-058 | P0 | `/api/admin/property/blocks` | PUT | admin | withApiHandler(auth) | hostelBlock, hostelRoom, propertyLease | WILDCARD_CORS | NOT VERIFIED |
 | API-0574-POST | BATCH-058 | P0 | `/api/admin/property/deposits` | POST | admin | withApiHandler(auth) | propertyDeposit, propertyLease | WILDCARD_CORS | NOT VERIFIED |
 | API-1609-POST | BATCH-154 | P2 | `/api/site/[slug]/me/applications/[offerId]/documents` | POST | authenticated | getServerSession |  | — | NOT VERIFIED |
+| API-1610-POST | BATCH-155 | P2 | `/api/lms/announcements` | POST | authenticated | withApiHandler(auth) | courseEnrollment | WILDCARD_CORS | NOT VERIFIED |
+| API-1611-GET | BATCH-155 | P2 | `/api/lms/assessments` | GET | authenticated | withApiHandler(auth) | assignmentSubmission, courseAssignment, courseAssignmentQuestion, courseEnrollment | WILDCARD_CORS | NOT VERIFIED |
+| API-1611-POST | BATCH-155 | P2 | `/api/lms/assessments` | POST | authenticated | withApiHandler(auth) | assignmentSubmission, courseAssignment, courseAssignmentQuestion, courseEnrollment | WILDCARD_CORS | NOT VERIFIED |
+| API-1611-DELETE | BATCH-155 | P2 | `/api/lms/assessments` | DELETE | authenticated | withApiHandler(auth) | assignmentSubmission, courseAssignment, courseAssignmentQuestion, courseEnrollment | WILDCARD_CORS | NOT VERIFIED |
+| API-1612-GET | BATCH-155 | P2 | `/api/lms/checkout/status` | GET | authenticated | withApiHandler(auth) | courseEnrollment, customerOrder | WILDCARD_CORS | NOT VERIFIED |
+| API-1613-GET | BATCH-155 | P2 | `/api/lms/my-access` | GET | authenticated | withApiHandler(auth) |  | WILDCARD_CORS | NOT VERIFIED |
+| API-1160-DELETE | BATCH-109 | P2 | `/api/lms/reviews` | DELETE | unclassified_or_public | None | aIAgent, aIAgentTask, course, user | NO_AUTH_DETECTED, WILDCARD_CORS | NOT VERIFIED |
+| API-1614-GET | BATCH-155 | P2 | `/api/lms/submissions` | GET | authenticated | withApiHandler(auth) | assignmentSubmission, courseAssignment, educator | WILDCARD_CORS | NOT VERIFIED |
+| API-1614-PATCH | BATCH-155 | P2 | `/api/lms/submissions` | PATCH | authenticated | withApiHandler(auth) | assignmentSubmission, courseAssignment, educator | WILDCARD_CORS | NOT VERIFIED |
+| API-1615-GET | BATCH-155 | P2 | `/api/site/[slug]/me/courses` | GET | authenticated | withApiHandler(auth) | company, user | WILDCARD_CORS | NOT VERIFIED |
+| API-1615-PATCH | BATCH-155 | P2 | `/api/site/[slug]/me/courses` | PATCH | authenticated | withApiHandler(auth) | company, user | WILDCARD_CORS | NOT VERIFIED |

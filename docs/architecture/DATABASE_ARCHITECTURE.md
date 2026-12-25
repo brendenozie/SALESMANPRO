@@ -89,8 +89,8 @@ These coexist. `lib/services/unifiedBookingsReader.ts` reads them as one list.
 | `Student` | Learner, optionally linked to a user and parent. `admissionNumber` is globally unique, not per school |
 | `Parent` | Guardian |
 | `Educator` | Teacher or instructor |
-| `Course` | Course, shared by school and online learning |
-| `CourseEnrollment` | Student in a course |
+| `Course` | Course, shared by school and online learning. `publicInfo` holds what an academy's website says about it (`lib/lms/courseInfo.ts`) |
+| `CourseEnrollment` | A person in a course: `studentId` in schools, `userId` for online learners |
 
 ### Content, sync and AI
 

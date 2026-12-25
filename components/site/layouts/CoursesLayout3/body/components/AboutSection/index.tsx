@@ -1,5 +1,6 @@
 "use client";
 
+import { useAcademy, BRAND_TEXT, brandText } from '@/components/site/courses/academy';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -33,7 +34,8 @@ export default function AboutSection({ storeFormData: propStoreFormData }: { sto
   const aboutHeadline = storeFormData?.name ? `The Smarter Way to Learn with ${storeFormData.name}` : "The Smarter Way to Learn";
   const aboutDescription = storeFormData?.description || "Empower your academic journey with innovative tools and personalized learning paths. Our platform helps you master complex subjects with ease.";
   const aboutVideoThumbnail = storeFormData?.heroSlides?.[0]?.imageUrl || "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=2671&auto=format&fit=crop";
-  const aboutStats = storeFormData?.stats || [
+  const academy = useAcademy(storeFormData);
+  const aboutStats = academy ? (storeFormData?.stats?.length ? storeFormData.stats : academy.figures) : storeFormData?.stats || [
     { label: "Students", value: "5,000+" },
     { label: "Programs", value: "150+" },
     { label: "Educators", value: "50+" },
@@ -41,11 +43,11 @@ export default function AboutSection({ storeFormData: propStoreFormData }: { sto
   ];
 
   return (
-    <section className="relative py-24 lg:py-40 bg-white overflow-hidden">
+    <section className="relative py-24 lg:py-40 bg-white dark:bg-slate-950 overflow-hidden">
       {/* --- DESIGNER ACCENTS --- */}
       <div className="absolute top-0 left-0 w-full h-full pointer-events-none">
-        <div className="absolute top-1/2 right-0 w-1/4 h-px bg-gray-100" />
-        <div className="absolute top-0 right-[10%] w-px h-full bg-gray-50" />
+        <div className="absolute top-1/2 right-0 w-1/4 h-px bg-gray-100 dark:bg-slate-800" />
+        <div className="absolute top-0 right-[10%] w-px h-full bg-gray-50 dark:bg-slate-900" />
       </div>
 
       <div className="max-w-7xl mx-auto px-6 relative z-10">
@@ -60,19 +62,19 @@ export default function AboutSection({ storeFormData: propStoreFormData }: { sto
             >
               <div className="flex items-center gap-3 mb-8">
                 <EditableElement targetId="courses3.home.about.badge" fieldType="text" label="About Badge">
-                  <span className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-300">Our Impact</span>
+                  <span className="text-[10px] font-black uppercase tracking-[0.4em] text-gray-300 dark:text-slate-400">Our Impact</span>
                 </EditableElement>
-                <div className="h-px w-8 bg-gray-200" />
+                <div className="h-px w-8 bg-gray-200 dark:bg-slate-700" />
               </div>
 
               <EditableElement targetId="courses3.home.about.title" fieldType="text" label="About Headline">
-                <h2 className="text-4xl lg:text-6xl font-serif font-bold text-gray-900 leading-[1.1] mb-8 tracking-tighter">
+                <h2 className="text-4xl lg:text-6xl font-serif font-bold text-gray-900 dark:text-white leading-[1.1] mb-8 tracking-tighter">
                   {aboutHeadline}
                 </h2>
               </EditableElement>
 
               <EditableElement targetId="courses3.home.about.description" fieldType="textarea" label="About Description">
-                <p className="text-lg text-gray-500 leading-relaxed mb-12 font-medium">
+                <p className="text-lg text-gray-500 dark:text-slate-300 leading-relaxed mb-12 font-medium">
                   {aboutDescription}
                 </p>
               </EditableElement>
@@ -84,13 +86,13 @@ export default function AboutSection({ storeFormData: propStoreFormData }: { sto
                   return (
                     <div key={idx} className="group">
                       <div className="flex items-center gap-4 mb-3">
-                        <Icon className="w-5 h-5 text-gray-300 group-hover:text-gray-900 transition-colors" style={{ color: idx === 0 ? primaryColor : undefined }} />
+                        <Icon className="w-5 h-5 text-gray-300 dark:text-slate-400 group-hover:text-gray-900 dark:group-hover:text-white transition-colors" style={{ color: idx === 0 ? primaryColor : undefined }} />
                         <EditableElement targetId={`courses3.home.about.stat${idx}.label`} fieldType="text" label={`Stat ${idx + 1} Label`}>
-                          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{stat.label}</span>
+                          <span className="text-[10px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-400">{stat.label}</span>
                         </EditableElement>
                       </div>
                       <EditableElement targetId={`courses3.home.about.stat${idx}.value`} fieldType="text" label={`Stat ${idx + 1} Value`}>
-                        <p className="text-3xl font-serif font-bold text-gray-900 tracking-tighter">{stat.value}</p>
+                        <p className="text-3xl font-serif font-bold text-gray-900 dark:text-white tracking-tighter">{stat.value}</p>
                       </EditableElement>
                     </div>
                   );
@@ -102,7 +104,8 @@ export default function AboutSection({ storeFormData: propStoreFormData }: { sto
                   whileHover={{ scale: 1.05 }}
                   whileTap={{ scale: 0.95 }}
                   type="button"
-                  className="group flex items-center gap-6 text-[11px] font-black uppercase tracking-[0.3em] text-gray-900"
+                  onClick={academy ? () => academy.go('/courses/about') : undefined}
+                  className="group flex items-center gap-6 text-[11px] font-black uppercase tracking-[0.3em] text-gray-900 dark:text-white"
                 >
                   <div 
                     className="w-14 h-14 rounded-full flex items-center justify-center text-white transition-all group-hover:shadow-xl"
@@ -125,7 +128,7 @@ export default function AboutSection({ storeFormData: propStoreFormData }: { sto
               className="relative"
             >
               {/* Main Image with Architectural Border */}
-              <div className="relative bg-white p-4 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.15)] border border-gray-100">
+              <div className="relative bg-white dark:bg-slate-950 p-4 shadow-[0_50px_100px_-20px_rgba(0,0,0,0.15)] border border-gray-100 dark:border-slate-800">
                 <div className="relative aspect-[16/10] overflow-hidden">
                   <EditableElement targetId="courses3.home.about.videoThumbnail" fieldType="image" label="About Video Image">
                     <Image decoding="async"
@@ -140,9 +143,9 @@ export default function AboutSection({ storeFormData: propStoreFormData }: { sto
                   <div className="absolute inset-0 flex items-center justify-center bg-gray-900/10 backdrop-blur-[2px] hover:backdrop-blur-none transition-all cursor-pointer pointer-events-none">
                     <motion.div 
                       whileHover={{ scale: 1.1 }}
-                      className="w-24 h-24 rounded-full bg-white/90 flex items-center justify-center shadow-2xl backdrop-blur-md border border-white pointer-events-auto"
+                      className="w-24 h-24 rounded-full bg-white/90 dark:bg-slate-900/90 flex items-center justify-center shadow-2xl backdrop-blur-md border border-white pointer-events-auto"
                     >
-                      <PlayIcon className="w-6 h-6 ml-1" style={{ color: primaryColor }} />
+                      <PlayIcon className={`w-6 h-6 ml-1 ${BRAND_TEXT}`} style={brandText(primaryColor)} />
                     </motion.div>
                   </div>
                 </div>

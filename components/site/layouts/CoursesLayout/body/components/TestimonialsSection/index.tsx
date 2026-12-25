@@ -39,7 +39,7 @@ export default function TestimonialSection({ storeFormData }: any) {
   ];
 
   return (
-    <section className="py-32 bg-[#F8F9FB] overflow-hidden">
+    <section className="py-32 bg-[#F8F9FB] dark:bg-slate-950 overflow-hidden">
       <div className="max-w-7xl mx-auto px-6">
         
         {/* --- Section Header --- */}
@@ -49,13 +49,13 @@ export default function TestimonialSection({ storeFormData }: any) {
             whileInView={{ opacity: 1, y: 0 }}
             className="flex justify-center items-center gap-2 mb-4"
           >
-            <ChatBubbleLeftRightIcon className="w-5 h-5 text-slate-400" />
+            <ChatBubbleLeftRightIcon className="w-5 h-5 text-slate-400 dark:text-slate-400" />
             <EditableElement targetId="courses.home.testimonials.badge" fieldType="text" label="Testimonials Badge">
-              <span className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400">Voices of Success</span>
+              <span className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400 dark:text-slate-400">Voices of Success</span>
             </EditableElement>
           </motion.div>
           <EditableElement targetId="courses.home.testimonials.title" fieldType="html" label="Testimonials Title">
-            <h2 className="text-4xl md:text-5xl font-serif font-bold text-slate-900">
+            <h2 className="text-4xl md:text-5xl font-serif font-bold text-slate-900 dark:text-white">
               Trusted by <span className="italic font-light" style={{ color: primaryColor }}>Generations</span>
             </h2>
           </EditableElement>
@@ -70,7 +70,7 @@ export default function TestimonialSection({ storeFormData }: any) {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: idx * 0.1 }}
-              className="break-inside-avoid bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100 hover:shadow-xl transition-all duration-500 group"
+              className="break-inside-avoid bg-white dark:bg-slate-950 p-10 rounded-[2.5rem] shadow-sm border border-slate-100 dark:border-slate-800 hover:shadow-xl transition-all duration-500 group"
             >
               {/* Rating */}
               <div className="flex gap-1 mb-6">
@@ -85,13 +85,13 @@ export default function TestimonialSection({ storeFormData }: any) {
                 fieldType="text"
                 label={`Testimonial ${idx + 1} Quote`}
               >
-                <p className="text-slate-700 text-lg font-light leading-relaxed mb-8 italic">
+                <p className="text-slate-700 dark:text-slate-200 text-lg font-light leading-relaxed mb-8 italic">
                   "{t.quote || t.testimonialText}"
                 </p>
               </EditableElement>
 
               {/* Author Info */}
-              <div className="flex items-center gap-4 pt-6 border-t border-slate-50">
+              <div className="flex items-center gap-4 pt-6 border-t border-slate-50 dark:border-slate-800">
                 <EditableElement
                   targetId={`home.testimonials.items.${idx}.avatar`}
                   fieldType="image"
@@ -113,7 +113,7 @@ export default function TestimonialSection({ storeFormData }: any) {
                     label={`Testimonial ${idx + 1} Author`}
                     inline
                   >
-                    <h4 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+                    <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-wider">
                       {t.authorName}
                     </h4>
                   </EditableElement>
@@ -123,7 +123,7 @@ export default function TestimonialSection({ storeFormData }: any) {
                     label={`Testimonial ${idx + 1} Role`}
                     inline
                   >
-                    <p className="text-[10px] font-medium text-slate-400 uppercase tracking-widest">
+                    <p className="text-[10px] font-medium text-slate-400 dark:text-slate-400 uppercase tracking-widest">
                       {t.role || "Community Member"}
                     </p>
                   </EditableElement>
@@ -134,17 +134,17 @@ export default function TestimonialSection({ storeFormData }: any) {
         </div>
 
         {/* --- Trust Bar --- */}
-        <motion.div 
+        {!storeFormData?.isCourseBusiness && <motion.div 
           initial={{ opacity: 0 }}
           whileInView={{ opacity: 1 }}
-          className="mt-24 pt-12 border-t border-slate-200 flex flex-wrap justify-center items-center gap-12 opacity-50 grayscale hover:grayscale-0 transition-all duration-700"
+          className="mt-24 pt-12 border-t border-slate-200 dark:border-slate-800 flex flex-wrap justify-center items-center gap-12 opacity-50 grayscale hover:grayscale-0 transition-all duration-700"
         >
           {/* You could map through logos here, or use text marks */}
-          <span className="text-sm font-black tracking-[0.3em] text-slate-400">ACCREDITED</span>
-          <span className="text-sm font-black tracking-[0.3em] text-slate-400">EST. 1994</span>
-          <span className="text-sm font-black tracking-[0.3em] text-slate-400">GLOBAL REACH</span>
-          <span className="text-sm font-black tracking-[0.3em] text-slate-400">TOP-TIER FACULTY</span>
-        </motion.div>
+          <span className="text-sm font-black tracking-[0.3em] text-slate-400 dark:text-slate-400">ACCREDITED</span>
+          <span className="text-sm font-black tracking-[0.3em] text-slate-400 dark:text-slate-400">EST. 1994</span>
+          <span className="text-sm font-black tracking-[0.3em] text-slate-400 dark:text-slate-400">GLOBAL REACH</span>
+          <span className="text-sm font-black tracking-[0.3em] text-slate-400 dark:text-slate-400">TOP-TIER FACULTY</span>
+        </motion.div>}
       </div>
     </section>
   );

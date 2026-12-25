@@ -69,7 +69,8 @@ export const POST = withApiHandler(
       "Questions synced successfully",
       200
     );
-  }
+  },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "courseAssignment" } },
 );
 
 //  => {

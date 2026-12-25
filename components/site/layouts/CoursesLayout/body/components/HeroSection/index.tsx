@@ -1,5 +1,6 @@
 'use client';
 
+import { useAcademy } from '@/components/site/courses/academy';
 import React from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -57,6 +58,7 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
     }
   };
 
+  const academy = useAcademy(storeFormData);
   const itemVariants = {
     hidden: { opacity: 0, y: 25 },
     show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 80, damping: 15 } }
@@ -98,7 +100,7 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
           >
             {isEditorMode && slides.length > 1 && (
               <div className="mb-6 flex flex-wrap items-center gap-2 p-2 rounded-xl bg-slate-800/80 border border-slate-700">
-                <span className="text-xs font-semibold text-slate-300 mr-2">Edit Slide:</span>
+                <span className="text-xs font-semibold text-slate-300 dark:text-slate-400 mr-2">Edit Slide:</span>
                 {slides.map((_, i) => (
                   <button
                     key={i}
@@ -107,7 +109,7 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
                     className={`px-3 py-1 text-xs rounded-lg font-bold transition-all ${
                       currentSlide === i
                         ? 'bg-blue-600 text-white shadow-md'
-                        : 'text-slate-400 hover:bg-slate-700'
+                        : 'text-slate-400 dark:text-slate-400 hover:bg-slate-700'
                     }`}
                   >
                     Slide #{i + 1}
@@ -125,8 +127,8 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
                 label="Tagline"
                 inline
               >
-                <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] text-slate-400 md:text-slate-500">
-                  {storeFormData?.tagline || "Nurturing Excellence Since 1994"}
+                <span className="text-[10px] sm:text-xs font-black uppercase tracking-[0.25em] text-slate-400 dark:text-slate-400 md:text-slate-500">
+                  {storeFormData?.tagline || (academy ? "Learn at your own pace" : "Nurturing Excellence Since 1994")}
                 </span>
               </EditableElement>
             </motion.div>
@@ -156,9 +158,9 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
             >
               <motion.p 
                 variants={itemVariants}
-                className="text-sm sm:text-base md:text-lg text-slate-300 md:text-slate-600 dark:md:text-slate-400 mb-8 sm:mb-10 leading-relaxed font-normal max-w-lg"
+                className="text-sm sm:text-base md:text-lg text-slate-300 dark:text-slate-400 md:text-slate-600 dark:md:text-slate-400 mb-8 sm:mb-10 leading-relaxed font-normal max-w-lg"
               >
-                {activeHeroSlide?.subline || "A prestigious foundation for your child's future, combining traditional academic foundations with global technological innovation."}
+                {activeHeroSlide?.subline || (academy ? "Practical courses you can start today and follow from anywhere." : "A prestigious foundation for your child's future, combining traditional academic foundations with global technological innovation.")}
               </motion.p>
             </EditableElement>
 
@@ -175,17 +177,18 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
                   whileTap={{ scale: 0.98 }}
                   className="px-8 py-5 rounded-xl font-bold text-xs uppercase tracking-wider text-white shadow-xl shadow-slate-950/20 transition-all text-center"
                   style={{ backgroundColor: primaryColor }}
+                  onClick={academy ? () => academy.go('/courses/products') : undefined}
                 >
-                  Book a Private Tour
+                  {academy ? (activeHeroSlide as any)?.ctaText || "Browse Courses" : "Book a Private Tour"}
                 </motion.button>
               </EditableElement>
 
-              <button className="flex items-center justify-center gap-3 group px-4 py-3 rounded-xl hover:bg-slate-500/10 transition-colors duration-200">
+              <button type="button" onClick={academy ? () => academy.go('/courses/about') : undefined} className="flex items-center justify-center gap-3 group px-4 py-3 rounded-xl hover:bg-slate-500/10 transition-colors duration-200">
                 <div className="w-10 h-10 rounded-full bg-white dark:bg-slate-800 flex items-center justify-center shadow-md transition-transform group-hover:scale-105">
                   <PlayIcon className="w-3.5 h-3.5" style={{ color: primaryColor }} />
                 </div>
                 <span className="text-xs font-bold uppercase tracking-widest text-slate-200 md:text-slate-700 dark:md:text-slate-300">
-                  Explore Campus
+                  {academy ? "About Us" : "Explore Campus"}
                 </span>
               </button>
             </motion.div>
@@ -195,11 +198,11 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
               variants={itemVariants}
               className="mt-12 sm:mt-16 pt-6 sm:pt-8 border-t border-white/10 md:border-slate-200/60 dark:md:border-slate-800/60 grid grid-cols-3 gap-4 sm:gap-6"
             >
-              {[
+              {(academy ? academy.figures.slice(0, 3).map((f) => ({ ...f, icon: AcademicCapIcon })) : [
                 { label: 'Licensed PhDs', value: '45', icon: AcademicCapIcon },
                 { label: 'Global Awards', value: '12', icon: GlobeAltIcon },
                 { label: 'Student Safety', value: '100%', icon: UserGroupIcon },
-              ].map((stat, i) => (
+              ]).map((stat, i) => (
                 <div key={i} className="text-left group">
                   <div className="flex items-baseline space-x-1.5">
                     <span className="text-xl sm:text-2xl lg:text-3xl font-black text-white md:text-slate-900 dark:md:text-white tracking-tight leading-none">
@@ -207,7 +210,7 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
                     </span>
                     <stat.icon className="w-3.5 h-3.5 opacity-40 invisible sm:inline-block" style={{ color: secondaryColor }} />
                   </div>
-                  <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 md:text-slate-400 dark:md:text-slate-500 mt-2 line-clamp-1">
+                  <p className="text-[9px] font-bold uppercase tracking-widest text-slate-400 dark:text-slate-400 md:text-slate-400 dark:md:text-slate-500 mt-2 line-clamp-1">
                     {stat.label}
                   </p>
                 </div>
@@ -218,7 +221,7 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
       </div>
 
       {/* 3. FLOATING AMBIENT SOCIAL VALIDATION DECK */}
-      <motion.div 
+      {!academy && <motion.div 
         initial={{ opacity: 0, scale: 0.95, y: 30 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ delay: 0.9, duration: 0.7, ease: "easeOut" }}
@@ -231,7 +234,7 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
               key={idx} 
               className="w-7 h-7 rounded-full border-2 border-slate-900 bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center shadow-md"
             >
-              <span className="text-[9px] font-black text-slate-300 tracking-tighter">{char}</span>
+              <span className="text-[9px] font-black text-slate-300 dark:text-slate-400 tracking-tighter">{char}</span>
             </div>
           ))}
         </div>
@@ -239,7 +242,7 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
           <p className="text-[10px] font-extrabold text-white leading-none uppercase tracking-wider">
             Joined by 500+ Families
           </p>
-          <span className="text-[8px] text-slate-400 tracking-normal block mt-1 font-medium">Community vetted</span>
+          <span className="text-[8px] text-slate-400 dark:text-slate-400 tracking-normal block mt-1 font-medium">Community vetted</span>
         </div>
         <motion.button 
           whileHover={{ scale: 1.05 }}
@@ -250,7 +253,7 @@ export default function PristineHero({ storeFormData }: PristineHeroProps) {
         >
           <ArrowRightIcon className="w-4 h-4" />
         </motion.button>
-      </motion.div>
+      </motion.div>}
 
     </section>
   );

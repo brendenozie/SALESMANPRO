@@ -1,5 +1,6 @@
 "use client";
 
+import { useAcademy, BRAND_TEXT, brandText } from '@/components/site/courses/academy';
 import React from 'react';
 import { 
   CheckBadgeIcon, 
@@ -22,7 +23,7 @@ const SchoolSection = ({ storeFormData: propStoreFormData }: { storeFormData?: a
   const accentColor = storeFormData?.themeSettings?.secondaryColor || '#d4af37'; 
 
   const headline = storeFormData?.name || "A Foundation Built on Excellence";
-  const description = storeFormData?.description || "Providing a world-class junior primary education where character development meets academic rigor. We prepare your child for the global stage.";
+  const description = storeFormData?.description || (storeFormData?.isCourseBusiness ? "Practical courses you can start today and follow from anywhere." : "Providing a world-class junior primary education where character development meets academic rigor. We prepare your child for the global stage.");
 
   const IconMap: any = {
     AcademicCapIcon: AcademicCapIcon,
@@ -31,6 +32,7 @@ const SchoolSection = ({ storeFormData: propStoreFormData }: { storeFormData?: a
     CheckCircleIcon: ShieldCheckIcon,
   };
 
+  const academy = useAcademy(storeFormData);
   const coreValues = storeFormData?.CoreValues?.slice(0, 4) || [
     { title: "Academic Rigor", icon: "AcademicCapIcon" },
     { title: "Character Formation", icon: "CheckCircleIcon" },
@@ -39,10 +41,10 @@ const SchoolSection = ({ storeFormData: propStoreFormData }: { storeFormData?: a
   ];
 
   return (
-    <section className="relative py-24 lg:py-40 bg-white overflow-hidden">
+    <section className="relative py-24 lg:py-40 bg-white dark:bg-slate-950 overflow-hidden">
       {/* --- BACKGROUND ELEMENTS --- */}
-      <div className="absolute top-0 right-0 w-1/3 h-full bg-gray-50/50 -z-10" />
-      <div className="absolute top-20 left-10 text-[10rem] font-serif font-black text-gray-50 opacity-[0.05] select-none pointer-events-none uppercase tracking-tighter">
+      <div className="absolute top-0 right-0 w-1/3 h-full bg-gray-50/50 dark:bg-slate-900/50 -z-10" />
+      <div className="absolute top-20 left-10 text-[10rem] font-serif font-black text-gray-50 dark:text-slate-900 opacity-[0.05] select-none pointer-events-none uppercase tracking-tighter">
         Academy
       </div>
 
@@ -60,20 +62,20 @@ const SchoolSection = ({ storeFormData: propStoreFormData }: { storeFormData?: a
               <div className="flex items-center gap-4 mb-8">
                 <div className="h-[2px] w-12" style={{ backgroundColor: accentColor }} />
                 <EditableElement targetId="courses3.home.school.badge" fieldType="text" label="School Badge">
-                  <span className="text-[10px] font-black tracking-[0.4em] uppercase text-gray-400">
+                  <span className="text-[10px] font-black tracking-[0.4em] uppercase text-gray-400 dark:text-slate-400">
                     Institutional Profile
                   </span>
                 </EditableElement>
               </div>
 
               <EditableElement targetId="courses3.home.school.title" fieldType="text" label="School Headline">
-                <h2 className="text-5xl lg:text-6xl font-serif font-bold text-gray-900 leading-[1.05] mb-10 tracking-tighter">
+                <h2 className="text-5xl lg:text-6xl font-serif font-bold text-gray-900 dark:text-white leading-[1.05] mb-10 tracking-tighter">
                   {headline}
                 </h2>
               </EditableElement>
 
               <EditableElement targetId="courses3.home.school.description" fieldType="textarea" label="School Description">
-                <p className="text-xl text-gray-600 leading-relaxed mb-12 font-medium">
+                <p className="text-xl text-gray-600 dark:text-slate-300 leading-relaxed mb-12 font-medium">
                   {description}
                 </p>
               </EditableElement>
@@ -86,13 +88,13 @@ const SchoolSection = ({ storeFormData: propStoreFormData }: { storeFormData?: a
                     <motion.div 
                       key={idx} 
                       whileHover={{ y: -5 }}
-                      className="p-6 bg-white border border-gray-100 shadow-[0_10px_30px_-15px_rgba(0,0,0,0.05)] flex flex-col gap-4"
+                      className="p-6 bg-white dark:bg-slate-950 border border-gray-100 dark:border-slate-800 shadow-[0_10px_30px_-15px_rgba(0,0,0,0.05)] flex flex-col gap-4"
                     >
-                      <div className="w-10 h-10 flex items-center justify-center bg-gray-50 text-gray-900">
-                        <Icon className="w-5 h-5" style={{ color: primaryColor }} />
+                      <div className="w-10 h-10 flex items-center justify-center bg-gray-50 dark:bg-slate-900 text-gray-900 dark:text-white">
+                        <Icon className={`w-5 h-5 ${BRAND_TEXT}`} style={brandText(primaryColor)} />
                       </div>
                       <EditableElement targetId={`courses3.home.school.value${idx}.title`} fieldType="text" label={`Value ${idx + 1}`}>
-                        <h4 className="font-black text-gray-900 text-[11px] uppercase tracking-widest leading-tight">
+                        <h4 className="font-black text-gray-900 dark:text-white text-[11px] uppercase tracking-widest leading-tight">
                           {item.title}
                         </h4>
                       </EditableElement>
@@ -107,15 +109,16 @@ const SchoolSection = ({ storeFormData: propStoreFormData }: { storeFormData?: a
                     whileHover={{ scale: 1.05 }}
                     whileTap={{ scale: 0.95 }}
                     type="button"
+                    onClick={academy ? () => academy.go('/courses/products') : undefined}
                     className="w-full sm:w-auto px-10 py-5 text-white text-[11px] font-black uppercase tracking-[0.2em] shadow-2xl transition-all"
                     style={{ backgroundColor: primaryColor }}
                   >
-                    Book Private Tour
+                    {academy ? "Browse Courses" : "Book Private Tour"}
                   </motion.button>
                 </EditableElement>
                 <EditableElement targetId="courses3.home.school.prospectusCta" fieldType="text" label="Prospectus Button">
-                  <button type="button" className="text-[11px] font-black uppercase tracking-[0.2em] text-gray-400 hover:text-gray-900 transition-colors flex items-center gap-3 group">
-                    Institutional Prospectus
+                  <button type="button" onClick={academy ? () => academy.go('/courses/contact') : undefined} className="text-[11px] font-black uppercase tracking-[0.2em] text-gray-400 dark:text-slate-400 hover:text-gray-900 dark:hover:text-white transition-colors flex items-center gap-3 group">
+                    {academy ? "Ask a Question" : "Institutional Prospectus"}
                     <ArrowRightIcon className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
                   </button>
                 </EditableElement>
@@ -132,7 +135,7 @@ const SchoolSection = ({ storeFormData: propStoreFormData }: { storeFormData?: a
                 initial={{ opacity: 0, scale: 0.95 }}
                 whileInView={{ opacity: 1, scale: 1 }}
                 viewport={{ once: true }}
-                className="col-start-1 col-end-10 row-start-1 row-end-11 relative overflow-hidden bg-gray-100 border-[12px] border-white shadow-2xl z-20"
+                className="col-start-1 col-end-10 row-start-1 row-end-11 relative overflow-hidden bg-gray-100 dark:bg-slate-800 border-[12px] border-white shadow-2xl z-20"
               >
                 <EditableElement targetId="courses3.home.school.mainImage" fieldType="image" label="Main School Image">
                   <Image decoding="async" 
@@ -150,7 +153,7 @@ const SchoolSection = ({ storeFormData: propStoreFormData }: { storeFormData?: a
                 whileInView={{ opacity: 1, x: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: 0.2 }}
-                className="col-start-8 col-end-13 row-start-6 row-end-13 relative overflow-hidden border-[12px] border-white shadow-2xl z-30 bg-gray-200"
+                className="col-start-8 col-end-13 row-start-6 row-end-13 relative overflow-hidden border-[12px] border-white shadow-2xl z-30 bg-gray-200 dark:bg-slate-700"
               >
                 <EditableElement targetId="courses3.home.school.secondaryImage" fieldType="image" label="Secondary School Image">
                   <Image decoding="async" 
@@ -163,29 +166,29 @@ const SchoolSection = ({ storeFormData: propStoreFormData }: { storeFormData?: a
               </motion.div>
 
               {/* Floating Trust Metric Card */}
-              <motion.div 
+              {!academy && <motion.div 
                 initial={{ opacity: 0, y: 20 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: 0.4 }}
-                className="absolute left-[-10%] bottom-10 z-40 bg-white p-8 shadow-2xl border border-gray-50 hidden xl:block max-w-[200px]"
+                className="absolute left-[-10%] bottom-10 z-40 bg-white dark:bg-slate-950 p-8 shadow-2xl border border-gray-50 dark:border-slate-800 hidden xl:block max-w-[200px]"
               >
                 <div className="flex items-center gap-3 mb-4">
                   <div className="w-2 h-2 rounded-full" style={{ backgroundColor: accentColor }} />
-                  <span className="text-[9px] font-black uppercase tracking-widest text-gray-400">Certified Excellence</span>
+                  <span className="text-[9px] font-black uppercase tracking-widest text-gray-400 dark:text-slate-400">Certified Excellence</span>
                 </div>
                 <EditableElement targetId="courses3.home.school.metricValue" fieldType="text" label="Metric Value">
-                  <p className="text-3xl font-serif font-bold text-gray-900 tracking-tighter">100%</p>
+                  <p className="text-3xl font-serif font-bold text-gray-900 dark:text-white tracking-tighter">100%</p>
                 </EditableElement>
                 <EditableElement targetId="courses3.home.school.metricDescription" fieldType="textarea" label="Metric Description">
-                  <p className="text-[10px] text-gray-500 font-medium mt-1 leading-relaxed">
+                  <p className="text-[10px] text-gray-500 dark:text-slate-300 font-medium mt-1 leading-relaxed">
                     Compliance with Global Pedagogy Standards for 2026.
                   </p>
                 </EditableElement>
-              </motion.div>
+              </motion.div>}
 
               {/* Decorative Geometric Accent */}
-              <div className="absolute top-10 right-0 w-32 h-32 border-r-2 border-t-2 border-gray-100 -z-10" />
+              <div className="absolute top-10 right-0 w-32 h-32 border-r-2 border-t-2 border-gray-100 dark:border-slate-800 -z-10" />
             </div>
           </div>
 

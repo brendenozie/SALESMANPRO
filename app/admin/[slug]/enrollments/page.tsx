@@ -6,7 +6,9 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
-import EnrollmentsClient, { EnrollmentRow } from "./EnrollmentsClient";
+import { courseScope } from "@/lib/lms/access";
+import { listEnrolments } from "@/lib/lms/enrolmentList";
+import EnrollmentsClient from "./EnrollmentsClient";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -23,7 +25,7 @@ export default async function EnrollmentsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Academy not found.</div>;
   }
-  await requireAdminPage(company, "enrollments");
+  const auth = await requireAdminPage(company, "enrollments");
 
   const userRole = (session.user as any)?.role?.toUpperCase() || "";
   const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);
@@ -46,91 +48,14 @@ export default async function EnrollmentsPage({ params }: PageProps) {
     );
   }
 
-  const [enrollments, courses] = await Promise.all([
-    prisma.courseEnrollment.findMany({
-      where: { course: { companyId: company.id } },
-      orderBy: { enrolledAt: "desc" },
-      take: 300,
-      select: {
-        id: true,
-        courseId: true,
-        userId: true,
-        orderId: true,
-        progress: true,
-        lessonsCompleted: true,
-        status: true,
-        enrolledAt: true,
-        course: { select: { id: true, title: true, code: true, price: true } },
-        student: {
-          select: {
-            firstName: true,
-            lastName: true,
-            contactEmail: true,
-            user: { select: { id: true, name: true, email: true } },
-          },
-        },
-      },
-    }),
+  const [initialRows, courses] = await Promise.all([
+    listEnrolments(company.id, auth),
     prisma.course.findMany({
-      where: { companyId: company.id },
+      where: { AND: [{ companyId: company.id }, await courseScope(auth, company.id)] },
       select: { id: true, title: true, code: true, price: true },
       orderBy: { title: "asc" },
     }),
   ]);
-
-  const orderIds = Array.from(new Set(enrollments.map((e) => e.orderId).filter(Boolean))) as string[];
-  const userIds = Array.from(new Set(enrollments.map((e) => e.userId).filter(Boolean))) as string[];
-
-  const [orders, users] = await Promise.all([
-    orderIds.length > 0
-      ? prisma.customerOrder.findMany({
-          where: { companyId: company.id, id: { in: orderIds } },
-          select: { id: true, paymentStatus: true, totalFinalPrice: true, totalPrice: true },
-        })
-      : Promise.resolve([]),
-    userIds.length > 0
-      ? prisma.user.findMany({
-          where: { id: { in: userIds } },
-          select: { id: true, name: true, email: true },
-        })
-      : Promise.resolve([]),
-  ]);
-
-  const orderById = new Map(orders.map((o) => [o.id, o]));
-  const userById = new Map(users.map((u) => [u.id, u]));
-
-  const initialRows: EnrollmentRow[] = enrollments.map((e) => {
-    const linkedUser = e.userId ? userById.get(e.userId) : null;
-    const learnerName =
-      e.student?.user?.name ||
-      `${e.student?.firstName || ""} ${e.student?.lastName || ""}`.trim() ||
-      linkedUser?.name ||
-      "Online Learner";
-    const learnerEmail =
-      e.student?.user?.email ||
-      e.student?.contactEmail ||
-      linkedUser?.email ||
-      "";
-    const order = e.orderId ? orderById.get(e.orderId) : null;
-
-    return {
-      id: e.id,
-      courseId: e.courseId,
-      courseTitle: e.course?.title || "Course",
-      courseCode: e.course?.code || "",
-      coursePrice: Number(e.course?.price || 0),
-      userId: e.userId || e.student?.user?.id || null,
-      learnerName,
-      learnerEmail,
-      progress: Number(e.progress || 0),
-      lessonsCompleted: Number(e.lessonsCompleted || 0),
-      status: e.status,
-      enrolledAt: e.enrolledAt.toISOString(),
-      orderId: e.orderId || null,
-      paymentStatus: order?.paymentStatus || (Number(e.course?.price || 0) === 0 ? "FREE" : "MANUAL"),
-      orderAmount: order ? Number(order.totalFinalPrice ?? order.totalPrice ?? 0) : 0,
-    };
-  });
 
   return (
     <EnrollmentsClient

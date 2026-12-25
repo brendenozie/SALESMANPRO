@@ -1,3 +1,4 @@
+import { courseRevenue } from "@/lib/lms/revenue";
 /**
  * lib/multi-vertical-dashboard-service.ts
  *
@@ -3195,8 +3196,10 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
         where: { companyId, status: "COMPLETED", createdAt: { gte: yearStart } },
       })
       .catch(() => ({ _sum: { amount: 0 } })),
-    prisma.payment
-      .count({ where: { companyId, status: "PENDING" } })
+    // A card or M-Pesa prompt that was started and not finished has no payment record yet, only its order.
+    prisma.customerOrder
+      .findMany({ where: { companyId, paymentStatus: { in: ["PENDING", "INITIATED"] }, createdAt: { gte: new Date(now.getTime() - 14 * 86_400_000) } }, select: { channelMetadata: true }, take: 1000 })
+      .then((orders) => orders.filter((o) => (o.channelMetadata as any)?.courseId).length)
       .catch(() => 0),
     prisma.payment
       .findMany({
@@ -3238,7 +3241,7 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
       .findMany({
         where: { companyId, taskType: "LMS_LIVE_SESSION" },
         orderBy: { createdAt: "desc" },
-        take: 5,
+        take: 200,
       })
       .catch(() => []),
     prisma.testimonial
@@ -3263,7 +3266,7 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
   });
 
   const enrollments = enrollmentsRaw as any[];
-  const activeEnrollments = enrollments.filter((e: any) => e.status === "ENROLLED");
+  const activeEnrollments = enrollments.filter((e: any) => e.status === "ENROLLED" || e.status === "IN_PROGRESS");
   const completedEnrollments = enrollments.filter((e: any) => e.status === "COMPLETED");
   const newEnrollmentsThisMonth = enrollments.filter(
     (e: any) => e.enrolledAt && new Date(e.enrolledAt) >= monthStart
@@ -3274,7 +3277,7 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
   const draftCoursesExact = (courseStatusCounts as any[]).find((r) => r.status === "DRAFT")?._count ?? draftCourses.length;
 
   const totalEnrollmentsExact = (enrollmentStatusCounts as any[]).reduce((s, r) => s + Number(r._count || 0), 0);
-  const activeEnrollmentsExact = (enrollmentStatusCounts as any[]).find((r) => r.status === "ENROLLED")?._count ?? activeEnrollments.length;
+  const activeEnrollmentsExact = (enrollmentStatusCounts as any[]).filter((r) => r.status === "ENROLLED" || r.status === "IN_PROGRESS").reduce((s, r) => s + Number(r._count || 0), 0);
   const completedEnrollmentsExact = (enrollmentStatusCounts as any[]).find((r) => r.status === "COMPLETED")?._count ?? completedEnrollments.length;
 
   const avgProgress =
@@ -3337,39 +3340,17 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
     if (bucket) bucket.enrollments += 1;
   }
 
-  // Course-level revenue from linked CustomerOrder records
-  const enrollmentOrderIds = Array.from(
-    new Set(enrollments.map((e: any) => e.orderId).filter(Boolean))
-  ) as string[];
-  const linkedOrders =
-    enrollmentOrderIds.length > 0
-      ? await prisma.customerOrder
-          .findMany({
-            where: {
-              companyId,
-              id: { in: enrollmentOrderIds },
-              status: { not: "CANCELLED" },
-            },
-            select: { id: true, totalFinalPrice: true, totalPrice: true },
-          })
-          .catch(() => [])
-      : [];
-  const orderAmountById = new Map<string, number>();
-  for (const ord of linkedOrders as any[]) {
-    orderAmountById.set(ord.id, Number(ord.totalFinalPrice ?? ord.totalPrice ?? 0));
-  }
-  const revenueByCourseId = new Map<string, number>();
-  for (const e of enrollments) {
-    if (!e.courseId || !e.orderId) continue;
-    const amt = orderAmountById.get(e.orderId) || 0;
-    revenueByCourseId.set(e.courseId, (revenueByCourseId.get(e.courseId) || 0) + amt);
-  }
+  // Course-level revenue from confirmed orders, shared with instructor payouts
+  const revenueByCourseId = (await courseRevenue(companyId).catch(() => ({ byCourse: new Map<string, number>() }))).byCourse;
+  const learnerNames = new Map(
+    (await prisma.user.findMany({ where: { id: { in: Array.from(new Set(enrollments.map((e: any) => e.userId).filter(Boolean))) as string[] } }, select: { id: true, name: true, email: true } }).catch(() => [])).map((u) => [u.id, u]),
+  );
 
   // Stuck / drop-off learners (>14 days enrolled, <10% progress, not completed)
   const fourteenDaysAgo = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
   const stuckLearnersAll = enrollments.filter(
     (e: any) =>
-      e.status !== "COMPLETED" &&
+      !["COMPLETED", "DROPPED"].includes(e.status) &&
       Number(e.progress || 0) < 10 &&
       e.enrolledAt &&
       new Date(e.enrolledAt) < fourteenDaysAgo
@@ -3452,8 +3433,8 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
       learnerName:
         e.student?.user?.name ||
         `${e.student?.firstName || ""} ${e.student?.lastName || ""}`.trim() ||
-        "Online Learner",
-      email: e.student?.user?.email || "",
+        learnerNames.get(e.userId)?.name || learnerNames.get(e.userId)?.email || "Online Learner",
+      email: e.student?.user?.email || learnerNames.get(e.userId)?.email || "",
       courseTitle: e.course?.title || "Course",
       progress: Number(e.progress || 0),
       daysSinceEnrolled: Math.max(
@@ -3466,7 +3447,7 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
       learnerName:
         e.student?.user?.name ||
         `${e.student?.firstName || ""} ${e.student?.lastName || ""}`.trim() ||
-        "Online Learner",
+        learnerNames.get(e.userId)?.name || learnerNames.get(e.userId)?.email || "Online Learner",
       courseTitle: e.course?.title || "Course",
       progress: Number(e.progress || 0),
       status: e.status,
@@ -3492,7 +3473,10 @@ export async function getOnlineCoursesDashboardData(companyId: string) {
       id: s.id,
       title: s?.output?.title || s?.result?.title || s?.title || "Live Session",
       scheduledAt: s?.output?.scheduledAt || s?.result?.scheduledAt || "",
-    })),
+    }))
+      .filter((s) => new Date(s.scheduledAt).getTime() > now.getTime() - 3 * 3600_000)
+      .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
+      .slice(0, 5),
     tasks: (openTasksRaw as any[]).map((t: any) => ({
       id: t.id,
       name: t.taskName,

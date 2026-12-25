@@ -1,179 +1,96 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { verifyAuth } from "@/lib/verifyAuth";
-import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
-import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
-
+import { assertEducationModel } from "@/lib/education/educationModelGuard";
+import { courseScope, LMS_MANAGE, LMS_MODELS, LmsError, requireCourseAccess, staffAccess, staffCourse } from "@/lib/lms/access";
+import { answer } from "@/lib/lms/http";
+import { teacherRecord } from "@/lib/lms/teaching";
+import { notifyAcademy, notifyLearners } from "@/lib/lms/notifications";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const payloadSchema = z.object({}).passthrough();
-export const GET = withApiHandler(async (request: Request, context: any) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success || !auth.user?.id) {
-    return formatResponse(false, null, auth.error || "Unauthorized", 401);
-  }
+const payloadSchema = z.object({ courseId: z.string(), content: z.string().trim().min(1).max(4000) }).passthrough();
 
-  const { searchParams } = new URL(request.url);
-  const requestedCompanyId = searchParams.get("companyId");
-  const courseId = searchParams.get("courseId");
-
-  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
-  if (!scope.authorized || !scope.companyId) {
-    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
-  }
-  const companyId = scope.companyId;
-
-  const topics = await prisma.discussionTopic.findMany({
-    where: {
-      companyId,
-      ...(courseId && isValidObjectId(courseId) ? { courseId } : {}),
-    },
-    include: {
-      course: { select: { id: true, title: true } },
-      posts: {
-        orderBy: { createdAt: "desc" },
-        take: 50,
-        include: {
-          createdBy: { select: { id: true, name: true, role: true } },
-        },
-      },
-    },
-    orderBy: { createdAt: "desc" },
-  });
-
-  const posts = topics.flatMap((t) =>
-    t.posts.map((p) => ({
-      id: p.id,
-      topicId: t.id,
-      courseId: t.courseId,
-      courseTitle: (t as any).course?.title || "Course",
-      content: p.content,
-      authorName: p.createdBy?.name || "Learner",
-      authorRole: p.createdBy?.role || "STUDENT",
-      createdAt: p.createdAt?.toISOString() || new Date().toISOString(),
-    }))
-  );
-
-  return formatResponse(true, posts, "Course Q&A fetched", 200);
+const present = (p: any, topic: { id: string; courseId?: string | null; courseTitle?: string }) => ({
+  id: p.id, topicId: topic.id, courseId: topic.courseId, courseTitle: topic.courseTitle || "Course", content: p.content,
+  authorName: p.createdBy?.name || "Learner", authorRole: p.createdBy?.role || "STUDENT", createdAt: (p.createdAt || new Date()).toISOString(),
 });
 
-export const POST = withApiHandler(async (request: Request, context: any) => {
-  const auth = { success: Boolean(context?.user?.id), user: context?.user as any, error: "Unauthorized" };
-  if (!auth.success || !auth.user?.id) return formatResponse(false, null, "Authentication required", 401);
-  const parsedBody = await parseJsonBody(request, payloadSchema);
-  if (!parsedBody.success) return parsedBody.response;
-  const body = parsedBody.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
-  const { courseId, content } = body;
-
-  if (!companyId || !courseId || !content?.trim()) {
-    return formatResponse(false, null, "companyId, courseId, and content are required", 400);
-  }
-
-  try {
-    await assertEducationModel(
-      companyId,
-      ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"],
-      "Course Q&A"
-    );
-  } catch (err: any) {
-    if (err instanceof EducationModelError) {
-      const modelErrorMsg = err.message || "Education model restriction";
-      return formatResponse(false, null, modelErrorMsg, err.statusCode);
+export const GET = withApiHandler(async (request: Request, context: any) =>
+  answer(async () => {
+    const { searchParams } = new URL(request.url);
+    const courseId = searchParams.get("courseId");
+    let where: any;
+    if (courseId) {
+      const access = await requireCourseAccess(context.user, courseId);
+      if (access.staff) await staffCourse(access.staff, access.course.companyId, courseId);
+      where = { courseId };
+    } else {
+      // Every course at once is for the people who run them.
+      const companyId = searchParams.get("companyId") || context.user?.companyId;
+      const auth = isValidObjectId(companyId) ? await staffAccess(context.user, companyId!) : null;
+      if (!auth) throw new LmsError("Forbidden", 403);
+      where = { companyId, course: { is: { AND: [{ companyId }, await courseScope(auth, companyId)] } } };
     }
-    throw err;
-  }
-
-  // Find or create the course Q&A DiscussionTopic
-  let topic = await prisma.discussionTopic.findFirst({
-    where: { companyId, courseId },
-  });
-
-  if (!topic) {
-    let educator = await prisma.educator.findFirst({
-      where: { companyId },
-      select: { id: true },
+    const topics = await prisma.discussionTopic.findMany({
+      where,
+      include: { course: { select: { title: true } }, posts: { orderBy: { createdAt: "desc" }, take: 50, include: { createdBy: { select: { id: true, name: true, role: true } } } } },
+      orderBy: { createdAt: "desc" },
+      take: 200,
     });
-    if (!educator) {
-      educator = await prisma.educator.create({
-        data: {
-          companyId,
-          userId: auth.user.id,
-          loginCode: Math.floor(100000 + Math.random() * 900000).toString(),
-        },
+    return formatResponse(true, topics.flatMap((t) => t.posts.map((p) => present(p, { id: t.id, courseId: t.courseId, courseTitle: t.course?.title }))), "Course Q&A fetched", 200);
+  }),
+);
+
+export const POST = withApiHandler(async (request: Request, context: any) =>
+  answer(async () => {
+    const parsed = await parseJsonBody(request, payloadSchema);
+    if (!parsed.success) return parsed.response;
+    const { courseId, content } = parsed.data;
+    const access = await requireCourseAccess(context.user, courseId);
+    const { companyId, title } = access.course;
+    await assertEducationModel(companyId, [...LMS_MODELS], "Course Q&A");
+    if (access.staff) await staffCourse(access.staff, companyId, courseId);
+
+    let topic = await prisma.discussionTopic.findFirst({ where: { companyId, courseId }, select: { id: true } });
+    if (!topic) {
+      const educatorId = await teacherRecord(companyId, courseId);
+      topic = await prisma.discussionTopic.create({
+        data: { companyId, courseId, title: "Course Q&A", content: "Ask questions and discuss course lessons with your instructor and peers.", createdById: educatorId },
         select: { id: true },
       });
     }
-    topic = await prisma.discussionTopic.create({
-      data: {
-        companyId,
-        courseId,
-        title: "Course Q&A",
-        content: "Ask questions and discuss course lessons with your instructor and peers.",
-        createdById: educator.id,
-      },
+
+    const post = await prisma.discussionPost.create({
+      data: { topicId: topic.id, companyId, createdById: context.user.id, content },
+      include: { createdBy: { select: { id: true, name: true, role: true } } },
     });
-  }
+    const author = post.createdBy?.name || "A learner";
+    if (access.staff) {
+      const asked = await prisma.discussionPost.findMany({ where: { topicId: topic.id, createdById: { not: context.user.id } }, select: { createdById: true }, distinct: ["createdById"], take: 500 });
+      const learners = await prisma.courseEnrollment.findMany({ where: { courseId, userId: { in: asked.map((a) => a.createdById) } }, select: { userId: true } });
+      await notifyLearners({ companyId, courseId, userIds: learners.map((l) => l.userId), key: `lms-answer:${post.id}`, title: `Reply in ${title}`, message: `${author}: ${content.slice(0, 400)}` });
+    } else {
+      await notifyAcademy({ companyId, courseId, page: "discussions", key: `lms-question:${post.id}`, title: `Question about ${title}`, message: `${author}: ${content.slice(0, 300)}`, exceptUserId: context.user.id });
+    }
+    return formatResponse(true, present(post, { id: topic.id, courseId, courseTitle: title }), "Question posted", 201);
+  }),
+);
 
-  const post = await prisma.discussionPost.create({
-    data: {
-      topicId: topic.id,
-      companyId,
-      createdById: auth.user.id,
-      content: content.trim(),
-    },
-    include: {
-      createdBy: { select: { id: true, name: true, role: true } },
-    },
-  });
-
-  return formatResponse(
-    true,
-    {
-      id: post.id,
-      topicId: topic.id,
-      content: post.content,
-      authorName: post.createdBy?.name || "Learner",
-      authorRole: post.createdBy?.role || "STUDENT",
-      createdAt: post.createdAt?.toISOString() || new Date().toISOString(),
-    },
-    "Question posted",
-    201
-  );
-});
-
-export const DELETE = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success || !auth.user?.id) {
-    return formatResponse(false, null, auth.error || "Unauthorized", 401);
-  }
-
-  const { searchParams } = new URL(request.url);
-  const id = searchParams.get("id");
-  if (!isValidObjectId(id)) {
-    return formatResponse(false, null, "Valid post id is required", 400);
-  }
-
-  const post = await prisma.discussionPost.findUnique({
-    where: { id: id! },
-    select: { id: true, companyId: true, createdById: true },
-  });
-  if (!post || !post.companyId) {
-    return formatResponse(false, null, "Discussion post not found", 404);
-  }
-
-  const scope = await resolveAuthorizedCompany(auth.user, post.companyId);
-  const userRole = String(auth.user.role || "").toUpperCase();
-  const isAdmin = ["SUPER_ADMIN", "ADMIN", "EDUCATOR", "TEACHER", "TUTOR", "LECTURER"].includes(userRole);
-  if (!scope.authorized && post.createdById !== auth.user.id) {
-    return formatResponse(false, null, "Forbidden", 403);
-  }
-  if (post.createdById !== auth.user.id && !isAdmin) {
-    return formatResponse(false, null, "Forbidden: Admin or Instructor role required", 403);
-  }
-
-  await prisma.discussionPost.delete({ where: { id: post.id } });
-  return formatResponse(true, { id: post.id }, "Discussion post deleted", 200);
-});
+export const DELETE = withApiHandler(async (request: Request, context: any) =>
+  answer(async () => {
+    const id = new URL(request.url).searchParams.get("id");
+    const post = isValidObjectId(id)
+      ? await prisma.discussionPost.findUnique({ where: { id: id! }, select: { id: true, companyId: true, createdById: true, topic: { select: { courseId: true } } } })
+      : null;
+    if (!post?.companyId) throw new LmsError("Discussion post not found", 404);
+    if (post.createdById !== context.user.id) {
+      const auth = await staffAccess(context.user, post.companyId, LMS_MANAGE);
+      if (!auth) throw new LmsError("Forbidden: Admin or Instructor role required", 403);
+      if (post.topic?.courseId) await staffCourse(auth, post.companyId, post.topic.courseId);
+    }
+    await prisma.discussionPost.delete({ where: { id: post.id } });
+    return formatResponse(true, { id: post.id }, "Discussion post deleted", 200);
+  }),
+);

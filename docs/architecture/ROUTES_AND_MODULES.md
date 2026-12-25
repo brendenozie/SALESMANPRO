@@ -35,7 +35,8 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | Webhooks | `app/api/webhooks/`, `app/api/mpesa/` | Provider signature or shared secret |
 | POS and devices | `app/api/pos/`, `app/api/devices/`, `app/api/access/` | Per handler |
 | Staff and agents | `app/api/agent/`, `app/api/staff/`, `app/api/attendance/` | Per handler |
-| School | `app/api/school/`, `app/api/teacher/`, `app/api/student/`, `app/api/parent/`, `app/api/lms/`, `app/api/learning/` | `resolveSchoolActorContext` or per handler |
+| School | `app/api/school/`, `app/api/teacher/`, `app/api/student/`, `app/api/parent/`, `app/api/learning/` | `resolveSchoolActorContext` or per handler |
+| Online courses | `app/api/lms/`, `app/api/site/[slug]/me/courses/` | Staff routes: `school.view`, `school.manage` or `finance.*`. Learner routes: `courseAccess` in `lib/lms/access.ts`. Public: reviews, checkout preview, certificate check |
 | Services | `app/api/services/`, `app/api/site/[slug]/me/bookings/` | `services.view` or `services.manage`; staff with `OWN_RECORDS` get only their own work. Public: `availability`, `quote`, `bookings` (POST), `bookings/public`, `queue/public`, `app/api/site/[slug]/booking-info/` |
 | Healthcare | `app/api/admin/health-*/`, `app/api/admin/patients/`, `doctors/`, `prescriptions/`; `app/api/doctor/`, `app/api/patient/`; `app/api/site/[slug]/me/healthcare/` | `healthcare.*` permissions; the portals show a person's own records. Public: `app/api/site/[slug]/healthcare/booking/` |
 | Fitness | `app/api/fitness/` | Per handler |
@@ -59,7 +60,7 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | Marketplace | listing pages in admin, `app/ghuba/seller/` | `app/api/ghuba/` | `lib/marketplace/` |
 | Finance | `app/admin/[slug]/finance/` | `app/api/admin/finance/` | `lib/finance/`, `lib/etims/` |
 | School | academic, class, exam and fee pages in admin | `app/api/school/`, `app/api/admin/cbc/` | `lib/school/`, `lib/learning-engine/` |
-| Courses | `app/admin/[slug]/courses/`, `app/admin/[slug]/course-builder/` | `app/api/lms/` | `lib/lms/`, `lib/education/` |
+| Online courses | `app/admin/[slug]/courses/`, `course-builder/`, `course-assignments/`, `enrollments/`, `certificates/`, `discussions/`, `learning-paths/`, `payouts/`; storefront `app/site/[slug]/courses/` | `app/api/lms/`, `app/api/admin/course*/` | `lib/lms/`, `lib/education/` |
 | Services | `app/admin/[slug]/appointments/`, `job-cards/`, `staff-schedules/`, `services/`; storefronts `app/site/[slug]/service-provider/` and `bookings/` (see `docs/booking-appointments.md`) with shared parts in `components/site/services/` | `app/api/services/` | `lib/services/` |
 | Blog and content | `app/admin/[slug]/blogs/`, `writers/`, `inquiries/`; storefront `app/site/[slug]/blog/` with shared parts in `components/blog/` | `app/api/admin/post-blog/`, `app/api/admin/[slug]/blogs/`, `app/api/site/[slug]/blog/` | `lib/blog/` |
 | Media and entertainment | `app/admin/[slug]/media-*/`, `podcast/`; storefront `app/site/[slug]/media/` with shared parts in `components/site/layouts/MediaLayout/shared.tsx`. Articles and episodes open in the blog pages | `app/api/admin/videos*/`, `photo*/`, `content/`, `podcasts/`, `media-*/`, `sponsors/`; `app/api/content/` (access, checkout, stream); `app/api/site/[slug]/media/`, `me/content`, `me/purchases` | `lib/media/` |

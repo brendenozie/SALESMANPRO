@@ -151,6 +151,10 @@ const handleEnroll = async (courseId: string) => {
       body: JSON.stringify({ companyId, courseId }),
     });
     const json = await res.json();
+    if (res.status === 402) {
+      router.push(`/site/${slug}/courses/checkout?courseId=${courseId}`);
+      return;
+    }
     if (!res.ok || !json.success) {
       setEnrollMessage(json.message || "Unable to enrol in this course.");
       return;
@@ -169,7 +173,7 @@ const resumeHref = data.resumeTarget
   }`
   : data.enrolledCourses[0]
     ? `/admin/${slug}/learn/${data.enrolledCourses[0].courseId}`
-    : `/admin/${slug}/learning-paths`;
+    : `/site/${slug}/courses/profile?tab=sessions`;
 
 return (
   <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-6 lg:p-8 font-sans">
@@ -216,7 +220,7 @@ return (
           ) : (
             <div className="flex flex-wrap items-center gap-2.5">
               <Link
-                href={`/admin/${slug}/learning-paths`}
+                href={`/site/${slug}/courses/profile?tab=sessions`}
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold shadow-sm transition"
               >
                 <MapIcon className="w-4 h-4" />
@@ -318,7 +322,7 @@ return (
         ctaLabel={data.resumeTarget ? "Open Course Player" : "Browse Pathways"}
         ctaHref={resumeHref}
         secondaryLabel="Live Sessions & Paths"
-        secondaryHref={`/admin/${slug}/learning-paths`}
+        secondaryHref={`/site/${slug}/courses/profile?tab=sessions`}
       />
 
       {/* 3b. Missions & Adaptive Mastery */}
@@ -336,7 +340,7 @@ return (
             My Enrolled Courses
           </h2>
           <Link
-            href={`/admin/${slug}/learning-paths`}
+            href={`/site/${slug}/courses/profile?tab=sessions`}
             className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline inline-flex items-center gap-1"
           >
             Learning Pathways <ArrowRightIcon className="w-3.5 h-3.5" />
@@ -376,7 +380,7 @@ return (
               Certificates &amp; Completed Courses
             </h2>
             <Link
-              href={`/admin/${slug}/certificates`}
+              href={`/site/${slug}/courses/profile?tab=certificates`}
               className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
             >
               All Certificates
@@ -419,7 +423,7 @@ return (
           </p>
           <div className="pt-1 flex flex-col gap-2">
             <Link
-              href={`/admin/${slug}/learning-paths`}
+              href={`/site/${slug}/courses/profile?tab=sessions`}
               className="inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold transition"
             >
               <span>Live Sessions &amp; Pathways</span>

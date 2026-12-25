@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
+import { staffAccess } from "@/lib/lms/access";
 import prisma from "@/server/db/prismadb";
 import { generateDocument } from "@/lib/documents/engine";
 import { DocumentType } from "@/lib/documents/types";
@@ -89,6 +90,8 @@ export async function GET(
 
     // Resolve tenant companyId from source entity to enforce multi-tenant isolation
     let resolvedCompanyId: string | null = null;
+    // Learners may belong to another business, or to none, and still download what they earned.
+    let ownsCertificate = false;
 
     if (isPreview) {
       resolvedCompanyId = requestedCompanyId || (session?.user as any)?.companyId || "sample-company";
@@ -225,10 +228,15 @@ export async function GET(
     } else if (docType === "CERTIFICATE") {
       const courseCert = await prisma.courseCertificate.findUnique({
         where: { id },
-        select: { companyId: true },
+        select: { companyId: true, userId: true },
       });
       if (courseCert?.companyId) {
         resolvedCompanyId = courseCert.companyId;
+        const viewer = session?.user as any;
+        ownsCertificate = Boolean(viewer?.id && courseCert.userId === viewer.id);
+        if (!ownsCertificate && !(await staffAccess(viewer, courseCert.companyId))) {
+          return NextResponse.json({ error: "Certificate not found" }, { status: 404 });
+        }
       } else {
         const studentId = id.includes(":") ? id.split(":")[0] : id;
         const student = await prisma.student.findUnique({
@@ -255,6 +263,7 @@ export async function GET(
     const sessionUser = session?.user as any;
     if (
       !isPreview &&
+      !ownsCertificate &&
       sessionUser?.companyId &&
       sessionUser?.role !== "SUPER_ADMIN" &&
       resolvedCompanyId &&

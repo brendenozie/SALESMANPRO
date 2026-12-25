@@ -4263,8 +4263,13 @@ export const getCategoryMenus = (
             minTier: "Ghuba Starter",
           },
           {
-            label: "Assessments & Certifications",
-            href: `/admin/${adminSlug}/grading-report-card`,
+            label: "Quizzes & Assignments",
+            href: `/admin/${adminSlug}/course-assignments`,
+            minTier: "Ghuba Starter",
+          },
+          {
+            label: "Certificates",
+            href: `/admin/${adminSlug}/certificates`,
             minTier: "Ghuba Starter",
           },
         ],
@@ -4273,6 +4278,11 @@ export const getCategoryMenus = (
         label: "Trainees & Trainers",
         icon: UsersIcon,
         subItems: [
+          {
+            label: "Enrolments & Progress",
+            href: `/admin/${adminSlug}/enrollments`,
+            minTier: "Ghuba Starter",
+          },
           {
             label: "Trainees",
             href: `/admin/${adminSlug}/students`,

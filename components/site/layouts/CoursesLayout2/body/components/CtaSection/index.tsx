@@ -1,4 +1,5 @@
 "use client";
+import { BRAND_TEXT, brandText } from '@/components/site/courses/academy';
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -30,6 +31,7 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
   const { storeFormData: contextStoreFormData } = useStoreContext() || {};
   const storeData = propStoreFormData || contextStoreFormData;
   
+  const isAcademy = Boolean((storeData as any)?.isCourseBusiness);
   const primaryColor = storeData?.themeSettings?.primaryColor || '#1e40af';
 
   const [status, setStatus] = useState<'idle' | 'loading' | 'success'>('idle');
@@ -40,6 +42,10 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
     message: ''
   });
 
+  // An academy's own courses are the subjects a visitor can ask about.
+  const subjects: Array<{ id: string; label: string; code: string }> = isAcademy
+    ? [{ id: 'general', label: 'General Inquiry', code: 'GENERAL' }, ...((storeData as any).courses || []).slice(0, 3).map((c: any) => ({ id: c.id, label: c.title, code: c.title }))]
+    : (PROGRAM_COHORTS as any[]).map((x) => ({ code: x.label, ...x }));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitStatus, setSubmitStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL || "/api";
@@ -52,7 +58,9 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    const formattedContent = `NEW INQUIRY\n\nName: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.message}`;
+    setStatus('loading');
+    setSubmitStatus('idle');
+    const formattedContent = `NEW INQUIRY\n\nName: ${formData.name}\nEmail: ${formData.email}\nAbout: ${(subjects.find((x) => x.id === activeCohort) || subjects[0])?.label || "General"}\n\nMessage:\n${formData.message}`;
 
     try {
       const res = await fetch(`${apiBaseUrl}/conversations/send-to-admin`, {
@@ -62,9 +70,11 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
       });
       if (!res.ok) throw new Error("API Error");
       setSubmitStatus('success');
+        setStatus('success');
       setFormData({ name: '', email: '', message: '' });
     } catch (error) {
       setSubmitStatus('error');
+        setStatus('idle');
     } finally {
       setIsSubmitting(false);
     }
@@ -110,25 +120,25 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
                 <div className="flex items-center gap-3">
                   <AcademicCapIcon className="w-5 h-5 text-white" />
                   <EditableElement targetId="courses2.home.cta.badge" fieldType="text" label="CTA Badge">
-                    <span className="text-[11px] font-black uppercase tracking-[0.4em] text-gray-500">
-                      Admissions 2026/27
+                    <span className="text-[11px] font-black uppercase tracking-[0.4em] text-gray-500 dark:text-slate-300">
+                      {isAcademy ? "Enrol Online" : "Admissions 2026/27"}
                     </span>
                   </EditableElement>
                 </div>
                 
                 <EditableElement targetId="courses2.home.cta.title" fieldType="text" label="CTA Title">
                   <h2 className="text-5xl lg:text-7xl font-bold text-white leading-[0.9] tracking-tighter">
-                    Secure your place in the <br />
-                    <span className="text-gray-500 italic font-light">next cohort.</span>
+                    {isAcademy ? "Take the" : "Secure your place in the"} <br />
+                    <span className="text-gray-500 dark:text-slate-300 italic font-light">{isAcademy ? "next step." : "next cohort."}</span>
                   </h2>
                 </EditableElement>
 
                 <div className="flex flex-wrap items-center gap-8 pt-4">
-                  <div className="flex items-center gap-3 text-gray-400 border-l border-gray-800 pl-6">
-                    <ShieldCheckIcon className="w-5 h-5" style={{ color: primaryColor }} />
+                  <div className="flex items-center gap-3 text-gray-400 dark:text-slate-400 border-l border-gray-800 pl-6">
+                    <ShieldCheckIcon className={`w-5 h-5 ${BRAND_TEXT}`} style={brandText(primaryColor)} />
                     <EditableElement targetId="courses2.home.cta.verificationText" fieldType="text" label="Verification Badge">
                       <span className="text-[10px] font-black uppercase tracking-widest">
-                        Verified Institution
+                        {isAcademy ? "Learn at your own pace" : "Verified Institution"}
                       </span>
                     </EditableElement>
                   </div>
@@ -136,7 +146,7 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
               </motion.div>
 
               {/* Social Proof Cohort Avatars */}
-              <div className="mt-16 pt-8 border-t border-gray-800/60 flex items-center gap-5 relative z-10">
+              {!isAcademy && <div className="mt-16 pt-8 border-t border-gray-800/60 flex items-center gap-5 relative z-10">
                 <div className="flex -space-x-3">
                   {[1, 2, 3, 4].map(i => (
                     <div key={i} className="w-10 h-10 border-2 border-gray-900 overflow-hidden grayscale contrast-125">
@@ -150,10 +160,10 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
                     </div>
                   ))}
                 </div>
-                <p className="text-[9px] font-black text-gray-500 uppercase tracking-[0.2em]">
+                <p className="text-[9px] font-black text-gray-500 dark:text-slate-300 uppercase tracking-[0.2em]">
                   Joined by 2.4k+ Global Professionals
                 </p>
-              </div>
+              </div>}
             </div>
 
             {/* Right Side: Interactive Inquiry Terminal (5 Columns) */}
@@ -172,7 +182,7 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
                         <h3 className="text-xl font-bold text-white mb-2 tracking-tight">Executive Inquiry</h3>
                       </EditableElement>
                       <EditableElement targetId="courses2.home.cta.terminalDescription" fieldType="textarea" label="Terminal Description">
-                        <p className="text-gray-500 text-xs leading-relaxed font-medium uppercase tracking-wider">
+                        <p className="text-gray-500 dark:text-slate-300 text-xs leading-relaxed font-medium uppercase tracking-wider">
                           Initiate correspondence with institutional program coordinators.
                         </p>
                       </EditableElement>
@@ -182,7 +192,7 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
                       
                       {/* Name Line Input */}
                       <div className="relative border-b border-gray-700 pb-1 group focus-within:border-white transition-colors">
-                        <UserIcon className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-600" />
+                        <UserIcon className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-600 dark:text-slate-300" />
                         <input 
                           type="text" 
                           name="name" 
@@ -196,7 +206,7 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
 
                       {/* Email Line Input */}
                       <div className="relative border-b border-gray-700 pb-1 group focus-within:border-white transition-colors">
-                        <EnvelopeIcon className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-600" />
+                        <EnvelopeIcon className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-600 dark:text-slate-300" />
                         <input 
                           type="email" 
                           name="email" 
@@ -210,9 +220,9 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
 
                       {/* Cohort Track Radio Group */}
                       <div className="space-y-3 pt-2">
-                        <label className="text-[9px] font-black uppercase tracking-widest text-gray-500">Selected Track</label>
+                        <label className="text-[9px] font-black uppercase tracking-widest text-gray-500 dark:text-slate-300">Selected Track</label>
                         <div className="grid grid-cols-3 gap-2">
-                          {PROGRAM_COHORTS.map(cohort => (
+                          {subjects.map(cohort => (
                             <button
                               key={cohort.id}
                               type="button"
@@ -220,7 +230,7 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
                               className={`py-2 px-1 text-[9px] font-mono border transition-all text-center ${
                                 activeCohort === cohort.id 
                                   ? 'border-white bg-white text-black font-bold' 
-                                  : 'border-gray-800 text-gray-500 hover:border-gray-700'
+                                  : 'border-gray-800 text-gray-500 dark:text-slate-300 hover:border-gray-700'
                               }`}
                             >
                               {cohort.code}
@@ -231,7 +241,7 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
 
                       {/* Message Line Input */}
                       <div className="relative border-b border-gray-700 pb-1 group focus-within:border-white transition-colors">
-                        <ChatBubbleBottomCenterTextIcon className="absolute left-0 top-3 h-4 w-4 text-gray-600" />
+                        <ChatBubbleBottomCenterTextIcon className="absolute left-0 top-3 h-4 w-4 text-gray-600 dark:text-slate-300" />
                         <textarea 
                           name="message"
                           required
@@ -244,6 +254,7 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
                       </div>
 
                       {/* Submit Frame */}
+                      {submitStatus === 'error' && <p role="alert" className="text-sm font-semibold text-rose-300">Your message was not sent. Please check your connection and try again.</p>}
                       <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
@@ -279,13 +290,13 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
                     
                     <div className="space-y-2">
                       <h3 className="text-sm font-black uppercase tracking-widest text-white">Transmission Verified</h3>
-                      <p className="text-xs text-gray-500 leading-relaxed font-mono uppercase">
-                        Secure routing synchronized. Our admissions coordinator will reach you at <span className="text-white underline underline-offset-4">{formData.email.toLowerCase()}</span> within 12 business hours.
+                      <p className="text-xs text-gray-500 dark:text-slate-300 leading-relaxed font-mono uppercase">
+                        Secure routing synchronized. {isAcademy ? "Our team" : "Our admissions coordinator"} will reach you at <span className="text-white underline underline-offset-4">{formData.email.toLowerCase()}</span> within 12 business hours.
                       </p>
                     </div>
 
-                    <div className="w-full bg-white/5 border border-gray-800 p-4 text-left font-mono text-[9px] text-gray-400 space-y-1.5">
-                      <p className="text-[8px] font-black text-gray-600 uppercase tracking-widest">Routing Ticket Information</p>
+                    <div className="w-full bg-white/5 border border-gray-800 p-4 text-left font-mono text-[9px] text-gray-400 dark:text-slate-400 space-y-1.5">
+                      <p className="text-[8px] font-black text-gray-600 dark:text-slate-300 uppercase tracking-widest">Routing Ticket Information</p>
                       <p><span className="text-white/60">CANDIDATE:</span> {formData.name.toUpperCase()}</p>
                       <p><span className="text-white/60">TRACK_ID:</span> {activeCohort.toUpperCase()}</p>
                     </div>
@@ -293,7 +304,7 @@ export default function ProfessionalCTA({ storeFormData: propStoreFormData }: Pr
                     <button
                       type="button"
                       onClick={handleReset}
-                      className="text-[10px] font-mono uppercase tracking-widest text-gray-400 hover:text-white underline underline-offset-4 transition-colors"
+                      className="text-[10px] font-mono uppercase tracking-widest text-gray-400 dark:text-slate-400 hover:text-white underline underline-offset-4 transition-colors"
                     >
                       Initialize New Session
                     </button>

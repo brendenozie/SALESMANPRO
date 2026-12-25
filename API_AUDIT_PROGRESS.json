@@ -1,40 +1,40 @@
 {
   "summary": {
-    "gitCommit": "311acb79d",
-    "discoveredAt": "2026-12-25T04:14:48.004Z",
-    "totalRouteFiles": 1603,
-    "totalHandlers": 2660,
-    "totalBatches": 154,
+    "gitCommit": "61e937abf",
+    "discoveredAt": "2026-12-25T06:11:25.434Z",
+    "totalRouteFiles": 1609,
+    "totalHandlers": 2671,
+    "totalBatches": 155,
     "byPriorityTier": {
       "P0": 1856,
       "P1": 248,
-      "P2": 430,
+      "P2": 441,
       "P3": 126
     },
     "byMethod": {
-      "GET": 1090,
-      "POST": 818,
-      "PATCH": 215,
-      "DELETE": 269,
+      "GET": 1095,
+      "POST": 820,
+      "PATCH": 217,
+      "DELETE": 271,
       "PUT": 193,
       "UNKNOWN": 1,
       "OPTIONS": 74
     },
     "byAccessLevel": {
-      "unclassified_or_public": 405,
-      "authenticated": 528,
+      "unclassified_or_public": 406,
+      "authenticated": 538,
       "admin": 1552,
       "webhook": 14,
       "super-admin": 132,
       "cron": 21,
       "public": 8
     },
-    "withPrismaAccess": 1213,
+    "withPrismaAccess": 1218,
     "withExternalDeps": 308,
     "withCacheSignals": 594,
-    "withRateLimit": 1537,
+    "withRateLimit": 1543,
     "auditStatusCounts": {
-      "NOT VERIFIED": 378,
+      "NOT VERIFIED": 389,
       "IN PROGRESS": 0,
       "PASS": 2282,
       "PASS WITH WARNINGS": 0,
@@ -2335,7 +2335,7 @@
         "app/api/lms/quizzes/submit/route.ts",
         "app/api/lms/reviews/route.ts"
       ],
-      "handlerCount": 24
+      "handlerCount": 25
     },
     {
       "batchId": "BATCH-110",
@@ -3276,6 +3276,23 @@
         "app/api/site/[slug]/me/applications/[offerId]/documents/route.ts"
       ],
       "handlerCount": 1
+    },
+    {
+      "batchId": "BATCH-155",
+      "priorityTier": "P2",
+      "categories": [
+        "lms",
+        "site"
+      ],
+      "routeFiles": [
+        "app/api/lms/announcements/route.ts",
+        "app/api/lms/assessments/route.ts",
+        "app/api/lms/checkout/status/route.ts",
+        "app/api/lms/my-access/route.ts",
+        "app/api/lms/submissions/route.ts",
+        "app/api/site/[slug]/me/courses/route.ts"
+      ],
+      "handlerCount": 10
     }
   ],
   "handlers": [
@@ -150656,6 +150673,551 @@
       ],
       "staticFlags": [],
       "lineCount": 44,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1610-POST",
+      "routeFile": "app/api/lms/announcements/route.ts",
+      "endpoint": "/api/lms/announcements",
+      "httpMethod": "POST",
+      "category": "lms",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "courseEnrollment"
+      ],
+      "prismaOps": [
+        "courseEnrollment.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 29,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1611-GET",
+      "routeFile": "app/api/lms/assessments/route.ts",
+      "endpoint": "/api/lms/assessments",
+      "httpMethod": "GET",
+      "category": "lms",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "ownershipCheck",
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "assignmentSubmission",
+        "courseAssignment",
+        "courseAssignmentQuestion",
+        "courseEnrollment"
+      ],
+      "prismaOps": [
+        "$transaction",
+        "assignmentSubmission.count",
+        "courseAssignment.create",
+        "courseAssignment.delete",
+        "courseAssignment.findFirst",
+        "courseAssignment.findMany",
+        "courseAssignment.update",
+        "courseAssignmentQuestion.create",
+        "courseAssignmentQuestion.deleteMany",
+        "courseEnrollment.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 109,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1611-POST",
+      "routeFile": "app/api/lms/assessments/route.ts",
+      "endpoint": "/api/lms/assessments",
+      "httpMethod": "POST",
+      "category": "lms",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "ownershipCheck",
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "assignmentSubmission",
+        "courseAssignment",
+        "courseAssignmentQuestion",
+        "courseEnrollment"
+      ],
+      "prismaOps": [
+        "$transaction",
+        "assignmentSubmission.count",
+        "courseAssignment.create",
+        "courseAssignment.delete",
+        "courseAssignment.findFirst",
+        "courseAssignment.findMany",
+        "courseAssignment.update",
+        "courseAssignmentQuestion.create",
+        "courseAssignmentQuestion.deleteMany",
+        "courseEnrollment.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 109,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1611-DELETE",
+      "routeFile": "app/api/lms/assessments/route.ts",
+      "endpoint": "/api/lms/assessments",
+      "httpMethod": "DELETE",
+      "category": "lms",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "ownershipCheck",
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "assignmentSubmission",
+        "courseAssignment",
+        "courseAssignmentQuestion",
+        "courseEnrollment"
+      ],
+      "prismaOps": [
+        "$transaction",
+        "assignmentSubmission.count",
+        "courseAssignment.create",
+        "courseAssignment.delete",
+        "courseAssignment.findFirst",
+        "courseAssignment.findMany",
+        "courseAssignment.update",
+        "courseAssignmentQuestion.create",
+        "courseAssignmentQuestion.deleteMany",
+        "courseEnrollment.findMany"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 109,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1612-GET",
+      "routeFile": "app/api/lms/checkout/status/route.ts",
+      "endpoint": "/api/lms/checkout/status",
+      "httpMethod": "GET",
+      "category": "lms",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "courseEnrollment",
+        "customerOrder"
+      ],
+      "prismaOps": [
+        "courseEnrollment.findFirst",
+        "customerOrder.findUnique"
+      ],
+      "externalDependencies": [
+        "M-Pesa",
+        "WhatsApp/Meta"
+      ],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 33,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1613-GET",
+      "routeFile": "app/api/lms/my-access/route.ts",
+      "endpoint": "/api/lms/my-access",
+      "httpMethod": "GET",
+      "category": "lms",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 13,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1160-DELETE",
+      "routeFile": "app/api/lms/reviews/route.ts",
+      "endpoint": "/api/lms/reviews",
+      "httpMethod": "DELETE",
+      "category": "lms",
+      "priorityTier": "P2",
+      "batchId": "BATCH-109",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [
+        "ownershipCheck",
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "aIAgent",
+        "aIAgentTask",
+        "course",
+        "user"
+      ],
+      "prismaOps": [
+        "aIAgent.upsert",
+        "aIAgentTask.create",
+        "aIAgentTask.delete",
+        "aIAgentTask.findFirst",
+        "aIAgentTask.update",
+        "course.findUnique",
+        "user.findUnique"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 72,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1614-GET",
+      "routeFile": "app/api/lms/submissions/route.ts",
+      "endpoint": "/api/lms/submissions",
+      "httpMethod": "GET",
+      "category": "lms",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "assignmentSubmission",
+        "courseAssignment",
+        "educator"
+      ],
+      "prismaOps": [
+        "assignmentSubmission.findFirst",
+        "assignmentSubmission.findMany",
+        "assignmentSubmission.update",
+        "courseAssignment.findFirst",
+        "educator.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 72,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1614-PATCH",
+      "routeFile": "app/api/lms/submissions/route.ts",
+      "endpoint": "/api/lms/submissions",
+      "httpMethod": "PATCH",
+      "category": "lms",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope"
+      ],
+      "prismaModels": [
+        "assignmentSubmission",
+        "courseAssignment",
+        "educator"
+      ],
+      "prismaOps": [
+        "assignmentSubmission.findFirst",
+        "assignmentSubmission.findMany",
+        "assignmentSubmission.update",
+        "courseAssignment.findFirst",
+        "educator.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 72,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1615-GET",
+      "routeFile": "app/api/site/[slug]/me/courses/route.ts",
+      "endpoint": "/api/site/[slug]/me/courses",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "company",
+        "user"
+      ],
+      "prismaOps": [
+        "company.findUnique",
+        "user.update"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 32,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1615-PATCH",
+      "routeFile": "app/api/site/[slug]/me/courses/route.ts",
+      "endpoint": "/api/site/[slug]/me/courses",
+      "httpMethod": "PATCH",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-155",
+      "accessLevel": "authenticated",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "company",
+        "user"
+      ],
+      "prismaOps": [
+        "company.findUnique",
+        "user.update"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 32,
       "codeInspected": false,
       "securityTested": false,
       "functionalTested": false,

@@ -1,5 +1,6 @@
 "use client";
 
+import { useAcademy } from '@/components/site/courses/academy';
 import React from 'react';
 import { 
   CheckCircleIcon, 
@@ -30,6 +31,7 @@ export default function SchoolSection({ storeFormData }: any) {
   const headline = storeFormData?.name || "Unlock Your Academic Excellence";
   const mainDescription = storeFormData?.description || "Empower your academic journey with innovative tools and personalized learning paths.";
   
+  const academy = useAcademy(storeFormData);
   const CoreValuesFallback = [
     { title: 'Tailored learning.', icon: 'AcademicCapIcon' },
     { title: 'Engaging content.', icon: 'LightBulbIcon' },
@@ -41,7 +43,7 @@ export default function SchoolSection({ storeFormData }: any) {
   const imageUrl = storeFormData?.bannerUrl || "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?q=80&w=2670&auto=format&fit=crop";
 
   return (
-    <section className="relative py-24 bg-white overflow-hidden">
+    <section className="relative py-24 bg-white dark:bg-slate-950 overflow-hidden">
       <div className="max-w-7xl mx-auto px-6">
         
         <div className="flex flex-col lg:flex-row items-center gap-16">
@@ -55,20 +57,20 @@ export default function SchoolSection({ storeFormData }: any) {
               transition={{ duration: 0.8 }}
             >
               <div className="flex items-center gap-2 mb-6">
-                <div className="h-px w-8 bg-slate-200" />
+                <div className="h-px w-8 bg-slate-200 dark:bg-slate-700" />
                 <EditableElement targetId="courses.home.school.badge" fieldType="text" label="School Badge">
-                  <span className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400">Our Philosophy</span>
+                  <span className="text-[10px] font-black uppercase tracking-[0.4em] text-slate-400 dark:text-slate-400">Our Philosophy</span>
                 </EditableElement>
               </div>
 
               <EditableElement targetId="courses.home.school.title" fieldType="html" label="School Title">
-                <h2 className="text-4xl md:text-6xl font-serif font-bold text-slate-900 mb-8 leading-tight">
+                <h2 className="text-4xl md:text-6xl font-serif font-bold text-slate-900 dark:text-white mb-8 leading-tight">
                   {headline}
                 </h2>
               </EditableElement>
 
               <EditableElement targetId="courses.home.school.description" fieldType="text" label="School Description">
-                <p className="text-lg text-slate-500 font-light leading-relaxed mb-10 max-w-xl">
+                <p className="text-lg text-slate-500 dark:text-slate-300 font-light leading-relaxed mb-10 max-w-xl">
                   {mainDescription}
                 </p>
               </EditableElement>
@@ -80,13 +82,13 @@ export default function SchoolSection({ storeFormData }: any) {
                   return (
                     <div key={idx} className="flex items-start gap-4 group">
                       <div className="mt-1">
-                        <Icon className="w-5 h-5 transition-colors group-hover:text-slate-900" style={{ color: primaryColor }} />
+                        <Icon className="w-5 h-5 transition-colors group-hover:text-slate-900 dark:group-hover:text-white" style={{ color: primaryColor }} />
                       </div>
                       <div>
                         <EditableElement targetId={`courses.home.school.value${idx}.title`} fieldType="text" label={`Core Value ${idx + 1}`}>
-                          <h4 className="text-sm font-bold text-slate-900 uppercase tracking-tight mb-1">{value.title}</h4>
+                          <h4 className="text-sm font-bold text-slate-900 dark:text-white uppercase tracking-tight mb-1">{value.title}</h4>
                         </EditableElement>
-                        <div className="h-0.5 w-0 group-hover:w-full bg-slate-100 transition-all duration-500" />
+                        <div className="h-0.5 w-0 group-hover:w-full bg-slate-100 dark:bg-slate-800 transition-all duration-500" />
                       </div>
                     </div>
                   );
@@ -95,6 +97,8 @@ export default function SchoolSection({ storeFormData }: any) {
 
               <EditableElement targetId="courses.home.school.cta" fieldType="text" label="Enroll CTA">
                 <motion.button
+                  type="button"
+                  onClick={academy ? () => academy.go('/courses/products') : undefined}
                   whileHover={{ gap: '1.5rem' }}
                   className="flex items-center gap-4 text-[11px] font-black uppercase tracking-[0.2em] text-white px-10 py-5 rounded-full shadow-2xl transition-all"
                   style={{ backgroundColor: primaryColor }}
@@ -130,7 +134,7 @@ export default function SchoolSection({ storeFormData }: any) {
                 whileInView={{ y: 0, opacity: 1 }}
                 viewport={{ once: true }}
                 transition={{ delay: 0.5 }}
-                className="absolute bottom-8 left-8 right-8 bg-white/95 p-8 rounded-3xl shadow-2xl"
+                className="absolute bottom-8 left-8 right-8 bg-white/95 dark:bg-slate-900/95 p-8 rounded-3xl shadow-2xl"
               >
                 <div className="flex gap-1 mb-4">
                   {[...Array(5)].map((_, i) => (
@@ -138,14 +142,14 @@ export default function SchoolSection({ storeFormData }: any) {
                   ))}
                 </div>
                 <EditableElement targetId="courses.home.school.quote" fieldType="text" label="Testimonial Quote">
-                  <p className="text-slate-700 italic text-sm leading-relaxed mb-4 font-serif">
+                  <p className="text-slate-700 dark:text-slate-200 italic text-sm leading-relaxed mb-4 font-serif">
                     "The standard of teaching here is unparalleled. It's not just an education; it's a transformation of character."
                   </p>
                 </EditableElement>
                 <div className="flex items-center gap-3">
                   <div className="h-px w-4 bg-slate-300" />
                   <EditableElement targetId="courses.home.school.quoteAuthor" fieldType="text" label="Quote Author">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-900">Dr. Helena Vance, Alumni</span>
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-900 dark:text-white">Dr. Helena Vance, Alumni</span>
                   </EditableElement>
                 </div>
               </motion.div>

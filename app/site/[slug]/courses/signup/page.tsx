@@ -2,6 +2,8 @@
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useStoreContext } from '@/contexts/StoreContext';
+import SignInFirst from '@/components/site/courses/SignInFirst';
 import {
   AcademicCapIcon, // For general education theme
   UserIcon, // For general user profile
@@ -14,6 +16,11 @@ import {
 } from '@heroicons/react/24/outline';
 
 export default function SignupPage() {
+  const { storeFormData } = (useStoreContext() || {}) as any;
+  return storeFormData?.isCourseBusiness ? <SignInFirst message="Create an account to enrol, keep your progress and earn certificates." /> : <SchoolSignup />;
+}
+
+function SchoolSignup() {
   const [userRole, setUserRole] = useState<'student' | 'educator' | null>(null);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');

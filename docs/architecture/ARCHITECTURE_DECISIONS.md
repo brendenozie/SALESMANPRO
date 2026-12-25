@@ -374,3 +374,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: New permissions per job as in ADR-032. The existing ones already separate these jobs.
 - **Affects**: `lib/rbac/routePolicies.ts`, `/api/admin/property`, the property pages.
 - **Migration**: Give `finance.view` to staff who need the figures but do not manage properties.
+
+## ADR-042: Learners study on the academy's website, and access follows the course
+
+- **Date**: 2026-12-25
+- **Decision**: The company of every online-course request is the course's own. Staff rights count only in that company. Learners use the player and account on the academy's website; the admin keeps the same player for its own people. Instructors of an academy cannot publish, price or delete. Quizzes and assignments of academies have their own screen and API, on the same models as schools.
+- **Reason**: Routes trusted the caller's role from any business, and the player sat in the admin, which refuses customers. The shared assignments screen posted to addresses that do not exist.
+- **Alternatives**: Letting learners into the admin, which would undo ADR-016's rule for customers. Separate course models, which would give two sources of truth.
+- **Affects**: `lib/lms/`, `/api/lms`, `/api/admin/course*`, `app/site/[slug]/courses`, the three course themes. Schools are recognised by education model and keep their pages and rights.
+- **Migration**: `npx prisma db push` for the optional field `Course.publicInfo`.

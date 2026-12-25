@@ -86,7 +86,8 @@ export const GET = withApiHandler(
   } catch (e) {}
 
     return formatResponse(true, serialized, null, 200);
-  }
+  },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "courseAssignment" } },
 );
 
 export const PATCH = withApiHandler(async (req: Request) => {

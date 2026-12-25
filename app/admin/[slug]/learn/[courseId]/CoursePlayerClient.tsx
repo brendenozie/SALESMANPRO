@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import Hls from "hls.js";
 import {
   CheckCircleIcon,
   PlayCircleIcon,
@@ -18,6 +17,8 @@ import {
 } from "@heroicons/react/24/outline";
 import ActivityRenderer from "@/components/learning/ActivityRenderer";
 import { buildDefaultLessonActivities } from "@/lib/learning-engine/activityEngine";
+import { hasDeadline } from "@/lib/lms/assessments";
+import { LessonVideo, LessonText } from "@/components/site/courses/LessonMedia";
 
 interface LessonItem {
   id: string;
@@ -48,7 +49,12 @@ export interface CoursePlayerClientProps {
   companyId: string;
   recipientName: string;
   initialLessonId?: string;
+  /** Set on the academy's website, where learners have their account. The admin leaves it out. */
+  homeHref?: string;
+  certificatesHref?: string;
+  courseHref?: string;
   data: {
+    isStaff?: boolean;
     course: {
       id: string;
       title: string;
@@ -69,6 +75,7 @@ export interface CoursePlayerClientProps {
         dueDate: string;
         maxGrade: number;
         type?: string;
+        submission?: { grade: number | null; graded: boolean; feedback: string; submittedAt: string; text: string; link: string } | null;
         questions?: Array<{
           id: string;
           questionText: string;
@@ -97,6 +104,9 @@ export default function CoursePlayerClient({
   companyId,
   recipientName,
   initialLessonId,
+  homeHref = `/admin/${slug}`,
+  certificatesHref = `/admin/${slug}/certificates`,
+  courseHref,
   data,
 }: CoursePlayerClientProps) {
   const flatLessons = useMemo(
@@ -117,7 +127,11 @@ export default function CoursePlayerClient({
   const [overallProgress, setOverallProgress] = useState<number>(data.enrollment?.progress ?? 0);
   const [certificate, setCertificate] = useState(data.certificate);
   const [saving, setSaving] = useState(false);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [status, setStatus] = useState<{ text: string; bad: boolean } | null>(null);
+  const setStatusMsg = (text: string | null, bad = false) => setStatus(text ? { text, bad } : null);
+  const statusMsg = status?.text;
+  const [written, setWritten] = useState<Record<string, { text: string; link: string }>>({});
+  const [handedIn, setHandedIn] = useState<Record<string, boolean>>({});
   const [aiQuestion, setAiQuestion] = useState("");
   const [aiAnswer, setAiAnswer] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
@@ -131,7 +145,6 @@ export default function CoursePlayerClient({
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewSubmitting, setReviewSubmitting] = useState(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
 
   useEffect(() => {
     fetch(`/api/lms/reviews?companyId=${encodeURIComponent(companyId)}&courseId=${encodeURIComponent(data.course.id)}`)
@@ -158,6 +171,7 @@ export default function CoursePlayerClient({
       });
       const json = await res.json();
       if (json.success) {
+        // One review each: a second one replaces the first.
         setReviews((prev) => [
           {
             id: json.data?.id || String(Date.now()),
@@ -166,15 +180,19 @@ export default function CoursePlayerClient({
             reviewerName: recipientName,
             createdAt: new Date().toISOString(),
           },
-          ...prev,
+          ...prev.filter((r) => r.id !== json.data?.id),
         ]);
         setReviewComment("");
-        setStatusMsg("Thank you! Your course review has been submitted.");
-      }
+        setStatusMsg(json.message || "Thank you! Your course review has been submitted.");
+      } else setStatusMsg(json.message || "Your review could not be saved.", true);
+    } catch {
+      setStatusMsg("Your review could not be saved. Check your connection.", true);
     } finally {
       setReviewSubmitting(false);
     }
   };
+
+  const showCertificate = (c: any) => c?.id && setCertificate({ id: c.id, certificateNo: c.certificateNo, issuedAt: c.issuedAt });
 
   const handleQuizSubmit = async (assignmentId: string) => {
     setSubmittingQuizId(assignmentId);
@@ -187,10 +205,17 @@ export default function CoursePlayerClient({
           courseId: data.course.id,
           assignmentId,
           answers: quizAnswers[assignmentId] || {},
+          ...(written[assignmentId] || {}),
         }),
       });
       const json = await res.json();
-      if (json.success && json.data) {
+      if (!json.success) {
+        setStatusMsg(json.message || "Your work could not be handed in.", true);
+      } else if (json.data?.awaitingMarking) {
+        setHandedIn((prev) => ({ ...prev, [assignmentId]: true }));
+        setStatusMsg(json.message);
+      } else if (json.data) {
+        showCertificate(json.data.certificate);
         setQuizResults((prev) => ({
           ...prev,
           [assignmentId]: {
@@ -200,6 +225,8 @@ export default function CoursePlayerClient({
           },
         }));
       }
+    } catch {
+      setStatusMsg("Your work could not be handed in. Check your connection and try again.", true);
     } finally {
       setSubmittingQuizId(null);
     }
@@ -257,7 +284,9 @@ export default function CoursePlayerClient({
       if (json.success && json.data) {
         setQaPosts((prev) => [json.data, ...prev]);
         setQaInput("");
-      }
+      } else setStatusMsg(json.message || "Your question could not be posted.", true);
+    } catch {
+      setStatusMsg("Your question could not be posted. Check your connection.", true);
     } finally {
       setQaPosting(false);
     }
@@ -285,17 +314,18 @@ export default function CoursePlayerClient({
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setStatusMsg(json.message || "Could not record progress.");
+        setStatusMsg(json.message || "Could not record progress.", true);
         return;
       }
       setLessonProgress((prev) => ({ ...prev, [activeLesson.id]: 100 }));
       setOverallProgress(json.data?.overallProgress ?? overallProgress);
-      setStatusMsg("Lesson marked as complete!");
+      showCertificate(json.data?.certificate);
+      setStatusMsg(json.data?.certificate ? "You finished the course. Your certificate is ready." : json.data?.unpassedQuizzes?.length ? json.message : "Lesson marked as complete!");
       if (nextLesson) {
         setActiveLessonId(nextLesson.id);
       }
     } catch {
-      setStatusMsg("Network error saving progress.");
+      setStatusMsg("Your progress could not be saved. Check your connection and try again.", true);
     } finally {
       setSaving(false);
     }
@@ -318,7 +348,7 @@ export default function CoursePlayerClient({
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
-        setStatusMsg(json.message || "Complete all lessons before claiming your certificate.");
+        setStatusMsg(json.message || "Complete all lessons before claiming your certificate.", true);
         return;
       }
       setCertificate({
@@ -328,7 +358,7 @@ export default function CoursePlayerClient({
       });
       setStatusMsg(`Certificate issued: ${json.data.certificateNo}`);
     } catch {
-      setStatusMsg("Network error issuing certificate.");
+      setStatusMsg("Network error issuing certificate.", true);
     } finally {
       setSaving(false);
     }
@@ -340,10 +370,10 @@ export default function CoursePlayerClient({
       <aside className="w-full lg:w-80 xl:w-96 bg-white dark:bg-slate-900 border-b lg:border-b-0 lg:border-r border-slate-200 dark:border-slate-800 p-5 space-y-5 flex-shrink-0">
         <div className="space-y-2">
           <Link
-            href={`/admin/${slug}`}
+            href={homeHref}
             className="inline-flex items-center gap-1.5 text-xs font-bold text-purple-600 hover:underline"
           >
-            <ArrowLeftIcon className="w-4 h-4" /> Back to Dashboard
+            <ArrowLeftIcon className="w-4 h-4" /> {courseHref ? "My Courses" : "Back to Dashboard"}
           </Link>
           <h1 className="font-extrabold text-lg text-slate-900 dark:text-white leading-snug">
             {data.course.title}
@@ -379,7 +409,7 @@ export default function CoursePlayerClient({
                     <ArrowDownTrayIcon className="w-3.5 h-3.5" /> Download PDF
                   </a>
                   <Link
-                    href={`/admin/${slug}/certificates`}
+                    href={certificatesHref}
                     className="inline-block text-xs font-bold text-amber-700 dark:text-amber-200 underline"
                   >
                     Certificates Wallet &rarr;
@@ -448,7 +478,7 @@ export default function CoursePlayerClient({
       {/* Main Lesson Stage */}
       <main className="flex-1 p-6 md:p-10 space-y-6 max-w-4xl">
         {statusMsg && (
-          <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+          <div role={status?.bad ? "alert" : "status"} className={`p-3.5 rounded-xl border text-xs font-semibold ${status?.bad ? "bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-800 text-rose-800 dark:text-rose-300" : "bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300"}`}>
             {statusMsg}
           </div>
         )}
@@ -468,6 +498,9 @@ export default function CoursePlayerClient({
                 ? `This lesson unlocks ${activeLesson.dripDays} day(s) after your course enrolment.`
                 : "Enrol in this course to unlock this lesson."}
             </p>
+            {courseHref && !activeLesson.dripDays && !data.enrollment && (
+              <Link href={courseHref} className="inline-block px-5 py-2.5 rounded-xl bg-purple-600 text-white text-xs font-bold">See the course and enrol</Link>
+            )}
           </div>
         ) : (
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 md:p-8 shadow-sm space-y-6">
@@ -481,29 +514,10 @@ export default function CoursePlayerClient({
               )}
             </div>
 
-            {activeLesson.videoUrl && (
-              <div className="aspect-video w-full rounded-2xl overflow-hidden bg-black border border-slate-800">
-                <video
-                  ref={(el) => {
-                    videoRef.current = el;
-                    if (!el) return;
-                    const src = activeLesson.videoUrl;
-                    if (src.endsWith(".m3u8") && Hls.isSupported()) {
-                      const hls = new Hls();
-                      hls.loadSource(src);
-                      hls.attachMedia(el);
-                    } else if (el.src !== src) {
-                      el.src = src;
-                    }
-                  }}
-                  controls
-                  className="w-full h-full object-contain"
-                />
-              </div>
-            )}
+            {activeLesson.videoUrl && <LessonVideo key={activeLesson.id} src={activeLesson.videoUrl} title={activeLesson.title} />}
 
             <div className="prose dark:prose-invert max-w-none text-sm leading-relaxed text-slate-700 dark:text-slate-300 whitespace-pre-line">
-              {activeLesson.content || "Review the lesson video and attached materials below, then mark this lesson complete."}
+              <LessonText text={activeLesson.content || (activeLesson.videoUrl ? "" : "Review the attached materials below, then mark this lesson complete.")} />
             </div>
 
             {/* Interactive Practice & Concept Check */}
@@ -621,8 +635,23 @@ export default function CoursePlayerClient({
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-500">
-                          Due {new Date(a.dueDate).toLocaleDateString()} &bull; Max {a.maxGrade} pts
+                          {hasDeadline(a.dueDate) ? `Due ${new Date(a.dueDate).toLocaleDateString()}` : "No deadline"} &bull; Max {a.maxGrade} pts
                         </p>
+                        {a.description && <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">{a.description}</p>}
+                        {a.submission && !handedIn[a.id] && !quizResults[a.id] && (
+                          <div className="rounded-lg bg-white dark:bg-slate-900 p-2.5 text-xs text-slate-700 dark:text-slate-200">
+                            <p className="font-bold">{a.submission.graded ? `Your mark: ${a.submission.grade} of ${a.maxGrade}` : "Handed in. Waiting for your instructor."}</p>
+                            {a.submission.graded && a.submission.feedback && <p className="mt-1 whitespace-pre-line">{a.submission.feedback}</p>}
+                          </div>
+                        )}
+                        {handedIn[a.id] && <p className="text-xs font-bold text-emerald-600">Handed in. Waiting for your instructor.</p>}
+                        {qList.length === 0 && (
+                          <form className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700" onSubmit={(e) => { e.preventDefault(); handleQuizSubmit(a.id); }}>
+                            <textarea aria-label={`Your answer to ${a.title}`} rows={4} value={written[a.id]?.text ?? a.submission?.text ?? ""} onChange={(e) => setWritten((p) => ({ ...p, [a.id]: { link: p[a.id]?.link ?? a.submission?.link ?? "", text: e.target.value } }))} placeholder="Write your answer..." className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+                            <input aria-label="Link to your work" type="url" value={written[a.id]?.link ?? a.submission?.link ?? ""} onChange={(e) => setWritten((p) => ({ ...p, [a.id]: { text: p[a.id]?.text ?? a.submission?.text ?? "", link: e.target.value } }))} placeholder="Link to your work (optional)" className="w-full px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs" />
+                            <button type="submit" disabled={submittingQuizId === a.id || !written[a.id]} className="px-3 py-1.5 rounded-lg bg-purple-600 hover:bg-purple-500 text-white text-xs font-bold disabled:opacity-50">{submittingQuizId === a.id ? "Sending..." : a.submission ? "Hand In Again" : "Hand In"}</button>
+                          </form>
+                        )}
 
                         {qList.length > 0 && (
                           <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-slate-700">

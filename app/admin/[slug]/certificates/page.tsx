@@ -4,6 +4,8 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { hasAnyPermission } from "@/lib/rbac";
+import { courseScope, LMS_VIEW } from "@/lib/lms/access";
 import CertificatesClient from "./CertificatesClient";
 import { isUnset } from "@/lib/isUnset";
 
@@ -22,30 +24,25 @@ export default async function CertificatesPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Academy not found.</div>;
   }
-  await requireAdminPage(company, "certificates");
+  const auth = await requireAdminPage(company, "certificates");
 
-  const userRole = (session.user as any)?.role?.toUpperCase() || "STUDENT";
-  const isAdminOrInstructor = [
-    "SUPER_ADMIN",
-    "ADMIN",
-    "EDUCATOR",
-    "TEACHER",
-    "TUTOR",
-    "LECTURER",
-  ].includes(userRole);
+  const isAdminOrInstructor = auth.isSuperAdmin || auth.isCompanyOwner || (!auth.isCustomer && hasAnyPermission(auth, LMS_VIEW));
+  const mine = Object.keys(await courseScope(auth, company.id)).length
+    ? { courseId: { in: (await prisma.course.findMany({ where: { AND: [{ companyId: company.id }, await courseScope(auth, company.id)] }, select: { id: true } })).map((c) => c.id) } }
+    : {};
 
   const [certificates, courses] = await Promise.all([
     prisma.courseCertificate.findMany({
       where: {
         companyId: company.id,
         AND: isUnset("revokedAt"),
-        ...(isAdminOrInstructor ? {} : { userId: session.user.id }),
+        ...(isAdminOrInstructor ? mine : { userId: session.user.id }),
       },
       orderBy: { issuedAt: "desc" },
     }),
     isAdminOrInstructor
       ? prisma.course.findMany({
-          where: { companyId: company.id },
+          where: { AND: [{ companyId: company.id }, await courseScope(auth, company.id)] },
           select: { id: true, title: true },
           orderBy: { title: "asc" },
         })

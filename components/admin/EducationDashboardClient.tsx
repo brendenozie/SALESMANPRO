@@ -240,7 +240,7 @@ export default function EducationDashboardClient({
     },
     m.pendingPaymentsCount > 0 && {
       label: `${m.pendingPaymentsCount} pending course ${m.pendingPaymentsCount === 1 ? "payment" : "payments"}`,
-      href: `/admin/${effectiveSlug}/companyPaymentsDashboard`,
+      href: `/admin/${effectiveSlug}/orders`,
       tone: "rose" as const,
     },
     m.unpaidInvoicesCount > 0 && {
@@ -255,7 +255,7 @@ export default function EducationDashboardClient({
     },
     (m.stuckLearnersCount || 0) > 0 && {
       label: `${m.stuckLearnersCount} ${(m.stuckLearnersCount || 0) === 1 ? "learner" : "learners"} <10% progress after 14+ days`,
-      href: `/admin/${effectiveSlug}/messages`,
+      href: `/admin/${effectiveSlug}/enrollments`,
       tone: "amber" as const,
     },
   ].filter(Boolean) as { label: string; href: string; tone: "amber" | "rose" | "blue" }[];
@@ -275,7 +275,7 @@ export default function EducationDashboardClient({
       subtitle: `${m.activeLearners} active • ${m.completionRate}% completion rate`,
       icon: UsersIcon,
       accent: "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30",
-      href: `/admin/${effectiveSlug}/students`,
+      href: `/admin/${effectiveSlug}/enrollments`,
     },
     {
       title: "Instructors & Certificates",
@@ -306,7 +306,7 @@ export default function EducationDashboardClient({
     },
     {
       label: "Manage Learners",
-      href: `/admin/${effectiveSlug}/students`,
+      href: `/admin/${effectiveSlug}/enrollments`,
       icon: UsersIcon,
       color: "bg-blue-600 hover:bg-blue-700 text-white font-semibold",
     },

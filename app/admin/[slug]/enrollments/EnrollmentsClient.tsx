@@ -99,7 +99,7 @@ export default function EnrollmentsClient({
       }
       if (courseFilter !== "ALL" && r.courseId !== courseFilter) return false;
       if (statusFilter !== "ALL" && r.status !== statusFilter) return false;
-      if (progressBand === "STUCK" && !(r.progress < 10 && r.status !== "COMPLETED")) return false;
+      if (progressBand === "STUCK" && !(r.progress < 10 && !["COMPLETED", "DROPPED"].includes(r.status))) return false;
       if (progressBand === "MID" && !(r.progress >= 10 && r.progress <= 50)) return false;
       if (progressBand === "NEAR" && !(r.progress > 50 && r.progress < 100)) return false;
       if (progressBand === "COMPLETE" && r.progress < 100) return false;
@@ -110,9 +110,9 @@ export default function EnrollmentsClient({
   const stats = useMemo(() => {
     return {
       total: rows.length,
-      active: rows.filter((r) => r.status === "ENROLLED").length,
+      active: rows.filter((r) => r.status === "ENROLLED" || r.status === "IN_PROGRESS").length,
       completed: rows.filter((r) => r.status === "COMPLETED").length,
-      stuck: rows.filter((r) => r.status !== "COMPLETED" && r.progress < 10).length,
+      stuck: rows.filter((r) => !["COMPLETED", "DROPPED"].includes(r.status) && r.progress < 10).length,
     };
   }, [rows]);
 
@@ -166,7 +166,7 @@ export default function EnrollmentsClient({
       const res = await fetch("/api/lms/enrollments", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, ...payload }),
+        body: JSON.stringify({ id, companyId, ...payload }),
       });
       const json = await res.json();
       if (!res.ok || !json.success) {
@@ -197,7 +197,7 @@ export default function EnrollmentsClient({
     setBusyId(row.id);
     setBanner(null);
     try {
-      const res = await fetch(`/api/lms/enrollments?id=${encodeURIComponent(row.id)}`, {
+      const res = await fetch(`/api/lms/enrollments?id=${encodeURIComponent(row.id)}&companyId=${encodeURIComponent(companyId)}`, {
         method: "DELETE",
       });
       const json = await res.json();
@@ -205,7 +205,7 @@ export default function EnrollmentsClient({
         setBanner({ type: "err", text: json.message || "Could not un-enrol learner." });
         return;
       }
-      setRows((prev) => prev.filter((r) => r.id !== row.id));
+      setRows((prev) => (json.data?.kept ? prev.map((r) => (r.id === row.id ? { ...r, status: "DROPPED" } : r)) : prev.filter((r) => r.id !== row.id)));
       setBanner({ type: "ok", text: `${row.learnerName} un-enrolled.` });
     } catch {
       setBanner({ type: "err", text: "Network error removing enrolment." });
@@ -345,7 +345,8 @@ export default function EnrollmentsClient({
             className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-xs"
           >
             <option value="ALL">All Statuses</option>
-            <option value="ENROLLED">Enrolled (Active)</option>
+            <option value="ENROLLED">Enrolled (Not started)</option>
+            <option value="IN_PROGRESS">In progress</option>
             <option value="COMPLETED">Completed</option>
             <option value="DROPPED">Dropped</option>
           </select>

@@ -6,6 +6,11 @@ Format: **Change** → architectural impact. Affected docs.
 
 ## 2026-12-25
 
+- **Online courses have one set of access rules** → `lib/lms/access.ts`. The company comes from the course, staff rights count only in that company, and learners need an enrolment. Every `/api/lms` route uses it. BUSINESS_LOGIC, AUTH, ADR-042. `npm run test:online-courses`. Report: `docs/online-courses-certification.md`.
+- **Learners study on the academy's website** → `/courses/learn/[courseId]` and `/courses/profile`, fed by `/api/site/[slug]/me/courses`. The admin refused paying customers. ROUTES, ADR-042.
+- **Quizzes and assignments for academies** → `/api/lms/assessments` and `/api/lms/submissions`, shown at `/admin/[slug]/course-assignments` for academies. Schools keep their own screen. ROUTES.
+- **Course websites show live courses** → `lib/lms/publicCourses.ts`; an academy is recognised by `isCourseBusiness` in `lib/lms/courseBusiness.ts`. New optional field `Course.publicInfo`: run `npx prisma db push`. DATABASE.
+- **`processOrderPayment` accepts `returnUrl`** → where a card gateway sends the customer back. Built on the server only. BUSINESS_LOGIC.
 - **A tenancy has one service** → `lib/properties/tenancies.ts` and `units.ts` keep lease, occupant, unit and website listing in step. New optional fields on `HostelRoom`, `HostelFee`, `HostelMaintenanceRequest` and `OfferContract`: run `npx prisma db push`. BUSINESS_LOGIC, DATABASE, ADR-040.
 - **Rent and short stays settle from the gateway** → `lib/properties/payments.ts`, called by the M-Pesa handler and the Paystack webhook. `/me/property-checkout` no longer marks anything paid. BUSINESS_LOGIC.
 - **Property money is closed to agents** → leases, invoices, deposits, landlords and reports need `property.manage` or `finance.view`. AUTH, ADR-041.
