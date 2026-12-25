@@ -375,7 +375,7 @@ export const getStoreNavConfig = (identifier = ""): StoreNavConfig => {
     lowerId.includes("shipping") ||
     lowerId.includes("deliveryservice")
   ) {
-    return { basePath: "logistics", shopLabel: "Services", ShopIcon: BuildingOfficeIcon, hasCart: true, shopPath: "products" };
+    return { basePath: "logistics", shopLabel: "Services", ShopIcon: BuildingOfficeIcon, hasCart: false, shopPath: "services" };
   }
 
   // 16. Events, Ticketing & Festivals (Directory is "events")
@@ -555,6 +555,7 @@ export default function TenantStoreBottomNav() {
     { name: shopLabel, icon: ShopIcon, href: `${baseRoute}/${basePath}/${shopPath}` },
     { name: "Search", icon: MagnifyingGlassIcon, isAction: true },
     ...(hasCart ? [{ name: "Cart", icon: ShoppingCartIcon, href: `${baseRoute}/${basePath}/checkout`, badge: cartCount }] : []),
+    ...(basePath === "logistics" ? [{ name: "Track", icon: DocumentTextIcon, href: `${baseRoute}/${basePath}/trackorder` }] : []),
     ...(basePath === "bookings" ? [{ name: "My booking", icon: DocumentTextIcon, href: `${baseRoute}/${basePath}/trackorder` }] : []),
     { name: "Account", icon: UserIcon, href: `${baseRoute}/${basePath}/profile` },
   ], [baseRoute, basePath, shopPath, shopLabel, ShopIcon, hasCart, cartCount]);

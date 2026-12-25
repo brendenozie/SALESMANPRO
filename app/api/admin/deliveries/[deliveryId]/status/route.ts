@@ -1,4 +1,5 @@
-import { visibleDeliveries } from "@/lib/logistics/staffAccess";
+import { mayBypassHandoverPin, visibleDeliveries } from "@/lib/logistics/staffAccess";
+import { isShipment } from "@/lib/logistics/shipmentNotifier";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
@@ -66,7 +67,7 @@ export const POST = withApiHandler(
 
       const existing = await prisma.delivery.findFirst({
         where: { id: deliveryId, companyId, AND: [visibleDeliveries(context)] },
-        select: { id: true, companyId: true },
+        select: { id: true, companyId: true, serviceType: true, company: { select: { id: true, category: true, variant: true } } },
       });
       if (!existing) {
         return json({ success: false, message: "Delivery not found" }, 404);
@@ -86,6 +87,8 @@ export const POST = withApiHandler(
         imageUrl,
         recipientName,
         recipientPhone,
+        requirePin: !mayBypassHandoverPin(context),
+        customerNote: status === "CANCELLED" ? note : undefined,
       });
 
       const dispatchedStatuses = [
@@ -96,7 +99,8 @@ export const POST = withApiHandler(
         "DRIVER_ASSIGNED",
         "ASSIGNED",
       ];
-      if (dispatchedStatuses.includes(String(status).toUpperCase())) {
+      // A logistics shipment has already told its customer, step by step.
+      if (!isShipment(existing, existing.company) && dispatchedStatuses.includes(String(status).toUpperCase())) {
         try {
           sendCustomerDispatchNotification({
             deliveryId,

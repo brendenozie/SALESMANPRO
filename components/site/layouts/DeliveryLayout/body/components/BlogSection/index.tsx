@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
@@ -14,6 +14,7 @@ import {
 import Image from "next/image";
 import { resolveProductMedia } from "@/lib/product-media-resolver";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import { useThemeContent } from "@/components/site/layouts/DeliveryLayout/logisticsSite";
 
 interface BlogPost {
   id: string | number;
@@ -28,7 +29,8 @@ interface BlogPost {
   featured?: boolean;
 }
 
-const POSTS: BlogPost[] = [
+/** Shown in the website builder until the business has published an article. */
+const EXAMPLE_POSTS: BlogPost[] = [
   {
     id: 1,
     slug: "cold-chain-freight-corridors",
@@ -94,33 +96,72 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f7941d";
   const storeSlug = storeFormData?.slug || "";
 
-  const featuredPost = POSTS.find((p) => p.featured) || POSTS[0];
-  const regularPosts = POSTS.filter((p) => p.id !== featuredPost.id);
+  const { isEditor, storeUrl } = useThemeContent();
+  const companyId = (storeFormData as any)?.id as string | undefined;
+  const [posts, setPosts] = useState<BlogPost[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    if (!companyId) return;
+    let current = true;
+    fetch(`/api/site/blogs?id=${encodeURIComponent(companyId)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!current || !Array.isArray(json?.data)) return;
+        setPosts(json.data.slice(0, 3).map((p: any) => ({
+          id: p.id,
+          slug: String(p.id),
+          title: p.title || "",
+          excerpt: p.excerpt || p.summary || p.description || "",
+          date: p.publishedAt || p.createdAt ? new Date(p.publishedAt || p.createdAt).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : "",
+          author: (typeof p.author === "string" ? p.author : p.author?.name) || storeFormData?.name || "",
+          category: (typeof p.category === "string" ? p.category : p.category?.name) || "Article",
+          image: p.coverImage || p.imageUrl || p.image || p.thumbnail || "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&q=80",
+        })));
+      })
+      .catch(() => {});
+    return () => { current = false; };
+  }, [companyId, storeFormData?.name]);
 
-  const badgeText = config?.badge || "Logistics Insights";
-  const titleText = config?.title || "Field Notes & Freight Intelligence";
+  const shownPosts = posts.length > 0 ? posts : EXAMPLE_POSTS;
+  const featuredPost = shownPosts.find((p) => p.featured) || shownPosts[0];
+  const regularPosts = shownPosts.filter((p) => p.id !== featuredPost.id);
+
+  const badgeText = config?.badge || "News";
+  const titleText = config?.title || "Latest Articles";
   const ctaText = config?.ctaText || "All Articles";
   const ctaHref =
-    config?.ctaHref || (storeSlug ? `/site/${storeSlug}/blog` : "/blog");
-  const newsletterTitle = config?.newsletterTitle || "Weekly Freight Brief";
+    config?.ctaHref || storeUrl("/logistics/blog");
+  const newsletterTitle = config?.newsletterTitle || "News from Us";
   const newsletterDesc =
     config?.newsletterDesc ||
-    "Route advisories, corridor updates, and supply chain benchmarks delivered straight to your inbox.";
+    "Service changes and offers, by email.";
 
-  const resolvePostHref = (postSlug: string) =>
-    storeSlug ? `/site/${storeSlug}/blog/${postSlug}` : `/blog/${postSlug}`;
+  const resolvePostHref = (postId: string) => storeUrl(`/blog/listings/${postId}`);
 
-  const handleSubscribe = (e: React.FormEvent) => {
+  const handleSubscribe = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email.trim()) return;
-    setSubscribed(true);
-    setEmail("");
+    if (!email.trim() || !storeSlug) return;
+    setProblem(null);
+    try {
+      const res = await fetch(`/api/site/${encodeURIComponent(storeSlug)}/newsletter/subscribe`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim(), consentSource: "logistics_home" }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message);
+      setSubscribed(true);
+      setEmail("");
+    } catch (err: any) {
+      setProblem(err?.message || "We could not subscribe you. Please try again.");
+    }
   };
+
+  if (!isEditor && posts.length === 0) return null;
 
   return (
     <section
       id="news"
-      className="relative overflow-hidden bg-white py-16 sm:py-24 lg:py-32"
+      className="relative overflow-hidden bg-white dark:bg-slate-950 py-16 sm:py-24 lg:py-32"
     >
       {/* Subtle Technical Grid & Ambient Glow */}
       <div
@@ -178,7 +219,7 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
               type="text"
             >
               {(val) => (
-                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 leading-[1.08]">
+                <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 dark:text-white leading-[1.08]">
                   {val ? (
                     val
                   ) : (
@@ -223,9 +264,9 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, amount: 0.15 }}
             transition={{ duration: 0.5 }}
-            className="group lg:col-span-7 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-sm transition-all duration-300 hover:border-slate-300 hover:shadow-xl"
+            className="group lg:col-span-7 overflow-hidden rounded-3xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm transition-all duration-300 hover:border-slate-300 dark:hover:border-slate-500 hover:shadow-xl"
           >
-            <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100">
+            <div className="relative aspect-[16/10] w-full overflow-hidden bg-slate-100 dark:bg-slate-800">
               <EditableElement
                 targetId="delivery.home.blog.featured.image"
                 componentKey="BlogSection"
@@ -269,7 +310,7 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
                   type="text"
                 >
                   {(val) => (
-                    <span className="rounded-full bg-white/95 px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-950 shadow-sm backdrop-blur-md">
+                    <span className="rounded-full bg-white/95 dark:bg-slate-900/95 px-3.5 py-1 text-[11px] font-extrabold uppercase tracking-wider text-slate-950 dark:text-white shadow-sm backdrop-blur-md">
                       {val || featuredPost.category}
                     </span>
                   )}
@@ -279,7 +320,7 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
 
             <div className="space-y-4 p-6 sm:p-8">
               {/* Meta Row */}
-              <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-500">
+              <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-500 dark:text-slate-400">
                 <div className="inline-flex items-center gap-1.5">
                   <CalendarIcon
                     className="h-4 w-4"
@@ -330,7 +371,7 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
                 type="text"
               >
                 {(val) => (
-                  <h3 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-slate-950 leading-snug">
+                  <h3 className="text-xl sm:text-2xl lg:text-3xl font-black tracking-tight text-slate-950 dark:text-white leading-snug">
                     {val || featuredPost.title}
                   </h3>
                 )}
@@ -345,13 +386,13 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
                 type="textarea"
               >
                 {(val) => (
-                  <p className="text-sm sm:text-base leading-relaxed text-slate-600">
+                  <p className="text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
                     {val || featuredPost.excerpt}
                   </p>
                 )}
               </EditableElement>
 
-              <div className="pt-3 border-t border-slate-100">
+              <div className="pt-3 border-t border-slate-100 dark:border-slate-800">
                 <EditableElement
                   targetId="delivery.home.blog.featured.linkText"
                   componentKey="BlogSection"
@@ -384,9 +425,9 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{ delay: i * 0.1, duration: 0.45 }}
-                className="group flex items-center gap-4 rounded-2xl border border-slate-200/90 bg-white p-3.5 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+                className="group flex items-center gap-4 rounded-2xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 p-3.5 sm:p-4 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:border-slate-300 dark:hover:border-slate-500 hover:shadow-md"
               >
-                <div className="relative h-24 w-24 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-xl bg-slate-100">
+                <div className="relative h-24 w-24 sm:h-28 sm:w-28 shrink-0 overflow-hidden rounded-xl bg-slate-100 dark:bg-slate-800">
                   <EditableElement
                     targetId={`delivery.home.blog.posts.${i}.image`}
                     componentKey="BlogSection"
@@ -462,7 +503,7 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
                     type="text"
                   >
                     {(val) => (
-                      <h3 className="line-clamp-2 text-sm sm:text-base font-extrabold text-slate-950 leading-snug">
+                      <h3 className="line-clamp-2 text-sm sm:text-base font-extrabold text-slate-950 dark:text-white leading-snug">
                         <Link
                           href={resolvePostHref(post.slug)}
                           className="transition-colors hover:underline underline-offset-4"
@@ -473,7 +514,7 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
                     )}
                   </EditableElement>
 
-                  <p className="text-xs font-medium text-slate-500">
+                  <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                     By {post.author}
                     {post.readTime ? ` • ${post.readTime}` : ""}
                   </p>
@@ -520,7 +561,7 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
                       )}
                     </EditableElement>
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                      Supply Chain Dispatch
+                      Newsletter
                     </p>
                   </div>
                 </div>
@@ -540,10 +581,11 @@ export function BlogSection({ storeFormData, config }: BlogSectionProps) {
                   )}
                 </EditableElement>
 
+                {problem && <p role="alert" className="text-xs text-rose-300">{problem}</p>}
                 {subscribed ? (
                   <div className="flex items-center gap-2.5 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-bold text-emerald-300">
                     <CheckCircleIcon className="h-4 w-4 shrink-0 text-emerald-400" />
-                    <span>Subscribed. Watch your inbox for weekly route briefs.</span>
+                    <span>You are subscribed.</span>
                   </div>
                 ) : (
                   <form

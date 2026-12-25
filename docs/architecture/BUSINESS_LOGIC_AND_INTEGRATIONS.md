@@ -207,7 +207,21 @@ Double-entry posting: `lib/finance/accountingEngine.ts` and `lib/finance/autoPos
 
 ## 9. Delivery
 
-`lib/delivery-lifecycle.ts` owns status changes. `lib/dispatch/` finds riders and `lib/logistics-pricing.ts` prices trips.
+`lib/delivery-lifecycle.ts` owns status changes for every delivery. `lib/dispatch/` finds marketplace riders.
+
+A **logistics business** sells the delivery itself. Its shipment is a `Delivery` with one `CustomerOrder` for the money and one `Invoice`. Full reference: [logistics.md](../logistics.md).
+
+| Concern | Where |
+| --- | --- |
+| Booking, quotes, approval, dates, messages, recorded payments and refunds | `lib/logistics/shipments.ts` |
+| Services, rates, zones and payment terms | `lib/logistics/settings.ts`, stored in `StoreDeliveryConfig.logisticsSettings` |
+| Price of a trip | `lib/logistics-pricing.ts`. A distance is never guessed: without positions or a zone price, the booking waits for a quote |
+| Address positions | `lib/logistics/places.ts`. Prices use only positions the server signed |
+| Online payment | `lib/logistics/shipmentPayment.ts`, then `afterShipmentPayment` from `syncAuthoritativePayment` |
+| Messages to customers, the team and drivers | `lib/logistics/shipmentNotifier.ts`. Kept on the delivery and retried by the cron worker |
+| Handover | A PIN sent to the customer. Without it, only a manager can complete a delivery, with a reason that is recorded |
+
+`DeliveryTracking.deliveryId` is text and `Delivery.id` an ObjectId, so a filter such as `delivery: { companyId }` on tracking events matches nothing. Look up the delivery ids first.
 
 ## 10. AI
 

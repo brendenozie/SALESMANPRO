@@ -726,10 +726,10 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     category: "hero",
     editableProps: ["headline", "subline", "buttonText", "buttonLink", "imageUrl"],
     defaultContent: {
-      headline: "Premium Courier & Food Delivery",
-      subline: "Authentic quality, curated selections, and reliable service tailored for you.",
-      buttonText: "Explore Collection",
-      buttonLink: "/products",
+      headline: "Fast & Reliable Delivery",
+      subline: "Book a pickup, see the price and follow your parcel to the door.",
+      buttonText: "Get a price",
+      buttonLink: "/logistics/book",
     },
   },
   {
@@ -740,9 +740,9 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     category: "content",
     editableProps: ["title", "subtitle", "description"],
     defaultContent: {
-    title: "About & Brand Story",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Courier & Food Delivery experience delivers the highest standards of quality.",
+    title: "Moving What Matters",
+    subtitle: "About us",
+    description: "We collect, carry and deliver, and tell you where your shipment is.",
   },
   },
   {
@@ -753,9 +753,9 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     category: "content",
     editableProps: ["title", "subtitle", "description"],
     defaultContent: {
-    title: "Our Team",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Courier & Food Delivery experience delivers the highest standards of quality.",
+    title: "Leadership",
+    subtitle: "Who runs the business",
+    description: "The people behind your deliveries.",
   },
   },
   {
@@ -767,8 +767,8 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     editableProps: ["title", "subtitle", "description"],
     defaultContent: {
     title: "Our Services",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Courier & Food Delivery experience delivers the highest standards of quality.",
+    subtitle: "Choose a service and see the price",
+    description: "Choose a service, see the price and book a pickup.",
   },
   },
   {
@@ -779,9 +779,9 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     category: "conversion",
     editableProps: ["title", "subtitle", "buttonText"],
     defaultContent: {
-      title: "Online Booking",
-      subtitle: "Reach out to our specialist team for inquiries and bookings.",
-      buttonText: "Get in Touch",
+      title: "Send Something Today",
+      subtitle: "Price, book, track",
+      buttonText: "See the price",
     },
   },
   {
@@ -805,9 +805,9 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     category: "content",
     editableProps: ["title", "subtitle", "description"],
     defaultContent: {
-    title: "Our Work & Portfolio",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Courier & Food Delivery experience delivers the highest standards of quality.",
+    title: "Recent Work",
+    subtitle: "What we have done",
+    description: "Some of the work we have done for our customers.",
   },
   },
   {
@@ -818,9 +818,9 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     category: "content",
     editableProps: ["title", "subtitle", "description"],
     defaultContent: {
-    title: "Process & Milestones Timeline",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Courier & Food Delivery experience delivers the highest standards of quality.",
+    title: "From Booking to Doorstep",
+    subtitle: "How it works",
+    description: "What happens from the moment you ask for a price until the parcel is in the right hands.",
   },
   },
   {
@@ -831,9 +831,9 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     category: "social",
     editableProps: ["title", "subtitle", "description"],
     defaultContent: {
-    title: "Social Proof & Partners",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Courier & Food Delivery experience delivers the highest standards of quality.",
+    title: "In Numbers",
+    subtitle: "Our record",
+    description: "Our record so far.",
   },
   },
   {
@@ -844,9 +844,9 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     category: "content",
     editableProps: ["title", "subtitle", "description"],
     defaultContent: {
-    title: "Coverage Network Map",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Courier & Food Delivery experience delivers the highest standards of quality.",
+    title: "Areas We Cover",
+    subtitle: "Where we deliver",
+    description: "Find your area below. If it is not listed, ask us for a price.",
   },
   },
   {
@@ -857,9 +857,9 @@ const DELIVERY_SECTIONS: AuthenticSectionDefinition[] = [
     category: "content",
     editableProps: ["title", "subtitle", "description"],
     defaultContent: {
-    title: "Articles & Industry Insights",
-    subtitle: "Built with passion and dedication to excellence.",
-    description: "Discover how our Courier & Food Delivery experience delivers the highest standards of quality.",
+    title: "Latest Articles",
+    subtitle: "News",
+    description: "News and advice from our team.",
   },
   },
   {
@@ -1049,7 +1049,10 @@ export const LIFESTYLE_TEMPLATES: Record<string, TemplateDefinition> = {
     },
     defaultPages: [
       { id: "p-home", slug: "home", title: "Home", pageType: "HOME", isHomepage: true },
-      { id: "p-track", slug: "track", title: "Track Shipment", pageType: "CUSTOM", nativeSubpath: "logistics/track" },
+      { id: "p-services", slug: "services", title: "Services & Prices", pageType: "PRODUCT_LIST", nativeSubpath: "logistics/services" },
+      { id: "p-book", slug: "book", title: "Book a Delivery", pageType: "CUSTOM", nativeSubpath: "logistics/book" },
+      { id: "p-track", slug: "track", title: "Track Shipment", pageType: "CUSTOM", nativeSubpath: "logistics/trackorder" },
+      { id: "p-about", slug: "about", title: "About Us", pageType: "ABOUT", nativeSubpath: "logistics/about" },
       { id: "p-contact", slug: "contact", title: "Contact", pageType: "CONTACT", nativeSubpath: "logistics/contact" },
     ],
     authenticSections: DELIVERY_SECTIONS,

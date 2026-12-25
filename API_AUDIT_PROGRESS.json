@@ -1,40 +1,40 @@
 {
   "summary": {
-    "gitCommit": "819ee6aab",
-    "discoveredAt": "2026-12-24T12:42:42.561Z",
-    "totalRouteFiles": 1594,
-    "totalHandlers": 2646,
-    "totalBatches": 149,
+    "gitCommit": "234886f5c",
+    "discoveredAt": "2026-12-25T01:03:51.994Z",
+    "totalRouteFiles": 1599,
+    "totalHandlers": 2653,
+    "totalBatches": 152,
     "byPriorityTier": {
-      "P0": 1847,
-      "P1": 246,
-      "P2": 427,
+      "P0": 1850,
+      "P1": 248,
+      "P2": 429,
       "P3": 126
     },
     "byMethod": {
-      "GET": 1084,
-      "POST": 812,
+      "GET": 1088,
+      "POST": 814,
       "PATCH": 215,
       "DELETE": 269,
-      "PUT": 191,
+      "PUT": 192,
       "UNKNOWN": 1,
       "OPTIONS": 74
     },
     "byAccessLevel": {
-      "unclassified_or_public": 401,
+      "unclassified_or_public": 405,
       "authenticated": 527,
-      "admin": 1543,
+      "admin": 1546,
       "webhook": 14,
       "super-admin": 132,
       "cron": 21,
       "public": 8
     },
-    "withPrismaAccess": 1220,
+    "withPrismaAccess": 1217,
     "withExternalDeps": 309,
     "withCacheSignals": 597,
-    "withRateLimit": 1528,
+    "withRateLimit": 1533,
     "auditStatusCounts": {
-      "NOT VERIFIED": 364,
+      "NOT VERIFIED": 371,
       "IN PROGRESS": 0,
       "PASS": 2282,
       "PASS WITH WARNINGS": 0,
@@ -2000,7 +2000,7 @@
         "app/api/me/wishlist/route.ts",
         "app/api/media/ai/route.ts"
       ],
-      "handlerCount": 19
+      "handlerCount": 20
     },
     {
       "batchId": "BATCH-097",
@@ -3217,6 +3217,41 @@
         "app/api/site/[slug]/me/fitness/membership/route.ts"
       ],
       "handlerCount": 5
+    },
+    {
+      "batchId": "BATCH-150",
+      "priorityTier": "P0",
+      "categories": [
+        "admin"
+      ],
+      "routeFiles": [
+        "app/api/admin/deliveries/[deliveryId]/shipment/route.ts",
+        "app/api/admin/logistics-settings/route.ts"
+      ],
+      "handlerCount": 3
+    },
+    {
+      "batchId": "BATCH-151",
+      "priorityTier": "P1",
+      "categories": [
+        "logistics"
+      ],
+      "routeFiles": [
+        "app/api/logistics/places/route.ts"
+      ],
+      "handlerCount": 1
+    },
+    {
+      "batchId": "BATCH-152",
+      "priorityTier": "P2",
+      "categories": [
+        "site"
+      ],
+      "routeFiles": [
+        "app/api/site/[slug]/booking-info/route.ts",
+        "app/api/site/[slug]/logistics-info/route.ts"
+      ],
+      "handlerCount": 2
     }
   ],
   "handlers": [
@@ -149957,6 +149992,292 @@
         "NO_RATE_LIMIT"
       ],
       "lineCount": 29,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1601-POST",
+      "routeFile": "app/api/admin/deliveries/[deliveryId]/shipment/route.ts",
+      "endpoint": "/api/admin/deliveries/[deliveryId]/shipment",
+      "httpMethod": "POST",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-150",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "tenantScope",
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "ObjectIdCheck",
+        "Zod"
+      ],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 64,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1602-GET",
+      "routeFile": "app/api/admin/logistics-settings/route.ts",
+      "endpoint": "/api/admin/logistics-settings",
+      "httpMethod": "GET",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-150",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "company",
+        "storeDeliveryConfig"
+      ],
+      "prismaOps": [
+        "company.findUnique",
+        "storeDeliveryConfig.findUnique",
+        "storeDeliveryConfig.upsert"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 52,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1602-PUT",
+      "routeFile": "app/api/admin/logistics-settings/route.ts",
+      "endpoint": "/api/admin/logistics-settings",
+      "httpMethod": "PUT",
+      "category": "admin",
+      "priorityTier": "P0",
+      "batchId": "BATCH-150",
+      "accessLevel": "admin",
+      "authMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "authorizationSignals": [
+        "withApiHandler(tenant)"
+      ],
+      "prismaModels": [
+        "company",
+        "storeDeliveryConfig"
+      ],
+      "prismaOps": [
+        "company.findUnique",
+        "storeDeliveryConfig.findUnique",
+        "storeDeliveryConfig.upsert"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 52,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1603-GET",
+      "routeFile": "app/api/logistics/places/route.ts",
+      "endpoint": "/api/logistics/places",
+      "httpMethod": "GET",
+      "category": "logistics",
+      "priorityTier": "P1",
+      "batchId": "BATCH-151",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "NO_TRY_CATCH"
+      ],
+      "lineCount": 23,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-0975-POST",
+      "routeFile": "app/api/logistics/track/[trackingNumber]/route.ts",
+      "endpoint": "/api/logistics/track/[trackingNumber]",
+      "httpMethod": "POST",
+      "category": "logistics",
+      "priorityTier": "P1",
+      "batchId": "BATCH-096",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [
+        "delivery"
+      ],
+      "prismaOps": [
+        "delivery.findFirst"
+      ],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [
+        "Zod"
+      ],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [
+        "NO_AUTH_DETECTED"
+      ],
+      "lineCount": 148,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1604-GET",
+      "routeFile": "app/api/site/[slug]/booking-info/route.ts",
+      "endpoint": "/api/site/[slug]/booking-info",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-152",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "withApiHandler(rateLimit)"
+      ],
+      "validationSignals": [],
+      "observabilitySignals": [],
+      "staticFlags": [
+        "NO_AUTH_DETECTED",
+        "WILDCARD_CORS"
+      ],
+      "lineCount": 21,
+      "codeInspected": false,
+      "securityTested": false,
+      "functionalTested": false,
+      "performanceTested": false,
+      "codeQualityScore": null,
+      "runtimeVerificationScore": null,
+      "totalScore": null,
+      "status": "NOT VERIFIED",
+      "notes": ""
+    },
+    {
+      "apiId": "API-1605-GET",
+      "routeFile": "app/api/site/[slug]/logistics-info/route.ts",
+      "endpoint": "/api/site/[slug]/logistics-info",
+      "httpMethod": "GET",
+      "category": "site",
+      "priorityTier": "P2",
+      "batchId": "BATCH-152",
+      "accessLevel": "unclassified_or_public",
+      "authMechanisms": [],
+      "authorizationSignals": [],
+      "prismaModels": [],
+      "prismaOps": [],
+      "externalDependencies": [],
+      "cacheSignals": [],
+      "rateLimitSignals": [
+        "rateLimit"
+      ],
+      "validationSignals": [],
+      "observabilitySignals": [
+        "console.error"
+      ],
+      "staticFlags": [
+        "NO_AUTH_DETECTED"
+      ],
+      "lineCount": 35,
       "codeInspected": false,
       "securityTested": false,
       "functionalTested": false,

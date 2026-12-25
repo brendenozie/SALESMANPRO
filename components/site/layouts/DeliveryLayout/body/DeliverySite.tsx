@@ -16,6 +16,7 @@ import { ProcessTimeline } from './components/ProcessTimeline';
 import { NetworkMap } from './components/NetworkMap';
 import { BlogSection } from './components/BlogSection';
 import { ContactSection } from './components/CallToActionSection';
+import { realConfig } from '../logisticsSite';
 
 type EcommerceSiteProps = {
   pageData: StoreForm;
@@ -75,7 +76,7 @@ export default function EcommerceSite({ pageData, companyId }: EcommerceSiteProp
         childNode = (
           <ServicesSection
             storeFormData={siteData}
-            config={sec.content}
+            config={realConfig(sec.content)}
             sectionId={sec.id}
           />
         );
@@ -84,31 +85,31 @@ export default function EcommerceSite({ pageData, companyId }: EcommerceSiteProp
         childNode = (
           <BookingSection
             storeFormData={siteData}
-            config={sec.content}
+            config={realConfig(sec.content)}
             sectionId={sec.id}
           />
         );
         break;
       case "TestimonialsCarouselSection":
-        childNode = <TestimonialsCarouselSection testimonials={pageData?.testimonials || []} />;
+        childNode = <TestimonialsCarouselSection testimonials={pageData?.testimonials || []} storeFormData={siteData as any} config={realConfig(sec.content)} />;
         break;
       case "WorkShowcase":
-        childNode = <WorkShowcase />;
+        childNode = <WorkShowcase storeFormData={siteData as any} config={realConfig(sec.content)} />;
         break;
       case "ProcessTimeline":
-        childNode = <ProcessTimeline />;
+        childNode = <ProcessTimeline storeFormData={siteData as any} config={realConfig(sec.content)} />;
         break;
       case "SocialProofSection":
         childNode = <SocialProofSection />;
         break;
       case "NetworkMap":
-        childNode = <NetworkMap />;
+        childNode = <NetworkMap storeFormData={siteData as any} config={realConfig(sec.content)} />;
         break;
       case "BlogSection":
-        childNode = <BlogSection />;
+        childNode = <BlogSection storeFormData={siteData as any} config={realConfig(sec.content)} />;
         break;
       case "ContactSection":
-        childNode = <ContactSection companyId={siteData?.id || companyId || ''} />;
+        childNode = <ContactSection companyId={siteData?.id || companyId || ''} storeFormData={siteData as any} />;
         break;
       default:
         if (process.env.NODE_ENV !== "production") {

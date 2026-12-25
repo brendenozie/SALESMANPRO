@@ -11,7 +11,7 @@ export type Invoice = {
   clientName: string;
   amount: number;
   dueDate: string;
-  status: "Paid" | "Pending" | "Overdue" | "Disputed";
+  status: "Paid" | "Pending" | "Overdue" | "Cancelled";
   serviceType: "Long Haul" | "Last Mile" | "Warehousing" | "Moving";
   tax: number;
 };
@@ -29,8 +29,8 @@ interface PageProps {
 
 function mapInvoiceStatus(status: string, dueDate: Date): Invoice["status"] {
   if (status === "PAID") return "Paid";
-  if (status === "CANCELLED" || status === "CANCELED") return "Disputed";
-  if (new Date() > new Date(dueDate)) return "Overdue";
+  if (status === "CANCELLED" || status === "CANCELED") return "Cancelled";
+  if (status === "OVERDUE" || new Date() > new Date(dueDate)) return "Overdue";
   return "Pending";
 }
 
@@ -55,16 +55,18 @@ export default async function BillingPage({ params }: PageProps) {
   };
 
   try {
-    const [invoices, deliveries, fuelAgg, maintenanceAgg] = await Promise.all([
+    const [invoices, paidAgg, dueAgg, paidWithoutInvoice, fuelAgg, maintenanceAgg] = await Promise.all([
       prisma.invoice.findMany({
         where: { companyId },
         orderBy: { createdAt: "desc" },
         take: 250,
       }),
-      prisma.delivery.findMany({
-        where: { companyId },
-        select: { id: true, totalAmount: true, deliveryFee: true, status: true },
-        take: 1000,
+      prisma.invoice.aggregate({ where: { companyId, status: "PAID" }, _sum: { amount: true } }),
+      prisma.invoice.aggregate({ where: { companyId, status: { in: ["PENDING", "SENT", "VIEWED", "PARTIALLY_PAID", "OVERDUE"] } }, _sum: { amount: true, amountPaid: true } }),
+      // Shipments saved before invoices were issued for every booking.
+      prisma.customerOrder.aggregate({
+        where: { companyId, delivery: true, paymentStatus: "COMPLETED", deliveryId: { not: null }, invoices: { none: {} } },
+        _sum: { deliveryFee: true },
       }),
       prisma.transportFuelLog.aggregate({
         where: { vehicle: { companyId } },
@@ -90,21 +92,12 @@ export default async function BillingPage({ params }: PageProps) {
         : inv.notes?.includes("Warehousing")
         ? "Warehousing"
         : "Last Mile",
-      tax: inv.taxAmount || Math.round(inv.amount * 0.16),
+      tax: inv.taxAmount || 0,
     }));
 
-    const deliveryRevenue = deliveries
-      .filter((d) => ["DELIVERED", "COMPLETED"].includes(d.status))
-      .reduce((acc, curr) => acc + (curr.totalAmount || curr.deliveryFee || 0), 0);
-    const paidInvoiceRevenue = invoices
-      .filter((i) => i.status === "PAID")
-      .reduce((acc, curr) => acc + curr.amount, 0);
-
     summary = {
-      totalRevenue: deliveryRevenue + paidInvoiceRevenue,
-      pendingReceivables: invoices
-        .filter((i) => i.status !== "PAID" && i.status !== "CANCELLED")
-        .reduce((acc, curr) => acc + curr.amount, 0),
+      totalRevenue: Number(paidAgg._sum.amount || 0) + Number(paidWithoutInvoice._sum.deliveryFee || 0),
+      pendingReceivables: Math.max(0, Number(dueAgg._sum.amount || 0) - Number(dueAgg._sum.amountPaid || 0)),
       totalFuelCost: fuelAgg._sum.cost || 0,
       totalMaintenanceCost: maintenanceAgg._sum.cost || 0,
     };
@@ -112,5 +105,5 @@ export default async function BillingPage({ params }: PageProps) {
     console.error("[BillingPage] Error loading billing data:", err);
   }
 
-  return <BillingClient params={{ companyId, billingData, summary }} />;
+  return <BillingClient params={{ companyId, billingData, summary, currency: (company as any).currency || "KES" }} />;
 }

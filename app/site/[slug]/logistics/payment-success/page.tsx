@@ -1,28 +1,27 @@
-// app/payment-success/page.tsx
-import React from "react";
-import Link from "next/link";
+'use client';
 
-interface SuccessPageProps {
-  searchParams: Promise<{ orderId?: string }>;
+import React, { Suspense } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { useStoreUrl } from '@/components/site/services/useServiceBooking';
+import { card, LogisticsPage, solid, useBrand } from '@/components/site/logistics/ui';
+
+/** Where a gateway may send the customer back. The address proves nothing, so this points to the booking's true state. */
+function PaymentReturn() {
+  const query = useSearchParams();
+  const storeUrl = useStoreUrl();
+  const { primary } = useBrand();
+  const tracking = query.get('tracking') || query.get('trackingNumber') || '';
+  return (
+    <LogisticsPage id="paymentReturn" title="Checking your payment">
+      <div className={`${card} p-7`}>
+        <p>Your booking confirms itself as soon as the payment reaches us, and we send you a message.</p>
+        <Link href={storeUrl('/logistics/trackorder', tracking ? { tracking } : undefined)} className={`${solid} mt-5`} style={{ backgroundColor: primary }}>See my booking</Link>
+      </div>
+    </LogisticsPage>
+  );
 }
 
-export default async function PaymentSuccessPage({ searchParams }: SuccessPageProps) {
-  const { orderId } = await searchParams;
-
-  return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-green-50 p-6">
-      <div className="bg-white rounded-lg shadow-lg p-8 max-w-md text-center">
-        <h1 className="text-3xl font-bold text-green-700 mb-4">Payment Successful!</h1>
-        <p className="text-gray-700 mb-6">
-          Thank you for your booking{orderId ? ` (Order #${orderId})` : ""}. 
-          We’ve sent a confirmation email and will be in touch shortly.
-        </p>
-        <Link href="/my-orders">
-          <a className="inline-block bg-green-600 text-white px-6 py-2 rounded hover:bg-green-700 transition">
-            View My Orders
-          </a>
-        </Link>
-      </div>
-    </div>
-  );
+export default function Page() {
+  return <Suspense fallback={null}><PaymentReturn /></Suspense>;
 }

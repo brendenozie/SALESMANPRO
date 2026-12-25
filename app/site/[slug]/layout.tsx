@@ -1,6 +1,7 @@
 import { notFound, redirect } from 'next/navigation';
 import { buildTenantUrl } from '@/lib/tenant/tenant-router';
 import { bookingInsteadOfShopPage, serviceBaseForTemplate } from '@/lib/services/serviceBase';
+import { logisticsInsteadOfShopPage, LOGISTICS_TEMPLATE_ID } from '@/lib/logistics/sitePages';
 import { headers } from 'next/headers';
 import { resolveCanonicalHost } from '@/lib/seo/canonical-builder';
 import { ReactNode, Suspense } from 'react';
@@ -304,6 +305,11 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
 
   if (serviceBaseForTemplate(canonicalTemplate.id) === "/bookings") {
     const page = bookingInsteadOfShopPage(currentPathname, raw.slug || slug);
+    if (page) redirect(buildTenantUrl({ slug: raw.slug || slug, path: page, context: { host: requestedHost || undefined } }));
+  }
+
+  if (canonicalTemplate.id === LOGISTICS_TEMPLATE_ID) {
+    const page = logisticsInsteadOfShopPage(currentPathname, raw.slug || slug);
     if (page) redirect(buildTenantUrl({ slug: raw.slug || slug, path: page, context: { host: requestedHost || undefined } }));
   }
 

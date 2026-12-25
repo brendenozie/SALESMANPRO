@@ -1,7 +1,8 @@
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withApiHandler, type HandlerContext } from "@/lib/hooks/withApiHandler";
+import { hasAnyPermission } from "@/lib/rbac";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { z } from "zod";
 
@@ -15,6 +16,10 @@ const createStoreDriverSchema = z.object({
   experienceYears: z.coerce.number().int().min(0).max(80).optional(),
 });
 
+/** A login code signs its driver in. Only people who manage drivers may read it. */
+const withoutCodes = (rows: any, context: HandlerContext) =>
+  hasAnyPermission(context.authContext, ["logistics.manage", "school.manage", "staff.edit", "staff.create"]) || !Array.isArray(rows) ? rows : rows.map((r) => ({ ...r, loginCode: null }));
+
 export const GET = withApiHandler(
   async (_req: Request, context) => {
     try {
@@ -25,7 +30,7 @@ export const GET = withApiHandler(
 
       try {
         const cached = await cacheGet(cacheKey);
-        if (cached) return formatResponse(true, cached, "Fetched (Cached)", 200);
+        if (cached) return formatResponse(true, withoutCodes(cached, context), "Fetched (Cached)", 200);
       } catch (e) { }
 
       const drivers = await prisma.transportDriver.findMany({
@@ -54,7 +59,7 @@ export const GET = withApiHandler(
         await cacheSet(cacheKey, formattedDrivers, 60);
       } catch (e) { }
 
-      return formatResponse(true, formattedDrivers, "Drivers retrieved", 200);
+      return formatResponse(true, withoutCodes(formattedDrivers, context), "Drivers retrieved", 200);
     } catch (error) {
       return formatResponse(false, null, "Internal Error", 500);
     }

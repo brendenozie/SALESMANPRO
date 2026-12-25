@@ -62,7 +62,8 @@ A request passes each in order.
 | Contacting a printer or terminal | `isDeviceAddress` in `lib/devices/access.ts` |
 | Admitting a ticket holder, or undoing it (managers only) | `setCheckIn` in `lib/events/checkIn.ts` |
 | Showing a ticket order to its buyer | Signed token checked in `app/api/events/orders/route.ts` |
-| Deliveries shown to a rider | `visibleDeliveries` in `lib/logistics/staffAccess.ts`, for the OWN_RECORDS scope |
+| Deliveries shown to a rider | `visibleDeliveries` in `lib/logistics/staffAccess.ts`, for the OWN_RECORDS scope. `withoutPin` removes the handover PIN |
+| A shipment shown to its customer | `customerAccess` in `lib/logistics/shipments.ts`: signed link or account. The booking's phone number shows details but not the PIN, because the driver knows it |
 | A patient's file or clinical record | `findClinicPatient` in `lib/healthcare/patients.ts`. Do not compare `user.companyId`: a patient may be registered elsewhere (ADR-033) |
 | A patient or doctor portal request | `authenticatePatientRequest` (own records only) or `authenticateDoctorRequest` in `lib/healthcare/auth.ts` |
 | Clinical work short of full access | `healthcare.triage` (vitals), `healthcare.lab`, `healthcare.pharmacy` (ADR-032) |

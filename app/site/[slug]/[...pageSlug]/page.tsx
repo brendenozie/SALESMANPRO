@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { headers } from "next/headers";
 import { buildTenantUrl } from "@/lib/tenant/tenant-router";
 import { bookingPageFor, serviceBaseForTemplate } from "@/lib/services/serviceBase";
+import { logisticsPageFor, LOGISTICS_TEMPLATE_ID } from "@/lib/logistics/sitePages";
 import { loadStore } from "@/lib/loadStore";
 import { StoreDataSync } from "@/contexts/StoreContext";
 import WebsiteRenderer from "@/components/website-builder/WebsiteRenderer";
@@ -111,6 +112,13 @@ export default async function CustomStorePage({ params }: CustomStorePageProps) 
   // Booking themes have real pages for these. Without this, /services or /book showed the home page again.
   if (serviceBaseForTemplate(canonicalTemplate?.id) === "/bookings") {
     const page = bookingPageFor(currentSlug);
+    if (page) redirect(buildTenantUrl({ slug, path: page, context: { host: (await headers()).get("host") || undefined } }));
+  }
+
+  // A page the owner made with the same address comes first. /track always means the shipment tracker.
+  if (canonicalTemplate?.id === LOGISTICS_TEMPLATE_ID) {
+    const own = (raw?.website?.publishedConfig as any)?.pages?.some((p: any) => p.slug === currentSlug && p.pageType === "CUSTOM" && (p.sections || []).length > 0 && !p.isHomepage);
+    const page = own && !currentSlug.startsWith("track") ? null : logisticsPageFor(currentSlug);
     if (page) redirect(buildTenantUrl({ slug, path: page, context: { host: (await headers()).get("host") || undefined } }));
   }
 

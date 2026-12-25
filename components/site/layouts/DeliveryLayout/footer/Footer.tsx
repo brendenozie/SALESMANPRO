@@ -1,9 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { EditableElement } from '@/contexts/EditableContentContext';
+import { useStoreUrl } from '@/components/site/services/useServiceBooking';
 import { 
   TruckIcon, 
   EnvelopeIcon, 
@@ -23,7 +25,7 @@ const SocialIcon = ({ channel }: { channel: any }) => {
 export default function Footer() {
   const { storeFormData } = useStoreContext();
   const {
-    name = "IMEVO",
+    name = "",
     description,
     contactEmail,
     contactPhone,
@@ -31,14 +33,25 @@ export default function Footer() {
     address: legacyAddress,
     addresses = [],
   } = storeFormData || {};
+  const storeUrl = useStoreUrl();
+  const slug = (storeFormData as any)?.slug || "";
+  const [email, setEmail] = useState("");
+  const [news, setNews] = useState<{ ok: boolean; text: string } | null>(null);
+  const subscribe = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNews(null);
+    const res = await fetch(`/api/site/${encodeURIComponent(slug)}/newsletter/subscribe`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email, consentSource: "logistics_footer" }) }).catch(() => null);
+    if (res?.ok) { setEmail(""); setNews({ ok: true, text: "You are subscribed." }); }
+    else setNews({ ok: false, text: (await res?.json().catch(() => null))?.message || "We could not subscribe you. Please try again." });
+  };
 
   // Extract up to 3 addresses for the regional showcase.
   // Fallback to legacy data if the addresses array is empty.
   const regionalAddresses = addresses?.length > 0 
     ? addresses.slice(0, 3) 
     : [{
-        label: "Global Headquarters",
-        address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+        label: "Our office",
+        address: legacyAddress || "",
         contactPhone: contactPhone,
         contactEmail: contactEmail,
         isMain: true
@@ -61,7 +74,9 @@ export default function Footer() {
               <span className="text-2xl font-black tracking-tighter uppercase italic">{name}.</span>
             </div>
             <p className="text-slate-400 leading-relaxed text-sm">
-              {description || "Revolutionizing global supply chains through integrated rail, road, and maritime networks. Precision-driven logistics for the modern era."}
+              <EditableElement targetId="global.footer.description" componentKey="Footer" elementKey="description" label="Footer Description" defaultValue={description || "Pickup and delivery you can follow from door to door."} type="textarea" inline>
+                {(val) => <>{val || description || "Pickup and delivery you can follow from door to door."}</>}
+              </EditableElement>
             </p>
             <div className="flex flex-wrap gap-3">
               {socialLinks.map((s: any, i: number) => (
@@ -87,11 +102,13 @@ export default function Footer() {
             </h4>
             <ul className="space-y-4 text-slate-400 text-sm font-medium">
               {[
-                { label: "About Us", href: "/logistics/about" },
-                { label: "Global Tracking", href: "/logistics/track" },
-                { label: "Help Center", href: "/logistics/help" },
-                { label: "Privacy Policy", href: "/logistics/privacy" },
-                { label: "Terms of Service", href: "/logistics/terms" }
+                { label: "Services and prices", href: storeUrl("/logistics/services") },
+                { label: "Book a delivery", href: storeUrl("/logistics/book") },
+                { label: "Track a shipment", href: storeUrl("/logistics/trackorder") },
+                { label: "My shipments", href: storeUrl("/logistics/profile") },
+                { label: "About us", href: storeUrl("/logistics/about") },
+                { label: "Privacy policy", href: storeUrl("/logistics/privacypolicy") },
+                { label: "Terms of service", href: storeUrl("/logistics/termsofservice") }
               ].map((link) => (
                 <li key={link.label}>
                   <Link href={link.href} className="hover:text-orange-500 transition-colors flex items-center gap-2 group">
@@ -107,12 +124,12 @@ export default function Footer() {
           <div className="lg:col-span-4">
             <h4 className="text-sm font-black mb-8 flex items-center gap-2 italic uppercase text-slate-300 tracking-wider">
               <div className="w-2 h-2 bg-orange-600 rounded-full" />
-              Regional Hubs
+              Where to find us
             </h4>
 
             <div className="space-y-3">
               {regionalAddresses.map((loc: any, idx: number) => {
-                const label = loc?.label || (idx === 0 ? "Global HQ" : `Terminal Hub ${idx + 1}`);
+                const label = loc?.label || (idx === 0 ? "Our office" : `Branch ${idx + 1}`);
                 const fullAddress = typeof loc === "string" ? loc : loc?.address;
                 const phone = loc?.contactPhone || contactPhone;
                 const emailAddr = loc?.contactEmail || contactEmail;
@@ -130,7 +147,7 @@ export default function Footer() {
                         </span>
                         {(loc?.isMain || idx === 0) && (
                           <span className="px-1.5 py-0.5 rounded text-[8px] font-black tracking-widest bg-orange-600/20 text-orange-400 border border-orange-500/30 uppercase">
-                            HQ
+                            Main
                           </span>
                         )}
                       </div>
@@ -181,11 +198,11 @@ export default function Footer() {
               <div className="w-2 h-2 bg-orange-600 rounded-full" />
               Newsletter
             </h4>
-            <p className="text-slate-400 text-sm mb-6">Subscribe for the latest industry insights and logistics trends.</p>
-            <div className="relative group">
-              <input 
+            <p className="text-slate-400 text-sm mb-6">News and offers by email.</p>
+            <form onSubmit={subscribe} className="relative group">
+              <input required value={email} onChange={(e) => setEmail(e.target.value)} aria-label="Email address"
                 type="email" 
-                placeholder="Terminal Email Address" 
+                placeholder="Your email" 
                 className="w-full h-12 bg-slate-900 border border-white/5 rounded-xl pl-4 pr-12 text-sm focus:ring-2 focus:ring-orange-600 transition-all outline-none placeholder:text-slate-600 text-white" 
               />
               <button 
@@ -194,25 +211,22 @@ export default function Footer() {
               >
                 <ArrowRightIcon className="w-4 h-4" />
               </button>
-            </div>
-            <div className="mt-4 flex items-center gap-2 opacity-70">
-               <div className="w-1.5 h-1.5 bg-emerald-500 rounded-full animate-pulse" />
-               <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Network Status: Online</span>
-            </div>
+            </form>
+            {news && <p role={news.ok ? "status" : "alert"} className={`mt-3 text-sm ${news.ok ? "text-emerald-400" : "text-rose-300"}`}>{news.text}</p>}
           </div>
 
         </div>
 
         {/* Bottom Bar */}
         <div className="pt-12 border-t border-white/5 flex flex-col md:flex-row justify-between items-center gap-6">
-          <p className="text-slate-500 text-[10px] font-black uppercase tracking-[0.2em]">
-            © {new Date().getFullYear()} {name} Solutions Inc. All Rights Reserved.
+          <p className="text-slate-400 text-xs font-bold">
+            © {new Date().getFullYear()} {name}
           </p>
           
-          <div className="flex gap-8 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-            <Link href="/logistics/faq" className="hover:text-white transition-colors">FAQ</Link>
-            <Link href="/logistics/sitemap.xml" className="hover:text-white transition-colors">Sitemap</Link>
-            <Link href="/logistics/support" className="hover:text-white transition-colors">Support</Link>
+          <div className="flex gap-8 text-xs font-bold text-slate-400">
+            <Link href={storeUrl("/logistics/helpcenter")} className="hover:text-white transition-colors">Help</Link>
+            <Link href={storeUrl("/logistics/returns")} className="hover:text-white transition-colors">Cancellations</Link>
+            <Link href={storeUrl("/logistics/contact")} className="hover:text-white transition-colors">Contact</Link>
           </div>
         </div>
 

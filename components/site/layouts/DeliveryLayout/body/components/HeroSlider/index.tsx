@@ -6,25 +6,29 @@ import { ArrowRightIcon, ArrowLeftIcon, ArchiveBoxIcon, PlayIcon,  } from "@hero
 import Image from 'next/image';
 import { HeroSlide } from '@/types/typings';
 import { useEditableContent, EditableElement } from '@/contexts/EditableContentContext';
+import { useStoreContext } from '@/contexts/StoreContext';
+import { useThemeContent } from '@/components/site/layouts/DeliveryLayout/logisticsSite';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) =>
   `${src}?w=${width}&q=${quality || 75}`;
 
 const autoAdvanceDelay = 6000;
+const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=1200';
 
 const defaultDeliverySlides: HeroSlide[] = [
   {
     badgeText: 'Logistics & Transportation',
     headline: 'Fast & Reliable\nDelivery Services',
-    subline: 'Global supply chain solutions tailored for modern commerce and express logistics.',
-    ctaText: 'Dispatch Order',
+    subline: 'Book a pickup, see the price and follow your parcel to the door.',
+    ctaText: 'Get a price',
     imageUrl: 'https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?q=80&w=1200',
   },
   {
-    badgeText: 'Express Air & Freight',
-    headline: 'Next-Day Delivery\nAcross Continents',
-    subline: 'Precision-timed transport operations with end-to-end tracking and dedicated fleet support.',
-    ctaText: 'Track Shipment',
+    badgeText: 'Tracking',
+    headline: 'Know Where\nYour Parcel Is',
+    subline: 'Every step is recorded, from pickup to handover.',
+    ctaText: 'Track a shipment',
+    ctaLink: '/logistics/trackorder',
     imageUrl: 'https://images.unsplash.com/photo-1578575437130-527eed3abbec?q=80&w=1200',
   },
 ];
@@ -36,13 +40,24 @@ export interface HeroSliderProps {
 
 export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProps) {
   const { isEditorMode } = useEditableContent();
+  const { storeUrl } = useThemeContent();
+  const { storeFormData } = useStoreContext();
+  const storeName = (storeFormData as any)?.name as string | undefined;
+  const openSlideLink = (link?: string | null) => {
+    const target = (link || '').trim();
+    // Slides made before links were editable pointed at a shop page this theme does not have.
+    if (!target || target === '#' || target === '/products') return document.getElementById('booking')?.scrollIntoView({ behavior: 'smooth' });
+    if (target.startsWith('#')) return document.getElementById(target.slice(1))?.scrollIntoView({ behavior: 'smooth' });
+    window.location.assign(/^(https?:|mailto:|tel:)/i.test(target) ? target : storeUrl(target));
+  };
 
   // 1. Data Handling & Fallbacks
   const slides = useMemo(() => {
     if (heroSlides && heroSlides.length > 0) return heroSlides;
     if (isEditorMode) return defaultDeliverySlides;
-    return [];
-  }, [heroSlides, isEditorMode]);
+    // A home page without a first screen helps nobody, so the business is introduced by name.
+    return [{ ...defaultDeliverySlides[0], headline: storeName || defaultDeliverySlides[0].headline }];
+  }, [heroSlides, isEditorMode, storeName]);
 
   const [current, setCurrent] = useState(0);
   const [direction, setDirection] = useState(0);
@@ -129,11 +144,11 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
             field="imageUrl"
             label={`Slide #${current + 1} Background Image`}
             type="image"
-            defaultContent={currentSlide.productImageUrl || currentSlide.imageUrl || '/fallback-logistics.jpg'}
+            defaultContent={currentSlide.productImageUrl || currentSlide.imageUrl || FALLBACK_IMAGE}
             className="w-full h-full block"
           >
             <Image decoding="async"
-              src={currentSlide.productImageUrl || currentSlide.imageUrl || '/fallback-logistics.jpg'}
+              src={currentSlide.productImageUrl || currentSlide.imageUrl || FALLBACK_IMAGE}
               alt="Logistics Background"
               fill
               priority
@@ -229,7 +244,8 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
               className="flex flex-col sm:flex-row items-start sm:items-center gap-6 md:gap-10 pt-4"
             >
               <button
-                onClick={() => document.getElementById("contact us")?.scrollIntoView({ behavior: "smooth" })}
+                type="button"
+                onClick={() => openSlideLink(currentSlide.ctaLink)}
                 className="relative group overflow-hidden h-16 px-10 bg-[#f7941d] text-white font-black text-sm uppercase transition-all transform hover:scale-105 skew-x-[-12deg]"
               >
                 <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-500" />
@@ -248,7 +264,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
               </button>
               
               {currentSlide.videoLink && (
-                <div className="flex items-center gap-4 group cursor-pointer">
+                <a href={currentSlide.videoLink} target="_blank" rel="noreferrer" className="flex items-center gap-4 group cursor-pointer">
                   <div className="h-16 w-16 rounded-full border border-white/30 flex items-center justify-center text-white relative">
                     <PlayIcon className="h-6 w-6 fill-white ml-1" />
                     <div className="absolute inset-0 rounded-full border border-white/50 animate-ping opacity-20" />
@@ -257,7 +273,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
                     <span className="text-white font-bold text-xs uppercase tracking-widest">Watch</span>
                     <span className="text-gray-400 font-bold text-xs uppercase tracking-widest">Showcase</span>
                   </div>
-                </div>
+                </a>
               )}
             </motion.div>
           </motion.div>
@@ -293,7 +309,7 @@ export default function HeroSlider({ heroSlides, themeSettings }: HeroSliderProp
 
       {/* VERTICAL DECORATION */}
       <div className="absolute left-6 bottom-12 hidden lg:flex flex-col gap-6 text-white/50 z-30">
-        <span className="vertical-text tracking-widest text-[10px] font-bold uppercase mb-4">Imevo Logistics</span>
+        <span className="vertical-text tracking-widest text-[10px] font-bold uppercase mb-4">{storeName}</span>
         <div className="w-[1px] h-12 bg-white/20 mx-auto" />
       </div>
 

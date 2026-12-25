@@ -1,5 +1,8 @@
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { hasPermission } from "@/lib/rbac";
+import { isLogisticsCompany } from "@/lib/logistics/shipmentNotifier";
 import DispatchCenterClient from "./DispatchCenterClient";
 
 interface PageProps {
@@ -25,6 +28,15 @@ export default async function DispatchCenterV2Page({ params }: PageProps) {
     );
   }
 
+  const access = await requireAdminPage(company, "deliveries-dispatch");
+
   // Pass the resolved company ID down to the client component
-  return <DispatchCenterClient companyId={company.id} />;
+  return (
+    <DispatchCenterClient
+      companyId={company.id}
+      isLogistics={isLogisticsCompany(company as any)}
+      canManage={hasPermission(access, "logistics.manage")}
+      currencyCode={(company as any).currency || "KES"}
+    />
+  );
 }

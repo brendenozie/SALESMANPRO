@@ -317,6 +317,14 @@ export async function syncAuthoritativePayment(input: SyncPaymentInput) {
     await afterRestaurantPayment(order).catch((err) => console.warn("[syncPayment] Restaurant order warning:", err?.message || err));
   }
 
+  // A logistics booking is confirmed, invoiced and announced by its own service.
+  if (order.deliveryId && !result.isRefundedCharge && (normStatus === PaymentStatus.COMPLETED || result.isFullRefund)) {
+    const { afterShipmentPayment } = await import("@/lib/logistics/shipments");
+    await afterShipmentPayment(order.id, result.isFullRefund ? "REFUNDED" : "COMPLETED", gross).catch((err) =>
+      console.error("[syncPayment] Shipment not updated after payment:", order.id, err?.message || err)
+    );
+  }
+
   for (const booking of result.paidBookings) {
     sendCustomerUpdates(booking.id).catch((err) =>
       console.warn("[syncPayment] Booking update warning:", err?.message || err)

@@ -10828,6 +10828,18 @@ model Delivery {
   // scheduledFor is the date and time when the delivery is scheduled to occur
   scheduledFor       DateTime?
 
+  // Standalone logistics bookings (lib/logistics/shipments.ts). Unset on deliveries of shop orders.
+  serviceType         String?
+  bookingKey          String? // Stops a repeated submit from booking twice
+  senderName          String?
+  senderPhone         String?
+  recipientName       String?
+  recipientPhone      String?
+  priceBreakdown      Json?
+  messages            Json? // Thread between the customer, the team and the driver
+  customerUpdates     Json? // Every message sent to the customer, with its real outcome
+  customerUpdateDueAt DateTime?
+
   createdAt DateTime @default(now())
 
   CustomerOrders CustomerOrder[] @relation("DeliveryToOrders")
@@ -10844,6 +10856,8 @@ model Delivery {
   @@index([driverProfileId])
   @@index([consumerId])
   @@index([status])
+  @@index([customerUpdateDueAt])
+  @@index([companyId, bookingKey])
 }
 
 // ======================================================
@@ -11434,6 +11448,8 @@ model StoreDeliveryConfig {
   preferredDispatchMode   String   @default("SEQUENTIAL") // SEQUENTIAL, PARALLEL
   responseTimeoutSeconds  Int      @default(60)
   
+  logisticsSettings       Json? // Services, rates and zones of a logistics business. Read through lib/logistics/settings.ts
+
   createdAt               DateTime @default(now())
   updatedAt               DateTime @updatedAt
 }

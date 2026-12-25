@@ -11,6 +11,7 @@ import { motion } from "framer-motion";
 import Image from "next/image";
 import { resolveProductMedia } from "@/lib/product-media-resolver";
 import { EditableElement } from "@/contexts/EditableContentContext";
+import { useThemeContent } from "@/components/site/layouts/DeliveryLayout/logisticsSite";
 
 interface ShowcaseItem {
   title: string;
@@ -26,34 +27,34 @@ const PROJECTS: ShowcaseItem[] = [
   {
     title: "Regional & Cross-Border Freight Corridor",
     category: "Global Logistics",
-    metric: "99.4% On-Time SLA",
+    metric: "",
     summary:
       "Multi-hub linehaul orchestration and customs-cleared cargo movement across East African trade routes.",
     image:
       "https://images.unsplash.com/photo-1586528116311-ad8dd3c8310d?auto=format&fit=crop&w=1200&q=80",
-    href: "/logistics/products?category=logistics",
+    href: "/logistics/services",
     gridClass: "md:col-span-2 lg:col-span-7",
   },
   {
     title: "Automated Dispatch & Fleet Hub",
     category: "Transport Infrastructure",
-    metric: "24/7 GPS Telemetry",
+    metric: "",
     summary:
       "Real-time route optimization, dock scheduling, and rapid last-mile dispatch for commercial fleets.",
     image:
       "https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=1000&q=80",
-    href: "/logistics/products?category=transport",
+    href: "/logistics/services",
     gridClass: "md:col-span-2 lg:col-span-5",
   },
   {
     title: "Sustainable Commercial Waste & Recovery",
     category: "Eco Logistics",
-    metric: "Zero-Landfill Diversion",
+    metric: "",
     summary:
       "Scheduled industrial waste collection, compliant transport manifests, and circular material recovery.",
     image:
       "https://images.unsplash.com/photo-1578575437130-527eed3abbec?auto=format&fit=crop&w=1400&q=80",
-    href: "/logistics/products?category=waste-management",
+    href: "/logistics/services",
     gridClass: "md:col-span-2 lg:col-span-12",
   },
 ];
@@ -77,19 +78,21 @@ export interface WorkShowcaseProps {
 
 export function WorkShowcase({ storeFormData, config }: WorkShowcaseProps) {
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f7941d";
-  const slug = storeFormData?.slug || "";
+  const { isEditor, hasOwn, storeUrl } = useThemeContent();
 
   const badgeText = config?.badge || "Operations Portfolio";
-  const titleText = config?.title || "Proven Field Deployments";
+  const titleText = config?.title || "Recent Work";
   const descriptionText =
     config?.description ||
-    "Engineered supply chain, fleet, and sustainable haulage deployments built for high-volume commercial reliability.";
-  const ctaText = config?.ctaText || "Explore All Case Studies";
+    "Some of the work we have done for our customers.";
+  const ctaText = config?.ctaText || "See Services";
   const ctaHref =
-    config?.ctaHref || (slug ? `/site/${slug}/logistics/products` : "/logistics/products");
+    config?.ctaHref || storeUrl("/logistics/services");
 
-  const resolveHref = (path: string) =>
-    slug && path.startsWith("/") ? `/site/${slug}${path}` : path;
+  const resolveHref = (path: string) => (path.startsWith("/") ? storeUrl(path) : path);
+
+  // Past work is shown once the business has described its own.
+  if (!isEditor && !hasOwn("home.work.items")) return null;
 
   return (
     <section
@@ -272,10 +275,10 @@ export function WorkShowcase({ storeFormData, config }: WorkShowcaseProps) {
                     )}
                   </EditableElement>
 
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-md">
+                  {project.metric && <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-[11px] font-bold text-white backdrop-blur-md">
                     <CheckCircleIcon className="h-3.5 w-3.5 text-emerald-400" />
                     <span>{project.metric}</span>
-                  </span>
+                  </span>}
                 </div>
 
                 {/* Bottom Content & Action */}
@@ -343,7 +346,7 @@ export function WorkShowcase({ storeFormData, config }: WorkShowcaseProps) {
             {(val) => (
               <Link
                 href={ctaHref}
-                className="group inline-flex h-12 sm:h-13 items-center justify-center gap-2.5 rounded-full bg-white px-7 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-950 shadow-lg transition-all hover:scale-[1.02] hover:text-white active:scale-[0.99]"
+                className="group inline-flex h-12 sm:h-12 items-center justify-center gap-2.5 rounded-full bg-white px-7 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-slate-950 shadow-lg transition-all hover:scale-[1.02] hover:text-white active:scale-[0.99]"
                 onMouseEnter={(e) => {
                   e.currentTarget.style.backgroundColor = primaryColor;
                 }}

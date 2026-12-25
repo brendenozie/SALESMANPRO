@@ -15,14 +15,17 @@ import {
   ExclamationCircleIcon,
 } from "@heroicons/react/24/outline";
 import { EditableElement } from "@/contexts/EditableContentContext";
-
-const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
+import { useThemeContent } from "@/components/site/layouts/DeliveryLayout/logisticsSite";
 
 export interface ContactSectionProps {
   companyId?: string;
   schedulingLink?: string;
   storeFormData?: {
     name?: string;
+    address?: string;
+    addresses?: Array<{ address?: string }>;
+    contactPhone?: string;
+    contactEmail?: string;
     themeSettings?: {
       primaryColor?: string;
     };
@@ -32,18 +35,18 @@ export interface ContactSectionProps {
 const DEFAULT_HUB_ITEMS = [
   {
     icon: MapPinIcon,
-    label: "Depot & Hub Address",
-    val: "Lusingeti Road, Plot 31, Industrial Area, Nairobi",
+    label: "Address",
+    val: "",
   },
   {
     icon: ClockIcon,
-    label: "Dispatch Hours",
-    val: "Mon – Fri: 08:00 – 18:00\nSat: 09:00 – 14:00 (24/7 Linehaul Desk)",
+    label: "Opening Hours",
+    val: "",
   },
   {
     icon: PhoneIcon,
-    label: "Direct Dispatch Lines",
-    val: "0700 700 063 • 0700 700 049",
+    label: "Call or Write",
+    val: "",
   },
 ];
 
@@ -55,32 +58,38 @@ export function ContactSection({
   const [senderName, setSenderName] = useState("");
   const [senderContact, setSenderContact] = useState("");
   const [message, setMessage] = useState("");
+  const [senderPhone, setSenderPhone] = useState("");
+  const [problem, setProblem] = useState("");
   const [status, setStatus] = useState<"idle" | "sending" | "sent" | "error">(
     "idle"
   );
 
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#f7941d";
+  const { isEditor, hasOwn } = useThemeContent();
+  const known = [
+    storeFormData?.address || storeFormData?.addresses?.[0]?.address || "",
+    "",
+    [storeFormData?.contactPhone, storeFormData?.contactEmail].filter(Boolean).join("\n"),
+  ];
+  const hubItems = DEFAULT_HUB_ITEMS.map((item, i) => ({ ...item, i, val: known[i] || (isEditor ? "Add this" : "") })).filter((item) => item.val || hasOwn(`home.contact.items.${item.i}.val`));
 
   const handleSendMessage = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
     if (!message.trim()) return;
     setStatus("sending");
 
-    const composedContent = [
-      senderName.trim() ? `From: ${senderName.trim()}` : null,
-      senderContact.trim() ? `Contact: ${senderContact.trim()}` : null,
-      message.trim(),
-    ]
-      .filter(Boolean)
-      .join("\n");
 
     try {
-      const res = await fetch(`${apiBaseUrl}/conversations/send-to-admin`, {
+      // An enquiry, not a chat message: the team can answer it by email or WhatsApp from Inquiries.
+      const res = await fetch("/api/admin/inquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           companyId,
-          content: composedContent,
+          clientName: senderName.trim(),
+          clientEmail: senderContact.trim(),
+          clientPhone: senderPhone.trim() || undefined,
+          message: message.trim(),
         }),
       });
 
@@ -88,11 +97,14 @@ export function ContactSection({
         setStatus("sent");
         setSenderName("");
         setSenderContact("");
+        setSenderPhone("");
         setMessage("");
         setTimeout(() => {
           setStatus("idle");
         }, 4000);
       } else {
+        const json = await res.json().catch(() => ({}));
+        setProblem(json.message || json.error || "");
         setStatus("error");
       }
     } catch (err) {
@@ -104,7 +116,7 @@ export function ContactSection({
   return (
     <section
       id="contact"
-      className="relative overflow-hidden bg-slate-50/80 py-16 sm:py-24 lg:py-32"
+      className="relative overflow-hidden bg-slate-50/80 dark:bg-slate-950 py-16 sm:py-24 lg:py-32"
     >
       {/* Subtle Technical Grid & Ambient Glow */}
       <div
@@ -123,7 +135,7 @@ export function ContactSection({
       />
 
       <div className="container relative z-10 mx-auto max-w-7xl px-4 sm:px-6 lg:px-10">
-        <div className="grid grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-xl lg:grid-cols-12">
+        <div className="grid grid-cols-1 overflow-hidden rounded-3xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl lg:grid-cols-12">
           
           {/* --- LEFT COLUMN: DISPATCH & CONSULTATION FORM --- */}
           <div className="p-6 sm:p-10 lg:col-span-7 lg:p-12">
@@ -167,7 +179,7 @@ export function ContactSection({
                 type="text"
               >
                 {(val) => (
-                  <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 leading-[1.08]">
+                  <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-slate-950 dark:text-white leading-[1.08]">
                     {val ? (
                       val
                     ) : (
@@ -185,20 +197,20 @@ export function ContactSection({
                 componentKey="ContactSection"
                 elementKey="description"
                 label="Narrative Description"
-                defaultValue="Speak with our logistics coordinators for dedicated fleet contracts, scheduled route pickups, or commercial freight support."
+                defaultValue="Ask us about contracts, scheduled route pickups, or commercial freight support."
                 type="textarea"
               >
                 {(val) => (
-                  <p className="max-w-xl text-sm sm:text-base leading-relaxed text-slate-600">
+                  <p className="max-w-xl text-sm sm:text-base leading-relaxed text-slate-600 dark:text-slate-300">
                     {val ||
-                      "Speak with our logistics coordinators for dedicated fleet contracts, scheduled route pickups, or commercial freight support."}
+                      "Ask us about contracts, scheduled route pickups, or commercial freight support."}
                   </p>
                 )}
               </EditableElement>
             </div>
 
             {schedulingLink ? (
-              <div className="space-y-6 rounded-2xl border border-slate-200/80 bg-slate-50/80 p-6 sm:p-8">
+              <div className="space-y-6 rounded-2xl border border-slate-200/80 dark:border-slate-700 bg-slate-50/80 dark:bg-slate-800/60 p-6 sm:p-8">
                 <EditableElement
                   targetId="delivery.home.contact.quote"
                   componentKey="ContactSection"
@@ -209,7 +221,7 @@ export function ContactSection({
                 >
                   {(val) => (
                     <blockquote
-                      className="border-l-4 pl-4 text-base sm:text-lg font-semibold leading-relaxed text-slate-800"
+                      className="border-l-4 pl-4 text-base sm:text-lg font-semibold leading-relaxed text-slate-800 dark:text-white"
                       style={{ borderColor: primaryColor }}
                     >
                       &ldquo;
@@ -233,7 +245,7 @@ export function ContactSection({
                       href={schedulingLink}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex h-12 sm:h-13 w-full items-center justify-center gap-2.5 rounded-xl px-7 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99]"
+                      className="inline-flex h-12 sm:h-12 w-full items-center justify-center gap-2.5 rounded-xl px-7 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99]"
                       style={{ backgroundColor: primaryColor }}
                     >
                       <CalendarDaysIcon className="h-5 w-5" />
@@ -249,42 +261,59 @@ export function ContactSection({
                   <div className="space-y-1.5">
                     <label
                       htmlFor="contact-name"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-slate-600"
+                      className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300"
                     >
-                      Your Name / Company
+                      Your Name
                     </label>
                     <input
                       id="contact-name"
                       type="text"
+                      required
+                      autoComplete="name"
                       value={senderName}
                       onChange={(e) => setSenderName(e.target.value)}
-                      placeholder="e.g. Amina Wanjiku • Rift Retail"
-                      className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400 focus:bg-white"
+                      placeholder="Full name"
+                      className="h-12 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 px-4 text-xs sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400 focus:bg-white"
                     />
                   </div>
 
                   <div className="space-y-1.5">
                     <label
-                      htmlFor="contact-phone-email"
-                      className="block text-[11px] font-bold uppercase tracking-wider text-slate-600"
+                      htmlFor="contact-email"
+                      className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300"
                     >
-                      Phone or Work Email
+                      Email
                     </label>
                     <input
-                      id="contact-phone-email"
-                      type="text"
+                      id="contact-email"
+                      type="email"
+                      required
+                      autoComplete="email"
                       value={senderContact}
                       onChange={(e) => setSenderContact(e.target.value)}
-                      placeholder="e.g. +254 7XX XXX XXX or dispatch@company.com"
-                      className="h-12 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-4 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400 focus:bg-white"
+                      placeholder="you@example.com"
+                      className="h-12 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 px-4 text-xs sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400 focus:bg-white"
                     />
                   </div>
                 </div>
 
                 <div className="space-y-1.5">
+                  <label htmlFor="contact-phone" className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Phone (optional)</label>
+                  <input
+                    id="contact-phone"
+                    type="tel"
+                    autoComplete="tel"
+                    value={senderPhone}
+                    onChange={(e) => setSenderPhone(e.target.value)}
+                    placeholder="0712 345 678"
+                    className="h-12 w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 px-4 text-xs sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:border-slate-400 focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
                   <label
                     htmlFor="contact-message"
-                    className="block text-[11px] font-bold uppercase tracking-wider text-slate-600"
+                    className="block text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300"
                   >
                     Shipment &amp; Route Details
                   </label>
@@ -298,7 +327,7 @@ export function ContactSection({
                       if (status === "error") setStatus("idle");
                     }}
                     placeholder="Share pickup & drop-off hubs, approximate cargo weight or pallet count, and preferred schedule..."
-                    className="w-full resize-none rounded-xl border border-slate-200 bg-slate-50/70 p-4 text-xs sm:text-sm font-medium text-slate-900 placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400 focus:bg-white"
+                    className="w-full resize-none rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-800/60 p-4 text-xs sm:text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 outline-none transition-colors focus:border-slate-400 focus:bg-white"
                   />
                 </div>
 
@@ -306,7 +335,7 @@ export function ContactSection({
                   <button
                     type="submit"
                     disabled={status === "sending" || !message.trim()}
-                    className="group inline-flex h-12 sm:h-13 w-full items-center justify-center gap-2.5 rounded-xl bg-slate-950 px-7 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg shadow-slate-950/15 transition-all hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
+                    className="group inline-flex h-12 sm:h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-slate-950 px-7 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg shadow-slate-950/15 transition-all hover:opacity-90 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <EditableElement
                       targetId="delivery.home.contact.submitButton"
@@ -336,7 +365,7 @@ export function ContactSection({
                   >
                     <CheckCircleIcon className="h-5 w-5 shrink-0 text-emerald-600" />
                     <span>
-                      Inquiry sent. Our dispatch desk will follow up shortly.
+                      Thank you. Your message has reached us, and we will reply by email.
                     </span>
                   </div>
                 )}
@@ -348,24 +377,24 @@ export function ContactSection({
                   >
                     <ExclamationCircleIcon className="h-5 w-5 shrink-0 text-rose-600" />
                     <span>
-                      Unable to send inquiry right now. Please call our direct line or try again.
+                      {problem || "Your message was not sent. Please try again, or call us."}
                     </span>
                   </div>
                 )}
 
-                <div className="flex items-center gap-2 pt-1 text-slate-500">
+                <div className="flex items-center gap-2 pt-1 text-slate-500 dark:text-slate-400">
                   <ShieldCheckIcon className="h-4 w-4 shrink-0 text-emerald-600" />
                   <EditableElement
                     targetId="delivery.home.contact.encryptedNote"
                     componentKey="ContactSection"
                     elementKey="encryptedNote"
                     label="Security Notice"
-                    defaultValue="Encrypted & Direct-to-Dispatch Transmission"
+                    defaultValue="Your details are used only to answer you"
                     type="text"
                   >
                     {(val) => (
                       <span className="text-[11px] font-semibold">
-                        {val || "Encrypted & Direct-to-Dispatch Transmission"}
+                        {val || "Your details are used only to answer you"}
                       </span>
                     )}
                   </EditableElement>
@@ -390,7 +419,7 @@ export function ContactSection({
                   componentKey="ContactSection"
                   elementKey="hqTitle"
                   label="HQ Title"
-                  defaultValue="Central Operations Hub"
+                  defaultValue="Reach Us"
                   type="text"
                 >
                   {(val) => (
@@ -399,21 +428,22 @@ export function ContactSection({
                         val
                       ) : (
                         <>
-                          Central Operations{" "}
-                          <span style={{ color: primaryColor }}>Hub</span>
+                          Reach{" "}
+                          <span style={{ color: primaryColor }}>Us</span>
                         </>
                       )}
                     </h3>
                   )}
                 </EditableElement>
                 <p className="text-xs text-slate-400">
-                  Regional staging, dispatch control, and direct client desk
+                  {storeFormData?.name || "How to reach us"}
                 </p>
               </div>
 
               <div className="space-y-6">
-                {DEFAULT_HUB_ITEMS.map((item, i) => {
+                {hubItems.map((item) => {
                   const Icon = item.icon;
+                  const i = item.i;
                   return (
                     <div key={item.label} className="flex items-start gap-4">
                       <div
@@ -481,7 +511,7 @@ export function ContactSection({
                       style={{ backgroundColor: primaryColor }}
                     />
                     <span
-                      className="relative h-4 w-4 rounded-full border-2 border-white shadow-lg"
+                      className="relative h-4 w-4 rounded-full border-2 border-white dark:border-slate-800 shadow-lg"
                       style={{ backgroundColor: primaryColor }}
                     />
                   </div>
@@ -490,18 +520,17 @@ export function ContactSection({
                 {/* Hub Footer Status */}
                 <div className="absolute inset-x-4 bottom-3.5 flex items-center justify-between gap-2">
                   <div className="inline-flex items-center gap-2 rounded-full bg-slate-950/80 px-3 py-1 backdrop-blur-md">
-                    <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
                     <EditableElement
                       targetId="delivery.home.contact.hubOnlineNote"
                       componentKey="ContactSection"
                       elementKey="hubOnlineNote"
                       label="Online Status Note"
-                      defaultValue="Central Hub Active"
+                      defaultValue="Visit us"
                       type="text"
                     >
                       {(val) => (
                         <span className="text-[11px] font-bold uppercase tracking-wider text-white">
-                          {val || "Central Hub Active"}
+                          {val || "Visit us"}
                         </span>
                       )}
                     </EditableElement>

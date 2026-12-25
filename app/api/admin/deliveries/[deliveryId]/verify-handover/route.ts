@@ -6,6 +6,9 @@ import { transitionDeliveryStatus } from "@/lib/delivery-lifecycle";
 import { DeliveryStatus } from "@prisma/client";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { rateLimit } from "@/lib/rate-limit";
+import { lifecycleErrorStatus } from "@/lib/logistics/tenantGuards";
+import { NO_PIN, PIN_PENDING } from "@/lib/logistics/shipmentView";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 function json(data: any, status = 200) {
@@ -65,11 +68,18 @@ export const POST = withApiHandler(
       }
 
       // 1. Verify Handover PIN when expectedOtp exists (unless explicit overrideReason is given)
-      const existingOtpProof = delivery.proofs.find((p) => p.otpCode);
+      const existingOtpProof = delivery.proofs.find((p) => p.otpCode && p.notes === PIN_PENDING) || delivery.proofs.find((p) => p.otpCode);
       const expectedOtp = existingOtpProof?.otpCode;
 
       if (overrideReason && !mayBypassHandoverPin(context)) {
         return json({ success: false, message: "Ask a delivery manager to complete this without the PIN" }, 403);
+      }
+      // Four digits are quickly guessed without a limit.
+      if (otpCode && !rateLimit(`handover-pin:${deliveryId}`, 6, 10 * 60_000)) {
+        return json({ success: false, message: "Too many attempts. Wait ten minutes, or ask for a new PIN." }, 429);
+      }
+      if (!expectedOtp && !overrideReason && !mayBypassHandoverPin(context)) {
+        return json({ success: false, message: "This delivery has no PIN. Ask a delivery manager to issue one." }, 409);
       }
       if (expectedOtp && !overrideReason) {
         if (!otpCode || otpCode.trim() !== expectedOtp.trim()) {
@@ -87,9 +97,7 @@ export const POST = withApiHandler(
         ? "SIGNATURE"
         : imageUrl
         ? "PHOTO"
-        : otpCode
-        ? "OTP"
-        : "NOTE";
+        : "OTP";
 
       // 2. Transition Delivery Status to DELIVERED atomically
       // If we are updating an existing OTP proof below, skip duplicate proof creation inside transitionDeliveryStatus
@@ -126,7 +134,8 @@ export const POST = withApiHandler(
             imageUrl: imageUrl || null,
             recipientName: recipientName || delivery.customerName || "Recipient",
             recipientPhone: recipientPhone || delivery.customerContact || null,
-            notes: "VERIFIED_HANDOVER",
+            // The record says how it was really confirmed.
+            notes: overrideReason ? `${NO_PIN}${overrideReason}` : "VERIFIED_HANDOVER",
             createdAt: new Date(),
           },
         });
@@ -143,9 +152,10 @@ export const POST = withApiHandler(
         delivery: updatedDelivery,
         proof: proofRecord,
       });
-    } catch (error) {
-      console.error("[DELIVERY_VERIFY_HANDOVER_ERROR]", error);
-      return json({ success: false, message: "Failed to verify handover" }, 500);
+    } catch (error: any) {
+      const status = lifecycleErrorStatus(error);
+      if (status === 500) console.error("[DELIVERY_VERIFY_HANDOVER_ERROR]", error);
+      return json({ success: false, message: status === 500 ? "Failed to verify handover" : error.message }, status);
     }
   },
   { requireAuth: true, requireTenant: true, requireRateLimit: true, requiredPermissions: ["logistics.manage", "orders.process"], companyRecords: { deliveryId: "delivery" } }

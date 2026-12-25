@@ -25,6 +25,7 @@
     "test:fitness-business": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/fitness-business.test.ts",
     "test:healthcare": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/healthcare-certification.test.ts",
     "test:service-listings": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/service-listing-visibility.test.ts",
+    "test:logistics": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/logistics-vertical.test.ts",
     "test:bookings": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/booking-vertical.test.ts",
     "test:services": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/service-provider-certification.test.ts",
     "test:unset-filters": "ts-node --transpile-only -r ./scripts/register-paths.js --project tsconfig.worker.json tests/unset-filters.test.ts",

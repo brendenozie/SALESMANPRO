@@ -15,6 +15,10 @@ import {
 import Image from 'next/image';
 import { useStoreContext } from '@/contexts/StoreContext';
 import { EditableElement } from '@/contexts/EditableContentContext';
+import { useThemeContent } from '@/components/site/layouts/DeliveryLayout/logisticsSite';
+
+/** Figures every new store of this kind was once created with. They describe no real business. */
+const isStartingFigure = (s: any) => ['Deliveries Completed|10000', 'Average Delivery Time|3 days', 'Customer Satisfaction|95%'].includes(`${s?.label}|${s?.value}`);
 
 interface StatItem {
   label: string;
@@ -38,16 +42,15 @@ export default function SocialProofSection() {
   const sampleData = useMemo(
     () => ({
       stats: [
-        { label: 'Commercial & Retail Clients', value: '15', suffix: 'k+' },
-        { label: 'Regional Dispatch Hubs', value: '189', suffix: '+' },
-        { label: 'Fleet & Logistics Specialists', value: '950', suffix: '+' },
-        { label: 'Shipments Delivered', value: '15', suffix: 'M+' },
+        { label: 'For example, deliveries this year', value: '0' },
+        { label: 'For example, vehicles', value: '0' },
+        { label: 'For example, towns served', value: '0' },
+        { label: 'For example, drivers', value: '0' },
       ] as StatItem[],
       themeSettings: { primaryColor: '#f7941d' },
-      sectionTitle: 'Always On. Everywhere.',
-      sectionSubtitle: '24/7 Network Operations',
-      sectionDescription:
-        'Round-the-clock dispatch coordination, real-time route telemetry, and dependable hub-to-doorstep execution across every corridor.',
+      sectionTitle: 'In Numbers',
+      sectionSubtitle: 'Our Record',
+      sectionDescription: 'Add figures you can stand behind.',
     }),
     []
   );
@@ -58,19 +61,20 @@ export default function SocialProofSection() {
     sectionSubtitle,
     sectionDescription,
     sectionTitle,
-    slug = '',
   }: any = storeFormData || sampleData;
 
   const primaryColor =
     themeSettings?.primaryColor || themeSettings?.primary || '#f7941d';
 
   const processedStats = useMemo<StatItem[]>(() => {
-    const base = Array.isArray(rawStats) && rawStats.length >= 4 ? rawStats : sampleData.stats;
-    return base.slice(0, 4);
+    const own = (Array.isArray(rawStats) ? rawStats : []).filter((s: any) => s?.label && s?.value !== undefined && s?.value !== '' && !isStartingFigure(s));
+    return (own.length > 0 ? own : sampleData.stats).slice(0, 4);
   }, [rawStats, sampleData.stats]);
+  const { isEditor, hasOwn, storeUrl } = useThemeContent();
 
   const primaryHref = '#booking';
-  const secondaryHref = slug ? `/site/${slug}/contact` : '/contact';
+  const secondaryHref = storeUrl('/logistics/contact');
+  if (!isEditor && processedStats.every((s) => sampleData.stats.includes(s)) && !hasOwn('home.social.stats')) return null;
 
   return (
     <section
@@ -218,7 +222,7 @@ export default function SocialProofSection() {
                 {(val) => (
                   <Link
                     href={primaryHref}
-                    className="group inline-flex h-12 sm:h-13 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full px-7 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99]"
+                    className="group inline-flex h-12 sm:h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full px-7 text-xs sm:text-sm font-extrabold uppercase tracking-wider text-white shadow-lg transition-all hover:brightness-110 active:scale-[0.99]"
                     style={{ backgroundColor: primaryColor }}
                   >
                     <span>{val || 'Get Route Estimate'}</span>
@@ -238,7 +242,7 @@ export default function SocialProofSection() {
                 {(val) => (
                   <Link
                     href={secondaryHref}
-                    className="inline-flex h-12 sm:h-13 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full border border-white/20 bg-white/10 px-7 text-xs sm:text-sm font-bold uppercase tracking-wider text-white backdrop-blur-md transition-colors hover:bg-white hover:text-slate-950"
+                    className="inline-flex h-12 sm:h-12 w-full sm:w-auto items-center justify-center gap-2.5 rounded-full border border-white/20 bg-white/10 px-7 text-xs sm:text-sm font-bold uppercase tracking-wider text-white backdrop-blur-md transition-colors hover:bg-white hover:text-slate-950"
                   >
                     <PhoneArrowUpRightIcon className="h-4 w-4" />
                     <span>{val || 'Contact Dispatch'}</span>

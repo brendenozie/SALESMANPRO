@@ -12,6 +12,9 @@ import {
 } from "@heroicons/react/24/outline";
 import toast, { Toaster } from "react-hot-toast";
 import { motion } from "framer-motion";
+import ShipmentPanel from "@/components/admin/deliveries/ShipmentPanel";
+import type { ShipmentRow } from "@/lib/logistics/shipmentList";
+import { money, statusTone } from "@/lib/logistics/shipmentView";
 
 // ======================================================
 // TYPES
@@ -55,6 +58,9 @@ type DeliveryPayload = {
 
 interface DispatchCenterClientProps {
   companyId: string;
+  isLogistics?: boolean;
+  canManage?: boolean;
+  currencyCode?: string;
 }
 
 // ======================================================
@@ -68,18 +74,15 @@ const areaFromAddress = (address: string) => {
   return address.split(",")[0].trim();
 };
 
-const currency = (n: number) =>
-  new Intl.NumberFormat("en-KE", {
-    style: "currency",
-    currency: "KES",
-    maximumFractionDigits: 0,
-  }).format(n);
 
 // ======================================================
 // COMPONENT
 // ======================================================
 
-export default function DispatchCenterClient({ companyId }: DispatchCenterClientProps) {
+export default function DispatchCenterClient({ companyId, isLogistics = false, canManage = true, currencyCode = "KES" }: DispatchCenterClientProps) {
+  const currency = (n: number) => money(Math.round(n), currencyCode);
+  const [shipments, setShipments] = useState<ShipmentRow[]>([]);
+  const [openShipment, setOpenShipment] = useState<string | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [riders, setRiders] = useState<Rider[]>([]);
   const [vehicles, setVehicles] = useState<any[]>([]);
@@ -129,6 +132,11 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
       const rData = await rRes.json();
       const vData = await vRes.json().catch(() => ({}));
 
+      if (isLogistics) {
+        const sRes = await fetch("/api/admin/shipments?bucket=awaiting_assignment", { cache: "no-store" });
+        const sData = await sRes.json().catch(() => ({}));
+        setShipments(sData?.rows || []);
+      }
       setOrders(oData?.data?.items || []);
       setRiders(rData?.data || []);
       setVehicles(vData?.data || []);
@@ -295,10 +303,10 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
       <div className="flex flex-col lg:flex-row gap-6 lg:items-end lg:justify-between mb-10">
         <div>
           <h1 className="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white">
-            VelocityHub
+            Dispatch
           </h1>
-          <p className="uppercase tracking-[0.35em] text-xs font-bold text-indigo-600 dark:text-indigo-400 mt-2">
-            Dispatch Center V2
+          <p className="text-sm text-slate-600 dark:text-slate-300 mt-2">
+            {isLogistics ? "Give each shipment a driver and a vehicle." : "Group orders into a trip and give it a rider."}
           </p>
         </div>
 
@@ -307,7 +315,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
             type="button"
             disabled={checkingSla}
             onClick={() => runSlaCheck(true)}
-            className="px-4 py-3.5 rounded-2xl bg-amber-500/10 border border-amber-300 text-amber-800 text-xs font-black uppercase tracking-wider hover:bg-amber-500/20 transition-all disabled:opacity-50"
+            className="px-4 py-3.5 rounded-2xl bg-amber-500/10 border border-amber-300 text-amber-800 dark:border-amber-500/30 dark:text-amber-300 text-xs font-black uppercase tracking-wider hover:bg-amber-500/20 transition-all disabled:opacity-50"
           >
             {checkingSla ? "Scanning SLA..." : `Check SLA (${slaBreaches.length})`}
           </button>
@@ -324,7 +332,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
       </div>
 
       {slaBreaches.length > 0 && (
-        <div className="mb-8 p-5 rounded-3xl bg-rose-50 border border-rose-200 text-rose-900 space-y-2">
+        <div className="mb-8 p-5 rounded-3xl bg-rose-50 border border-rose-200 text-rose-900 dark:bg-rose-500/10 dark:border-rose-500/30 dark:text-rose-200 space-y-2">
           <p className="text-xs font-black uppercase tracking-widest text-rose-600">
             Active SLA Breach Alerts ({slaBreaches.length})
           </p>
@@ -332,7 +340,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
             {slaBreaches.slice(0, 6).map((b) => (
               <span
                 key={b.deliveryId}
-                className="px-3 py-1.5 rounded-xl bg-white border border-rose-200 text-xs font-bold"
+                className="px-3 py-1.5 rounded-xl bg-white border border-rose-200 dark:bg-slate-900 dark:border-rose-500/30 text-xs font-bold"
               >
                 {b.trackingNumber} — {b.breachType.replace(/_/g, " ")} ({b.minutesOverdue}m overdue)
               </span>
@@ -341,6 +349,32 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
         </div>
       )}
 
+      {isLogistics && !loading && (
+        <section className="mb-8 overflow-hidden rounded-3xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="border-b border-slate-200 p-5 text-lg font-black dark:border-slate-800">Shipments waiting for a driver ({shipments.length})</h2>
+          {shipments.length === 0 ? (
+            <p className="p-8 text-center text-sm text-slate-600 dark:text-slate-300">Every shipment has a driver.</p>
+          ) : (
+            <ul className="divide-y divide-slate-100 dark:divide-slate-800">
+              {shipments
+                .filter((s) => !search || [s.trackingNumber, s.customerName, s.deliveryAddress, s.pickupAddress].some((v) => v?.toLowerCase().includes(search.toLowerCase())))
+                .map((s) => (
+                  <li key={s.id}>
+                    <button type="button" onClick={() => setOpenShipment(s.id)} className="flex w-full flex-wrap items-center justify-between gap-3 p-5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                      <span className="min-w-0 flex-1">
+                        <span className="flex flex-wrap items-center gap-2"><span className="font-mono text-sm font-bold">{s.trackingNumber}</span><span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${statusTone(s.status)}`}>{s.statusLabel}</span></span>
+                        <span className="mt-1 block truncate text-sm text-slate-600 dark:text-slate-300">{s.pickupAddress} → {s.deliveryAddress}</span>
+                      </span>
+                      <span className="rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white">{s.status === "REQUESTED" ? (s.total === null ? "Send price" : "Review") : s.status === "QUOTED" || s.status === "PENDING_PAYMENT" ? "Open" : "Assign"}</span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
+          )}
+        </section>
+      )}
+      <ShipmentPanel shipmentId={openShipment} currency={currencyCode} canManage={canManage} onClose={() => setOpenShipment(null)} onChanged={fetchData} />
+
       {loading ? (
         <div className="p-20 flex flex-col items-center">
           <ArrowPathIcon className="h-12 w-12 animate-spin text-indigo-600" />
@@ -348,7 +382,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
             Loading dispatch planner...
           </p>
         </div>
-      ) : (
+      ) : isLogistics && orders.length === 0 ? null : (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
           {/* LEFT PANEL */}
           <div className="xl:col-span-7 bg-white dark:bg-slate-900 rounded-3xl border border-slate-100 dark:border-slate-800 shadow-sm overflow-hidden">
@@ -472,8 +506,8 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
             </div>
 
             {/* Rider */}
-            <div className="bg-white rounded-3xl p-6 border border-slate-100">
-              <h3 className="font-black text-slate-900 text-lg mb-4 flex items-center gap-2">
+            <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800">
+              <h3 className="font-black text-slate-900 dark:text-white text-lg mb-4 flex items-center gap-2">
                 <UserCircleIcon className="h-6 w-6 text-indigo-600" />
                 Assign Rider
               </h3>
@@ -481,7 +515,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
               <select
                 value={selectedRider}
                 onChange={(e) => setSelectedRider(e.target.value)}
-                className="w-full p-4 rounded-2xl border border-slate-200 font-semibold"
+                className="w-full p-4 rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white font-semibold"
               >
                 <option value="">Auto Assign Later</option>
 
@@ -498,7 +532,7 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
               <select
                 value={selectedVehicleId}
                 onChange={(e) => setSelectedVehicleId(e.target.value)}
-                className="w-full p-4 rounded-2xl border border-slate-200 font-semibold"
+                className="w-full p-4 rounded-2xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white font-semibold"
               >
                 <option value="">No Vehicle Capacity Constraint</option>
                 {vehicles.map((v) => (
@@ -510,8 +544,8 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
             </div>
 
             {/* Selected Stops */}
-            <div className="bg-white rounded-3xl p-6 border border-slate-100">
-              <h3 className="font-black text-slate-900 text-lg mb-4 flex items-center gap-2">
+            <div className="bg-white dark:bg-slate-900 rounded-3xl p-6 border border-slate-100 dark:border-slate-800">
+              <h3 className="font-black text-slate-900 dark:text-white text-lg mb-4 flex items-center gap-2">
                 <CubeIcon className="h-6 w-6 text-indigo-600" />
                 Selected Stops
               </h3>
@@ -520,9 +554,9 @@ export default function DispatchCenterClient({ companyId }: DispatchCenterClient
                 {selected.map((s) => (
                   <div
                     key={s.id}
-                    className="p-4 rounded-2xl bg-slate-50 border border-slate-100"
+                    className="p-4 rounded-2xl bg-slate-50 border border-slate-100 dark:bg-slate-800 dark:border-slate-700"
                   >
-                    <p className="font-bold text-slate-900">
+                    <p className="font-bold text-slate-900 dark:text-white">
                       {s.customerName}
                     </p>
                     <p className="text-sm text-slate-500">

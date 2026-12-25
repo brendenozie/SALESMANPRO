@@ -4,8 +4,13 @@
 // ENTERPRISE DELIVERY API — SalesmanPro Logistics OS
 // ==========================================================
 
-import { mayBypassHandoverPin, visibleDeliveries } from "@/lib/logistics/staffAccess";
+import { randomInt } from "crypto";
+import { mayBypassHandoverPin, visibleDeliveries, withoutPin } from "@/lib/logistics/staffAccess";
+import { isShipment, notifyShipmentDriver, queueShipmentUpdate, sendSoon } from "@/lib/logistics/shipmentNotifier";
+import { isRealProof, PIN_PENDING } from "@/lib/logistics/shipmentView";
 import { NextResponse } from "next/server";
+import type { DeliveryStatus } from "@prisma/client";
+import { AWAITING_ASSIGNMENT, AWAITING_PICKUP, CANCELLED, DELIVERED, FAILED, IN_TRANSIT } from "@/lib/logistics/deliveryStatusGroups";
 import { retryOnConflict } from "@/lib/retryOnConflict";
 import { z } from "zod";
 import prisma from "@/server/db/prismadb";
@@ -25,6 +30,10 @@ function createTrackingNumber() {
     .substring(2, 6)
     .toUpperCase()}`;
 }
+
+const STATUSES_IN: Record<string, DeliveryStatus[]> = {
+  awaiting_assignment: AWAITING_ASSIGNMENT, awaiting_pickup: AWAITING_PICKUP, in_transit: IN_TRANSIT, delivered: DELIVERED, failed: FAILED, cancelled: CANCELLED,
+};
 
 function parseNumber(v: any, fallback = 0) {
   const n = Number(v);
@@ -70,6 +79,7 @@ export const GET = withApiHandler(
       const { searchParams } = new URL(req.url);
       const status = searchParams.get("status");
       const search = searchParams.get("search");
+      const bucket = STATUSES_IN[searchParams.get("bucket") || ""];
       const riderId = searchParams.get("riderId");
       const vehicleId = searchParams.get("vehicleId");
 
@@ -78,6 +88,8 @@ export const GET = withApiHandler(
       if (status && status !== "ALL") {
         where.status = status;
       }
+
+      if (bucket) where.status = { in: bucket };
 
       if (riderId) where.riderId = riderId;
       if (vehicleId) where.vehicleId = vehicleId;
@@ -125,29 +137,17 @@ export const GET = withApiHandler(
         } as any,
       });
 
-      if (!mayBypassHandoverPin(context)) {
-        for (const item of deliveries as any[]) for (const proof of item.proofs || []) proof.otpCode = null;
-      }
-
-      const mapped = deliveries.map((item: any) => {
+      const mapped = deliveries.map((row: any) => {
+        const item: any = withoutPin(context, row);
         const otpRecord = item.proofs?.find((p: any) => p.otpCode);
-        const verifiedProof = item.proofs?.find(
-          (p: any) => p.signatureUrl || p.imageUrl || p.notes === "VERIFIED_HANDOVER"
-        );
-        const fallbackOtp = Math.abs(
-          ((item.id || item.trackingNumber)
-            .split("")
-            .reduce((acc: number, c: string) => acc + c.charCodeAt(0), 1000) %
-            9000) +
-            1000
-        ).toString();
+        const verifiedProof = item.proofs?.find((p: any) => isRealProof(p));
 
         return {
           ...item,
           orderIds: item.CustomerOrders ? item.CustomerOrders.map((x: any) => x.id) : [],
           orderCount: item.CustomerOrders ? item.CustomerOrders.length : 0,
-          proof: verifiedProof || item.proofs?.[0] || null,
-          handoverOtp: mayBypassHandoverPin(context) ? otpRecord?.otpCode || fallbackOtp : null,
+          proof: verifiedProof || null,
+          handoverOtp: mayBypassHandoverPin(context) ? otpRecord?.otpCode || null : null,
           latestTracking: item.tracking?.[0] || null,
         };
       });
@@ -310,12 +310,13 @@ export const POST = withApiHandler(
 
       const generatedTracking = trackingNumber || createTrackingNumber();
       const initialStatus = resolvedRiderId ? "DRIVER_ASSIGNED" : "CONFIRMED";
-      const generatedOtp = Math.floor(1000 + Math.random() * 9000).toString();
+      const generatedOtp = String(randomInt(1000, 10_000));
 
       const company = await prisma.company.findUnique({
         where: { id: companyId },
-        select: { name: true },
+        select: { id: true, name: true, slug: true, category: true, variant: true, currency: true },
       });
+      const shipment = isShipment({}, company);
 
       const validOrders =
         orderIds.length > 0
@@ -354,8 +355,8 @@ export const POST = withApiHandler(
             totalAmount: calculatedFee,
             notes: notes || null,
             scheduledFor: scheduledDate,
-            totalDistanceKm: quote.estimatedDistanceKm,
-            estimatedTravelTime: quote.estimatedTimeMins,
+            totalDistanceKm: quote.distanceSource === "UNKNOWN" ? null : quote.estimatedDistanceKm,
+            estimatedTravelTime: quote.distanceSource === "UNKNOWN" ? null : quote.estimatedTimeMins,
             ...(validOrderIds.length > 0
               ? {
                   CustomerOrders: {
@@ -385,7 +386,7 @@ export const POST = withApiHandler(
             otpCode: generatedOtp,
             recipientName: customerName || "Customer",
             recipientPhone: customerContact || null,
-            notes: "PENDING_HANDOVER_VERIFICATION",
+            notes: PIN_PENDING,
           },
         });
 
@@ -419,11 +420,15 @@ export const POST = withApiHandler(
           }
         }
 
+        if (shipment && company) await tx.delivery.update({ where: { id: newDel.id }, data: queueShipmentUpdate(newDel, initialStatus, company) });
         return newDel;
       }, { maxWait: 10_000, timeout: 20_000 }));
 
       // Automatically notify customer via SMS/WhatsApp with live tracking link and handover PIN
-      try {
+      if (shipment) {
+        sendSoon(delivery.id);
+        void notifyShipmentDriver(delivery, company, { key: `assigned-${delivery.id}`, title: `New delivery: ${generatedTracking}`, message: `${pickupAddress} to ${deliveryAddress}` });
+      } else try {
         sendCustomerDispatchNotification({
           deliveryId: delivery.id,
           trackingNumber: generatedTracking,

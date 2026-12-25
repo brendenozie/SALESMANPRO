@@ -347,3 +347,12 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: New columns, which need a schema change and a desktop migration for three small settings.
 - **Affects**: `lib/services/availabilityEngine.ts`, `serviceLifecycle.ts`, `bookingPolicies.ts`, Staff Schedules, booking settings.
 - **Migration**: None. Unset means the person takes bookings.
+
+## ADR-039: A shipment is a delivery with an order for its money, and is not priced on a guess
+
+- **Date**: 2026-12-25
+- **Decision**: A logistics booking stays a `Delivery` with one `CustomerOrder` and one `Invoice`. Only `lib/logistics/shipments.ts` creates and changes it, and status moves go through `delivery-lifecycle.ts`. It does not use `createOrder`. Prices come from the business's rates with positions the server signed, or from a zone price. Otherwise the booking is a request and the team sends a price. Messages, updates to the customer and services and rates are JSON on existing records.
+- **Reason**: The price used a distance worked out from the letters of the two addresses. `createOrder` prices and counts listed products, and a shipment has none. The order is kept because gateways, settlement and refunds work on it.
+- **Alternatives**: A shipment model, which would repeat drivers, vehicles, stops, proof and tracking, and need its own desktop sync. Refusing bookings without a position, which would turn away customers whose address is not on the map.
+- **Affects**: `lib/logistics/`, `lib/logistics-pricing.ts`, `lib/delivery-lifecycle.ts`, `lib/payments/syncPayment.ts`, the cron worker, the logistics website, the admin delivery routes.
+- **Migration**: `npx prisma db push`. New fields are optional. A business that has not saved its rates is charged for by the earlier fixed amounts until it does; the settings page says so. Shipments booked earlier have no PIN until a manager sends one.

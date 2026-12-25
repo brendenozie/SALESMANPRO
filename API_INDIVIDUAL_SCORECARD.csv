@@ -2645,3 +2645,10 @@ API-1597-POST,BATCH-149,P2,"/api/site/[slug]/fitness/payments/verify",POST,"app/
 API-1598-GET,BATCH-149,P2,"/api/site/[slug]/fitness/programs/[id]",GET,"app/api/site/[slug]/fitness/programs/[id]/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1599-POST,BATCH-149,P2,"/api/site/[slug]/fitness/reviews",POST,"app/api/site/[slug]/fitness/reviews/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1600-POST,BATCH-149,P2,"/api/site/[slug]/me/fitness/membership",POST,"app/api/site/[slug]/me/fitness/membership/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1601-POST,BATCH-150,P0,"/api/admin/deliveries/[deliveryId]/shipment",POST,"app/api/admin/deliveries/[deliveryId]/shipment/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1602-GET,BATCH-150,P0,"/api/admin/logistics-settings",GET,"app/api/admin/logistics-settings/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1602-PUT,BATCH-150,P0,"/api/admin/logistics-settings",PUT,"app/api/admin/logistics-settings/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1603-GET,BATCH-151,P1,"/api/logistics/places",GET,"app/api/logistics/places/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0975-POST,BATCH-096,P1,"/api/logistics/track/[trackingNumber]",POST,"app/api/logistics/track/[trackingNumber]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1604-GET,BATCH-152,P2,"/api/site/[slug]/booking-info",GET,"app/api/site/[slug]/booking-info/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1605-GET,BATCH-152,P2,"/api/site/[slug]/logistics-info",GET,"app/api/site/[slug]/logistics-info/route.ts",,,,,,,,,,,,NOT VERIFIED

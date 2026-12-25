@@ -20,7 +20,8 @@ import {
   ArrowDownTrayIcon,
 } from '@heroicons/react/24/outline';
 import type { LogisticsDashboardPayload } from '@/lib/logistics/dashboardService';
-import QuickActionDrawer, { type QuickActionTarget } from '@/components/admin/deliveries/QuickActionDrawer';
+import ShipmentPanel from '@/components/admin/deliveries/ShipmentPanel';
+import { statusLabel } from '@/lib/logistics/shipmentView';
 
 const ApexCharts = dynamic(() => import('react-apexcharts'), { ssr: false });
 
@@ -155,7 +156,7 @@ export default function LogisticsDashboard(props: Props) {
   });
   const [refreshing, setRefreshing] = useState(false);
   const [autoSync, setAutoSync] = useState(true);
-  const [drawerTarget, setDrawerTarget] = useState<QuickActionTarget | null>(null);
+  const [openShipment, setOpenShipment] = useState<string | null>(null);
   const [fetchError, setFetchError] = useState<string | null>(props.loadError || null);
 
   const handleRefresh = useCallback(async () => {
@@ -270,6 +271,7 @@ export default function LogisticsDashboard(props: Props) {
     { label: 'All Deliveries', href: `/admin/${effectiveSlug}/deliveries` },
     { label: 'Dispatch Center', href: `/admin/${effectiveSlug}/deliveries-dispatch` },
     { label: 'Shipments', href: `/admin/${effectiveSlug}/logistics-shipments` },
+    { label: 'Services & Rates', href: `/admin/${effectiveSlug}/logistics-settings` },
     { label: 'Live Tracking', href: `/admin/${effectiveSlug}/logistics-tracking` },
     { label: 'Drivers & Workload', href: `/admin/${effectiveSlug}/logistics-drivers` },
     { label: 'Fleet Vehicles', href: `/admin/${effectiveSlug}/store-transport-vehicles` },
@@ -472,22 +474,14 @@ export default function LogisticsDashboard(props: Props) {
                       <button
                         type="button"
                         onClick={() =>
-                          setDrawerTarget({
-                            id: ex.id,
-                            trackingNumber: ex.trackingNumber,
-                            customerName: ex.customerName,
-                            status: ex.status,
-                            riderName: ex.riderName,
-                            mode: 'resolve',
-                            reason: ex.reason,
-                          })
+                          setOpenShipment(ex.id)
                         }
                         className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-700"
                       >
                         Resolve
                       </button>
                       <Link
-                        href={`/admin/${effectiveSlug}/deliveries?search=${encodeURIComponent(ex.trackingNumber)}`}
+                        href={`/admin/${effectiveSlug}/logistics-shipments?shipment=${encodeURIComponent(ex.trackingNumber)}`}
                         className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                       >
                         Details
@@ -538,7 +532,7 @@ export default function LogisticsDashboard(props: Props) {
                         {q.trackingNumber}
                       </span>
                       <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">
-                        {q.status}
+                        {statusLabel(q.status)}
                       </span>
                     </div>
                     <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
@@ -557,14 +551,7 @@ export default function LogisticsDashboard(props: Props) {
                     <button
                       type="button"
                       onClick={() =>
-                        setDrawerTarget({
-                          id: q.id,
-                          trackingNumber: q.trackingNumber,
-                          customerName: q.customerName,
-                          deliveryAddress: q.deliveryAddress,
-                          status: q.status,
-                          mode: 'assign',
-                        })
+                        setOpenShipment(q.id)
                       }
                       className="rounded-lg bg-sky-600 px-2.5 py-1 text-xs font-semibold text-white hover:bg-sky-700"
                     >
@@ -892,11 +879,7 @@ export default function LogisticsDashboard(props: Props) {
         </div>
       </section>
 
-      <QuickActionDrawer
-        target={drawerTarget}
-        onClose={() => setDrawerTarget(null)}
-        onCompleted={handleRefresh}
-      />
+      <ShipmentPanel shipmentId={openShipment} currency={currency} canManage onClose={() => setOpenShipment(null)} onChanged={handleRefresh} />
     </div>
   );
 }
