@@ -1,67 +1,63 @@
-// app/admin/[adminSlug]/parentmessages/page.tsx
-import MessagesClientPage from './MessagesClientPage';
-import { getAuthSession } from '@/lib/auth';
-import { findCompanyCached } from '@/lib/company-fetcher';
+import { notFound } from "next/navigation";
+import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { getAuthSession } from "@/lib/auth";
+import { findCompanyCached } from "@/lib/company-fetcher";
+import prisma from "@/server/db/prismadb";
+import { teachersOfStudent } from "@/lib/school/communication";
+import { visibleAnnouncements } from "@/lib/school/portalAccess";
+import MessagesClientPage from "./MessagesClientPage";
 
-export interface ChatThread {
-  id: string;
-  senderName: string;
-  role: string; // e.g., "Math Teacher"
-  lastMessage: string;
-  timestamp: string;
-  unreadCount: number;
-  avatarUrl?: string;
-  online?: boolean;
-}
+export const dynamic = "force-dynamic";
 
+/** A parent's messages with the school about each child, and the school's notices to them. */
 export default async function ParentMessagesPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const adminSlug = slug;
+  const company = await findCompanyCached(slug, "page");
+  if (!company) notFound();
+  await requireAdminPage(company, "parentmessages");
+  const userId = ((await getAuthSession())?.user as any)?.id as string;
 
-    // const { slug } = await params;
-  
-    // const session = await getAuthSession();
-  
-    // // 1. Safely resolve the exact same identifier used in AdminStoreLayout
-    // const identifier = slug || session?.user?.id || '';
-  
-    // // 2. Retrieve the memoized company data (no extra DB cost)
-    // const company = await findCompanyCached(identifier, "page");
-  
-    // if (!company) {
-    //   return <div>Company not found</div>;
-    // }
-  
-    // // Use the actual database ID for your API calls, ensuring consistency
-    // const companyId = company.id;
-
-  // Sample Conversations
-  const chatThreads: ChatThread[] = [
-    {
-      id: 't1',
-      senderName: 'Mr. Kamau',
-      role: 'Mathematics Teacher',
-      lastMessage: 'Zane did excellent in the Algebra test today!',
-      timestamp: '2:45 PM',
-      unreadCount: 1,
-      online: true,
-      avatarUrl: 'https://ui-avatars.com/api/?name=Mr+Kamau&background=4f46e5&color=fff'
+  const parent = await prisma.parent.findFirst({
+    where: { userId, companyId: company.id },
+    select: {
+      id: true,
+      children: {
+        orderBy: { firstName: "asc" },
+        select: {
+          id: true, firstName: true, lastName: true, currentClass: true,
+          StudentAcademicLevel: { select: { academicLevelId: true } },
+          enrolledCourses: { select: { courseId: true } },
+        },
+      },
     },
-    {
-      id: 't2',
-      senderName: 'Mrs. Anyango',
-      role: 'Class Teacher',
-      lastMessage: 'Please remember the field trip consent form.',
-      timestamp: 'Yesterday',
-      unreadCount: 0,
-      online: false,
-      avatarUrl: 'https://ui-avatars.com/api/?name=Mrs+Anyango&background=10b981&color=fff'
-    },
-  ];
+  });
+  const children = parent?.children || [];
+  const [teachers, notices] = await Promise.all([
+    Promise.all(children.map((c) => teachersOfStudent(c.id, company.id))),
+    parent
+      ? prisma.announcement.findMany({
+          where: visibleAnnouncements(company.id, {
+            parentId: parent.id,
+            studentIds: children.map((c) => c.id),
+            levels: children.flatMap((c) => c.StudentAcademicLevel.map((l) => l.academicLevelId)),
+            courses: children.flatMap((c) => c.enrolledCourses.map((e) => e.courseId)),
+          }),
+          orderBy: { publishedAt: "desc" },
+          take: 20,
+          select: { id: true, title: true, summary: true, content: true, publishedAt: true },
+        })
+      : Promise.resolve([]),
+  ]);
 
   return (
-    <div className="h-[calc(100vh-120px)] bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-      <MessagesClientPage threads={chatThreads} adminSlug={adminSlug} />
-    </div>
+    <MessagesClientPage
+      threads={children.map((c, i) => ({
+        studentId: c.id,
+        childName: `${c.firstName} ${c.lastName}`.trim(),
+        className: c.currentClass || "",
+        teachers: teachers[i].map((t) => ({ name: t.name, role: t.role })),
+      }))}
+      notices={JSON.parse(JSON.stringify(notices))}
+    />
   );
 }

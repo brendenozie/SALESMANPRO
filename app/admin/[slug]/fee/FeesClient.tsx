@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState, useEffect } from "react";
+import { useTheme } from "next-themes";
 import toast, { Toaster } from "react-hot-toast";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -13,8 +14,6 @@ import {
   ArrowPathIcon,
   SparklesIcon,
   FunnelIcon,
-  SunIcon,
-  MoonIcon,
   PrinterIcon,
   ExclamationCircleIcon,
   DocumentArrowDownIcon,
@@ -59,7 +58,7 @@ const FeesClient = ({
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useTheme().resolvedTheme === "dark";
 
   // Modals State
   const [showBatchModal, setShowBatchModal] = useState(false);
@@ -73,15 +72,6 @@ const FeesClient = ({
     initialTemplateId?: string;
   } | null>(null);
 
-  // Theme Engine Sync
-  useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
 
   // Financial Analytics Engine
   const stats = useMemo(() => {
@@ -347,12 +337,6 @@ const FeesClient = ({
             >
               <ArrowPathIcon className={`h-4 w-4 ${isRefreshing ? "animate-spin text-indigo-500" : ""}`} />
             </button>
-            {/* <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-500 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all shadow-sm"
-            >
-              {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-            </button> */}
           </div>
         </div>
 

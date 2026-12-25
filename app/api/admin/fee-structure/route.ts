@@ -10,9 +10,8 @@ import { parseJsonBody } from "@/lib/api/parseBody";
 const portalPayloadSchema = z.object({}).passthrough();
 // GET /api/admin/fee-structure
 // Fetches all fee structures filtered by companyId
-const getFeeStructuresLogic = async (request: Request) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
+const getFeeStructuresLogic = async (_request: Request, context: any) => {
+  const companyId = context.companyId;
 
   if (!companyId) {
     return formatResponse(false, null, "Company ID is required to fetch fee structures.", 400);
@@ -36,14 +35,14 @@ const getFeeStructuresLogic = async (request: Request) => {
 
   try {
     if (feeStructures) {
-      await cacheSet(`admin:fee-structure:${companyId || 'global'}:all`, feeStructures, 60);
+      await cacheSet(cacheKey, feeStructures, 60);
     }
   } catch (e) {}
 
   return formatResponse(true, feeStructures, "Fee structures retrieved successfully", 200);
 };
 
-export const GET = withApiHandler(getFeeStructuresLogic, { requireAuth: true, requireRateLimit: true });
+export const GET = withApiHandler(getFeeStructuresLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions"] });
 
 // POST /api/admin/fee-structure
 // Creates a new fee structure
@@ -112,4 +111,4 @@ const postFeeStructureLogic = async (request: Request, context: any) => {
   return formatResponse(true, newFeeStructure, "Fee structure created successfully", 201);
 };
 
-export const POST = withApiHandler(postFeeStructureLogic, { requireAuth: true, requireRateLimit: true });
+export const POST = withApiHandler(postFeeStructureLogic, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"] });

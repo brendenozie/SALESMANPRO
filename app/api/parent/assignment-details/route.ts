@@ -1,6 +1,7 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { authorizeStudent } from "@/lib/school/portalAccess";
 import { cacheGet, cacheSet } from "@/lib/cache";
 
 const getHandler = async (request: Request, context: any) => {
@@ -18,33 +19,8 @@ const getHandler = async (request: Request, context: any) => {
   }
 
   // Security: If caller is a PARENT, verify this student belongs to the parent
-  if (sessionUser.role === "PARENT") {
-    const parentProfile = await prisma.parent.findUnique({
-      where: { userId: sessionUser.id },
-      select: { id: true },
-    });
-
-    if (!parentProfile) {
-      return formatResponse(false, null, "Parent profile not found", 404);
-    }
-
-    const isChild = await prisma.student.findFirst({
-      where: {
-        OR: [{ id: studentId }, { userId: studentId }],
-        parentId: parentProfile.id,
-      },
-      select: { id: true },
-    });
-
-    if (!isChild) {
-      return formatResponse(
-        false,
-        null,
-        "Forbidden: You are not authorized to view this student's records",
-        403,
-      );
-    }
-  }
+  const access = await authorizeStudent(sessionUser, studentId);
+  if (!access.ok) return formatResponse(false, null, access.message, access.status);
 
   const cacheKey = `parent:assignmentDetails:${assignmentId}:${studentId}`;
 
@@ -54,8 +30,8 @@ const getHandler = async (request: Request, context: any) => {
   } catch (e) {}
 
   try {
-    const assignment = await prisma.courseAssignment.findUnique({
-      where: { id: assignmentId },
+    const assignment = await prisma.courseAssignment.findFirst({
+      where: { id: assignmentId, status: "Published", course: { companyId: access.student.companyId } },
       include: {
         course: { select: { title: true } },
         submissions: {

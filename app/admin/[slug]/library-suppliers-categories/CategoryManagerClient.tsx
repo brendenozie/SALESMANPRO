@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { Toaster, toast } from "react-hot-toast";
 import { 
   TagIcon, 
@@ -9,8 +10,6 @@ import {
   PencilSquareIcon, 
   TrashIcon,
   Squares2X2Icon,
-  SunIcon,
-  MoonIcon
 } from "@heroicons/react/24/outline";
 
 interface Category {
@@ -32,24 +31,9 @@ const CategoryManagerClient: React.FC<Props> = ({ initialCategories, schoolId })
   const [name, setName] = useState('');
   
   // Theme state synced with system preferences and localStorage
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const theme = useTheme().resolvedTheme;
 
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      setTheme("dark");
-    } else {
-      setTheme("light");
-    }
-  }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("theme", nextTheme);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -126,24 +110,6 @@ const CategoryManagerClient: React.FC<Props> = ({ initialCategories, schoolId })
             </div>
 
             <div className="flex items-center gap-3 w-full sm:w-auto">
-              {/* Theme Toggle Button */}
-              {/* <button 
-                onClick={toggleTheme}
-                className="flex items-center justify-center gap-2 p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 hover:border-blue-500/30 dark:hover:border-blue-500/30 rounded-2xl transition-all shadow-sm"
-                title="Toggle Theme"
-              >
-                {theme === "dark" ? (
-                  <>
-                    <SunIcon className="h-5 w-5 text-orange-400" />
-                    <span className="hidden md:inline text-xs font-semibold text-slate-300">Light Mode</span>
-                  </>
-                ) : (
-                  <>
-                    <MoonIcon className="h-5 w-5 text-slate-600" />
-                    <span className="hidden md:inline text-xs font-semibold text-slate-700">Dark Mode</span>
-                  </>
-                )}
-              </button> */}
 
               <button 
                 onClick={() => setIsModalOpen(true)}

@@ -6,6 +6,12 @@ Format: **Change** → architectural impact. Affected docs.
 
 ## 2026-12-25
 
+- **School records have one set of access rules** → `lib/school/portalAccess.ts` and `teacherApi.ts`. Every `/api/student`, `/api/parent` and `/api/teacher` route decides from the signed-in person, not from the ids sent. BUSINESS_LOGIC, AUTH, ADR-043. `npm run test:school`. Report: `docs/school-management-certification.md`.
+- **Marks, registers and family messages each have one service** → `marks.ts`, `register.ts`, `communication.ts` in `lib/school/`. BUSINESS_LOGIC.
+- **School websites take applications for a place** → `/courses/contact?apply=1`, stored as `Inquiry.kind = ADMISSION` and enrolled from `/admin/[slug]/inquiries`. Schools are recognised by `isSchoolBusiness`. ROUTES, ADR-044.
+- **Duplicate teacher screens lead to one screen** → class announcements, curriculum, homework and exam questions, submissions and materials under `teacherclasslist` and `teachersubjectlist` redirect. ROUTES.
+- **School pages follow the site-wide light and dark setting** → their own toggles are gone.
+- **Refusals thrown by the school and AI services keep their status** → `handlePrismaError` returned 500 for them. AUTH.
 - **Online courses have one set of access rules** → `lib/lms/access.ts`. The company comes from the course, staff rights count only in that company, and learners need an enrolment. Every `/api/lms` route uses it. BUSINESS_LOGIC, AUTH, ADR-042. `npm run test:online-courses`. Report: `docs/online-courses-certification.md`.
 - **Learners study on the academy's website** → `/courses/learn/[courseId]` and `/courses/profile`, fed by `/api/site/[slug]/me/courses`. The admin refused paying customers. ROUTES, ADR-042.
 - **Quizzes and assignments for academies** → `/api/lms/assessments` and `/api/lms/submissions`, shown at `/admin/[slug]/course-assignments` for academies. Schools keep their own screen. ROUTES.

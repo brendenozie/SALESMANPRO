@@ -64,29 +64,29 @@ export default function GradingSidebar({ isOpen, onClose, submission, totalPoint
       />
 
       {/* Sidebar Panel */}
-      <aside className={`fixed right-0 top-0 h-full w-full max-w-md bg-white shadow-2xl z-50 transform transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+      <aside className={`fixed right-0 top-0 h-full w-full max-w-md bg-white dark:bg-slate-900 shadow-2xl z-50 transform transition-transform duration-300 ease-in-out ${isOpen ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="h-full flex flex-col">
           
           {/* Header */}
-          <div className="p-6 border-b flex items-center justify-between bg-gray-50">
+          <div className="p-6 border-b flex items-center justify-between bg-gray-50 dark:bg-slate-950">
             <div>
-              <h2 className="text-xl font-bold text-gray-900">Grade Submission</h2>
-              <p className="text-sm text-gray-500">{submission?.studentName}</p>
+              <h2 className="text-xl font-bold text-gray-900 dark:text-white">Grade Submission</h2>
+              <p className="text-sm text-gray-500 dark:text-slate-400">{submission?.studentName}</p>
             </div>
-            <button onClick={onClose} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
-              <XMarkIcon className="h-6 w-6 text-gray-500" />
+            <button onClick={onClose} className="p-2 hover:bg-gray-200 dark:hover:bg-slate-700 rounded-full transition-colors">
+              <XMarkIcon className="h-6 w-6 text-gray-500 dark:text-slate-400" />
             </button>
           </div>
 
           {/* Body */}
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             {/* Quick Info */}
-            <div className="bg-indigo-50 p-4 rounded-lg border border-indigo-100">
-              <p className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">Attached File</p>
+            <div className="bg-indigo-50 dark:bg-indigo-950/40 p-4 rounded-lg border border-indigo-100 dark:border-indigo-900">
+              <p className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 uppercase tracking-wider">Attached File</p>
               <a 
                 href={submission?.fileUrl} 
                 target="_blank" 
-                className="text-sm font-medium text-indigo-700 hover:underline flex items-center gap-1 mt-1"
+                className="text-sm font-medium text-indigo-700 dark:text-indigo-300 hover:underline flex items-center gap-1 mt-1"
               >
                 View Student Work.pdf
               </a>
@@ -94,7 +94,7 @@ export default function GradingSidebar({ isOpen, onClose, submission, totalPoint
 
             {/* Score Input */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-200 mb-2">
                 Score (Out of {totalPoints})
               </label>
               <div className="relative">
@@ -103,7 +103,7 @@ export default function GradingSidebar({ isOpen, onClose, submission, totalPoint
                   max={totalPoints}
                   value={score}
                   onChange={(e) => setScore(e.target.value)}
-                  className="w-full border-2 border-gray-200 rounded-xl p-3 focus:border-indigo-500 focus:ring-0 outline-none transition-all text-lg font-semibold"
+                  className="w-full border-2 border-gray-200 dark:border-slate-800 rounded-xl p-3 focus:border-indigo-500 focus:ring-0 outline-none transition-all text-lg font-semibold"
                   placeholder="0.00"
                 />
                 <span className="absolute right-4 top-3.5 text-gray-400 font-medium">/ {totalPoints}</span>
@@ -112,30 +112,30 @@ export default function GradingSidebar({ isOpen, onClose, submission, totalPoint
 
             {/* Feedback Input */}
             <div>
-              <label className="block text-sm font-semibold text-gray-700 mb-2">
+              <label className="block text-sm font-semibold text-gray-700 dark:text-slate-200 mb-2">
                 Feedback to Student
               </label>
               <textarea 
                 rows={8}
                 value={feedback}
                 onChange={(e) => setFeedback(e.target.value)}
-                className="w-full border-2 border-gray-200 rounded-xl p-4 focus:border-indigo-500 focus:ring-0 outline-none transition-all resize-none"
+                className="w-full border-2 border-gray-200 dark:border-slate-800 rounded-xl p-4 focus:border-indigo-500 focus:ring-0 outline-none transition-all resize-none"
                 placeholder="Provide constructive feedback here..."
               />
             </div>
 
             {error && (
-              <p className="text-red-500 text-sm bg-red-50 p-3 rounded-lg border border-red-100 italic">
+              <p className="text-red-500 text-sm bg-red-50 dark:bg-red-950/40 p-3 rounded-lg border border-red-100 dark:border-red-900 italic">
                 ⚠️ {error}
               </p>
             )}
           </div>
 
           {/* Footer */}
-          <div className="p-6 border-t bg-gray-50 flex gap-3">
+          <div className="p-6 border-t bg-gray-50 dark:bg-slate-950 flex gap-3">
             <button 
               onClick={onClose}
-              className="flex-1 px-4 py-3 border border-gray-300 rounded-xl font-semibold text-gray-700 hover:bg-gray-100 transition-colors"
+              className="flex-1 px-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl font-semibold text-gray-700 dark:text-slate-200 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors"
             >
               Cancel
             </button>

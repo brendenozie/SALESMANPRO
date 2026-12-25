@@ -197,18 +197,18 @@ export default function DepartmentsPage({ initialDepartments, possibleHeads, com
 
     return (
       <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-        <div className="bg-white rounded-xl shadow-lg p-6 w-full max-w-md">
-          <h2 className="text-xl font-bold mb-4 text-gray-800">{isEdit ? `Edit Department: ${formData.name}` : 'Add New Department'}</h2>
+        <div className="bg-white dark:bg-slate-900 rounded-xl shadow-lg p-6 w-full max-w-md">
+          <h2 className="text-xl font-bold mb-4 text-gray-800 dark:text-slate-100">{isEdit ? `Edit Department: ${formData.name}` : 'Add New Department'}</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <label htmlFor="name" className="block text-sm font-medium text-gray-700">Department Name</label>
+              <label htmlFor="name" className="block text-sm font-medium text-gray-700 dark:text-slate-200">Department Name</label>
               <input type="text" name="name" id="name" value={formData.name} onChange={handleChange} required
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2" />
+                className="mt-1 block w-full rounded-md border-gray-300 dark:border-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2" />
             </div>
             <div>
-              <label htmlFor="headId" className="block text-sm font-medium text-gray-700">Head of Department (Optional)</label>
+              <label htmlFor="headId" className="block text-sm font-medium text-gray-700 dark:text-slate-200">Head of Department (Optional)</label>
               <select name="headId" id="headId" value={formData.headId} onChange={handleChange}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
+                className="mt-1 block w-full rounded-md border-gray-300 dark:border-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2">
                 <option value="">-- Select Head --</option>
                 {possibleHeads && possibleHeads.length > 0 && possibleHeads.map(user => (
                   <option key={user.id} value={user.id}>{user.name} ({user.email})</option>
@@ -216,13 +216,13 @@ export default function DepartmentsPage({ initialDepartments, possibleHeads, com
               </select>
             </div>
             <div>
-              <label htmlFor="description" className="block text-sm font-medium text-gray-700">Description</label>
+              <label htmlFor="description" className="block text-sm font-medium text-gray-700 dark:text-slate-200">Description</label>
               <textarea name="description" id="description" value={formData.description} onChange={handleChange} rows={3}
-                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2"></textarea>
+                className="mt-1 block w-full rounded-md border-gray-300 dark:border-slate-700 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 sm:text-sm p-2"></textarea>
             </div>
             <div className="flex justify-end gap-3 pt-4">
               <button type="button" onClick={onClose}
-                className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
+                className="px-4 py-2 border border-gray-300 dark:border-slate-700 rounded-md text-sm font-medium text-gray-700 dark:text-slate-200 hover:bg-gray-50 dark:hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-indigo-500">
                 Cancel
               </button>
               <button type="submit"
@@ -240,61 +240,61 @@ export default function DepartmentsPage({ initialDepartments, possibleHeads, com
   // --- End Modal Component ---
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-100 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-100 dark:bg-slate-800 min-h-screen font-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
             Departments Management
-            <span className="ml-2 text-purple-600 text-base sm:text-xl">🏢</span>
+            <span className="ml-2 text-purple-600 dark:text-purple-400 text-base sm:text-xl">🏢</span>
           </h1>
-          <p className="text-sm text-gray-600 mt-1">Organize and manage the school's academic and administrative departments.</p>
+          <p className="text-sm text-gray-600 dark:text-slate-300 mt-1">Organize and manage the school's academic and administrative departments.</p>
         </div>
-        <div className="bg-white text-gray-700 px-4 py-2 rounded-lg shadow-sm border border-gray-200 text-sm font-medium flex items-center gap-2">
-          <CalendarDaysIcon className="h-5 w-5 text-gray-500" />
+        <div className="bg-white dark:bg-slate-900 text-gray-700 dark:text-slate-200 px-4 py-2 rounded-lg shadow-sm border border-gray-200 dark:border-slate-800 text-sm font-medium flex items-center gap-2">
+          <CalendarDaysIcon className="h-5 w-5 text-gray-500 dark:text-slate-400" />
           <span>{today}</span>
         </div>
       </div>
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-blue-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-blue-50 dark:bg-blue-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <BriefcaseIcon className="h-7 w-7 text-blue-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <BriefcaseIcon className="h-7 w-7 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Total Departments</p>
-              <h2 className="text-3xl font-bold text-gray-800">{totalDepartments}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Total Departments</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{totalDepartments}</h2>
             </div>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-green-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-green-50 dark:bg-green-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <UsersIcon className="h-7 w-7 text-green-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <UsersIcon className="h-7 w-7 text-green-600 dark:text-green-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Total Teachers</p>
-              <h2 className="text-3xl font-bold text-gray-800">{totalTeachersAcrossDepartments}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Total Teachers</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{totalTeachersAcrossDepartments}</h2>
             </div>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-purple-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-purple-50 dark:bg-purple-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <AcademicCapIcon className="h-7 w-7 text-purple-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <AcademicCapIcon className="h-7 w-7 text-purple-600 dark:text-purple-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Total Classes</p>
-              <h2 className="text-3xl font-bold text-gray-800">{totalClassesAcrossDepartments}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Total Classes</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{totalClassesAcrossDepartments}</h2>
             </div>
           </div>
         </div>
       </div>
 
       {error && (
-        <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative" role="alert">
+        <div className="bg-red-100 dark:bg-red-900/40 border border-red-400 text-red-700 dark:text-red-300 px-4 py-3 rounded-xl relative" role="alert">
           <strong className="font-bold">Error!</strong>
           <span className="block sm:inline"> {error}</span>
           <span className="absolute top-0 bottom-0 right-0 px-4 py-3">
@@ -304,9 +304,9 @@ export default function DepartmentsPage({ initialDepartments, possibleHeads, com
       )}
 
       {/* Departments List Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 p-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-          <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-slate-100 flex items-center gap-2">
             <BriefcaseIcon className="h-5 w-5 text-indigo-500" /> All Departments
           </h3>
           <button
@@ -328,47 +328,47 @@ export default function DepartmentsPage({ initialDepartments, possibleHeads, com
             placeholder="Search by department name, head, or description..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500
+            className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-slate-700 rounded-md leading-5 bg-white dark:bg-slate-900 placeholder-gray-500
                        focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
           />
         </div>
 
         {isLoading ? (
-          <div className="text-center py-8 text-gray-500">Loading departments...</div>
+          <div className="text-center py-8 text-gray-500 dark:text-slate-400">Loading departments...</div>
         ) : (
           <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
+              <thead className="bg-gray-50 dark:bg-slate-950">
                 <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Department Name</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Head of Department</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Teachers</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Classes</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Department Name</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Head of Department</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Teachers</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Classes</th>
                   <th scope="col" className="relative px-6 py-3">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                 {filteredDepartments.length > 0 ? (
                   filteredDepartments.map((dept) => (
                     <tr key={dept.id}>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{dept.name}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{dept.head?.name || 'N/A'}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{dept.educatorCount}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{dept.courseCount}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">{dept.name}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">{dept.head?.name || 'N/A'}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">{dept.educatorCount}</td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">{dept.courseCount}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end space-x-2">
                           <button
                             onClick={() => { setEditingDepartment(dept); setShowFormModal(true); }}
-                            className="text-indigo-600 hover:text-indigo-900 flex items-center"
+                            className="text-indigo-600 dark:text-indigo-400 hover:text-indigo-900 dark:hover:text-indigo-200 flex items-center"
                             title="Edit Department"
                           >
                             <PencilIcon className="h-4 w-4" />
                           </button>
                           <button
                             onClick={() => handleDeleteDepartment(dept.id)}
-                            className="text-red-600 hover:text-red-900 flex items-center"
+                            className="text-red-600 dark:text-red-400 hover:text-red-900 dark:hover:text-red-200 flex items-center"
                             title="Delete Department"
                           >
                             <TrashIcon className="h-4 w-4" />
@@ -379,7 +379,7 @@ export default function DepartmentsPage({ initialDepartments, possibleHeads, com
                   ))
                 ) : (
                   <tr>
-                    <td colSpan={5} className="px-6 py-8 text-center text-gray-500">No departments found matching your criteria.</td>
+                    <td colSpan={5} className="px-6 py-8 text-center text-gray-500 dark:text-slate-400">No departments found matching your criteria.</td>
                   </tr>
                 )}
               </tbody>

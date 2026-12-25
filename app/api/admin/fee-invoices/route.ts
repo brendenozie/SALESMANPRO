@@ -110,7 +110,7 @@ export const GET = withApiHandler(async (request: NextRequest, context) => {
       collectionRate: totalInvoiced > 0 ? Math.round((totalCollected / totalInvoiced) * 100) : 0,
     },
   }, "Invoices retrieved successfully", 200);
-}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { studentId: "student", studentIds: "student", classroomId: "classroom", feeStructureId: "feeStructure", feeItemId: "feeItem" } });
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { studentId: "student", studentIds: "student", classroomId: "classroom", feeStructureId: "feeStructure", feeItemId: "feeItem" } });
 
 // POST /api/admin/fee-invoices
 export const POST = withApiHandler(async (request: NextRequest, context) => {

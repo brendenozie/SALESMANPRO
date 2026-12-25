@@ -2,6 +2,7 @@ import { cacheDel } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { conversationAccess } from "@/lib/auth/conversationAccess";
 import { Prisma } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -41,6 +42,9 @@ async function handleGet(
     if (!isValidObjectId(conversationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
+    if (!(await conversationAccess((context as any).user, conversationId))) {
+      return formatResponse(false, null, "Conversation not found", 404);
+    }
   const companyId = context.companyId || (context as any)?.user?.companyId;
 
   const conversation = await prisma.conversation.findUnique({
@@ -62,7 +66,7 @@ async function handleGet(
               id: true,
               name: true,
               email: true,
-              consumers: {
+              consumerProfile: {
                 select: {
                   id: true,
                   type: true,
@@ -114,6 +118,9 @@ async function handlePatch(
   const { conversationId } = await context.params;
     if (!isValidObjectId(conversationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!(await conversationAccess((context as any).user, conversationId))) {
+      return formatResponse(false, null, "Conversation not found", 404);
     }
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
@@ -200,6 +207,9 @@ async function handleDelete(
   const { conversationId } = await context.params;
     if (!isValidObjectId(conversationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!(await conversationAccess((context as any).user, conversationId))) {
+      return formatResponse(false, null, "Conversation not found", 404);
     }
 
   try {

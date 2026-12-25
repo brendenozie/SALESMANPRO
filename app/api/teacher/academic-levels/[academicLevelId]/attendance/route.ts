@@ -2,7 +2,9 @@
 // app/api/academic-levels/[academicLevelId]/attendance/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { reachableStudentIds, withTeacherApi, type TeacherContext } from "@/lib/school/teacherApi";
+import { isAttendanceStatus, registerDay, saveRegister } from "@/lib/school/register";
+import { isUnset } from "@/lib/isUnset";
 import { getAuthSession } from "@/lib/auth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -74,24 +76,25 @@ async function getAttendance(req: Request, { params }: { params: { academicLevel
         user: { select: { id: true, name: true, image: true } },
         AttendanceRecord: {
           where: {
-            date: attendanceDate,
-            academicLevelId,
-            classroomId: classId
+            date: { gte: attendanceDate, lt: new Date(attendanceDate.getTime() + 24 * 60 * 60 * 1000) },
+            AND: isUnset("classScheduleId"),
           },
-          select: { status: true },
+          select: { status: true, reason: true },
           orderBy: { createdAt: "desc" },
           take: 1,
         },
       },
-      orderBy: { user: { name: "asc" } },
+      orderBy: { firstName: "asc" },
     });
 
     const studentsForAttendance = students.map((s) => ({
       id: s.id,
       userId: s.userId,
-      name: s.user?.name || "N/A",
+      name: s.user?.name || `${s.firstName} ${s.lastName}`.trim(),
       profilePicture: s.profilePicture || s.user?.image || null,
-      currentStatus: (s.AttendanceRecord[0]?.status ?? "ABSENT"),
+      // Null until somebody has taken the register. Saying "absent" here would tell parents so on the next save.
+      currentStatus: s.AttendanceRecord[0]?.status ?? null,
+      reason: s.AttendanceRecord[0]?.reason ?? "",
     }));
 
     const academicLevel = await prisma.academicLevel.findUnique({
@@ -120,110 +123,27 @@ async function getAttendance(req: Request, { params }: { params: { academicLevel
 }
 
 // ======================== POST ========================
-async function postAttendance(req: Request, context: any) {
-  const companyId = context.companyId || context.user?.companyId;
+async function postAttendance(req: Request, context: TeacherContext) {
   const { academicLevelId } = context.params;
-    if (!isValidObjectId(academicLevelId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const { date, attendanceRecords, classId } = parsed_body.data as any;
+  const target = registerDay(date);
+  if (!target || target.day.getTime() > Date.now()) return formatResponse(false, null, "Choose today or an earlier date.", 400);
+  if (!classId || !attendanceRecords || typeof attendanceRecords !== "object") return formatResponse(false, null, "A class and its register are required.", 400);
 
-  try {
-    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-    if (!parsed_body.success) return parsed_body.response;
-    const body = parsed_body.data as any;
-    const { date: dateStr, educatorId, attendanceRecords, classId } = body;
+  const allowed = await reachableStudentIds(context, Object.keys(attendanceRecords), classId);
+  const entries = Object.entries(attendanceRecords as Record<string, any>)
+    .filter(([studentId, record]) => allowed.has(studentId) && isAttendanceStatus(record?.status))
+    .map(([studentId, record]) => ({ studentId, status: record.status, reason: record.reason, classroomId: classId, academicLevelId }));
+  if (!entries.length) return formatResponse(false, null, "None of these pupils are in this class.", 400);
 
-    if (!academicLevelId || academicLevelId.length !== 24 || !educatorId || educatorId.length !== 24) {
-      return formatResponse(false, {}, "Invalid ID format", 400);
-    }
-
-    const attendanceDate = new Date(dateStr);
-    attendanceDate.setUTCHours(0, 0, 0, 0);
-
-    const educator = await prisma.educator.findUnique({
-      where: { userId: educatorId },
-      select: { id: true, companyId: true },
-    });
-
-    if (!educator) return formatResponse(false, {}, "Educator not authorized", 403);
-
-    const academicLevelDetails = await prisma.academicLevel.findUnique({
-      where: { id: academicLevelId },
-      select: { companyId: true },
-    });
-
-    if (!academicLevelDetails) return formatResponse(false, {}, "Level not found", 404);
-
-    const companyIdToSet = academicLevelDetails.companyId;
-
-    // Use a transaction for safety
-    const results = await prisma.$transaction(async (tx) => {
-      const ops = [];
-      for (const [studentId, recordData] of Object.entries(attendanceRecords as any)) {
-        // Use upsert to prevent manual "exists" checks and duplicate logic
-        ops.push(
-          tx.attendanceRecord.upsert({
-            where: {
-              // Note: This requires a unique index on these fields in your schema
-              // If you don't have one, keep the findFirst/update logic
-              academicLevelId_classroomId_studentId_date: {
-                studentId,
-                date: attendanceDate,
-                academicLevelId,
-                classroomId: classId, // Assuming you use a placeholder for null in unique indexes
-              }
-            },
-            update: {
-              status: (recordData as any).status,
-              reason: (recordData as any).reason,
-              recordedById: educator.id,
-              classroomId: classId,
-            },
-            create: {
-              studentId,
-              date: attendanceDate,
-              status: (recordData as any).status,
-              academicLevelId,
-              classroomId: classId,
-              recordedById: educator.id,
-              reason: (recordData as any).reason,
-              companyId: companyIdToSet,
-            },
-          }).catch(async () => {
-            // Fallback for if your schema doesn't have the unique index for upsert
-            const existing = await tx.attendanceRecord.findFirst({
-              where: { studentId, date: attendanceDate, academicLevelId, classroomId: classId }
-            });
-            if (existing) {
-              return tx.attendanceRecord.update({
-                where: { id: existing.id },
-                data: { status: (recordData as any).status, recordedById: educator.id, classroomId: classId }
-              });
-            } else {
-              return tx.attendanceRecord.create({
-                data: {
-                  studentId, date: attendanceDate, academicLevelId,
-                  status: (recordData as any).status, recordedById: educator.id,
-                  companyId: companyIdToSet,
-                  classroomId: classId
-                }
-              });
-            }
-          })
-        );
-      }
-      return Promise.all(ops);
-    });
-
-    return formatResponse(true, { recordsProcessed: results.length }, "Attendance saved", 200);
-  } catch (error: any) {
-    console.error("Attendance POST Error:", error);
-    return formatResponse(false, {}, "Internal Server Error", 500);
-  }
+  const { saved } = await saveRegister({ companyId: context.companyId, recordedById: context.teacher.id, day: target.day, entries });
+  return formatResponse(true, { recordsProcessed: saved }, "Attendance saved", 200);
 }
 
-export const GET = withApiHandler(getAttendance, { requireAuth: true });
-export const POST = withApiHandler(postAttendance, { requireAuth: true });
+export const GET = withTeacherApi(getAttendance);
+export const POST = withTeacherApi(postAttendance);
 // import prisma from "@/server/db/prismadb";
 // import { formatResponse } from "@/lib/formatResponse";
 // import { withApiHandler } from "@/lib/hooks/withApiHandler";

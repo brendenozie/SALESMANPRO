@@ -7,6 +7,7 @@ import { findCompanyCached } from '@/lib/company-fetcher';
 import { requireAdminPage } from '@/lib/rbac/adminPageGuard';
 import { resolveVerticalTaxonomy } from '@/lib/vertical-dashboard-resolver';
 import { isVehicleBusiness } from '@/lib/automotive/business';
+import { isSchoolBusiness } from '@/lib/lms/courseBusiness';
 import { loadTeam } from '@/lib/automotive/adminPages';
 import { leadPageScope } from '@/lib/properties/pageAccess';
 import InquiriesClientPage, { type Inquiry } from '../properties-inquiries/InquiriesClientPage';
@@ -30,6 +31,28 @@ export default async function InquiriesPage({ params }: PageProps) {
     return <div>Company not found</div>;
   }
   await requireAdminPage(company, 'inquiries');
+
+  if (isSchoolBusiness(company)) {
+    const scope = await leadPageScope(session?.user, company.id, 'inquiry');
+    const [rows, staff] = await Promise.all([
+      prisma.inquiry.findMany({ where: { companyId: company.id, ...scope.where }, orderBy: { receivedAt: 'desc' }, take: 300 }),
+      loadTeam(company.id),
+    ]);
+    return (
+      <div className="p-4 sm:p-6 lg:p-8 bg-slate-50 dark:bg-slate-950 min-h-screen text-slate-900 dark:text-slate-100">
+        <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight flex items-center gap-3">
+          <ChatBubbleLeftRightIcon className="h-8 w-8 text-indigo-600 dark:text-indigo-400" /> Enquiries &amp; Applications
+        </h1>
+        <p className="mt-2 mb-8 max-w-2xl text-sm text-slate-600 dark:text-slate-400">
+          Questions and applications for a place from your website. Reply, assign them, and enrol a child straight from the application.
+        </p>
+        <InquiriesClientPage
+          school slug={slug} companyId={company.id} agents={staff} canAssign={!scope.ownOnly}
+          initialInquiries={JSON.parse(JSON.stringify(rows)) as Inquiry[]} isInitialLoadSuccessful serverLoadError={null}
+        />
+      </div>
+    );
+  }
 
   if (isVehicleBusiness(company)) {
     const scope = await leadPageScope(session?.user, company.id, 'inquiry');

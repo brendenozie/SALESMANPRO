@@ -12,6 +12,9 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { isUnset } from "@/lib/isUnset";
+import { RELEASED_GRADES } from "@/lib/school/portalAccess";
+import { computeWeightedSubjectAverage, getEffectiveGradingPolicy } from "@/lib/school/assessmentPolicyService";
 import { CBC_REMARK_TEMPLATES, type CbcRatingCode } from "./cbcConstants";
 
 export type { CbcRatingCode };
@@ -214,18 +217,20 @@ export interface CbcReportCardData {
     daysAttended: number;
     daysLate: number;
     daysAbsent: number;
-    attendanceRate: number;
+    /** Null when the register has no entries for the term. */
+    attendanceRate: number | null;
   };
   learningAreaResults: Array<{
     code: string;
     name: string;
     score: number | null;
     isRecorded: boolean;
-    rating: CbcRating;
+    rating: CbcRating | null;
     teacherComment?: string | null;
     strandsEvaluated?: string[];
   }>;
-  overallRating: CbcRating;
+  /** Null until a subject has a mark. */
+  overallRating: CbcRating | null;
   hasRecordedGrades: boolean;
   payLinkUrl?: string | null;
   coreValuesAssessment: Array<{
@@ -243,8 +248,8 @@ export interface CbcReportCardData {
     statusText: string;
   };
   summary: {
-    overallRating: CbcRating;
-    overallScore: number;
+    overallRating: CbcRating | null;
+    overallScore: number | null;
     exceedingCount: number;
     meetingCount: number;
     approachingCount: number;
@@ -253,8 +258,23 @@ export interface CbcReportCardData {
   generatedAt: Date;
 }
 
+/** The term a report is for: the one named, else the school's current one. */
+async function resolveReportTerm(companyId: string, options: { termId?: string; academicYear?: string; termName?: string }) {
+  const include = { academicYear: { select: { name: true } } };
+  if (options.termId) return prisma.term.findFirst({ where: { id: options.termId, companyId }, include });
+  if (options.termName) {
+    const named = await prisma.term.findMany({ where: { companyId, name: { equals: options.termName, mode: "insensitive" } }, include, orderBy: { startDate: "desc" } });
+    return options.academicYear ? named.find((t) => t.academicYear?.name === options.academicYear) || null : named[0] || null;
+  }
+  return (
+    (await prisma.term.findFirst({ where: { companyId, isActive: true }, include, orderBy: { startDate: "desc" } })) ||
+    prisma.term.findFirst({ where: { companyId }, include, orderBy: { startDate: "desc" } })
+  );
+}
+
 /**
- * Generates an authoritative, KICD/CBC-compliant Report Card for any student.
+ * A pupil's report card for one term, from the marks and register on record.
+ * An area without a mark has no score and no rating, and is left out of the average.
  */
 export async function generateCbcReportCard(
   studentId: string,
@@ -263,22 +283,15 @@ export async function generateCbcReportCard(
     termId?: string;
     academicYear?: string;
     termName?: string;
+    /** For pupils and parents: only marks the school has released. */
+    releasedOnly?: boolean;
   },
 ): Promise<CbcReportCardData> {
-  const { companyId, academicYear = "2026", termName = "Term 1" } = options;
+  const { companyId } = options;
 
   // 1. Fetch Student & School
-  const [student, company] = await Promise.all([
-    prisma.student.findUniqueOrThrow({
-      where: { id: studentId },
-      include: {
-        enrolledCourses: {
-          include: {
-            course: true,
-          },
-        },
-      },
-    }),
+  const [student, company, term, policy] = await Promise.all([
+    prisma.student.findFirstOrThrow({ where: { id: studentId, companyId } }),
     prisma.company.findUniqueOrThrow({
       where: { id: companyId },
       select: {
@@ -290,13 +303,22 @@ export async function generateCbcReportCard(
         address: true,
       },
     }),
+    resolveReportTerm(companyId, options),
+    getEffectiveGradingPolicy(companyId),
   ]);
+  const termName = term?.name || options.termName || "Current term";
+  const academicYear = term?.academicYear?.name || options.academicYear || String(new Date().getFullYear());
+  const termDates = term ? { gte: term.startDate, lte: new Date(Math.max(term.endDate.getTime(), term.startDate.getTime()) + 24 * 60 * 60 * 1000 - 1) } : undefined;
 
-  // 2. Fetch Grades & Continuous Assessments
+  // 2. Marks of this term. Marks saved without a term belong to the one they were entered in.
   const grades = await prisma.grade.findMany({
     where: {
       studentId,
       companyId,
+      AND: [
+        ...(term ? [{ OR: [{ termId: term.id }, { AND: [isUnset("termId"), { createdAt: termDates }] }] }] : []),
+        ...(options.releasedOnly ? [RELEASED_GRADES] : []),
+      ] as any[],
     },
     include: {
       course: true,
@@ -304,19 +326,17 @@ export async function generateCbcReportCard(
     orderBy: { createdAt: "desc" },
   });
 
-  // 3. Fetch Attendance
+  // 3. Attendance. The pupil was matched to the school above; older register entries carry no school of their own.
   const attendance = await prisma.attendanceRecord.findMany({
-    where: {
-      studentId,
-      companyId,
-    },
+    where: { studentId, ...(termDates ? { date: termDates } : {}) },
+    select: { status: true },
   });
 
   const totalDaysHeld = attendance.length;
-  const daysAttended = attendance.filter((a) => a.status === "PRESENT").length;
   const daysLate = attendance.filter((a) => a.status === "TARDY").length;
+  const daysAttended = attendance.filter((a) => a.status === "PRESENT").length + daysLate;
   const daysAbsent = attendance.filter((a) => a.status === "ABSENT").length;
-  const attendanceRate = totalDaysHeld > 0 ? Math.round((daysAttended / totalDaysHeld) * 100) : 100;
+  const attendanceRate = totalDaysHeld > 0 ? Math.round((daysAttended / totalDaysHeld) * 100) : null;
 
   // 4. Fetch Fee Record for Clearance Status
   const feeRecord = await prisma.studentFeeRecord.findFirst({
@@ -326,7 +346,7 @@ export async function generateCbcReportCard(
   let feeClearance = {
     isCleared: true,
     balance: 0,
-    statusText: "Fees Cleared in Full",
+    statusText: "No fees billed for this term",
   };
 
   if (feeRecord) {
@@ -383,72 +403,68 @@ export async function generateCbcReportCard(
     console.warn("Pay link resolution notice:", payLinkErr);
   }
 
-  const hasRecordedGrades = grades.length > 0;
-
   // 5. Structure Learning Area Results using KICD Matrix
-  const standardAreas = getKicdLearningAreas(student.currentClass || "Grade 4");
+  const byCourse = new Map<string, { title: string; code: string; items: typeof grades }>();
+  for (const g of grades) {
+    const entry = byCourse.get(g.courseId) || { title: g.course?.title?.trim() || "", code: g.course?.code?.toUpperCase() || "", items: [] as typeof grades };
+    entry.items.push(g);
+    byCourse.set(g.courseId, entry);
+  }
+  const unplaced = new Map(byCourse);
 
-  const learningAreaResults = standardAreas.map((area) => {
-    // Match grade by course title or code
-    const matchedGrade = grades.find(
-      (g) =>
-        g.course?.title?.toLowerCase().includes(area.name.toLowerCase()) ||
-        area.name.toLowerCase().includes(g.course?.title?.toLowerCase() || "") ||
-        g.course?.code?.toUpperCase() === area.code,
-    );
-
-    const isRecorded = !!matchedGrade;
-    const score = isRecorded ? matchedGrade.score : (hasRecordedGrades ? 70 : null);
-    const rating = score !== null ? scoreToCbcRating(score) : CBC_PERFORMANCE_LEVELS.ME;
-
+  const areaResult = (code: string, name: string, items: typeof grades) => {
+    const { finalPercent } = computeWeightedSubjectAverage(items, policy);
+    const score = finalPercent === null ? null : Math.round(finalPercent);
+    const rating = score === null ? null : scoreToCbcRating(score);
     return {
-      code: area.code,
-      name: area.name,
+      code,
+      name,
       score,
-      isRecorded,
+      isRecorded: score !== null,
       rating,
-      teacherComment:
-        matchedGrade?.comments ||
-        (isRecorded
-          ? (rating.code === "EE"
-            ? "Demonstrates outstanding understanding and application."
-            : rating.code === "ME"
-              ? "Shows good grasp of key concepts in this learning area."
-              : rating.code === "AE"
-                ? "Approaching standard; recommended for guided practice."
-                : "Needs targeted remedial support.")
-          : "Continuous assessment activities and strand competency evaluations in progress for this academic term."),
+      teacherComment: items.find((g) => g.comments)?.comments || (rating ? rating.summary : "Not assessed this term."),
       strandsEvaluated: [
         "Knowledge & Understanding",
         "Application of Core Concepts",
         "Values & Positive Attitude",
       ],
     };
+  };
+
+  const standardAreas = getKicdLearningAreas(student.currentClass || "Grade 4").map((area) => {
+    const wanted = area.name.toLowerCase();
+    const items: typeof grades = [];
+    for (const [courseId, entry] of Array.from(unplaced)) {
+      const title = entry.title.toLowerCase();
+      if (entry.code === area.code || (title && (title.includes(wanted) || wanted.includes(title)))) {
+        items.push(...entry.items);
+        unplaced.delete(courseId);
+      }
+    }
+    return areaResult(area.code, area.name, items);
   });
+  // Subjects the school teaches outside the standard list still belong on the report.
+  const learningAreaResults = [
+    ...standardAreas,
+    ...Array.from(unplaced.values()).map((entry) => areaResult(entry.code || "SUBJECT", entry.title || "Subject", entry.items)),
+  ];
 
   // Calculate Overall Grade
   const recordedAreas = learningAreaResults.filter((r) => r.score !== null);
-  const averageScore =
-    recordedAreas.length > 0
-      ? Math.round(
-        recordedAreas.reduce((acc, curr) => acc + (curr.score || 0), 0) /
-        recordedAreas.length,
-      )
-      : 70;
-  const overallRating = scoreToCbcRating(averageScore);
-
-  const exceedingCount = learningAreaResults.filter((r) => r.rating.code === "EE").length;
-  const meetingCount = learningAreaResults.filter((r) => r.rating.code === "ME").length;
-  const approachingCount = learningAreaResults.filter((r) => r.rating.code === "AE").length;
-  const belowCount = learningAreaResults.filter((r) => r.rating.code === "BE").length;
+  const hasRecordedGrades = recordedAreas.length > 0;
+  const averageScore = hasRecordedGrades
+    ? Math.round(recordedAreas.reduce((acc, curr) => acc + (curr.score as number), 0) / recordedAreas.length)
+    : null;
+  const overallRating = averageScore === null ? null : scoreToCbcRating(averageScore);
+  const countRated = (code: CbcRatingCode) => recordedAreas.filter((r) => r.rating?.code === code).length;
 
   const summary = {
     overallRating,
     overallScore: averageScore,
-    exceedingCount,
-    meetingCount,
-    approachingCount,
-    belowCount,
+    exceedingCount: countRated("EE"),
+    meetingCount: countRated("ME"),
+    approachingCount: countRated("AE"),
+    belowCount: countRated("BE"),
   };
 
   // 6. Core Values Assessment
@@ -459,8 +475,9 @@ export async function generateCbcReportCard(
   }));
 
   // 7. Teacher Remarks
-  const teacherRemark =
-    overallRating.code === "EE"
+  const teacherRemark = !overallRating
+    ? "Not yet assessed this term."
+    : overallRating.code === "EE"
       ? "An exceptionally dedicated and disciplined learner who consistently exceeds curriculum expectations."
       : overallRating.code === "ME"
         ? "A focused and hardworking learner who meets expected learning area competencies."
@@ -468,9 +485,10 @@ export async function generateCbcReportCard(
           ? "Shows steady potential and effort; encouraged to put in more revision in numeracy and literacy."
           : "Requires regular parental follow-up and structured remedial work to build foundational skills.";
 
-  const headTeacherRemark =
-    overallRating.code === "EE" || overallRating.code === "ME"
-      ? "Commendable academic and personal performance. Promoted with good standing."
+  const headTeacherRemark = !overallRating
+    ? "Not yet assessed this term."
+    : overallRating.code === "EE" || overallRating.code === "ME"
+      ? "Commendable academic and personal performance."
       : "Steady progress noted. Regular attendance and extra support will foster growth.";
 
   return {

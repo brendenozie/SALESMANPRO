@@ -1,7 +1,7 @@
 // app/api/class-teacher-academic-levels/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 import { getAuthSession } from "@/lib/auth";
 
 async function getClassTeacherAcademicLevelsv1(req: Request) {
@@ -216,4 +216,4 @@ async function getClassTeacherAcademicLevels(req: Request) {
     return formatResponse(false, {}, "Internal Server Error", 500);
   }
 }
-export const GET = withApiHandler(getClassTeacherAcademicLevels, { requireAuth: true });
+export const GET = withTeacherApi(getClassTeacherAcademicLevels);

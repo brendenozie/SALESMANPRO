@@ -23,6 +23,9 @@
 
 import prisma from "@/server/db/prismadb";
 import { aiService } from "@/lib/ai/aiService";
+import { AIPlatformError } from "@/lib/ai/types";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { RELEASED_GRADES } from "./portalAccess";
 import { SchoolActorContext, assertStudentSelfAccess } from "./schoolAuthContext";
 import { scoreToCbcRating, CBC_CORE_COMPETENCIES, CBC_CORE_VALUES } from "./cbcEngine";
 
@@ -93,7 +96,7 @@ export class StudentLearningCompanionService {
         },
       }),
       prisma.grade.findMany({
-        where: { studentId, companyId: ctx.companyId },
+        where: { studentId, companyId: ctx.companyId, AND: [RELEASED_GRADES] },
         include: { course: true },
         orderBy: { createdAt: "desc" },
         take: 30,
@@ -874,7 +877,7 @@ Return valid JSON matching:
     ctx: SchoolActorContext,
     input: {
       studentId?: string;
-      assessmentType: "LESSON_TOPIC_QUIZ" | "ASSIGNMENT" | "EXAM";
+      assessmentType: "LESSON_TOPIC_QUIZ" | "ASSIGNMENT" | "EXAM" | "ONLINE_EXAM";
       courseId?: string;
       lessonId?: string;
       assignmentId?: string;
@@ -893,7 +896,10 @@ Return valid JSON matching:
     },
   ) {
     const profile = await this.getStudentLearningProfile(ctx, input.studentId);
-    const questions = Array.isArray(input.questions) ? input.questions : [];
+    // Homework and exams are marked against the school's own questions. What the browser sends counts for practice only.
+    const official = await this.loadOfficialAssessment(ctx, profile.studentId, input);
+    const questions = official ? official.questions : Array.isArray(input.questions) ? input.questions : [];
+    const needsTeacher = Boolean(official) && questions.some((q) => !q.correctAnswer?.trim());
 
     let pointsEarned = 0;
     let totalPoints = 0;
@@ -907,7 +913,8 @@ Return valid JSON matching:
       const rawStudentAns = (
         keyById !== undefined ? keyById : input.studentAnswers?.[String(idx)] || ""
       ).trim();
-      const rawCorrectAns = (q.correctAnswer || q.options?.[0] || "").trim();
+      const rawCorrectAns = (q.correctAnswer || (official ? "" : q.options?.[0]) || "").trim();
+      const hasChoices = Array.isArray(q.options) && q.options.length > 0;
 
       const cleanStudent = rawStudentAns.toLowerCase();
       const cleanCorrect = rawCorrectAns.toLowerCase();
@@ -916,9 +923,10 @@ Return valid JSON matching:
       if (cleanStudent && cleanCorrect) {
         isCorrect =
           cleanStudent === cleanCorrect ||
-          (cleanStudent.length >= 3 && cleanCorrect.includes(cleanStudent)) ||
-          (cleanCorrect.length >= 3 && cleanStudent.includes(cleanCorrect));
-      } else if (cleanStudent.length >= 10 && !cleanCorrect) {
+          // A near match helps a written answer. Between choices, or in a test, it would pass a wrong one.
+          (!official && !hasChoices && cleanStudent.length >= 3 && cleanCorrect.includes(cleanStudent)) ||
+          (!official && !hasChoices && cleanCorrect.length >= 3 && cleanStudent.includes(cleanCorrect));
+      } else if (!official && cleanStudent.length >= 10 && !cleanCorrect) {
         // Open-ended short answer with substantive response
         isCorrect = true;
       }
@@ -943,12 +951,7 @@ Return valid JSON matching:
       };
     });
 
-    if (totalPoints === 0) {
-      totalPoints = 10;
-      pointsEarned = 10;
-    }
-
-    const percentage = Math.round((pointsEarned / totalPoints) * 100);
+    const percentage = totalPoints > 0 ? Math.round((pointsEarned / totalPoints) * 100) : 0;
     const cbcRating = scoreToCbcRating(percentage);
     const letterGrade =
       percentage >= 80
@@ -979,92 +982,47 @@ Return valid JSON matching:
       isCorrectAnswer: percentage >= 50,
     });
 
-    // Resolve courseId if needed so we can record an official Grade row
-    let resolvedCourseId = input.courseId;
-    if (!resolvedCourseId) {
-      const matchingCourse = await prisma.course.findFirst({
-        where: {
-          companyId: ctx.companyId,
-          title: { contains: input.subject, mode: "insensitive" },
-        },
-      });
-      resolvedCourseId = matchingCourse?.id;
-    }
-
     let savedGradeId: string | undefined;
     let savedSubmissionId: string | undefined;
 
-    // If this is an Online Exam, record ExamSubmission
-    if (input.assessmentType === "EXAM" && input.examId) {
-      const sub = await prisma.examSubmission
-        .upsert({
-          where: {
-            examId_studentId: {
-              examId: input.examId,
-              studentId: profile.studentId,
-            },
-          },
-          update: {
-            score: percentage,
-            feedback: `CBC ${cbcRating.code} (${cbcRating.descriptor}) — ${pointsEarned}/${totalPoints} pts (${percentage}%)`,
-            answers: input.studentAnswers as any,
-            submittedAt: new Date(),
-          },
-          create: {
-            examId: input.examId,
-            studentId: profile.studentId,
-            score: percentage,
-            feedback: `CBC ${cbcRating.code} (${cbcRating.descriptor}) — ${pointsEarned}/${totalPoints} pts (${percentage}%)`,
-            answers: input.studentAnswers as any,
-          },
-        })
-        .catch(() => null);
-      savedSubmissionId = sub?.id;
-    }
+    if (official) {
+      const mark = needsTeacher ? null : Number(((percentage / 100) * official.maxScore).toFixed(2));
+      const note = needsTeacher
+        ? "Submitted online. Written answers are waiting for the teacher."
+        : `CBC ${cbcRating.code} (${cbcRating.descriptor}) — ${pointsEarned}/${totalPoints} pts (${percentage}%)`;
 
-    // If this is a Course Assignment, record AssignmentSubmission
-    if (input.assessmentType === "ASSIGNMENT" && input.assignmentId && resolvedCourseId) {
-      const sub = await prisma.assignmentSubmission
-        .create({
-          data: {
-            assignmentId: input.assignmentId,
-            studentId: profile.studentId,
-            courseId: resolvedCourseId,
-            companyId: ctx.companyId,
-            submissionContent: JSON.stringify({
-              answers: input.studentAnswers,
-              pointsEarned,
-              totalPoints,
-              percentage,
-              cbcRating: cbcRating.code,
-            }),
-            status: "GRADED" as any,
-            grade: percentage,
-            feedback: `CBC ${cbcRating.code} (${cbcRating.descriptor}) — ${pointsEarned}/${totalPoints} pts (${percentage}%)`,
-          },
-        })
-        .catch(() => null);
-      savedSubmissionId = sub?.id;
-    }
+      if (official.kind === "EXAM") {
+        const sub = await prisma.examSubmission.create({
+          data: { examId: official.id, studentId: profile.studentId, score: mark, feedback: note, answers: input.studentAnswers as any },
+        });
+        savedSubmissionId = sub.id;
+      } else {
+        const data = {
+          submissionContent: questionBreakdown.map((q) => `${q.questionNumber}. ${q.questionText}\n${q.studentAnswer}`).join("\n\n"),
+          grade: mark,
+          gradedAt: mark === null ? null : new Date(),
+          comments: note,
+          submittedAt: new Date(),
+        };
+        const sub = await prisma.assignmentSubmission.upsert({
+          where: { assignmentId_studentId: { assignmentId: official.id, studentId: profile.studentId } },
+          update: data,
+          create: { ...data, assignmentId: official.id, studentId: profile.studentId, courseId: official.courseId!, companyId: ctx.companyId },
+        });
+        savedSubmissionId = sub.id;
+      }
 
-    // Record authoritative Grade row so it immediately appears in the Student's Report Card & CBC tab
-    if (resolvedCourseId) {
-      const createdGrade = await prisma.grade
-        .create({
-          data: {
-            studentId: profile.studentId,
-            courseId: resolvedCourseId,
-            companyId: ctx.companyId,
-            examId: input.examId || undefined,
-            courseAssignmentId: input.assignmentId || undefined,
-            score: percentage,
-            gradeValue: cbcRating.code,
-            gradeStatus: percentage >= 50 ? "PASSED" : "FAILED",
-            comments: `${input.topic} (${input.assessmentType.replace(/_/g, " ")}) — ${percentage}% (${letterGrade}) • CBC ${cbcRating.code}: ${cbcRating.descriptor}`,
-          },
-        })
-        .catch(() => null);
-      savedGradeId = createdGrade?.id;
+      if (mark !== null && official.courseId) {
+        const link = official.kind === "EXAM" ? { examId: official.id } : { courseAssignmentId: official.id };
+        const gradeData = { score: mark, maxScore: official.maxScore, gradeValue: cbcRating.code, gradeStatus: percentage >= 50 ? ("PASSED" as const) : ("FAILED" as const), comments: note };
+        const existing = await prisma.grade.findFirst({ where: { companyId: ctx.companyId, studentId: profile.studentId, ...link }, select: { id: true } });
+        const saved = existing
+          ? await prisma.grade.update({ where: { id: existing.id }, data: gradeData })
+          : await prisma.grade.create({
+              data: { ...gradeData, ...link, companyId: ctx.companyId, studentId: profile.studentId, courseId: official.courseId, termId: official.termId || undefined, academicYearId: official.academicYearId || undefined },
+            });
+        savedGradeId = saved.id;
+      }
     }
 
     return {
@@ -1090,10 +1048,60 @@ Return valid JSON matching:
         ],
       },
       xpAwarded,
+      xpEarned: xpAwarded,
       savedGradeId,
       savedSubmissionId,
+      isPractice: !official,
+      needsTeacherReview: needsTeacher,
       questionBreakdown,
+      results: questionBreakdown,
       profile: updatedProfile,
     };
+  }
+
+  /**
+   * The school's homework or online exam behind a submission, with its own questions. Null for practice.
+   * Refuses work that is not open to this pupil, was already marked, or has no questions to answer online.
+   */
+  private static async loadOfficialAssessment(
+    ctx: SchoolActorContext,
+    studentId: string,
+    input: { assessmentType: string; assignmentId?: string; examId?: string },
+  ) {
+    const isExam = input.assessmentType === "EXAM" || input.assessmentType === "ONLINE_EXAM";
+    if (!isExam && input.assessmentType !== "ASSIGNMENT") return null;
+    const id = isExam ? input.examId : input.assignmentId;
+    const refuse = (message: string, status = 400) => new AIPlatformError("ASSESSMENT_UNAVAILABLE" as any, message, status);
+    if (!id || !isValidObjectId(id)) throw refuse("Choose the homework or exam to submit.");
+
+    const student = await prisma.student.findFirstOrThrow({
+      where: { id: studentId, companyId: ctx.companyId },
+      select: { enrolledCourses: { select: { courseId: true } }, StudentAcademicLevel: { select: { academicLevelId: true, classRoomId: true } } },
+    });
+    const levels = student.StudentAcademicLevel.map((l) => l.academicLevelId);
+    const rooms = student.StudentAcademicLevel.map((l) => l.classRoomId).filter((r): r is string => Boolean(r));
+    const takesCourse = async (courseId?: string | null) =>
+      Boolean(courseId) &&
+      (student.enrolledCourses.some((c) => c.courseId === courseId) ||
+        Boolean(await prisma.courseAcademicLevel.findFirst({ where: { courseId: courseId!, academicLevelId: { in: levels } }, select: { id: true } })) ||
+        Boolean(await prisma.courseEducatorAssignment.findFirst({ where: { courseId: courseId!, classRoomId: { in: rooms } }, select: { id: true } })));
+    const shape = (questions: any[]) =>
+      questions.map((q) => ({ id: q.id, questionText: q.questionText, options: q.options, correctAnswer: q.questionType === "ESSAY" ? undefined : q.correctAnswer || undefined, points: q.points || 1, explanation: undefined as string | undefined }));
+
+    if (isExam) {
+      const exam = await prisma.exam.findFirst({ where: { id, companyId: ctx.companyId, isPublished: true, isOnline: true }, include: { questions: { orderBy: { order: "asc" } } } });
+      if (!exam || !((exam.academicLevelId && levels.includes(exam.academicLevelId)) || (await takesCourse(exam.courseId)))) throw refuse("This exam is not open to you.", 403);
+      if (exam.date.getTime() > Date.now()) throw refuse("This exam has not started yet.");
+      if (!exam.questions.length) throw refuse("This exam has no online questions.");
+      if (await prisma.examSubmission.findUnique({ where: { examId_studentId: { examId: id, studentId } }, select: { id: true } })) throw refuse("You have already submitted this exam.", 409);
+      return { kind: "EXAM" as const, id, courseId: exam.courseId, termId: exam.termId, academicYearId: exam.academicYearId, maxScore: exam.totalPoints || 100, questions: shape(exam.questions) };
+    }
+
+    const work = await prisma.courseAssignment.findFirst({ where: { id, companyId: ctx.companyId, status: "Published" }, include: { courseAssignmentQuestions: { orderBy: { order: "asc" } } } });
+    if (!work || (work.classroomId && !rooms.includes(work.classroomId)) || !(await takesCourse(work.courseId))) throw refuse("This homework is not open to you.", 403);
+    if (!work.courseAssignmentQuestions.length) throw refuse("This homework is handed in as text or a file.");
+    const earlier = await prisma.assignmentSubmission.findUnique({ where: { assignmentId_studentId: { assignmentId: id, studentId } }, select: { gradedAt: true, grade: true } });
+    if (earlier && (earlier.gradedAt || earlier.grade !== null)) throw refuse("This homework has already been marked.", 409);
+    return { kind: "ASSIGNMENT" as const, id, courseId: work.courseId as string | null, termId: work.termId, academicYearId: work.academicYearId, maxScore: work.maxGrade || 100, questions: shape(work.courseAssignmentQuestions) };
   }
 }

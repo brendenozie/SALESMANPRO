@@ -44,8 +44,9 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
   const resolvedParams = await Promise.resolve(params);
   const resolvedSearchParams = await Promise.resolve(searchParams);
   const { slug, studentId } = resolvedParams;
-  const academicYear = resolvedSearchParams?.academicYear || "2026";
-  const termName = resolvedSearchParams?.term || "Term 1";
+  // Without a term in the address, the report is for the school's current one.
+  const academicYear = resolvedSearchParams?.academicYear;
+  const termName = resolvedSearchParams?.term;
 
   const auth = await authorizeSchoolDocumentAccess(slug, { studentId });
   if (!auth.authorized || !auth.company) {
@@ -68,6 +69,7 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
     companyId: company.id,
     academicYear,
     termName,
+    releasedOnly: auth.viewer !== "STAFF",
   });
 
   return (
@@ -183,7 +185,7 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
             </h3>
             {!report.hasRecordedGrades && (
               <span className="text-[10px] font-bold text-amber-700 bg-amber-50 px-2.5 py-0.5 rounded border border-amber-200">
-                Interim Continuous Assessment (Term Work in Progress)
+                No marks have been released for this term
               </span>
             )}
           </div>
@@ -202,12 +204,12 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
                   <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"}>
                     <td className="py-2.5 px-3 font-semibold text-slate-900">{area.name}</td>
                     <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-800">
-                      {area.isRecorded ? `${area.score}%` : "Ongoing"}
+                      {area.isRecorded ? `${area.score}%` : "—"}
                     </td>
                     <td className="py-2.5 px-3 text-center">
                       <span
                         className={`inline-block px-2.5 py-0.5 rounded-md font-bold text-[11px] ${
-                          !area.isRecorded
+                          !area.rating
                             ? "bg-slate-100 text-slate-700 border border-slate-300"
                             : area.rating.code === "EE"
                             ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
@@ -218,7 +220,7 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
                             : "bg-rose-100 text-rose-800 border border-rose-300"
                         }`}
                       >
-                        {area.isRecorded ? area.rating.code : "In Progress"}
+                        {area.rating ? area.rating.code : "Not assessed"}
                       </span>
                     </td>
                     <td className="py-2.5 px-3 text-slate-600 text-[11px] leading-relaxed">
@@ -240,7 +242,7 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
             <div className="space-y-1.5 text-slate-600">
               <div className="flex justify-between">
                 <span>Total Roll Call Days:</span>
-                <span className="font-bold text-slate-900">{report.attendanceSummary.totalDaysHeld || "Term Sessions"}</span>
+                <span className="font-bold text-slate-900">{report.attendanceSummary.totalDaysHeld}</span>
               </div>
               <div className="flex justify-between">
                 <span>Days Present:</span>
@@ -252,7 +254,7 @@ export default async function CbcReportCardPage({ params, searchParams }: PagePr
               </div>
               <div className="flex justify-between pt-1 border-t border-slate-200">
                 <span>Overall Attendance Rate:</span>
-                <span className="font-bold text-slate-900">{report.attendanceSummary.attendanceRate}%</span>
+                <span className="font-bold text-slate-900">{report.attendanceSummary.attendanceRate === null ? "No register yet" : `${report.attendanceSummary.attendanceRate}%`}</span>
               </div>
             </div>
           </div>

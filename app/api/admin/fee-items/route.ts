@@ -161,7 +161,7 @@ async function handlePostFeeItem(request: Request, context: any) {
 //   }
 // }
 
-export const GET = withApiHandler(handleGetFeeItems, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { academicLevelIds: "academicLevel", classroomIds: "classroom" } });
+export const GET = withApiHandler(handleGetFeeItems, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { academicLevelIds: "academicLevel", classroomIds: "classroom" } });
 export const POST = withApiHandler(handlePostFeeItem, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { academicLevelIds: "academicLevel", classroomIds: "classroom" } });
 
 

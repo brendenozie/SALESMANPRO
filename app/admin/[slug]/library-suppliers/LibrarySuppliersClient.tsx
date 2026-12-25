@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
+import { useTheme } from "next-themes";
 import { Toaster, toast } from "react-hot-toast";
 import { 
   TruckIcon, 
@@ -14,8 +15,6 @@ import {
   XMarkIcon,
   ChevronUpDownIcon,
   CheckIcon,
-  SunIcon,
-  MoonIcon,
   MagnifyingGlassIcon,
   FunnelIcon,
   EnvelopeIcon
@@ -74,26 +73,10 @@ const LibrarySuppliersClient: React.FC<Props> = ({ initialSuppliers, initialCate
   const [isCreatingInline, setIsCreatingInline] = useState(false);
 
   // Theme Syncing State
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const theme = useTheme().resolvedTheme;
   const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Initialize System / LocalStorage Theme Preference
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      setTheme("dark");
-    } else {
-      setTheme("light");
-    }
-  }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("theme", nextTheme);
-  };
 
   // Onboard Supplier Action
   const handleOnboard = async (e: React.FormEvent) => {
@@ -212,24 +195,6 @@ const LibrarySuppliersClient: React.FC<Props> = ({ initialSuppliers, initialCate
             </div>
 
             <div className="flex items-center gap-3 w-full md:w-auto">
-              {/* Responsive Theme Toggler */}
-              <button 
-                onClick={toggleTheme}
-                className="flex items-center justify-center gap-2 p-3 bg-white dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800/80 hover:border-cyan-500/30 dark:hover:border-cyan-500/30 rounded-2xl transition-all shadow-sm"
-                title="Toggle Theme"
-              >
-                {theme === "dark" ? (
-                  <>
-                    <SunIcon className="h-5 w-5 text-orange-400" />
-                    <span className="hidden md:inline text-xs font-semibold text-slate-300">Light Mode</span>
-                  </>
-                ) : (
-                  <>
-                    <MoonIcon className="h-5 w-5 text-slate-600" />
-                    <span className="hidden md:inline text-xs font-semibold text-slate-700">Dark Mode</span>
-                  </>
-                )}
-              </button>
 
               <button 
                 onClick={() => setIsModalOpen(true)}

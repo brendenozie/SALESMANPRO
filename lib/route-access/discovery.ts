@@ -358,7 +358,7 @@ function extractAuthSignals(sourceText: string, method: string, pattern: string)
 } {
   const authMechanisms: string[] = [];
 
-  const usesWah = /\b(withApiHandler|restaurantApi)\b/.test(sourceText);
+  const usesWah = /\b(withApiHandler|restaurantApi|withTeacherApi)\b/.test(sourceText);
   const wahDisablesAuth = /requireAuth\s*:\s*false/.test(sourceText);
   const wahDisablesTenant = /requireTenant\s*:\s*false/.test(sourceText);
 

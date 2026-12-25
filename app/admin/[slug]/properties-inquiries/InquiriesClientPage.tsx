@@ -39,7 +39,7 @@ export type Inquiry = {
   followUpAt?: string | null;
 };
 
-const KIND_LABELS: Record<string, string> = { ENQUIRY: 'Question', QUOTE: 'Quote request', TRADE_IN: 'Trade-in', FINANCING: 'Financing' };
+const KIND_LABELS: Record<string, string> = { ENQUIRY: 'Question', QUOTE: 'Quote request', TRADE_IN: 'Trade-in', FINANCING: 'Financing', ADMISSION: 'Application' };
 
 // --- Props for the Client Component ---
 interface InquiriesClientPageProps {
@@ -52,6 +52,8 @@ interface InquiriesClientPageProps {
   serverLoadError: string | null;
   /** A dealership: vehicles, kinds of request, follow-ups and steps to a test drive or deal. */
   vehicles?: boolean;
+  /** A school: questions and applications for a place. */
+  school?: boolean;
 }
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;
@@ -70,7 +72,7 @@ function fetchInquiries(slug: string): Promise<Inquiry[]> {
     .then(data => data.data.results);
 }
 
-export default function InquiriesClientPage({ slug, companyId, agents, canAssign, initialInquiries, isInitialLoadSuccessful, serverLoadError, vehicles = false }: InquiriesClientPageProps) {
+export default function InquiriesClientPage({ slug, companyId, agents, canAssign, initialInquiries, isInitialLoadSuccessful, serverLoadError, vehicles = false, school = false }: InquiriesClientPageProps) {
 
   // State is initialized with data passed from the Server Component
   // Dates are shown in the reader's own time zone, which only the browser knows.
@@ -268,7 +270,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
             </div>
             <input
               type="text"
-              placeholder={`Search by client name, email, ${vehicles ? 'vehicle' : 'property'}, or message...`}
+              placeholder={`Search by client name, email, ${vehicles ? 'vehicle' : school ? 'child' : 'property'}, or message...`}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="block w-full pl-12 pr-4 py-3 border border-gray-300 dark:border-slate-700 rounded-xl leading-6 bg-gray-50 dark:bg-slate-950 placeholder-gray-500
@@ -313,7 +315,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
                     Message Summary
                   </th>
                   <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">
-                    {vehicles ? 'Vehicle' : 'Property'}
+                    {vehicles ? 'Vehicle' : school ? 'About' : 'Property'}
                   </th>
                   <th scope="col" className="px-6 py-4 text-left text-sm font-bold text-gray-800 dark:text-slate-100 uppercase tracking-wider">
                     Status
@@ -346,7 +348,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
                       <div className="flex items-center">
                         {inquiry.propertyName && <BuildingOfficeIcon className="h-4 w-4 mr-1 text-gray-400" />}
                         {inquiry.propertyName || 'General Inquiry'}
-                        {vehicles && inquiry.kind && inquiry.kind !== 'ENQUIRY' && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">{KIND_LABELS[inquiry.kind]}</span>}
+                        {(vehicles || school) && inquiry.kind && inquiry.kind !== 'ENQUIRY' && <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-xs font-semibold text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">{KIND_LABELS[inquiry.kind]}</span>}
                       </div>
                       <div className="mt-1 text-xs text-gray-400">{inquiry.assignedToAgentName || 'Not assigned'}</div>
                     </td>
@@ -417,7 +419,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
       </div>
 
       {openInquiry && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-label="Inquiry details">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/50" role="dialog" aria-modal="true" aria-label="Inquiry details">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 max-w-xl w-full max-h-[90vh] overflow-y-auto shadow-2xl space-y-5">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -431,6 +433,13 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
               <button type="button" onClick={() => setOpenId(null)} aria-label="Close" className="p-1 rounded-lg text-gray-500 hover:bg-gray-100 dark:hover:bg-slate-800"><XMarkIcon className="w-5 h-5" /></button>
             </div>
             <p className="whitespace-pre-wrap rounded-xl bg-gray-50 dark:bg-slate-950 p-4 text-sm text-gray-800 dark:text-slate-100">{openInquiry.message}</p>
+            {school && openInquiry.kind === 'ADMISSION' && (
+              openInquiry.activity?.some((a) => (a as any).studentId) ? (
+                <Link href={`/admin/${slug}/students`} className="inline-block rounded-xl border border-gray-300 dark:border-slate-700 px-3 py-2 text-sm font-semibold">Enrolled. Open students</Link>
+              ) : (
+                <Link href={`/admin/${slug}/students?application=${openInquiry.id}`} className="inline-block rounded-xl bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700">Enrol this child</Link>
+              )
+            )}
             {vehicles && (
               <div className="flex flex-wrap gap-2 text-sm font-semibold">
                 {[
@@ -479,7 +488,7 @@ export default function InquiriesClientPage({ slug, companyId, agents, canAssign
 
       {/* Reply Modal */}
       {replyInquiry && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
           <div className="bg-white dark:bg-slate-900 rounded-2xl border border-gray-200 dark:border-slate-800 p-6 max-w-lg w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
               <div>

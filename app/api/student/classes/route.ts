@@ -1,17 +1,19 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { authorizeStudent, RELEASED_GRADES } from "@/lib/school/portalAccess";
+import { markPercent } from "@/lib/school/portalData";
 import { cacheSet, cacheGet } from "@/lib/cache";
 
-const getHandler = async (request: Request) => {
+const getHandler = async (request: Request, context: any) => {
   const { searchParams } = new URL(request.url);
-  const userId = searchParams.get("studentId");
+  const requested = searchParams.get("studentId") || context.user?.id;
 
-  if (!userId) {
-    return formatResponse(false, null, "Missing studentId", 400);
-  }
+  const access = await authorizeStudent(context.user, requested);
+  if (!access.ok) return formatResponse(false, null, access.message, access.status);
+  const { student: pupil } = access;
 
-  const cacheKey = `student:${userId}:classes`;
+  const cacheKey = `student:${pupil.userId || pupil.id}:classes`;
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -23,7 +25,7 @@ const getHandler = async (request: Request) => {
   try {
     // 1. Get the Student and their active Grade/Room
     const student = await prisma.student.findUnique({
-      where: { userId: userId },
+      where: { id: pupil.id },
       select: {
         id: true,
         companyId: true,
@@ -84,12 +86,14 @@ const getHandler = async (request: Request) => {
             // startTime: { gte: new Date() },
             // endTime: { gte: new Date() },
             // dueDate: { gte: new Date() },
-            OR: [{ classroomId: classRoomId }, { classroomId: { isSet: false } }, { classroomId: null }, { status: "Upcoming" }, { status: "Published" }]
+            status: "Published",
+            dueDate: { gte: new Date() },
+            OR: [...(classRoomId ? [{ classroomId: classRoomId }] : []), { classroomId: { isSet: false } }, { classroomId: null }]
           },
-          orderBy: { startTime: "asc" }
+          orderBy: { dueDate: "asc" }
         },
         grades: {
-          where: { studentId: student.id },
+          where: { studentId: student.id, AND: [RELEASED_GRADES] },
           orderBy: { createdAt: "desc" },
           take: 1
         }
@@ -119,10 +123,10 @@ const getHandler = async (request: Request) => {
         teacher: course.classSchedules[0]?.educator?.user?.name || "TBA",
         schedule: formattedSchedule, 
         room: activeLevel.classRoom?.name || "General",
-        currentGrade: recentGrade ? `${recentGrade.gradeValue}%` : "N/A",
+        currentGrade: recentGrade ? recentGrade.gradeValue || `${markPercent(recentGrade.score, recentGrade.maxScore)}%` : "N/A",
         upcomingAssignmentsCount: course.assignments.length,
         nextAssignmentDue: course.assignments[0] 
-          ? course.assignments[0].endTime?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) 
+          ? (course.assignments[0].endTime || course.assignments[0].dueDate)?.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) 
           : "None"
       };
     });
@@ -187,7 +191,7 @@ const getHandler = async (request: Request) => {
 
     try {
       await cacheSet(cacheKey, {
-      studentName: student.user.name,
+      studentName: `${pupil.firstName} ${pupil.lastName}`.trim(),
       studentGradeLevel: `${activeLevel.classRoom?.name || ""} (${activeLevel.academicLevel?.name})`.trim(),
       enrolledClasses: studentEnrolledClasses,
     }, 300); // Cache for 5 minutes
@@ -196,7 +200,7 @@ const getHandler = async (request: Request) => {
     }
 
     return formatResponse(true, {
-      studentName: student.user.name,
+      studentName: `${pupil.firstName} ${pupil.lastName}`.trim(),
       studentGradeLevel: `${activeLevel.classRoom?.name || ""} (${activeLevel.academicLevel?.name})`.trim(),
       enrolledClasses: studentEnrolledClasses,
     });

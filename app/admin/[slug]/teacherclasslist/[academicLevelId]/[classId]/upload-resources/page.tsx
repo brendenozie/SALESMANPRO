@@ -1,16 +1,7 @@
-// app/admin/[slug]/teacherclasslist/[academicLevelId]/[classId]/upload-resources/page.tsx
-import React from "react";
-import UploadResourcesPage from "./UploadResourcesPage";
+import { redirect } from "next/navigation";
 
-interface Props {
-  params: Promise<{
-    slug: string;
-    academicLevelId: string;
-    classId: string;
-  }>;
-}
-
-export default async function UploadResourcesPageServer({ params }: Props) {
-  const { classId } = await params;
-  return <UploadResourcesPage classId={classId} />;
+/** Materials belong to a subject and are kept on the teacher's materials page. */
+export default async function Page({ params }: { params: Promise<{ slug: string; academicLevelId: string; classId: string }> }) {
+  const { slug } = await params;
+  redirect(`/admin/${slug}/teachermaterials`);
 }

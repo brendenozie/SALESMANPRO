@@ -1,7 +1,8 @@
 // // app/api/teacher/courses/[courseId]/attendance-data/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi, type TeacherContext } from "@/lib/school/teacherApi";
+import { isAttendanceStatus, registerDay, saveRegister } from "@/lib/school/register";
 import { AttendanceStatus } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -87,7 +88,7 @@ async function getAttendanceData(request: Request, { params }: { params: { cours
       .filter(item => item.student !== null) // Safety check for orphaned records
       .map(item => ({
         id: item.student.id,
-        name: item.student.user?.name || "Unknown",
+        name: item.student.user?.name || `${item.student.firstName} ${item.student.lastName}`.trim(),
         email: item.student.user?.email,
         image: item.student.profilePicture || item.student.user?.image,
       }));
@@ -107,65 +108,32 @@ async function getAttendanceData(request: Request, { params }: { params: { cours
   }
 }
 
-async function postAttendanceData(request: Request, context: any) {
-  const companyId = context.companyId || context.user?.companyId;
+async function postAttendanceData(request: Request, context: TeacherContext) {
   const parsed_body = await parseJsonBody(request, portalPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
-  const body = parsed_body.data as any;
-  const { courseId, scheduleId, date, educatorId, attendance, classroomId, academicLevelId } = body;
+  const { courseId, scheduleId, date, attendance } = parsed_body.data as any;
+  const target = registerDay(date);
+  if (!target || target.day.getTime() > Date.now()) return formatResponse(false, null, "Choose today or an earlier date.", 400);
+  if (!scheduleId || !attendance || typeof attendance !== "object") return formatResponse(false, null, "A lesson and its register are required.", 400);
 
-  try {
-    const educator = await prisma.educator.findUnique({
-      where: { userId: educatorId },
-      select: { id: true, companyId: true }
-    });
+  const schedule = await prisma.classSchedule.findFirst({ where: { id: scheduleId, companyId: context.companyId }, select: { classroomId: true, academicLevelId: true, courseId: true } });
+  if (!schedule?.classroomId || (courseId && schedule.courseId !== courseId)) return formatResponse(false, null, "Lesson not found.", 404);
 
-    if (!educator) return formatResponse(false, null, 'Unauthorized', 403);
+  // Those in the lesson's classroom. A subject teacher takes the register of pupils they may not reach otherwise.
+  const inRoom = new Set(
+    (await prisma.studentAcademicLevel.findMany({ where: { classRoomId: schedule.classroomId, student: { companyId: context.companyId } }, select: { studentId: true } })).map((r) => r.studentId),
+  );
+  const entries = Object.entries(attendance as Record<string, unknown>).flatMap(([studentId, status]) =>
+    inRoom.has(studentId) && isAttendanceStatus(status) ? [{ studentId, status, classroomId: schedule.classroomId, academicLevelId: schedule.academicLevelId }] : [],
+  );
+  if (!entries.length) return formatResponse(false, null, "None of these pupils are in this lesson.", 400);
 
-    const targetDate = new Date(date);
-    targetDate.setUTCHours(0, 0, 0, 0);
-
-    // Transaction to update/create all records
-    await prisma.$transaction(
-      Object.entries(attendance as Record<string, AttendanceStatus>).map(([studentId, status]) => {
-        return prisma.attendanceRecord.upsert({
-          where: {
-            // Using your schema's specific unique index
-            academicLevelId_classroomId_studentId_date: {
-              academicLevelId,
-              classroomId,
-              studentId,
-              date: targetDate
-            }
-          },
-          update: {
-            status,
-            recordedById: educator.id,
-            classScheduleId: scheduleId // Ensure it's linked to the schedule
-          },
-          create: {
-            studentId,
-            courseId,
-            classScheduleId: scheduleId,
-            academicLevelId,
-            classroomId,
-            date: targetDate,
-            status,
-            recordedById: educator.id,
-            companyId: educator.companyId
-          }
-        });
-      })
-    );
-
-    return formatResponse(true, null, 'Attendance saved successfully');
-  } catch (error: any) {
-    return formatResponse(false, null, 'Failed to save attendance', 500);
-  }
+  const { saved } = await saveRegister({ companyId: context.companyId, recordedById: context.teacher.id, day: target.day, entries, classScheduleId: scheduleId, courseId: schedule.courseId });
+  return formatResponse(true, { recordsProcessed: saved }, "Attendance saved successfully", 200);
 }
 
-export const GET = withApiHandler(getAttendanceData, { requireAuth: true });
-export const POST = withApiHandler(postAttendanceData, { requireAuth: true });
+export const GET = withTeacherApi(getAttendanceData);
+export const POST = withTeacherApi(postAttendanceData);
 
 // import prisma from "@/server/db/prismadb";
 // import { formatResponse } from "@/lib/formatResponse";

@@ -236,9 +236,11 @@ export function leanShellInclude() {
         },
       },
     },
+    // Sent to every visitor: only what is published for everyone.
     Announcement: {
+      where: { status: "PUBLISHED" as const, audience: "ALL" as const },
       orderBy: { publishedAt: "desc" as const },
-      take: 1,
+      take: 6,
     },
     socialLinks: true,
     policies: true,
@@ -285,9 +287,11 @@ export function pageDataInclude() {
   return {
     SEO: true,
     AnalyticsConfig: true,
+    // Sent to every visitor: only what is published for everyone.
     Announcement: {
+      where: { status: "PUBLISHED" as const, audience: "ALL" as const },
       orderBy: { publishedAt: "desc" as const },
-      take: 1,
+      take: 6,
     },
     socialLinks: true,
     policies: true,

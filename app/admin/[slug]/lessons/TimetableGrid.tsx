@@ -81,21 +81,21 @@ const DroppableCell: React.FC<DroppableCellProps> = ({
     <div
       ref={setNodeRef}
       onClick={onAdd}
-      className={`p-1 min-h-[110px] border-b border-r border-gray-100 relative transition-colors duration-200
-        ${isOver && hasConflict ? 'bg-red-200 ring-2 ring-red-500 z-10' : ''}
-        ${isOver && !hasConflict ? 'bg-green-100 ring-2 ring-green-500 z-10' : ''}
-        ${!isOver ? 'bg-white hover:bg-gray-50' : ''}
+      className={`p-1 min-h-[110px] border-b border-r border-gray-100 dark:border-slate-800 relative transition-colors duration-200
+        ${isOver && hasConflict ? 'bg-red-200 dark:bg-red-900/60 ring-2 ring-red-500 z-10' : ''}
+        ${isOver && !hasConflict ? 'bg-green-100 dark:bg-green-900/40 ring-2 ring-green-500 z-10' : ''}
+        ${!isOver ? 'bg-white dark:bg-slate-900 hover:bg-gray-50 dark:hover:bg-slate-800' : ''}
       `}
     >
       {/* Visual "X" or Warning Icon if conflict */}
       {/* // Inside DroppableCell return statement */}
       {isOver && hasConflict && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
-          <div className="bg-white/90 border border-red-500 p-2 rounded shadow-lg flex flex-col items-center">
-            <span className="text-red-700 font-bold text-[10px] uppercase tracking-wider">
+          <div className="bg-white/90 dark:bg-slate-900/90 border border-red-500 p-2 rounded shadow-lg flex flex-col items-center">
+            <span className="text-red-700 dark:text-red-300 font-bold text-[10px] uppercase tracking-wider">
               Conflict Detected
             </span>
-            <span className="text-gray-600 text-[9px] text-center">
+            <span className="text-gray-600 dark:text-slate-300 text-[9px] text-center">
               Teacher or Room is already occupied
             </span>
           </div>
@@ -154,12 +154,12 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
   }, [daysOfWeek]);
 
   return (
-    <div className="overflow-x-auto rounded-xl shadow-lg border border-gray-200 bg-white">
+    <div className="overflow-x-auto rounded-xl shadow-lg border border-gray-200 dark:border-slate-800 bg-white dark:bg-slate-900">
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={({ active }) => setActiveId(active.id?.toString() ?? null)} onDragEnd={onDragEnd}>
         <div className="min-w-[900px] grid" style={{ gridTemplateColumns: `80px repeat(${daysOfWeek.length}, minmax(180px, 1fr))` }}>
           
           {/* Corner */}
-          <div className="sticky top-0 z-10 bg-white border-r border-b border-gray-200 p-2 flex items-center justify-center">
+          <div className="sticky top-0 z-10 bg-white dark:bg-slate-900 border-r border-b border-gray-200 dark:border-slate-800 p-2 flex items-center justify-center">
              <ClockIcon className="h-5 w-5 text-gray-400" />
           </div>
 
@@ -169,15 +169,15 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
             return (
               <div
                 key={day}
-                className={`sticky top-0 z-10 border-b border-gray-200 p-3 text-center
-                  ${isDayToday ? 'bg-indigo-50 border-b-indigo-200' : 'bg-gray-50'}
+                className={`sticky top-0 z-10 border-b border-gray-200 dark:border-slate-800 p-3 text-center
+                  ${isDayToday ? 'bg-indigo-50 dark:bg-indigo-950/40 border-b-indigo-200 dark:border-b-indigo-900' : 'bg-gray-50 dark:bg-slate-950'}
                   ${index === daysOfWeek.length - 1 ? 'rounded-tr-xl' : ''}
                 `}
               >
-                <div className={`text-sm font-bold ${isDayToday ? 'text-indigo-700' : 'text-gray-700'}`}>
+                <div className={`text-sm font-bold ${isDayToday ? 'text-indigo-700 dark:text-indigo-300' : 'text-gray-700 dark:text-slate-200'}`}>
                   {day}
                 </div>
-                <div className={`text-xs mt-1 ${isDayToday ? 'text-indigo-500 font-medium' : 'text-gray-500'}`}>
+                <div className={`text-xs mt-1 ${isDayToday ? 'text-indigo-500 font-medium' : 'text-gray-500 dark:text-slate-400'}`}>
                   {new Date(currentWeekDays[index]).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                 </div>
                 {/* Visual indicator for today */}
@@ -190,7 +190,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
           {timeSlots.map(timeSlot => (
             <React.Fragment key={timeSlot}>
               {/* Time Label */}
-              <div className="p-2 text-xs font-semibold text-gray-500 border-r border-gray-200 bg-gray-50/50 flex items-start justify-center pt-3">
+              <div className="p-2 text-xs font-semibold text-gray-500 dark:text-slate-400 border-r border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-950/50 flex items-start justify-center pt-3">
                 {timeSlot}
               </div>
 
@@ -220,8 +220,8 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                   >
                      <div
                         key={cellId}
-                        className={`p-1 min-h-[110px] h-full border-b border-r border-gray-100 relative group transition-colors duration-200
-                          ${isDayToday ? 'bg-indigo-50/30' : 'bg-white hover:bg-gray-50'}
+                        className={`p-1 min-h-[110px] h-full border-b border-r border-gray-100 dark:border-slate-800 relative group transition-colors duration-200
+                          ${isDayToday ? 'bg-indigo-50/30 dark:bg-indigo-950/40' : 'bg-white dark:bg-slate-900 hover:bg-gray-50 dark:hover:bg-slate-800'}
                         `}
                         >
                           <SortableContext items={lessonsInCell.map(l => l.id)} strategy={rectSortingStrategy}>
@@ -240,7 +240,7 @@ export const TimetableGrid: React.FC<TimetableGridProps> = ({
                               <div
                                 className={`flex-1 flex items-center justify-center rounded-lg border-2 border-dashed border-transparent
                                             ${lessonsInCell.length === 0 ? 'min-h-[60px]' : ''}
-                                            group-hover:border-indigo-200 group-hover:bg-indigo-50/50 transition-all cursor-pointer`}
+                                            group-hover:border-indigo-200 dark:group-hover:border-indigo-900 group-hover:bg-indigo-50/50 dark:group-hover:bg-indigo-950/40 transition-all cursor-pointer`}
                                 onClick={() => onAddLesson(day, timeSlot)}
                               >
                                 <PlusIcon className="h-6 w-6 text-indigo-300 opacity-0 group-hover:opacity-100 transition-opacity" />

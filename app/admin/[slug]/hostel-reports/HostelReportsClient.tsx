@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState, useMemo } from "react";
+import { useTheme } from "next-themes";
 import { 
   ChartBarIcon, 
   CurrencyDollarIcon, 
@@ -10,8 +11,6 @@ import {
   ArrowDownTrayIcon,
   CalendarDaysIcon,
   AdjustmentsHorizontalIcon,
-  SunIcon,
-  MoonIcon,
   InboxIcon
 } from "@heroicons/react/24/outline";
 import toast, { Toaster } from "react-hot-toast";
@@ -37,17 +36,8 @@ interface Props {
 const HostelReportsClient = ({ schoolId }: Props) => {
   const [data, setData] = useState<AnalyticsData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
-  const [darkMode, setDarkMode] = useState<boolean>(false);
+  const darkMode = useTheme().resolvedTheme === "dark";
 
-  // Synchronize structural layout theme
-  useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
 
   useEffect(() => {
     let isMounted = true;
@@ -190,13 +180,6 @@ const HostelReportsClient = ({ schoolId }: Props) => {
             </span>
           </div>
           
-          {/* <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-indigo-500 transition-all shadow-sm"
-            aria-label="Toggle structural theme layout"
-          >
-            {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-          </button> */}
         </div>
 
         {/* Master Action Header */}

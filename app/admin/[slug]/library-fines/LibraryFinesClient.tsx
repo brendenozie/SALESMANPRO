@@ -12,8 +12,6 @@ import {
   MagnifyingGlassIcon,
   XMarkIcon,
   UserIcon,
-  SunIcon,
-  MoonIcon,
   FunnelIcon,
   SparklesIcon,
   ClockIcon
@@ -44,24 +42,8 @@ export default function LibraryFinesClient({
   const [isProcessing, setIsProcessing] = useState<string | null>(null);
   const [isWaiverOpen, setIsWaiverOpen] = useState(false);
   const [selectedMemberForWaiver, setSelectedMemberForWaiver] = useState("");
-  const [theme, setTheme] = useState<"light" | "dark">("light");
-  const [mounted, setMounted] = useState(false);
 
-  // Sync theme with local storage & document element on mount
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("library-theme") as "light" | "dark" | null;
-    const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    setTheme(initialTheme);
-    document.documentElement.classList.toggle("dark", initialTheme === "dark");
-    setMounted(true);
-  }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("library-theme", nextTheme);
-    document.documentElement.classList.toggle("dark", nextTheme === "dark");
-  };
 
   // Dashboard Stats
   const stats = useMemo(() => {
@@ -180,18 +162,6 @@ export default function LibraryFinesClient({
           </div>
 
           <div className="flex items-center gap-3">
-            {/* Theme Toggle */}
-            <button 
-              onClick={toggleTheme}
-              aria-label="Toggle visual theme"
-              className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl hover:border-amber-500/30 text-slate-600 dark:text-slate-300 shadow-sm transition-all active:scale-95"
-            >
-              {mounted && theme === "dark" ? (
-                <SunIcon className="h-5 w-5 text-amber-400" />
-              ) : (
-                <MoonIcon className="h-5 w-5 text-indigo-600" />
-              )}
-            </button>
 
             {/* Waiver Modal Trigger Button */}
             <button 

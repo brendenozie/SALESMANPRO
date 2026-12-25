@@ -1,121 +1,35 @@
-import { NextRequest, NextResponse } from "next/server";
-import prisma from "@/server/db/prismadb";
-import { resolveSchoolActorContext } from "@/lib/school/schoolAuthContext";
-import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
-
+/**
+ * /api/school/parent-messages: the messages about one pupil, for their parent and for staff who reach that pupil.
+ * Staff may also answer from their Messages page; both write to the same conversation (lib/school/communication.ts).
+ */
 import { z } from "zod";
-import { parseJsonBody } from "@/lib/api/parseBody";
+import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { formatResponse } from "@/lib/formatResponse";
+import { objectIdSchema, parseJsonBody } from "@/lib/api/parseBody";
+import { authorizeStudent } from "@/lib/school/portalAccess";
+import { readFamilyThread, sendFamilyMessage } from "@/lib/school/communication";
 
-const portalPayloadSchema = z.object({}).passthrough();
-export async function GET(req: NextRequest) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
+const messageSchema = z.object({ studentId: objectIdSchema, message: z.string().trim().min(1, "Write a message").max(5000) });
 
+export const GET = withApiHandler(async (request, context) => {
+  const access = await authorizeStudent(context.user, new URL(request.url).searchParams.get("studentId"));
+  if (!access.ok) return formatResponse(false, null, access.message, access.status);
+  if (access.viewer === "SELF") return formatResponse(false, null, "These messages are between your parent and the school.", 403);
+  const thread = await readFamilyThread(access.student.companyId, access.student.id, { markReadFor: context.user!.id });
+  return formatResponse(true, thread, "Messages loaded", 200);
+}, { requireAuth: true });
+
+export const POST = withApiHandler(async (request, context) => {
+  const parsed = await parseJsonBody(request, messageSchema);
+  if (!parsed.success) return parsed.response;
+  const access = await authorizeStudent(context.user, parsed.data.studentId);
+  if (!access.ok) return formatResponse(false, null, access.message, access.status);
+  if (access.viewer === "SELF") return formatResponse(false, null, "Only a parent or the school can write here.", 403);
   try {
-    const url = new URL(req.url);
-    const companyId = url.searchParams.get("companyId") || undefined;
-    const slug = url.searchParams.get("slug") || undefined;
-    const studentId = url.searchParams.get("studentId");
-
-    if (!studentId) {
-      return NextResponse.json({ success: false, message: "studentId is required" }, { status: 400 });
-    }
-
-    const ctx = await resolveSchoolActorContext({ req, companyId, slug });
-    if (ctx.role === "PARENT" && !ctx.linkedChildIds.includes(studentId)) {
-      return NextResponse.json({ success: false, message: "Forbidden: Not linked to this student" }, { status: 403 });
-    }
-    if (!["PARENT", "TEACHER", "SCHOOL_ADMIN"].includes(ctx.role)) {
-      return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
-    }
-
-    const rows = await prisma.aIAgentTask.findMany({
-      where: {
-        companyId: ctx.companyId,
-        taskType: "PARENT_TEACHER_MESSAGE",
-      },
-      orderBy: { createdAt: "desc" },
-      take: 50,
-    });
-
-    const thread = rows
-      .filter((r: any) => r.result?.studentId === studentId)
-      .map((r: any) => ({
-        id: r.id,
-        senderName: r.result?.senderName || "User",
-        senderRole: r.result?.senderRole || "PARENT",
-        message: r.result?.message || r.prompt,
-        createdAt: r.createdAt,
-      }));
-
-    return NextResponse.json({ success: true, data: thread });
+    const sent = await sendFamilyMessage({ companyId: access.student.companyId, studentId: access.student.id, senderUserId: context.user!.id, message: parsed.data.message });
+    return formatResponse(true, sent, "Message sent", 201);
   } catch (err: any) {
-    return NextResponse.json(
-      { success: false, message: "Failed to fetch messages" },
-      { status: err.statusCode || 401 }
-    );
+    if (err?.statusCode) return formatResponse(false, null, err.message, err.statusCode);
+    throw err;
   }
-}
-
-export async function POST(req: NextRequest) {
-  const _ip = (req.headers.get("x-forwarded-for") ?? "127.0.0.1").split(",")[0].trim();
-  if (!rateLimit(_ip, TIER_LIMITS.standard.limit, TIER_LIMITS.standard.windowMs)) {
-    return NextResponse.json({ success: false, message: "Too many requests" }, { status: 429 });
-  }
-
-  try {
-    const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-    if (!parsed_body.success) return parsed_body.response;
-    const body = parsed_body.data as any;
-    const { studentId, message, companyId, slug } = body;
-
-    if (!studentId || !message?.trim()) {
-      return NextResponse.json({ success: false, message: "studentId and message are required" }, { status: 400 });
-    }
-
-    const ctx = await resolveSchoolActorContext({ req, companyId, slug });
-    if (ctx.role === "PARENT" && !ctx.linkedChildIds.includes(studentId)) {
-      return NextResponse.json({ success: false, message: "Forbidden: Not linked to this student" }, { status: 403 });
-    }
-    if (!["PARENT", "TEACHER", "SCHOOL_ADMIN"].includes(ctx.role)) {
-      return NextResponse.json({ success: false, message: "Forbidden" }, { status: 403 });
-    }
-
-    const created = await prisma.aIAgentTask.create({
-      data: {
-        companyId: ctx.companyId,
-        userId: ctx.userId || ctx.actorId,
-        taskType: "PARENT_TEACHER_MESSAGE",
-        prompt: message.trim().slice(0, 200),
-        status: "COMPLETED",
-        result: {
-          studentId,
-          senderName: ctx.actorName,
-          senderRole: ctx.role,
-          message: message.trim(),
-        },
-      },
-    });
-
-    return NextResponse.json(
-      {
-        success: true,
-        data: {
-          id: created.id,
-          senderName: ctx.actorName,
-          senderRole: ctx.role,
-          message: message.trim(),
-          createdAt: created.createdAt,
-        },
-      },
-      { status: 201 }
-    );
-  } catch (err: any) {
-    return NextResponse.json(
-      { success: false, message: "Failed to send message" },
-      { status: err.statusCode || 401 }
-    );
-  }
-}
+}, { requireAuth: true });

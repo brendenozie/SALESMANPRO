@@ -1,7 +1,7 @@
 // app/api/admin/departments/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 
 async function getDepartments(request: Request) {
   const { searchParams } = new URL(request.url);
@@ -42,4 +42,4 @@ async function getDepartments(request: Request) {
   }
 }
 
-export const GET = withApiHandler(getDepartments, { requireAuth: true });
+export const GET = withTeacherApi(getDepartments);

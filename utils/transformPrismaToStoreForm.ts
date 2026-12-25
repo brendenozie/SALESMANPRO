@@ -1,4 +1,4 @@
-import { isCourseBusiness } from "@/lib/lms/courseBusiness";
+import { isCourseBusiness, isSchoolBusiness } from "@/lib/lms/courseBusiness";
 import { StoreForm, ILocation, ICompanyLocation } from "../types/typings"; // Ensure Location and CompanyLocationType are imported
 import { isGhubaMarketplace } from "@/lib/ghuba-helpers";
 
@@ -462,6 +462,7 @@ export function transformCompanyToStoreForm(raw: any): StoreForm {
       )
       : [],
     isCourseBusiness: isCourseBusiness(raw),
+    isSchool: isSchoolBusiness(raw),
     // An academy's drafts are not for visitors. Its home page then loads the full cards (lib/loadStore.ts).
     courses: !Array.isArray(raw.courses) ? [] : isCourseBusiness(raw) ? raw.courses.filter((c: any) => c.status === "PUBLISHED" || c.status === "ACTIVE") : raw.courses,
     companyCategoryId: null,

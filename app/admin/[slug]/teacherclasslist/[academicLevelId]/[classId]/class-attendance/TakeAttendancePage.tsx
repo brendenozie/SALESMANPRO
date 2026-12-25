@@ -81,21 +81,20 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
       const response = await fetch(url,{ method: 'GET', credentials: 'include' });
 
       if (!response.ok) {
-        const errorData = (await response.json()).data;
+        const errorData = await response.json();
         throw new Error(errorData.message || `Failed to fetch attendance data: ${response.statusText}`);
       }
 
       const data: TakeAttendancePageData = (await response.json()).data;
       setAcademicLevelData(data);
 
-      console .log("Fetched attendance data:", data);
-
       const initialAttendance: { [studentId: string]: { status: AttendanceStatus; reason: string } } = {};
       
       data.students.forEach(student => {
         initialAttendance[student.id] = {
-          status: student.currentStatus,
-          reason: ''
+          // Nobody has marked this day yet: everyone starts as present.
+          status: student.currentStatus || 'PRESENT',
+          reason: (student as any).reason || ''
         };
       });
       setStudentAttendance(initialAttendance);
@@ -164,7 +163,7 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
       });
 
       if (!response.ok) {
-        const errorData = (await response.json()).data;
+        const errorData = await response.json();
         throw new Error(errorData.message || `Failed to save attendance: ${response.statusText}`);
       }
 
@@ -220,11 +219,11 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
 
   const getStatusColor = (status: AttendanceStatus) => {
     switch (status) {
-      case 'PRESENT': return 'bg-green-100 text-green-800 border-green-300';
-      case 'ABSENT': return 'bg-red-100 text-red-800 border-red-300';
-      case 'TARDY': return 'bg-yellow-100 text-yellow-800 border-yellow-300';
-      case 'EXCUSED': return 'bg-blue-100 text-blue-800 border-blue-300';
-      default: return 'bg-gray-100 text-gray-800 border-gray-300';
+      case 'PRESENT': return 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 border-green-300';
+      case 'ABSENT': return 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200 border-red-300';
+      case 'TARDY': return 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-200 border-yellow-300';
+      case 'EXCUSED': return 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200 border-blue-300';
+      default: return 'bg-gray-100 dark:bg-slate-800 text-gray-800 dark:text-slate-100 border-gray-300 dark:border-slate-700';
     }
   };
 
@@ -238,14 +237,14 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
         case 'EXCUSED': return `${base} bg-blue-600 text-white shadow-md`;
       }
     }
-    return `${base} bg-gray-100 text-gray-700 hover:bg-gray-200`;
+    return `${base} bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-200 hover:bg-gray-200 dark:hover:bg-slate-700`;
   };
 
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 text-gray-700">
-        <div className="text-xl font-semibold flex flex-col items-center gap-4 p-8 bg-white rounded-lg shadow-xl">
+      <div className="flex items-center justify-center min-h-screen bg-gradient-to-br from-blue-50 dark:from-blue-950/40 to-indigo-100 dark:to-indigo-950/40 text-gray-700 dark:text-slate-200">
+        <div className="text-xl font-semibold flex flex-col items-center gap-4 p-8 bg-white dark:bg-slate-900 rounded-lg shadow-xl">
           <svg className="animate-spin h-10 w-10 text-indigo-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -258,10 +257,10 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
 
   if (error) {
     return (
-      <div className="p-8 text-center bg-red-50 min-h-screen flex flex-col items-center justify-center">
+      <div className="p-8 text-center bg-red-50 dark:bg-red-950/40 min-h-screen flex flex-col items-center justify-center">
         <ExclamationCircleIcon className="h-20 w-20 text-red-500 mb-6" />
-        <h2 className="text-3xl font-extrabold text-red-800 mb-4">Oops! Something Went Wrong</h2>
-        <p className="text-red-700 mb-8 max-w-md">{error}</p>
+        <h2 className="text-3xl font-extrabold text-red-800 dark:text-red-200 mb-4">Oops! Something Went Wrong</h2>
+        <p className="text-red-700 dark:text-red-300 mb-8 max-w-md">{error}</p>
         <button
           onClick={fetchAttendanceData}
           className={`inline-flex items-center gap-2 px-8 py-3 bg-red-600 text-white rounded-lg shadow-md
@@ -275,9 +274,9 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
 
   if (!academicLevelData) {
     return (
-      <div className="p-8 text-center bg-gray-50 min-h-screen flex flex-col items-center justify-center">
-        <h2 className="text-3xl font-bold text-gray-700 mb-4">Academic Level Not Found</h2>
-        <p className="text-gray-600 mb-8 max-w-md">The academic level you are looking for could not be loaded. It might not exist or you might not have access.</p>
+      <div className="p-8 text-center bg-gray-50 dark:bg-slate-950 min-h-screen flex flex-col items-center justify-center">
+        <h2 className="text-3xl font-bold text-gray-700 dark:text-slate-200 mb-4">Academic Level Not Found</h2>
+        <p className="text-gray-600 dark:text-slate-300 mb-8 max-w-md">The academic level you are looking for could not be loaded. It might not exist or you might not have access.</p>
         <button
           onClick={() => window.history.back()}
           className={`inline-flex items-center gap-2 px-8 py-3 bg-gray-600 text-white rounded-lg shadow-md
@@ -290,11 +289,11 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 p-4 sm:p-6 font-inter text-gray-800">
-      <div className="max-w-7xl mx-auto bg-white rounded-3xl shadow-2xl p-6 sm:p-10 border border-gray-100">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 dark:from-blue-950/40 to-indigo-100 dark:to-indigo-950/40 p-4 sm:p-6 font-inter text-gray-800 dark:text-slate-100">
+      <div className="max-w-7xl mx-auto bg-white dark:bg-slate-900 rounded-3xl shadow-2xl p-6 sm:p-10 border border-gray-100 dark:border-slate-800">
         {/* Header */}
         <motion.div
-          className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 pb-6 border-b border-gray-200 mb-6"
+          className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 pb-6 border-b border-gray-200 dark:border-slate-800 mb-6"
           initial="hidden"
           animate="visible"
           variants={containerVariants}
@@ -302,23 +301,23 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
           <motion.div variants={itemVariants} className="flex items-center gap-4">
             <button
               onClick={() => window.history.back()}
-              className={`p-3 rounded-full text-gray-600 hover:bg-gray-100 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
+              className={`p-3 rounded-full text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
               aria-label="Back to previous page"
             >
               <ArrowLeftIcon className="h-7 w-7" />
             </button>
             <div>
-              <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight leading-tight">
+              <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight leading-tight">
                 Attendance for <span style={{ color: primaryColor }}>{academicLevelData.academicLevelInfo.name}</span>
               </h1>
-              <p className="text-md text-gray-600 mt-2">Managing attendance for {academicLevelData.academicLevelInfo.studentsCount} students.</p>
+              <p className="text-md text-gray-600 dark:text-slate-300 mt-2">Managing attendance for {academicLevelData.academicLevelInfo.studentsCount} students.</p>
             </div>
           </motion.div>
-          <motion.div variants={itemVariants} className="flex items-center gap-3 bg-white px-5 py-3 rounded-xl shadow-sm border border-gray-200">
-            <CalendarDaysIcon className="h-6 w-6 text-gray-500" />
+          <motion.div variants={itemVariants} className="flex items-center gap-3 bg-white dark:bg-slate-900 px-5 py-3 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800">
+            <CalendarDaysIcon className="h-6 w-6 text-gray-500 dark:text-slate-400" />
             <input
               type="date"
-              className="bg-transparent text-gray-700 font-semibold text-lg focus:outline-none cursor-pointer"
+              className="bg-transparent text-gray-700 dark:text-slate-200 font-semibold text-lg focus:outline-none cursor-pointer"
               value={attendanceDate}
               onChange={(e) => setAttendanceDate(e.target.value)}
               aria-label="Select attendance date"
@@ -334,7 +333,7 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -20 }}
               className={`mb-6 p-4 rounded-lg flex items-center gap-3 font-medium shadow-md ${
-                statusMessage.type === 'success' ? 'bg-green-50 text-green-800 border border-green-200' : 'bg-red-50 text-red-800 border border-red-200'
+                statusMessage.type === 'success' ? 'bg-green-50 dark:bg-green-950/40 text-green-800 dark:text-green-200 border border-green-200 dark:border-green-900' : 'bg-red-50 dark:bg-red-950/40 text-red-800 dark:text-red-200 border border-red-200 dark:border-red-900'
               }`}
             >
               {statusMessage.type === 'success' ? (
@@ -353,9 +352,9 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
             <input
               type="text"
               placeholder="Search student by name or ID..."
-              className={`w-full p-3 pl-12 rounded-full border border-gray-300 shadow-sm
+              className={`w-full p-3 pl-12 rounded-full border border-gray-300 dark:border-slate-700 shadow-sm
                           focus:outline-none focus:ring-2 focus:ring-[${accentColor}] focus:border-transparent
-                          text-gray-900 placeholder-gray-500 bg-white text-base`}
+                          text-gray-900 dark:text-white placeholder-gray-500 bg-white dark:bg-slate-900 text-base`}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               aria-label="Search students"
@@ -365,15 +364,15 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
           <div className="flex flex-wrap gap-3 justify-center sm:justify-end w-full sm:w-auto">
             <button
               onClick={() => handleBulkAttendanceChange('PRESENT')}
-              className={`px-5 py-2 text-sm font-semibold rounded-lg border border-green-300 bg-green-50 text-green-700
-                          hover:bg-green-100 hover:shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-400`}
+              className={`px-5 py-2 text-sm font-semibold rounded-lg border border-green-300 bg-green-50 dark:bg-green-950/40 text-green-700
+                          hover:bg-green-100 dark:hover:bg-green-900/40 hover:shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-400`}
             >
               Mark All Present
             </button>
             <button
               onClick={() => handleBulkAttendanceChange('ABSENT')}
-              className={`px-5 py-2 text-sm font-semibold rounded-lg border border-red-300 bg-red-50 text-red-700
-                          hover:bg-red-100 hover:shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-400`}
+              className={`px-5 py-2 text-sm font-semibold rounded-lg border border-red-300 bg-red-50 dark:bg-red-950/40 text-red-700
+                          hover:bg-red-100 dark:hover:bg-red-900/40 hover:shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-400`}
             >
               Mark All Absent
             </button>
@@ -391,11 +390,11 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
             filteredStudents.map(student => (
               <motion.div
                 key={student.id}
-                className="bg-white rounded-xl shadow-lg border border-gray-200 p-6 flex flex-col items-center text-center
+                className="bg-white dark:bg-slate-900 rounded-xl shadow-lg border border-gray-200 dark:border-slate-800 p-6 flex flex-col items-center text-center
                            hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300 ease-in-out cursor-pointer"
                 variants={itemVariants}
               >
-                <div className="relative w-20 h-20 mb-4 rounded-full overflow-hidden border-2 border-gray-100 shadow-sm">
+                <div className="relative w-20 h-20 mb-4 rounded-full overflow-hidden border-2 border-gray-100 dark:border-slate-800 shadow-sm">
                   {student.profilePicture ? (
                     <Image
                       src={student.profilePicture}
@@ -411,13 +410,13 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
                       }}
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-gray-200">
+                    <div className="w-full h-full flex items-center justify-center bg-gray-200 dark:bg-slate-700">
                       <UserCircleIcon className="w-16 h-16 text-gray-400" />
                     </div>
                   )}
                 </div>
-                <h3 className="text-lg font-semibold text-gray-900 mb-1">{student.name}</h3>
-                <p className="text-sm text-gray-500 mb-4">ID: {student.id}</p>
+                <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">{student.name}</h3>
+                <p className="text-sm text-gray-500 dark:text-slate-400 mb-4">ID: {student.id}</p>
 
                 <div className="flex flex-wrap justify-center gap-2 mb-4 w-full">
                   {['PRESENT', 'ABSENT', 'TARDY', 'EXCUSED'].map(status => (
@@ -439,19 +438,19 @@ export default function TakeAttendancePage({ academicLevelId, classId, educatorI
                     value={studentAttendance[student.id]?.reason || ''}
                     onChange={(e) => handleReasonChange(student.id, e.target.value)}
                     placeholder="Add a reason (optional)"
-                    className="w-full p-2 text-sm border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all duration-200"
+                    className="w-full p-2 text-sm border border-gray-300 dark:border-slate-700 rounded-md focus:ring-2 focus:ring-blue-600 focus:border-transparent transition-all duration-200"
                   />
                 </div>
               </motion.div>
             ))
           ) : (
             <motion.div
-              className="col-span-full p-10 text-center bg-gray-50 rounded-xl shadow-md border border-gray-200"
+              className="col-span-full p-10 text-center bg-gray-50 dark:bg-slate-950 rounded-xl shadow-md border border-gray-200 dark:border-slate-800"
               variants={itemVariants}
             >
               <UserCircleIcon className="h-20 w-20 mx-auto mb-6 text-gray-300" />
-              <p className="text-xl font-semibold text-gray-700 mb-3">No students found!</p>
-              <p className="text-md text-gray-600">It seems there are no students in this academic level, or your search did not yield any results.</p>
+              <p className="text-xl font-semibold text-gray-700 dark:text-slate-200 mb-3">No students found!</p>
+              <p className="text-md text-gray-600 dark:text-slate-300">It seems there are no students in this academic level, or your search did not yield any results.</p>
               {searchTerm && (
                 <button
                   onClick={() => setSearchTerm('')}

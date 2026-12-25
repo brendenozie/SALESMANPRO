@@ -10,23 +10,16 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { generateReportCard } from "@/lib/school/schoolService";
 import { generateCbcReportCard } from "@/lib/school/cbcEngine";
-import { findCompanyCached } from "@/lib/company-fetcher";
 
 export const GET = withApiHandler(
-  async (request: NextRequest, { params }: { params?: { studentId?: string } }) => {
-    const studentId = params?.studentId;
+  async (request: NextRequest, context) => {
+    const { studentId } = await context.params;
     const { searchParams } = new URL(request.url);
     const termId = searchParams.get("termId");
-    let companyId = searchParams.get("companyId");
-    const slug = searchParams.get("slug");
+    const companyId = context.companyId;
     const curriculum = searchParams.get("curriculum") || "CBC";
-    const academicYear = searchParams.get("academicYear") || "2026";
-    const termName = searchParams.get("term") || searchParams.get("termName") || "Term 1";
-
-    if (!companyId && slug) {
-      const comp = await findCompanyCached(slug);
-      if (comp) companyId = comp.id;
-    }
+    const academicYear = searchParams.get("academicYear") || undefined;
+    const termName = searchParams.get("term") || searchParams.get("termName") || undefined;
 
     if (!studentId || !companyId) {
       return formatResponse(
@@ -73,5 +66,5 @@ export const GET = withApiHandler(
       );
     }
   },
-  { requireAuth: true },
+  { requireAuth: true, requireTenant: true, companyFromSlug: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { studentId: "student", termId: "term" } },
 );

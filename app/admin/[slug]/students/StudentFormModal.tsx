@@ -76,6 +76,8 @@ interface StudentFormModalProps {
   onClose: () => void;
   onSave: (data: any) => Promise<void>;
   initialData: StudentType | null;
+  application?: { childFirstName: string; childLastName: string; dateOfBirth?: string; level: string; parentName: string } | null;
+  error?: string | null;
   allParents: ParentOption[];
   allAcademicLevels: AcademicLevelOption[];
   allClassRooms: ClassRoomOption[];
@@ -92,6 +94,8 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
   onSave, 
   isLoading, 
   companyId, 
+  application = null,
+  error = null,
   allParents, 
   allAcademicLevels, 
   allClassRooms, 
@@ -143,14 +147,16 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
       });
     } else {
       setFormData({
-        firstName: '', lastName: '', email: '', profilePicture: '',
+        firstName: application?.childFirstName || '', lastName: application?.childLastName || '', email: '', profilePicture: '',
         phone: '', bio: '', address: '', parentId: '',
-        academicLevelId: '', classRoomId: '', levelStatus: '',
+        academicLevelId: String(allAcademicLevels.find((l) => l.name.trim().toLowerCase() === application?.level.trim().toLowerCase())?.id || ''), classRoomId: '', levelStatus: '',
         year: new Date().getFullYear().toString(), term: '',
         nemisNumber: '', assessmentNumber: '', birthCertificateNumber: '', specialNeeds: 'NONE'
       });
     }
-  }, [initialData, isOpen]);
+    // The lists load once with the page.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialData, isOpen, application]);
 
   /**
    * FIX: Multi-path filtering engine. Detects and matches references 
@@ -193,6 +199,7 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
     
     const payload = {
       ...formData,
+      ...(application?.dateOfBirth && !initialData ? { dateOfBirth: application.dateOfBirth } : {}),
       id: initialData?.id || undefined,
       companyId,
       parentId: formData.parentId || null,
@@ -233,6 +240,14 @@ const StudentFormModal: React.FC<StudentFormModalProps> = ({
             <XMarkIcon className="h-6 w-6 text-slate-400" />
           </button>
         </div>
+
+        {application && !initialData && (
+
+          <p className="mx-8 mt-4 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 px-4 py-3 text-sm text-indigo-800 dark:text-indigo-200">From {application.parentName}&apos;s application for {application.level}. {application.parentName} becomes the parent unless you choose another below.</p>
+
+        )}
+
+        {error && <p role="alert" className="mx-8 mt-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 px-4 py-3 text-sm font-medium text-rose-700 dark:text-rose-300">{error}</p>}
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-8 space-y-8">
           {/* Section 1: Personal Info */}

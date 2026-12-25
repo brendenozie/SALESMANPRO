@@ -1,12 +1,9 @@
 // app/api/teacher/schedule/route.ts
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
 
-export const GET = withApiHandler(async (request: Request) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+export const GET = withTeacherApi(async (request: Request) => {
 
   const { searchParams } = new URL(request.url);
   const educatorUserId = searchParams.get("educatorId");

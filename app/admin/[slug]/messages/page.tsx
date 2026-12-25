@@ -28,7 +28,9 @@ export default async function MessagesManagerPage({ params }: Props) {
   if (!company) {
     return <div className="p-8 text-center text-gray-500">Company not found</div>;
   }
-  await requireAdminPage(company, "messages");
+  const access = await requireAdminPage(company, "messages");
+  // Owners and administrators see every conversation of the business. A teacher sees only their own.
+  const seesAll = access.isSuperAdmin || access.isCompanyOwner || !["EDUCATOR", "TEACHER"].includes(access.userRole);
 
   const companyId = company.id;
 
@@ -42,6 +44,7 @@ export default async function MessagesManagerPage({ params }: Props) {
         where: {
           isDeleted: false,
           isArchived: false,
+          ...(seesAll ? {} : { userId: currentUserId }),
           conversation: { companyId },
         },
         orderBy: { conversation: { lastMessageAt: "desc" } },

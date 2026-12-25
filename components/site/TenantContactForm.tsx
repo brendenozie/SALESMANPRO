@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import Section from '@/components/site/Section/Section';
+import { useSearchParams } from 'next/navigation';
+import SchoolAdmissionForm from '@/components/site/SchoolAdmissionForm';
 import { useStoreContext } from '@/contexts/StoreContext';
 import {
   EnvelopeIcon,
@@ -16,6 +18,9 @@ export default function TenantContactForm() {
   // The context wraps the store. Reading the wrapper left the form with no store to send to.
   const store = useStoreContext().storeFormData;
   const [form, setForm] = useState({ name: '', email: '', phone: '', message: '' });
+  // Only a school takes applications for a place. Every other business keeps the plain form.
+  const isSchool = Boolean((store as any)?.isSchool);
+  const [applying, setApplying] = useState(useSearchParams()?.get('apply') === '1');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [status, setStatus] = useState<'idle' | 'success' | 'error'>('idle');
   const [feedback, setFeedback] = useState('');
@@ -125,6 +130,22 @@ export default function TenantContactForm() {
           </div>
 
           <div className="bg-gray-50 dark:bg-gray-900 p-6 sm:p-8 rounded-xl border border-gray-200 dark:border-gray-700">
+            {isSchool && (
+              <div role="tablist" aria-label="What would you like to do?" className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-gray-200 dark:bg-gray-800 p-1 text-sm font-semibold">
+                {[[true, 'Apply for a place'], [false, 'Ask a question']].map(([value, label]) => (
+                  <button
+                    key={String(label)} type="button" role="tab" aria-selected={applying === value} onClick={() => setApplying(Boolean(value))}
+                    className={`rounded-md px-3 py-2 transition ${applying === value ? 'bg-white dark:bg-gray-950 text-gray-900 dark:text-white shadow-sm' : 'text-gray-600 dark:text-gray-400'}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {isSchool && applying ? (
+              <SchoolAdmissionForm companyId={String(store.id || store.slug)} primaryColor={primaryColor} />
+            ) : (
+              <>
             <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100 mb-5">Send us a message</h3>
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>
@@ -212,6 +233,8 @@ export default function TenantContactForm() {
                 {isSubmitting ? 'Sending...' : 'Send Message'}
               </button>
             </form>
+              </>
+            )}
           </div>
         </motion.div>
       </Section>

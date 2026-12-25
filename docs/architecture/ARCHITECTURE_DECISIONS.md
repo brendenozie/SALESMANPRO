@@ -383,3 +383,21 @@ Template: Date, Decision, Reason, Alternatives, Affected modules, Migration.
 - **Alternatives**: Letting learners into the admin, which would undo ADR-016's rule for customers. Separate course models, which would give two sources of truth.
 - **Affects**: `lib/lms/`, `/api/lms`, `/api/admin/course*`, `app/site/[slug]/courses`, the three course themes. Schools are recognised by education model and keep their pages and rights.
 - **Migration**: `npx prisma db push` for the optional field `Course.publicInfo`.
+
+## ADR-043: A school record is reached through the pupil, and marks are shown when released
+
+- **Date**: 2026-12-25
+- **Decision**: Every request about a pupil passes `authorizeStudent`: the pupil, their own parent, or staff who reach them. Class teachers reach the classes, levels and subjects assigned to them; owners, administrators and head teachers reach the whole school. Families see a mark once its term or exam is published, and homework marks at once. Fees need `finance.view` or `finance.transactions`; `school.manage` no longer opens them.
+- **Reason**: Routes under `/api/student`, `/api/parent` and `/api/teacher` trusted the id they were sent, drafts of marks reached parents, and every teacher could read the school's finances.
+- **Alternatives**: New permissions for each class, which cannot say who teaches whom. The assignment records already do.
+- **Affects**: `lib/school/`, `lib/rbac/routePolicies.ts`, the school APIs and the teacher, parent and student pages. Online academies keep ADR-042.
+- **Migration**: Assign teachers to their classes and subjects; one without any sees no pupils. Give `finance.view` to staff who need fees.
+
+## ADR-044: An application for a place is an enquiry
+
+- **Date**: 2026-12-25
+- **Decision**: A school's website application is an `Inquiry` with kind ADMISSION. The child's details are on its first activity entry. The office enrols from it, which makes or finds the parent account and closes the application in the same transaction.
+- **Reason**: The website promised online applications but sent families to a general contact form. `Inquiry` already has the team's screen, replies, notes and assignment.
+- **Alternatives**: An application model, which would repeat those screens and need its own desktop sync.
+- **Affects**: `/api/admin/inquiries`, `/api/admin/students`, `lib/school/admissions.ts`, the school contact page. Only companies with the SCHOOL model accept applications.
+- **Migration**: None.

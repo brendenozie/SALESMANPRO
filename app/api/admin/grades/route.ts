@@ -2,29 +2,22 @@ import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
-import { scoreToLetterGrade } from "@/lib/school/schoolService";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { getEffectiveGradingPolicy } from "@/lib/school/assessmentPolicyService";
+import { currentTerm, saveMark } from "@/lib/school/marks";
+import { scopedStudentWhere, teacherReaches, teacherScope } from "@/lib/school/portalAccess";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
-// Helper: Calculate grade letter or descriptor
-function computeGradeDescriptor(score: number): string {
-  if (score >= 90) return "A";
-  if (score >= 80) return "B";
-  if (score >= 70) return "C";
-  if (score >= 60) return "D";
-  if (score >= 50) return "Pass";
-  return "Fail";
-}
-
 // =========================================================================
 // GET: Fetch Gradebook, Courses, Classroom Roster, and Student Marks
 // =========================================================================
 export const GET = withApiHandler(
   async (request: Request, context: any) => {
     const { searchParams } = new URL(request.url);
-    const companyId = searchParams.get("companyId");
+    const companyId = context.companyId;
     const courseId = searchParams.get("courseId");
     const classroomId = searchParams.get("classroomId");
     const assessmentId = searchParams.get("assessmentId"); // assignmentId or examId
@@ -34,16 +27,25 @@ export const GET = withApiHandler(
     }
 
     try {
+      // A class teacher sees their own subjects, classes and pupils. Null means no limit.
+      const scope = await teacherScope(context.user, companyId);
+      if (courseId && !(await teacherReaches(scope, { courseId }))) {
+        return formatResponse(false, null, "This is not one of your subjects.", 403);
+      }
+
       // 1. Fetch active courses and classrooms in company
       const [courses, classrooms] = await Promise.all([
         prisma.course.findMany({
-          where: { companyId },
+          where: {
+            companyId,
+            ...(scope ? { OR: [{ id: { in: scope.courseIds } }, { academicLevels: { some: { academicLevelId: { in: scope.assignedLevelIds } } } }] } : {}),
+          },
           select: { id: true, title: true, code: true },
           orderBy: { title: "asc" },
           take: 200,
         }),
         prisma.classroom.findMany({
-          where: { companyId },
+          where: { companyId, ...(scope ? { OR: [{ id: { in: scope.classroomIds } }, { academicLevelId: { in: scope.levelIds } }] } : {}) },
           select: { id: true, name: true, academicLevelId: true },
           orderBy: { name: "asc" },
           take: 200,
@@ -64,7 +66,7 @@ export const GET = withApiHandler(
       if (selectedCourseId) {
         const [courseAssignments, exams] = await Promise.all([
           prisma.courseAssignment.findMany({
-            where: { courseId: selectedCourseId },
+            where: { courseId: selectedCourseId, course: { companyId } },
             select: {
               id: true,
               title: true,
@@ -74,7 +76,7 @@ export const GET = withApiHandler(
             orderBy: { dueDate: "asc" },
           }),
           prisma.exam.findMany({
-            where: { courseId: selectedCourseId },
+            where: { courseId: selectedCourseId, companyId },
             select: {
               id: true,
               title: true,
@@ -104,13 +106,17 @@ export const GET = withApiHandler(
       }
 
       // 3. Fetch students in the company (optionally filtered by classroom)
-      const studentFilter: any = { companyId };
-      if (classroomId && classroomId !== "All") {
-        studentFilter.OR = [
-          { currentClass: classroomId },
-          { id: classroomId },
-        ];
-      }
+      const studentFilter: any = {
+        companyId,
+        AND: [
+          scopedStudentWhere(scope),
+          classroomId && classroomId !== "All"
+            ? isValidObjectId(classroomId)
+              ? { StudentAcademicLevel: { some: { classRoomId: classroomId } } }
+              : { currentClass: classroomId }
+            : {},
+        ],
+      };
 
       const students = await prisma.student.findMany({
         where: studentFilter,
@@ -155,7 +161,7 @@ export const GET = withApiHandler(
               (g) =>
                 g.courseAssignmentId === assessmentId || g.examId === assessmentId,
             )
-          : studentGrades[0];
+          : studentGrades.find((g) => !g.courseAssignmentId && !g.examId);
 
         return {
           id: s.id,
@@ -186,7 +192,7 @@ export const GET = withApiHandler(
       return formatResponse(false, null, "Failed to fetch gradebook", 500);
     }
   },
-  { requireAuth: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { courseId: "course", studentId: "student", termId: "term" } },
 );
 
 // =========================================================================
@@ -197,125 +203,53 @@ export const POST = withApiHandler(
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const companyId = context.companyId || context.user?.companyId || body.companyId;
-    const {
-      courseId,
-      assessmentId,
-      assessmentType, // "ASSIGNMENT" | "EXAM"
-      term,
-      year,
-      records, // Array: [{ studentId, score, comments }]
-      // Fallback single fields:
-      studentId,
-      score,
-      comments,
-    } = body;
+    const companyId = context.companyId;
+    const { courseId, assessmentId, assessmentType, termId, records, studentId, score, comments } = body;
+    if (!companyId || !courseId) return formatResponse(false, null, "companyId and courseId are required", 400);
 
-    const educatorId = context.user?.id || "000000000000000000000000";
+    const scope = await teacherScope(context.user, companyId);
+    if (!(await teacherReaches(scope, { courseId }))) return formatResponse(false, null, "This is not one of your subjects.", 403);
 
-    if (!companyId || !courseId) {
-      return formatResponse(
-        false,
-        null,
-        "companyId and courseId are required",
-        400,
+    // What the mark is out of, and the term it counts in, come from the assessment itself.
+    const examId: string | null = assessmentType === "EXAM" ? assessmentId || null : null;
+    const courseAssignmentId: string | null = !examId && assessmentId ? assessmentId : null;
+    const [exam, assignment, activeTerm, educator, policy] = await Promise.all([
+      examId ? prisma.exam.findFirst({ where: { id: examId, companyId, courseId }, select: { totalPoints: true, termId: true, academicYearId: true } }) : null,
+      courseAssignmentId ? prisma.courseAssignment.findFirst({ where: { id: courseAssignmentId, courseId, course: { companyId } }, select: { maxGrade: true, termId: true, academicYearId: true } }) : null,
+      currentTerm(companyId, termId),
+      prisma.educator.findFirst({ where: { userId: context.user.id, companyId }, select: { id: true } }),
+      getEffectiveGradingPolicy(companyId),
+    ]);
+    if ((examId && !exam) || (courseAssignmentId && !assignment)) return formatResponse(false, null, "This assessment does not belong to the subject.", 400);
+    const maxScore = exam?.totalPoints || assignment?.maxGrade || 100;
+    const markTermId = exam?.termId || assignment?.termId || activeTerm?.id || null;
+    const academicYearId = exam?.academicYearId || assignment?.academicYearId || activeTerm?.academicYearId || null;
+    const markTerm = markTermId && markTermId !== activeTerm?.id ? await currentTerm(companyId, markTermId) : activeTerm;
+    if (markTerm?.lifecycleStatus === "CLOSED") return formatResponse(false, null, "This term is closed. It must be reopened before marks can change.", 403);
+
+    const entries = (Array.isArray(records) && records.length > 0 ? records : [{ studentId, score, comments }])
+      .map((r: any) => ({ studentId: r.studentId, score: r.score === null || r.score === "" ? NaN : Number(r.score), comments: r.comments }))
+      .filter((r: any) => r.studentId && Number.isFinite(r.score));
+    if (!entries.length) return formatResponse(false, null, "studentId and score are required", 400);
+    if (entries.some((r: any) => r.score < 0 || r.score > maxScore)) return formatResponse(false, null, `Marks must be between 0 and ${maxScore}.`, 400);
+
+    const pupils = await prisma.student.findMany({ where: { id: { in: entries.map((r: any) => r.studentId) }, companyId, ...scopedStudentWhere(scope) }, select: { id: true } });
+    const allowed = new Set(pupils.map((p) => p.id));
+    if (entries.some((r: any) => !allowed.has(r.studentId))) return formatResponse(false, null, "Some of these pupils are not in your classes.", 403);
+
+    const results: any[] = [];
+    for (const item of entries) {
+      results.push(
+        await saveMark({ companyId, courseId, examId, courseAssignmentId, termId: markTermId, academicYearId, maxScore, policy, studentId: item.studentId, score: item.score, comments: item.comments, educatorId: educator?.id, actorUserId: context.user.id }),
       );
     }
 
-    const currentYear = year || new Date().getFullYear().toString();
-    const currentTerm = term || "Term 1";
-
-    // 1. Batch Marks Entry
-    if (Array.isArray(records) && records.length > 0) {
-      const results = [];
-
-      for (const item of records) {
-        if (!item.studentId || item.score === null || item.score === undefined) {
-          continue;
-        }
-
-        const numScore = parseFloat(item.score);
-        if (isNaN(numScore)) continue;
-
-        const gradeValue = scoreToLetterGrade(numScore) || computeGradeDescriptor(numScore);
-
-        const examId = assessmentType === "EXAM" ? assessmentId : null;
-        const courseAssignmentId = assessmentType === "ASSIGNMENT" ? assessmentId : null;
-
-        // Upsert existing grade for this student & assessment
-        const existingGrade = await prisma.grade.findFirst({
-          where: {
-            companyId,
-            courseId,
-            studentId: item.studentId,
-            ...(examId ? { examId } : {}),
-            ...(courseAssignmentId ? { courseAssignmentId } : {}),
-          },
-        });
-
-        if (existingGrade) {
-          const updated = await prisma.grade.update({
-            where: { id: existingGrade.id },
-            data: {
-              score: numScore,
-              gradeValue,
-              comments: item.comments || existingGrade.comments,
-              ...(educatorId ? { recordedById: educatorId } : {}),
-            },
-          });
-          results.push(updated);
-        } else {
-          const created = await prisma.grade.create({
-            data: {
-              studentId: item.studentId,
-              courseId,
-              examId,
-              courseAssignmentId,
-              score: numScore,
-              gradeValue,
-              comments: item.comments || null,
-              companyId,
-            },
-          });
-          results.push(created);
-        }
-      }
-
-      return formatResponse(
-        true,
-        { updatedCount: results.length },
-        `Successfully saved grades for ${results.length} students!`,
-        201,
-      );
-    }
-
-    // 2. Single Student Grade Entry
-    if (!studentId || score === undefined || score === null) {
-      return formatResponse(
-        false,
-        null,
-        "studentId and score are required",
-        400,
-      );
-    }
-
-    const numScore = parseFloat(score);
-    const gradeValue = scoreToLetterGrade(numScore) || computeGradeDescriptor(numScore);
-
-    const grade = await prisma.grade.create({
-      data: {
-        studentId,
-        courseId,
-        examId: assessmentType === "EXAM" ? assessmentId : null,
-        courseAssignmentId: assessmentType === "ASSIGNMENT" ? assessmentId : null,
-        score: numScore,
-        gradeValue,
-        comments: comments || null,
-        companyId,
-      },
-    });
-
-    return formatResponse(true, grade, "Grade recorded successfully", 201);
+    return formatResponse(
+      true,
+      Array.isArray(records) ? { updatedCount: results.length } : results[0],
+      `Successfully saved grades for ${results.length} ${results.length === 1 ? "student" : "students"}!`,
+      201,
+    );
   },
-  { requireAuth: true },
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { courseId: "course", studentId: "student", termId: "term" } },
 );

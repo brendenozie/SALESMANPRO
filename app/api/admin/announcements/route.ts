@@ -1,7 +1,8 @@
-import { writableFields } from "@/lib/auth/tenantRecords";
+import { ownsRecords, writableFields } from "@/lib/auth/tenantRecords";
 import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
+import { announceToSchool } from "@/lib/school/communication";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { z } from "zod";
@@ -28,7 +29,7 @@ export const GET = withApiHandler(async (request, context) => {
   if (audience) where.audience = audience.toUpperCase();
   if (pubAfter) where.publishedAt = { gte: new Date(pubAfter) };
 
-  const cacheKey = buildTenantCacheKey(companyId, "announcements", { status, type });
+  const cacheKey = buildTenantCacheKey(companyId, "announcements", { status, type, audience, pubAfter });
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -101,13 +102,15 @@ export const POST = withApiHandler(async (request, context) => {
     const companyId = context.companyId;
     const { title, publishedAt, authorId } = body;
 
-    if (!companyId || !title || !publishedAt || !authorId) {
+    if (!companyId || !title || !publishedAt) {
       return formatResponse(false, null, "Required fields missing", 400);
     }
 
     const newAnnouncement = await prisma.announcement.create({
       data: {
-        ...writableFields("announcement", body, ["authorId", ...TARGET_LINKS]),
+        ...writableFields("announcement", body, TARGET_LINKS),
+        // The author chosen on the form, when they belong to this school. Otherwise whoever is signed in.
+        authorId: authorId && (await ownsRecords(companyId, "user", authorId)) ? authorId : context.user!.id,
         companyId,
         publishedAt: new Date(publishedAt),
         expiresAt: body.expiresAt ? new Date(body.expiresAt) : null,
@@ -120,6 +123,8 @@ export const POST = withApiHandler(async (request, context) => {
       await cacheDel(`tenant:${companyId}:announcements:*`);
       await cacheDel(`admin:announcements:*`);
     } catch (e) {}
+
+    void announceToSchool(newAnnouncement.id).catch((err) => console.warn("[announcement]", err?.message || err));
 
     return formatResponse(
       true,

@@ -133,31 +133,31 @@ const SubmissionDetailsViewModal: React.FC<SubmissionDetailsViewModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-50 p-4">
-      <div className="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-3xl transform transition-all duration-300 scale-100 opacity-100 relative max-h-[90vh] overflow-y-auto">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl p-8 w-full max-w-3xl transform transition-all duration-300 scale-100 opacity-100 relative max-h-[90vh] overflow-y-auto">
         <button
           onClick={onClose}
-          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 p-2 rounded-full transition-colors duration-200"
+          className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 dark:hover:text-slate-300 p-2 rounded-full transition-colors duration-200"
           title="Close"
         >
           <XMarkIcon className="h-6 w-6" />
         </button>
 
-        <h2 className="text-3xl font-bold text-gray-900 mb-2">
-          Submission Details for <span className="text-indigo-600">{submissionData.studentName}</span>
+        <h2 className="text-3xl font-bold text-gray-900 dark:text-white mb-2">
+          Submission Details for <span className="text-indigo-600 dark:text-indigo-400">{submissionData.studentName}</span>
         </h2>
-        <p className="text-sm text-gray-600 mb-6 border-b pb-4 border-gray-200">
+        <p className="text-sm text-gray-600 dark:text-slate-300 mb-6 border-b pb-4 border-gray-200 dark:border-slate-800">
           Exam: {submissionData.examTitle} | Submitted: {new Date(submissionData.submittedAt).toLocaleString()} | Score: {submissionData.score !== null ? `${submissionData.score.toFixed(1)} / ${examTotalPoints}` : 'Pending'}
         </p>
 
         {submissionData.feedback && (
-          <div className="bg-blue-50 border border-blue-200 text-blue-800 p-4 rounded-lg mb-6">
+          <div className="bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-blue-800 dark:text-blue-200 p-4 rounded-lg mb-6">
             <p className="font-semibold flex items-center gap-2 mb-2"><ChatBubbleLeftRightIcon className="h-5 w-5" /> Educator Feedback:</p>
             <p>{submissionData.feedback}</p>
           </div>
         )}
 
         {isLoadingQuestions && (
-          <div className="flex items-center justify-center py-4 text-blue-700 font-medium text-lg">
+          <div className="flex items-center justify-center py-4 text-blue-700 dark:text-blue-300 font-medium text-lg">
             <svg className="animate-spin -ml-1 mr-3 h-6 w-6 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -166,13 +166,13 @@ const SubmissionDetailsViewModal: React.FC<SubmissionDetailsViewModalProps> = ({
           </div>
         )}
         {questionsError && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-xl relative mb-4">
+          <div className="bg-red-100 dark:bg-red-900/40 border border-red-400 text-red-700 dark:text-red-300 px-4 py-3 rounded-xl relative mb-4">
             <p>Error loading questions: {questionsError}</p>
           </div>
         )}
 
         {!examIsOnline ? (
-          <div className="bg-orange-50 border border-orange-200 text-orange-800 p-4 rounded-lg">
+          <div className="bg-orange-50 dark:bg-orange-950/40 border border-orange-200 dark:border-orange-900 text-orange-800 dark:text-orange-200 p-4 rounded-lg">
             This was an offline exam. Digital answers are not available for review here.
             Please refer to physical answer sheets or external records.
           </div>
@@ -180,9 +180,9 @@ const SubmissionDetailsViewModal: React.FC<SubmissionDetailsViewModalProps> = ({
           <div className="space-y-6">
             {questions.length > 0 ? (
               questions.map((question, index) => (
-                <div key={question.id} className="bg-gray-50 p-4 rounded-lg border border-gray-200 shadow-sm">
-                  <p className="font-semibold text-gray-800 mb-2">
-                    {index + 1}. {question.questionText} <span className="text-sm text-gray-500">({question.points} pts)</span>
+                <div key={question.id} className="bg-gray-50 dark:bg-slate-950 p-4 rounded-lg border border-gray-200 dark:border-slate-800 shadow-sm">
+                  <p className="font-semibold text-gray-800 dark:text-slate-100 mb-2">
+                    {index + 1}. {question.questionText} <span className="text-sm text-gray-500 dark:text-slate-400">({question.points} pts)</span>
                   </p>
                   {question.imageUrl && (
                     <div className="my-2 flex justify-center">
@@ -197,27 +197,27 @@ const SubmissionDetailsViewModal: React.FC<SubmissionDetailsViewModalProps> = ({
                     </div>
                   )}
                   <div className="mt-3">
-                    <p className="text-sm font-medium text-gray-700">Student's Answer:</p>
-                    <div className="bg-white p-3 rounded-md border border-gray-300 text-gray-800 text-sm">
+                    <p className="text-sm font-medium text-gray-700 dark:text-slate-200">Student's Answer:</p>
+                    <div className="bg-white dark:bg-slate-900 p-3 rounded-md border border-gray-300 dark:border-slate-700 text-gray-800 dark:text-slate-100 text-sm">
                       {submissionData.answers && submissionData.answers[question.id] ? (
                         Array.isArray(submissionData.answers[question.id])
                           ? submissionData.answers[question.id].join(', ')
                           : String(submissionData.answers[question.id])
                       ) : (
-                        <span className="text-gray-500 italic">No answer provided.</span>
+                        <span className="text-gray-500 dark:text-slate-400 italic">No answer provided.</span>
                       )}
                     </div>
                   </div>
                   {question.correctAnswer && (
-                    <div className="mt-2 text-sm text-gray-700">
+                    <div className="mt-2 text-sm text-gray-700 dark:text-slate-200">
                       <p className="font-medium">Correct Answer:</p>
-                      <p className="bg-green-100 text-green-800 p-2 rounded-md">{question.correctAnswer}</p>
+                      <p className="bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200 p-2 rounded-md">{question.correctAnswer}</p>
                     </div>
                   )}
                 </div>
               ))
             ) : (
-              !isLoadingQuestions && <p className="text-gray-500">No questions or answers found for this online exam.</p>
+              !isLoadingQuestions && <p className="text-gray-500 dark:text-slate-400">No questions or answers found for this online exam.</p>
             )}
           </div>
         )}
@@ -328,87 +328,87 @@ export default function AdminResultsOverviewPage({
 
   // Helper for score badge colors
   const getScoreColorClass = (score: number | null, totalPoints: number) => {
-    if (score === null) return 'bg-yellow-100 text-yellow-800'; // Pending
+    if (score === null) return 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-200'; // Pending
     const percentage = (score / totalPoints) * 100;
-    if (percentage >= 90) return 'bg-green-100 text-green-800';
-    if (percentage >= 75) return 'bg-blue-100 text-blue-800';
-    if (percentage >= 60) return 'bg-yellow-100 text-yellow-800';
-    if (percentage >= 40) return 'bg-orange-100 text-orange-800';
-    return 'bg-red-100 text-red-800';
+    if (percentage >= 90) return 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200';
+    if (percentage >= 75) return 'bg-blue-100 dark:bg-blue-900/40 text-blue-800 dark:text-blue-200';
+    if (percentage >= 60) return 'bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-200';
+    if (percentage >= 40) return 'bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200';
+    return 'bg-red-100 dark:bg-red-900/40 text-red-800 dark:text-red-200';
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 dark:bg-slate-950 min-h-screen font-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 mb-6">
         <div>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
             Admin Results Overview
-            <span className="ml-2 text-teal-600 text-base sm:text-xl">📈</span>
+            <span className="ml-2 text-teal-600 dark:text-teal-400 text-base sm:text-xl">📈</span>
           </h1>
-          <p className="text-sm text-gray-600 mt-1">Monitor and analyze all exam submissions across the school.</p>
+          <p className="text-sm text-gray-600 dark:text-slate-300 mt-1">Monitor and analyze all exam submissions across the school.</p>
         </div>
       </div>
 
       {/* Overview Stats */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-blue-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-blue-50 dark:bg-blue-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <ClipboardDocumentCheckIcon className="h-7 w-7 text-blue-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <ClipboardDocumentCheckIcon className="h-7 w-7 text-blue-600 dark:text-blue-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Total Submissions</p>
-              <h2 className="text-3xl font-bold text-gray-800">{totalSubmissions}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Total Submissions</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{totalSubmissions}</h2>
             </div>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-green-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-green-50 dark:bg-green-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <CheckCircleIcon className="h-7 w-7 text-green-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <CheckCircleIcon className="h-7 w-7 text-green-600 dark:text-green-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Graded Submissions</p>
-              <h2 className="text-3xl font-bold text-gray-800">{gradedSubmissionsCount}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Graded Submissions</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{gradedSubmissionsCount}</h2>
             </div>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-yellow-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-yellow-50 dark:bg-yellow-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <ClockIcon className="h-7 w-7 text-yellow-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <ClockIcon className="h-7 w-7 text-yellow-600 dark:text-yellow-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Pending Grading</p>
-              <h2 className="text-3xl font-bold text-gray-800">{pendingSubmissionsCount}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Pending Grading</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{pendingSubmissionsCount}</h2>
             </div>
           </div>
         </div>
-        <div className="p-5 rounded-xl shadow-md border border-gray-200 bg-purple-50">
+        <div className="p-5 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 bg-purple-50 dark:bg-purple-950/40">
           <div className="flex items-center mb-3">
-            <div className="p-2 bg-white rounded-full shadow-sm mr-3">
-              <TrophyIcon className="h-7 w-7 text-purple-600" />
+            <div className="p-2 bg-white dark:bg-slate-900 rounded-full shadow-sm mr-3">
+              <TrophyIcon className="h-7 w-7 text-purple-600 dark:text-purple-400" />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-600">Overall School Average</p>
-              <h2 className="text-3xl font-bold text-gray-800">{overallAverageScore}</h2>
+              <p className="text-sm font-medium text-gray-600 dark:text-slate-300">Overall School Average</p>
+              <h2 className="text-3xl font-bold text-gray-800 dark:text-slate-100">{overallAverageScore}</h2>
             </div>
           </div>
         </div>
       </div>
 
       {/* All Submissions List Section */}
-      <div className="bg-white rounded-xl shadow-md border border-gray-200 p-6">
+      <div className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 p-6">
         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
-          <h3 className="text-lg font-semibold text-gray-800 flex items-center gap-2">
+          <h3 className="text-lg font-semibold text-gray-800 dark:text-slate-100 flex items-center gap-2">
             <ChartBarIcon className="h-5 w-5 text-indigo-500" /> Detailed Submission List
           </h3>
         </div>
 
         {/* Loading and Error Indicators */}
         {isLoading && (
-          <div className="flex items-center justify-center py-4 text-blue-700 font-medium text-lg">
+          <div className="flex items-center justify-center py-4 text-blue-700 dark:text-blue-300 font-medium text-lg">
             <svg className="animate-spin -ml-1 mr-3 h-6 w-6 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
@@ -417,12 +417,12 @@ export default function AdminResultsOverviewPage({
           </div>
         )}
         {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-6 py-4 rounded-xl relative shadow-md mb-6 flex items-center justify-between">
+          <div className="bg-red-100 dark:bg-red-900/40 border border-red-400 text-red-700 dark:text-red-300 px-6 py-4 rounded-xl relative shadow-md mb-6 flex items-center justify-between">
             <div>
               <strong className="font-bold">Error!</strong>
               <span className="block sm:inline ml-2">{error}</span>
             </div>
-            <button onClick={() => setError(null)} className="text-red-500 hover:text-red-800 focus:outline-none">
+            <button onClick={() => setError(null)} className="text-red-500 hover:text-red-800 dark:hover:text-red-200 focus:outline-none">
               <XMarkIcon className="h-6 w-6" />
             </button>
           </div>
@@ -439,7 +439,7 @@ export default function AdminResultsOverviewPage({
               placeholder="Search by exam/student/educator..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md leading-5 bg-white placeholder-gray-500
+              className="block w-full pl-10 pr-3 py-2 border border-gray-300 dark:border-slate-700 rounded-md leading-5 bg-white dark:bg-slate-900 placeholder-gray-500
                          focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             />
           </div>
@@ -447,7 +447,7 @@ export default function AdminResultsOverviewPage({
             <select
               value={filterExam}
               onChange={(e) => setFilterExam(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Exams</option>
               {allExams.map(exam => (
@@ -459,7 +459,7 @@ export default function AdminResultsOverviewPage({
             <select
               value={filterStudent}
               onChange={(e) => setFilterStudent(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Students</option>
               {allStudents.map(student => (
@@ -471,7 +471,7 @@ export default function AdminResultsOverviewPage({
             <select
               value={filterCourse}
               onChange={(e) => setFilterCourse(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Courses</option>
               {allCourses.map(course => (
@@ -483,7 +483,7 @@ export default function AdminResultsOverviewPage({
             <select
               value={filterEducator}
               onChange={(e) => setFilterEducator(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Educators</option>
               {allEducators.map(educator => (
@@ -495,7 +495,7 @@ export default function AdminResultsOverviewPage({
             <select
               value={filterExamType}
               onChange={(e) => setFilterExamType(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Exam Types</option>
               {uniqueExamTypes.map(type => (
@@ -507,7 +507,7 @@ export default function AdminResultsOverviewPage({
             <select
               value={filterGradingStatus}
               onChange={(e) => setFilterGradingStatus(e.target.value)}
-              className="block w-full py-2 px-3 border border-gray-300 bg-white rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
+              className="block w-full py-2 px-3 border border-gray-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500 sm:text-sm"
             >
               <option value="All">All Grading Statuses</option>
               {uniqueGradingStatuses.map(status => (
@@ -520,46 +520,46 @@ export default function AdminResultsOverviewPage({
         {/* Submissions Table */}
         <div className="overflow-x-auto">
           {filteredSubmissions.length === 0 && !isLoading && (
-            <div className="text-center py-10 text-gray-500">
+            <div className="text-center py-10 text-gray-500 dark:text-slate-400">
               No exam submissions found matching your criteria.
             </div>
           )}
           {filteredSubmissions.length > 0 && (
-            <table className="min-w-full divide-y divide-gray-200">
-              <thead className="bg-gray-50">
+            <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
+              <thead className="bg-gray-50 dark:bg-slate-950">
                 <tr>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Exam</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Student</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Course (Educator)</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Submitted On</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Score</th>
-                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Exam</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Student</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Course (Educator)</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Submitted On</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Score</th>
+                  <th scope="col" className="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">Status</th>
                   <th scope="col" className="relative px-6 py-3">
                     <span className="sr-only">Actions</span>
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
+              <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
                 {filteredSubmissions.map((submission) => (
                   <tr key={submission.id}>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
                       <div className="flex items-center gap-2">
                         <ClipboardDocumentCheckIcon className="h-5 w-5 text-gray-400" />
                         <div>
                           {submission.examTitle}
                           <br />
-                          <span className={`px-1 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 text-indigo-800`}>
+                          <span className={`px-1 py-0.5 rounded-full text-xs font-semibold bg-indigo-100 dark:bg-indigo-900/40 text-indigo-800 dark:text-indigo-200`}>
                             {submission.examType}
                           </span>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       <div className="flex items-center">
                         <UserCircleIcon className="h-6 w-6 text-gray-400 mr-2" />
                         <div>
                           {submission.studentName} <br />
-                          <span className="text-xs text-gray-500">{submission.studentEmail}</span>
+                          <span className="text-xs text-gray-500 dark:text-slate-400">{submission.studentEmail}</span>
                           {submission.studentAcademicLevel && (
                             <>
                               <br />
@@ -571,7 +571,7 @@ export default function AdminResultsOverviewPage({
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       <div className="flex items-center gap-2">
                         <BookOpenIcon className="h-5 w-5 text-gray-400" />
                         <div>
@@ -583,7 +583,7 @@ export default function AdminResultsOverviewPage({
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-slate-400">
                       {new Date(submission.submittedAt).toLocaleString()}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm">
@@ -592,18 +592,18 @@ export default function AdminResultsOverviewPage({
                           {submission.score.toFixed(1)} / {submission.examTotalPoints}
                         </span>
                       ) : (
-                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-yellow-100 text-yellow-800 flex items-center gap-1">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-yellow-100 dark:bg-yellow-900/40 text-yellow-800 dark:text-yellow-200 flex items-center gap-1">
                           <ClockIcon className="h-3 w-3" /> Pending
                         </span>
                       )}
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm">
                       {submission.score !== null ? (
-                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-200">
                           Graded
                         </span>
                       ) : (
-                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-orange-100 text-orange-800">
+                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-orange-100 dark:bg-orange-900/40 text-orange-800 dark:text-orange-200">
                           Pending
                         </span>
                       )}
@@ -613,7 +613,7 @@ export default function AdminResultsOverviewPage({
                         {submission.examIsOnline && submission.answers && (
                           <button
                             onClick={() => { setViewingSubmissionDetails(submission); setShowDetailsModal(true); }}
-                            className="text-blue-600 hover:text-blue-900 flex items-center"
+                            className="text-blue-600 dark:text-blue-400 hover:text-blue-900 dark:hover:text-blue-200 flex items-center"
                             title="View Detailed Answers"
                           >
                             <EyeIcon className="h-4 w-4" />
@@ -622,7 +622,7 @@ export default function AdminResultsOverviewPage({
                         {/* Link to actual grading page if needed, or if this is the only place */}
                         <Link
                           href={`/admin/${companyId}/exams/${submission.examId}/submissions`}
-                          className="text-purple-600 hover:text-purple-900 flex items-center"
+                          className="text-purple-600 dark:text-purple-400 hover:text-purple-900 dark:hover:text-purple-200 flex items-center"
                           title="Go to Exam Grading"
                         >
                           <PencilIcon className="h-4 w-4" />

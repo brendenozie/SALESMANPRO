@@ -76,4 +76,4 @@ async function repeatStudent(
   }
 }
 
-export const POST = withApiHandler(repeatStudent);
+export const POST = withApiHandler(repeatStudent, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "student", classRoomId: "classroom" } });

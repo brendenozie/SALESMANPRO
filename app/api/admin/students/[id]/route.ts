@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { StudentLevelStatus, ROLES } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
+import { AccountInUseError, familyAccount } from "@/lib/school/familyAccounts";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
@@ -211,14 +212,25 @@ async function updateStudent(req: Request, context: RouteContext & { companyId?:
     const updatedFirstName = firstName ?? existingStudent.firstName;
     const updatedLastName = lastName ?? existingStudent.lastName;
 
-    await tx.user.update({
-      where: { id: existingStudent.userId },
-      data: {
-        name: `${updatedFirstName} ${updatedLastName}`,
-        ...(email !== undefined && { email }),
-        ...(profilePicture !== undefined && { image: profilePicture }),
-      },
-    });
+    // Younger pupils have no account of their own until they first sign in, or are given an email address.
+    let newUserId: string | undefined;
+    if (existingStudent.userId) {
+      await tx.user.update({
+        where: { id: existingStudent.userId },
+        data: {
+          name: `${updatedFirstName} ${updatedLastName}`,
+          ...(email?.trim() && { email: email.trim() }),
+          ...(profilePicture !== undefined && { image: profilePicture }),
+        },
+      });
+    } else if (email?.trim()) {
+      newUserId = (await familyAccount(tx, { email, name: `${updatedFirstName} ${updatedLastName}`, role: "STUDENT", companyId: companyId!, image: profilePicture })).id;
+    }
+
+    // The class shown on lists, registers and reports follows the placement.
+    let currentClass: string | undefined;
+    if (classRoomId) currentClass = (await tx.classroom.findUnique({ where: { id: classRoomId }, select: { name: true } }))?.name;
+    else if (academicLevelId && classRoomId !== undefined) currentClass = (await tx.academicLevel.findUnique({ where: { id: academicLevelId }, select: { name: true } }))?.name;
 
     // 3. Update Student Record
     await tx.student.update({
@@ -226,6 +238,9 @@ async function updateStudent(req: Request, context: RouteContext & { companyId?:
       data: {
         firstName: updatedFirstName,
         lastName: updatedLastName,
+        ...(newUserId && { userId: newUserId }),
+        ...(email !== undefined && { contactEmail: email?.trim() || null }),
+        ...(currentClass && { currentClass }),
         ...(phone !== undefined && { phone }),
         ...(bio !== undefined && { bio }),
         ...(address !== undefined && { address }),
@@ -261,7 +276,7 @@ async function updateStudent(req: Request, context: RouteContext & { companyId?:
           year,
           term,
           session,
-          levelStatus: levelStatus || StudentLevelStatus.ACTIVE,
+          levelStatus: levelStatus || StudentLevelStatus.FRESHMAN,
         },
       });
     }
@@ -343,5 +358,12 @@ async function deleteStudent(req: Request, context: RouteContext) {
 }
 
 export const GET = withApiHandler(getStudent, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "student", parentId: "parent", academicLevelId: "academicLevel", classRoomId: "classroom", studentId: "student" } });
-export const PATCH = withApiHandler(updateStudent, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "student", parentId: "parent", academicLevelId: "academicLevel", classRoomId: "classroom", studentId: "student" } });
+export const PATCH = withApiHandler(async (request: Request, context: any) => {
+  try {
+    return await updateStudent(request, context);
+  } catch (error) {
+    if (error instanceof AccountInUseError) return formatResponse(false, null, error.message, error.statusCode);
+    throw error;
+  }
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "student", parentId: "parent", academicLevelId: "academicLevel", classRoomId: "classroom", studentId: "student" } });
 export const DELETE = withApiHandler(deleteStudent, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "student", parentId: "parent", academicLevelId: "academicLevel", classRoomId: "classroom", studentId: "student" } });

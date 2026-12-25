@@ -4,6 +4,9 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { getEffectiveGradingPolicy } from "@/lib/school/assessmentPolicyService";
+import { currentTerm, saveMark } from "@/lib/school/marks";
+import { teacherReaches, teacherScope } from "@/lib/school/portalAccess";
 import { verifyAuth } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -26,7 +29,7 @@ function transformSubmissionResponse(submission: any) {
     examTotalPoints: submission.exam?.totalPoints || 0,
     examIsOnline: submission.exam?.isOnline || false,
     studentId: submission.studentId,
-    studentName: submission.student?.user?.name || 'N/A',
+    studentName: submission.student?.user?.name || `${submission.student?.firstName || ''} ${submission.student?.lastName || ''}`.trim() || 'N/A',
     studentEmail: submission.student?.user?.email || 'N/A',
     studentAcademicLevel: submission.student?.academicLevel?.name || null,
     submittedAt: submission.submittedAt,
@@ -42,9 +45,8 @@ function transformSubmissionResponse(submission: any) {
 // PATCH /api/exam-submissions/[id]
 // Updates an existing Exam Submission (typically for grading/feedback).
 // =======================================================================
-async function updateSubmission(request: Request, { params }: Params) {
-  
-  const { id } = params;
+async function updateSubmission(request: Request, context: any) {
+  const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -58,7 +60,20 @@ async function updateSubmission(request: Request, { params }: Params) {
   }
 
   const updateData: any = {};
-  if (score !== undefined) updateData.score = score;
+  const existing = await prisma.examSubmission.findFirst({
+    where: { id, exam: { companyId: context.companyId } },
+    select: { studentId: true, exam: { select: { id: true, courseId: true, termId: true, academicYearId: true, totalPoints: true } } },
+  });
+  if (!existing) return formatResponse(false, null, "Exam submission not found.", 404);
+  const scope = await teacherScope(context.user, context.companyId);
+  if (!(await teacherReaches(scope, { courseId: existing.exam.courseId }))) return formatResponse(false, null, "This is not one of your subjects.", 403);
+
+  const outOf = existing.exam.totalPoints || 100;
+  const mark = score === null || score === "" ? null : Number(score);
+  if (score !== undefined && mark !== null && (!Number.isFinite(mark) || mark < 0 || mark > outOf)) {
+    return formatResponse(false, null, `The score must be between 0 and ${outOf}.`, 400);
+  }
+  if (score !== undefined) Object.assign(updateData, { score: mark, reviewedAt: new Date() });
   if (feedback !== undefined) updateData.feedback = feedback;
 
   if (Object.keys(updateData).length === 0) {
@@ -71,11 +86,25 @@ async function updateSubmission(request: Request, { params }: Params) {
       data: updateData,
       include: {
         exam: { select: { id: true, title: true, type: true, totalPoints: true, isOnline: true, course: { select: { title: true } } } },
-        student: { select: { id: true, user: { select: { name: true, email: true } }, 
+        student: { select: { id: true, firstName: true, lastName: true, user: { select: { name: true, email: true } }, 
         // academicLevel: { select: { id: true, name: true } } 
       } },
       },
     });
+
+    // The mark book and the report card read from the same mark.
+    if (score !== undefined && mark !== null && existing.exam.courseId) {
+      const [educator, term, policy] = await Promise.all([
+        prisma.educator.findFirst({ where: { userId: context.user.id, companyId: context.companyId }, select: { id: true } }),
+        currentTerm(context.companyId, existing.exam.termId),
+        getEffectiveGradingPolicy(context.companyId),
+      ]);
+      await saveMark({
+        companyId: context.companyId, studentId: existing.studentId, courseId: existing.exam.courseId, examId: existing.exam.id,
+        termId: term?.id, academicYearId: existing.exam.academicYearId || term?.academicYearId, score: mark, maxScore: outOf, comments: feedback,
+        educatorId: educator?.id, actorUserId: context.user.id, policy,
+      });
+    }
 
     const responseData = transformSubmissionResponse(updatedSubmission);
     

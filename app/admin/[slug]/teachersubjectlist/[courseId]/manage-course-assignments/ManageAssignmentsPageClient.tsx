@@ -16,7 +16,7 @@ import {
   InboxArrowDownIcon,
   EllipsisVerticalIcon
 } from '@heroicons/react/24/outline';
-import { useRouter } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import type { AssignmentData, CourseAssignmentInfo } from './page';
 
 type AssignmentStatus = 'HOMEWORK' | 'PROJECT' | 'QUIZ' | 'OTHER';
@@ -41,6 +41,7 @@ export default function ManageCourseAssignmentsPageClient({
   scheduleId
 }: ManageCourseAssignmentsPageClientProps) {
   const router = useRouter();
+  const slug = String(useParams()?.slug || '');
   
   // Theme constants
   const primaryColor = "#4F46E5"; 
@@ -182,6 +183,17 @@ export default function ManageCourseAssignmentsPageClient({
     setIsModalOpen(true);
   };
 
+  const handleDelete = async (assignment: any) => {
+    if (!window.confirm(`Delete "${assignment.title}"? Work already handed in for it is deleted too.`)) return;
+    const res = await fetch(`${apiBaseUrl}/teacher/courses/${course.id}/assignments?assignmentId=${assignment.id}`, { method: 'DELETE' }).catch(() => null);
+    if (res?.ok) {
+      setAssignments((prev) => prev.filter((a) => a.id !== assignment.id));
+      showStatus('success', 'Assignment deleted');
+    } else {
+      showStatus('error', (await res?.json().catch(() => null))?.message || 'The assignment could not be deleted.');
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
@@ -200,13 +212,15 @@ export default function ManageCourseAssignmentsPageClient({
       });
 
       if (res.ok) {
-        const saved = await res.json();
+        const saved = (await res.json()).data;
         setAssignments(prev => editingAssignment 
           ? prev.map(a => a.id === saved.id ? saved : a) 
           : [...prev, saved]
         );
         showStatus('success', `Assignment ${editingAssignment ? 'updated' : 'created'}`);
         setIsModalOpen(false);
+      } else {
+        showStatus('error', (await res.json().catch(() => null))?.message || 'The assignment could not be saved.');
       }
     } catch (err) {
       showStatus('error', 'An unexpected error occurred');
@@ -216,24 +230,24 @@ export default function ManageCourseAssignmentsPageClient({
   };
 
   return (
-    <div className="min-h-screen bg-[#F9FAFB] text-slate-900 pb-20">
+    <div className="min-h-screen bg-[#F9FAFB] dark:bg-slate-950 text-slate-900 dark:text-white pb-20">
       {/* Top Navigation Bar */}
-      <nav className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200 px-4 sm:px-8 py-4">
+      <nav className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 sm:px-8 py-4">
         <div className="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <button 
               onClick={() => router.back()}
-              className="p-2 hover:bg-slate-100 rounded-lg transition-colors"
+              className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors"
             >
-              <ArrowLeftIcon className="h-5 w-5 text-slate-500" />
+              <ArrowLeftIcon className="h-5 w-5 text-slate-500 dark:text-slate-400" />
             </button>
             <div>
-              <nav className="text-xs font-medium text-slate-500 mb-0.5 flex gap-2">
+              <nav className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-0.5 flex gap-2">
                 <span>Courses</span> 
                 <span>/</span>
                 <span className="text-slate-400">{course.academicLevelName}</span>
               </nav>
-              <h1 className="text-xl font-bold tracking-tight text-slate-900">
+              <h1 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {course.title} <span className="text-slate-400 font-normal">Assignments</span>
               </h1>
             </div>
@@ -245,7 +259,7 @@ export default function ManageCourseAssignmentsPageClient({
               <input 
                 type="text"
                 placeholder="Find an assignment..."
-                className="pl-9 pr-4 py-2 bg-slate-100 border-none rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 w-64 transition-all"
+                className="pl-9 pr-4 py-2 bg-slate-100 dark:bg-slate-800 border-none rounded-xl text-sm focus:ring-2 focus:ring-indigo-500 w-64 transition-all"
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
               />
@@ -272,7 +286,7 @@ export default function ManageCourseAssignmentsPageClient({
               exit={{ opacity: 0, height: 0 }}
               className={`mb-6 overflow-hidden`}
             >
-              <div className={`p-4 rounded-xl flex items-center gap-3 ${statusMessage.type === 'success' ? 'bg-emerald-50 text-emerald-700 border border-emerald-100' : 'bg-rose-50 text-rose-700 border border-rose-100'}`}>
+              <div className={`p-4 rounded-xl flex items-center gap-3 ${statusMessage.type === 'success' ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-100 dark:border-emerald-900' : 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 border border-rose-100 dark:border-rose-900'}`}>
                 {statusMessage.type === 'success' ? <CheckCircleIcon className="h-5 w-5" /> : <ExclamationTriangleIcon className="h-5 w-5" />}
                 <p className="text-sm font-medium">{statusMessage.message}</p>
               </div>
@@ -286,32 +300,32 @@ export default function ManageCourseAssignmentsPageClient({
             <motion.div
               layout
               key={assignment.id}
-              className="group bg-white rounded-2xl border border-slate-200 p-5 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col"
+              className="group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm hover:shadow-md transition-all duration-200 flex flex-col"
             >
               <div className="flex justify-between items-start mb-4">
                 <span className={`text-[10px] uppercase tracking-wider font-bold px-2 py-1 rounded-md ${
-                  assignment.status === 'QUIZ' ? 'bg-amber-100 text-amber-700' : 
-                  assignment.status === 'PROJECT' ? 'bg-purple-100 text-purple-700' : 
-                  'bg-blue-100 text-blue-700'
+                  assignment.status === 'QUIZ' ? 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300' : 
+                  assignment.status === 'PROJECT' ? 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300' : 
+                  'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
                 }`}>
                   {assignment.status}
                 </span>
                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <button onClick={() => handleOpenModal(assignment)} className="p-1.5 hover:bg-slate-100 rounded-md text-slate-400 hover:text-indigo-600">
+                  <button onClick={() => handleOpenModal(assignment)} className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-md text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400">
                     <PencilIcon className="h-4 w-4" />
                   </button>
-                  <button onClick={() => {/* Delete logic */}} className="p-1.5 hover:bg-rose-50 rounded-md text-slate-400 hover:text-rose-600">
+                  <button aria-label={`Delete ${assignment.title}`} onClick={() => handleDelete(assignment)} className="p-1.5 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-md text-slate-400 hover:text-rose-600 dark:hover:text-rose-400">
                     <TrashIcon className="h-4 w-4" />
                   </button>
                 </div>
               </div>
 
-              <h3 className="text-lg font-bold text-slate-800 mb-1 leading-snug">{assignment.title}</h3>
-              <p className="text-slate-500 text-sm line-clamp-2 mb-6 flex-grow">
+              <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 mb-1 leading-snug">{assignment.title}</h3>
+              <p className="text-slate-500 dark:text-slate-400 text-sm line-clamp-2 mb-6 flex-grow">
                 {assignment.description || "No description provided."}
               </p>
 
-              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50 text-slate-600">
+              <div className="grid grid-cols-2 gap-4 pt-4 border-t border-slate-50 dark:border-slate-800 text-slate-600 dark:text-slate-300">
                 <div className="flex items-center gap-2">
                   <CalendarIcon className="h-4 w-4 text-slate-400" />
                   <span className="text-xs font-medium">{assignment.dueDate}</span>
@@ -324,20 +338,20 @@ export default function ManageCourseAssignmentsPageClient({
 
               <div className='mt-6 flex flex-col gap-3'>
                 <button 
-                  onClick={() => router.push(`/admin/${scheduleId}/teachersubjectlist/${courseId}/manage-course-assignments/${assignment.id}/questions`)}
-                  className="mt-5 w-full flex items-center justify-center gap-2 py-2.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold rounded-xl transition-colors"
+                  onClick={() => router.push(`/admin/${slug}/assignments/${assignment.id}/questions`)}
+                  className="mt-5 w-full flex items-center justify-center gap-2 py-2.5 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-sm font-semibold rounded-xl transition-colors"
                 >
                   <EllipsisVerticalIcon className="h-4 w-4" />
                   Manage Questions
                 </button>
                 <button
-                  onClick={() => router.push(`/admin/${scheduleId}/teachersubjectlist/${courseId}/manage-course-assignments/${assignment.id}/submissions`)}
-                  className="mt-5 w-full flex items-center justify-center gap-2 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 text-sm font-semibold rounded-xl transition-colors"
+                  onClick={() => router.push(`/admin/${slug}/assignments/${assignment.id}/submissions`)}
+                  className="mt-5 w-full flex items-center justify-center gap-2 py-2.5 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-sm font-semibold rounded-xl transition-colors"
                 >
                   <InboxArrowDownIcon className="h-4 w-4" />
                   View Submissions
-                  <span className="ml-1 px-1.5 py-0.5 bg-white border border-slate-200 rounded text-[10px]">
-                    {assignment.totalSubmissions}
+                  <span className="ml-1 px-1.5 py-0.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded text-[10px]">
+                    {(assignment as any).submissionCount ?? assignment.totalSubmissions ?? 0}
                   </span>
                 </button>
               </div>
@@ -345,10 +359,10 @@ export default function ManageCourseAssignmentsPageClient({
           ))}
 
           {filteredAssignments.length === 0 && (
-            <div className="col-span-full py-20 text-center bg-white rounded-3xl border-2 border-dashed border-slate-200">
+            <div className="col-span-full py-20 text-center bg-white dark:bg-slate-900 rounded-3xl border-2 border-dashed border-slate-200 dark:border-slate-800">
                <ClipboardDocumentCheckIcon className="h-12 w-12 mx-auto text-slate-300 mb-4" />
-               <h3 className="text-lg font-semibold text-slate-900">No assignments found</h3>
-               <p className="text-slate-500">Try adjusting your search or create a new one.</p>
+               <h3 className="text-lg font-semibold text-slate-900 dark:text-white">No assignments found</h3>
+               <p className="text-slate-500 dark:text-slate-400">Try adjusting your search or create a new one.</p>
             </div>
           )}
         </div>
@@ -388,7 +402,7 @@ const Modal: React.FC<ModalProps> = ({ isModalOpen, setIsModalOpen, editingAssig
   const isEdit = Boolean(editingAssignment);
 
   // Helper for consistent input styling
-  const inputClass = "w-full px-4 py-3 bg-white border border-slate-200 rounded-xl text-sm font-medium text-slate-700 outline-none focus:ring-2 focus:ring-offset-1 transition-all";
+  const inputClass = "w-full px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl text-sm font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-offset-1 transition-all";
 
   return (
     <AnimatePresence>
@@ -406,18 +420,18 @@ const Modal: React.FC<ModalProps> = ({ isModalOpen, setIsModalOpen, editingAssig
             animate={{ scale: 1, opacity: 1, y: 0 }}
             exit={{ scale: 0.9, opacity: 0, y: 40 }}
             transition={{ type: "spring", damping: 25, stiffness: 350 }}
-            className="relative bg-slate-50 w-full max-w-3xl rounded-[2.5rem] shadow-2xl overflow-hidden border border-white/20"
+            className="relative bg-slate-50 dark:bg-slate-950 w-full max-w-3xl rounded-[2.5rem] shadow-2xl overflow-hidden border border-white/20"
           >
             {/* Header: Simplified & Stronger */}
-            <div className="bg-white px-8 py-6 flex justify-between items-center border-b border-slate-100">
+            <div className="bg-white dark:bg-slate-900 px-8 py-6 flex justify-between items-center border-b border-slate-100 dark:border-slate-800">
               <div>
-                <h2 className="text-2xl font-black text-slate-900 flex items-center gap-2">
+                <h2 className="text-2xl font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <div className="w-2 h-8 rounded-full" style={{ backgroundColor: primaryColor }} />
                   {isEdit ? 'Edit' : 'New'} Assignment
                 </h2>
                 <p className="text-slate-400 text-xs font-semibold uppercase tracking-tighter mt-1">Configure your workspace requirements</p>
               </div>
-              <button onClick={() => setIsModalOpen(false)} className="p-3 bg-slate-50 hover:bg-red-50 hover:text-red-500 rounded-2xl transition-all text-slate-400">
+              <button onClick={() => setIsModalOpen(false)} className="p-3 bg-slate-50 dark:bg-slate-950 hover:bg-red-50 dark:hover:bg-red-950/40 hover:text-red-500 rounded-2xl transition-all text-slate-400">
                 <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M6 18L18 6M6 6l12 12" /></svg>
               </button>
             </div>
@@ -435,7 +449,7 @@ const Modal: React.FC<ModalProps> = ({ isModalOpen, setIsModalOpen, editingAssig
                     <input
                       required
                       placeholder="Assignment Title"
-                      className="w-full px-6 py-5 bg-white border-none shadow-sm rounded-2xl focus:ring-2 text-xl font-bold text-slate-800 placeholder:text-slate-300 transition-all"
+                      className="w-full px-6 py-5 bg-white dark:bg-slate-900 border-none shadow-sm rounded-2xl focus:ring-2 text-xl font-bold text-slate-800 dark:text-slate-100 placeholder:text-slate-300 transition-all"
                       style={{ '--tw-ring-color': primaryColor } as any}
                       value={form.title}
                       onChange={e => setForm({ ...form, title: e.target.value })}
@@ -443,7 +457,7 @@ const Modal: React.FC<ModalProps> = ({ isModalOpen, setIsModalOpen, editingAssig
                     <textarea
                       rows={2}
                       placeholder="What is this assignment about?"
-                      className="w-full px-6 py-4 bg-white border-none shadow-sm rounded-2xl focus:ring-2 text-slate-600 placeholder:text-slate-300 resize-none"
+                      className="w-full px-6 py-4 bg-white dark:bg-slate-900 border-none shadow-sm rounded-2xl focus:ring-2 text-slate-600 dark:text-slate-300 placeholder:text-slate-300 resize-none"
                       style={{ '--tw-ring-color': primaryColor } as any}
                       value={form.description || ''}
                       onChange={e => setForm({ ...form, description: e.target.value })}
@@ -454,20 +468,20 @@ const Modal: React.FC<ModalProps> = ({ isModalOpen, setIsModalOpen, editingAssig
                 {/* Section 2: Logistics & Scoring */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   {/* Timing & Deadlines Card */}
-                  <div className="bg-white p-6 rounded-[2rem] shadow-sm space-y-4">
+                  <div className="bg-white dark:bg-slate-900 p-6 rounded-[2rem] shadow-sm space-y-4">
                     <span className="text-[10px] font-bold text-indigo-500 uppercase tracking-widest">Schedule & Grading</span>
                     <div className="space-y-3">
                       <div className="flex flex-col gap-1">
-                        <label className="text-xs font-bold text-slate-500 ml-1">Due Date</label>
+                        <label className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-1">Due Date</label>
                         <input type="date" className={inputClass} value={form.dueDate} onChange={e => setForm({ ...form, dueDate: e.target.value })} />
                       </div>
                       <div className="flex gap-3">
                         <div className="flex-1">
-                          <label className="text-xs font-bold text-slate-500 ml-1">Duration (Min)</label>
+                          <label className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-1">Duration (Min)</label>
                           <input type="number" className={inputClass} placeholder="60" value={form.durationMinutes || ''} onChange={e => setForm({ ...form, durationMinutes: Number(e.target.value) })} />
                         </div>
                         <div className="flex-1">
-                          <label className="text-xs font-bold text-slate-500 ml-1">Max Grade</label>
+                          <label className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-1">Max Grade</label>
                           <input type="number" className={inputClass} value={form.maxGrade} onChange={e => setForm({ ...form, maxGrade: Number(e.target.value) })} />
                         </div>
                       </div>
@@ -475,11 +489,11 @@ const Modal: React.FC<ModalProps> = ({ isModalOpen, setIsModalOpen, editingAssig
                   </div>
 
                   {/* Delivery & Type Card */}
-                  <div className="bg-white p-6 rounded-[2rem] shadow-sm space-y-4">
+                  <div className="bg-white dark:bg-slate-900 p-6 rounded-[2rem] shadow-sm space-y-4">
                     <span className="text-[10px] font-bold text-emerald-500 uppercase tracking-widest">Delivery Details</span>
                     <div className="space-y-3">
                       <div className="flex flex-col gap-1">
-                        <label className="text-xs font-bold text-slate-500 ml-1">Assignment Type</label>
+                        <label className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-1">Assignment Type</label>
                         <select className={inputClass} value={form.status} onChange={e => setForm({ ...form, status: e.target.value as any })}>
                           <option value="HOMEWORK">Homework</option>
                           <option value="PROJECT">Project</option>
@@ -488,7 +502,7 @@ const Modal: React.FC<ModalProps> = ({ isModalOpen, setIsModalOpen, editingAssig
                         </select>
                       </div>
                       <div className="flex flex-col gap-1">
-                        <label className="text-xs font-bold text-slate-500 ml-1">Location / Link</label>
+                        <label className="text-xs font-bold text-slate-500 dark:text-slate-400 ml-1">Location / Link</label>
                         <input placeholder="Room 402 or Zoom Link" className={inputClass} value={form.location || ''} onChange={e => setForm({ ...form, location: e.target.value })} />
                       </div>
                     </div>
@@ -524,8 +538,8 @@ const Modal: React.FC<ModalProps> = ({ isModalOpen, setIsModalOpen, editingAssig
               </div>
 
               {/* Action Bar */}
-              <div className="p-8 bg-white flex items-center justify-between border-t border-slate-100">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="text-sm font-bold text-slate-400 hover:text-slate-600 transition-colors px-4">
+              <div className="p-8 bg-white dark:bg-slate-900 flex items-center justify-between border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onClick={() => setIsModalOpen(false)} className="text-sm font-bold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 transition-colors px-4">
                   Discard Changes
                 </button>
                 
@@ -556,7 +570,7 @@ const Modal: React.FC<ModalProps> = ({ isModalOpen, setIsModalOpen, editingAssig
 const ToggleTile = ({ label, checked, onChange, icon, primaryColor = "indigo" }: { label: string; checked: boolean; onChange: (e: React.ChangeEvent<HTMLInputElement>) => void; icon: React.ReactNode; primaryColor?: string }) => (
   <label className={`
     flex flex-col items-center justify-center p-4 rounded-2xl border-2 transition-all cursor-pointer
-    ${checked ? `bg-${primaryColor}-50 border-${primaryColor}-500 text-${primaryColor}-700` : 'bg-white border-slate-100 text-slate-400 hover:border-slate-200'}
+    ${checked ? `bg-${primaryColor}-50 border-${primaryColor}-500 text-${primaryColor}-700` : 'bg-white dark:bg-slate-900 border-slate-100 dark:border-slate-800 text-slate-400 hover:border-slate-200 dark:hover:border-slate-800'}
   `}>
     <input type="checkbox" className="hidden" checked={checked} onChange={onChange} />
     <div className={`mb-2 ${checked ? `text-${primaryColor}-500` : 'text-slate-300'}`}>{icon}</div>

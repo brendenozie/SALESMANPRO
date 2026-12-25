@@ -4,6 +4,7 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { visibleAnnouncements } from "@/lib/school/portalAccess";
 import { ChatBubbleBottomCenterTextIcon, MegaphoneIcon, ArrowLeftIcon } from "@heroicons/react/24/outline";
 import CollaborationPanel from "@/components/learning/CollaborationPanel";
 
@@ -33,30 +34,18 @@ export default async function StudentMessagesPage({
   const student = await prisma.student.findFirst({
     where: { userId, companyId: company.id },
     include: {
-      StudentAcademicLevel: {
-        orderBy: { assignedAt: "desc" },
-        take: 1,
-        select: { academicLevelId: true },
-      },
+      StudentAcademicLevel: { select: { academicLevelId: true } },
+      enrolledCourses: { select: { courseId: true } },
     },
   });
 
-  const academicLevelId = student?.StudentAcademicLevel?.[0]?.academicLevelId;
-
   const announcements = await prisma.announcement.findMany({
-    where: {
-      companyId: company.id,
-      status: "PUBLISHED",
-      OR: [
-        { audience: "ALL" },
-        { audience: "STUDENT" },
-        ...(student ? [{ targetStudentIds: { has: student.id } }] : []),
-        ...(academicLevelId
-          ? [{ audience: "ACADEMIC_LEVEL", targetAcademicLevelIds: { has: academicLevelId } }]
-          : []),
-      ],
-    },
-    orderBy: { createdAt: "desc" },
+    where: visibleAnnouncements(company.id, {
+      studentIds: student ? [student.id] : [],
+      levels: student?.StudentAcademicLevel.map((l) => l.academicLevelId),
+      courses: student?.enrolledCourses.map((c) => c.courseId),
+    }),
+    orderBy: { publishedAt: "desc" },
     take: 25,
     select: {
       id: true,
@@ -107,7 +96,7 @@ export default async function StudentMessagesPage({
               <div className="flex items-center justify-between gap-2">
                 <h2 className="font-bold text-slate-900 dark:text-white text-sm">{a.title}</h2>
                 <span className="text-[11px] text-slate-400">
-                  {new Date(a.createdAt).toLocaleDateString()}
+                  {new Date(a.createdAt).toLocaleDateString("en-GB")}
                 </span>
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-300 whitespace-pre-line">

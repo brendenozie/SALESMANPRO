@@ -24,7 +24,7 @@ export const GET = withApiHandler(async (request: NextRequest) => {
 
   const scopedClassroomIds = classroomId
     ? [classroomId]
-    : ctx.role === "TEACHER" && ctx.assignedClassroomIds.length > 0
+    : ctx.role === "TEACHER"
     ? ctx.assignedClassroomIds
     : undefined;
 
@@ -65,7 +65,7 @@ export const GET = withApiHandler(async (request: NextRequest) => {
       .findMany({
         where: {
           companyId: ctx.companyId,
-          ...(ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+          ...(ctx.role === "TEACHER"
             ? { courseId: { in: ctx.assignedCourseIds } }
             : {}),
         },

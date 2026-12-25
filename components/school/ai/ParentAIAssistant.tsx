@@ -180,13 +180,13 @@ export default function ParentAIAssistant({
             <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900">
               <div className="text-xs text-slate-500">Academic Average</div>
               <div className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">
-                {response.metrics?.averageScorePercentage ?? 0}%
+                {response.metrics?.averageScorePercentage == null ? "—" : `${response.metrics.averageScorePercentage}%`}
               </div>
             </div>
             <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900">
               <div className="text-xs text-slate-500">Attendance Rate</div>
               <div className="text-lg font-extrabold text-emerald-600 dark:text-emerald-400">
-                {response.metrics?.attendanceRatePercentage ?? 100}%
+                {response.metrics?.attendanceRatePercentage == null ? "—" : `${response.metrics.attendanceRatePercentage}%`}
               </div>
             </div>
             <div className="rounded-xl bg-white p-3 shadow-sm dark:bg-slate-900">

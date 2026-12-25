@@ -2,6 +2,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { announceToSchool } from "@/lib/school/communication";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 
 import { z } from "zod";
@@ -242,6 +243,9 @@ export const PATCH = withApiHandler(async (request, context) => {
       await cacheDel(`admin:announcements:*`);
       await cacheDel(`admin:announcements:${companyId}:${id}`);
     } catch (e) {}
+
+    // People are told once, when it first becomes live.
+    void announceToSchool(id).catch((err) => console.warn("[announcement]", err?.message || err));
 
     return formatResponse(
       true,

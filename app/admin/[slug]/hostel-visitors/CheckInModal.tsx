@@ -105,13 +105,13 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
 
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/90 backdrop-blur-md p-4">
-      <div className="bg-[#0A0C10] border border-slate-800 w-full max-w-2xl rounded-[3rem] p-10 relative shadow-2xl">
-        <button onClick={onClose} className="absolute top-8 right-8 text-slate-500 hover:text-white transition-colors">
+      <div className="bg-[#0A0C10] border border-slate-200 dark:border-slate-800 w-full max-w-2xl rounded-[3rem] p-10 relative shadow-2xl">
+        <button onClick={onClose} className="absolute top-8 right-8 text-slate-500 hover:text-slate-900 dark:hover:text-white transition-colors">
           <XMarkIcon className="h-6 w-6" />
         </button>
 
         <header className="mb-8">
-          <h2 className="text-3xl font-black text-white italic">
+          <h2 className="text-3xl font-black text-slate-900 dark:text-white italic">
             Visitor <span className="text-blue-500">Entry.</span>
           </h2>
           <p className="text-sm text-slate-500 font-medium mt-2">
@@ -129,7 +129,7 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
                 <input 
                   required
                   placeholder="Visitor's Legal Name"
-                  className="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-blue-500 outline-none transition-all"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-blue-500 outline-none transition-all"
                   onChange={(e) => setFormData({...formData, name: e.target.value})}
                 />
               </div>
@@ -137,7 +137,7 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
               <div className="space-y-2">
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">ID Type Provided</label>
                 <select 
-                  className="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-blue-500 outline-none appearance-none"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-blue-500 outline-none appearance-none"
                   onChange={(e) => setFormData({...formData, idType: e.target.value})}
                 >
                   <option>National ID</option>
@@ -156,7 +156,7 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
                   <MagnifyingGlassIcon className="h-4 w-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-500" />
                   <input 
                     placeholder="Search Name..."
-                    className="w-full bg-slate-900 border border-slate-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-white focus:border-blue-500 outline-none transition-all"
+                    className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl pl-11 pr-4 py-3 text-sm text-slate-900 dark:text-white focus:border-blue-500 outline-none transition-all"
                     value={selectedPerson ? selectedPerson.name : personSearch}
                     onChange={(e) => {
                       setPersonSearch(e.target.value);
@@ -167,15 +167,15 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
 
                 {/* Search Dropdown */}
                 {searchResults.length > 0 && !selectedPerson && (
-                  <div className="absolute w-full mt-2 bg-[#11141b] border border-slate-800 rounded-2xl shadow-2xl z-20 py-2 max-h-48 overflow-y-auto">
+                  <div className="absolute w-full mt-2 bg-[#11141b] border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl z-20 py-2 max-h-48 overflow-y-auto">
                     {searchResults.map((person: any) => (
                       <button
                         key={person.id}
                         type="button"
                         onClick={() => setSelectedPerson(person)}
-                        className="w-full text-left px-4 py-3 text-xs text-slate-300 hover:bg-blue-500/10 hover:text-blue-400 border-b border-slate-800/50 last:border-0 flex items-center gap-3"
+                        className="w-full text-left px-4 py-3 text-xs text-slate-700 dark:text-slate-300 hover:bg-blue-500/10 hover:text-blue-700 dark:hover:text-blue-400 border-b border-slate-200 dark:border-slate-800/50 last:border-0 flex items-center gap-3"
                       >
-                        <div className="h-6 w-6 rounded bg-slate-800 flex items-center justify-center">
+                        <div className="h-6 w-6 rounded bg-slate-100 dark:bg-slate-800 flex items-center justify-center">
                           {person.type === 'STUDENT' ? <UserIcon className="h-3 w-3" /> : <AcademicCapIcon className="h-3 w-3" />}
                         </div>
                         <div className="flex flex-col">
@@ -192,25 +192,25 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1">Relationship</label>
                 <input 
                   placeholder="e.g. Parent, Sibling, Courier"
-                  className="w-full bg-slate-900 border border-slate-800 rounded-2xl px-4 py-3 text-sm text-white focus:border-blue-500 outline-none transition-all"
+                  className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl px-4 py-3 text-sm text-slate-900 dark:text-white focus:border-blue-500 outline-none transition-all"
                   onChange={(e) => setFormData({...formData, relation: e.target.value})}
                 />
               </div>
 
               {/* Photo Upload Section */}
-              <div className="pt-4 border-t border-slate-800/50">
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800/50">
                 <label className="text-[10px] font-black text-slate-500 uppercase tracking-widest ml-1 mb-3 block">
                   ID Document Capture
                 </label>
                 
                 <div className="flex items-center gap-4">
-                  <label className="flex-grow flex flex-col items-center justify-center border-2 border-dashed border-slate-800 rounded-2xl p-4 hover:border-blue-500/50 hover:bg-blue-500/5 transition-all cursor-pointer group">
+                  <label className="flex-grow flex flex-col items-center justify-center border-2 border-dashed border-slate-200 dark:border-slate-800 rounded-2xl p-4 hover:border-blue-500/50 hover:bg-blue-500/5 transition-all cursor-pointer group">
                     {previewUrl ? (
                       <img src={previewUrl} alt="ID Preview" className="h-24 w-full object-cover rounded-xl" />
                     ) : (
                       <>
-                        <CameraIcon className="h-6 w-6 text-slate-500 group-hover:text-blue-400 mb-2" />
-                        <span className="text-[10px] font-bold text-slate-400">Tap to Capture ID</span>
+                        <CameraIcon className="h-6 w-6 text-slate-500 group-hover:text-blue-700 dark:group-hover:text-blue-400 mb-2" />
+                        <span className="text-[10px] font-bold text-slate-600 dark:text-slate-400">Tap to Capture ID</span>
                       </>
                     )}
                     <input 
@@ -226,7 +226,7 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
                     <button 
                       type="button"
                       onClick={() => {setPreviewUrl(null); setIdImage(null);}}
-                      className="text-[10px] font-bold text-rose-500 hover:text-rose-400"
+                      className="text-[10px] font-bold text-rose-500 hover:text-rose-700 dark:hover:text-rose-400"
                     >
                       Reset Photo
                     </button>
@@ -243,7 +243,7 @@ const CheckInModal = ({ schoolId, onClose, onSuccess }: any) => {
           >
             {loading ? (
               <>
-                <div className="h-4 w-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                <div className="h-4 w-4 border-2 border-slate-200 dark:border-white/30 border-t-white rounded-full animate-spin" />
                 Registering Access...
               </>
             ) : "Grant Access & Log Entry"}

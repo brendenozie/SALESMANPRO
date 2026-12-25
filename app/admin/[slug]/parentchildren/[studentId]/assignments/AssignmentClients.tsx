@@ -67,7 +67,7 @@ export default function StudentAssignmentsPage({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {sortedAssignments.length > 0 ? (
           sortedAssignments.map((asg: any) => {
-            const isOverdue = new Date(asg.dueDate) < new Date();
+            const isOverdue = asg.status === "Overdue";
             
             return (
               <div key={asg.id} className="bg-white rounded-3xl border border-slate-100 shadow-sm p-6 hover:shadow-md transition-all relative overflow-hidden group">
@@ -107,14 +107,18 @@ export default function StudentAssignmentsPage({
                   "{asg.description || 'No additional instructions provided.'}"
                 </p>
 
+                {asg.feedback && <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">Teacher: {asg.feedback}</p>}
+
                 <div className="mt-6 pt-4 border-t border-slate-50 flex justify-between items-center">
                   <div className="flex items-center text-xs text-slate-400">
                     <CheckCircleIcon className="h-4 w-4 mr-1 text-slate-300" />
                     Status: <span className="ml-1 font-semibold text-slate-600">{asg.status}</span>
                   </div>
-                  <button className="text-xs font-bold text-indigo-600 hover:text-indigo-800 uppercase tracking-wider">
-                    View Details
-                  </button>
+                  {asg.grade !== null && (
+                    <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">
+                      {asg.grade}{asg.maxGrade ? ` / ${asg.maxGrade}` : ""}
+                    </span>
+                  )}
                 </div>
               </div>
             );

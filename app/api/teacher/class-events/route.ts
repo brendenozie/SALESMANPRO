@@ -1,7 +1,8 @@
 // app/api/events/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
+import { findForeignLink } from "@/lib/auth/tenantRecords";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -13,10 +14,10 @@ const VALID_EVENT_STATUSES = ["SCHEDULED", "POSTPONED", "CANCELLED", "COMPLETED"
 const VALID_EVENT_AUDIENCES = ["ALL", "ACADEMIC_LEVEL", "COURSE", "EDUCATOR", "STUDENT", "DEPARTMENT", "STAFF", "PARENT"];
 
 // GET /api/events
-async function getEvents(request: Request) {
+async function getEvents(request: Request, context: any) {
   try {
     const { searchParams } = new URL(request.url);
-    const companyId = searchParams.get('companyId');
+    const companyId = context.companyId;
     const eventType = searchParams.get('eventType');
     const eventStatus = searchParams.get('eventStatus');
     const audience = searchParams.get('audience');
@@ -31,9 +32,8 @@ async function getEvents(request: Request) {
     const classId = searchParams.get('classId');
     const courseId = searchParams.get('courseId');
 
-    const whereClause: any = {};
+    const whereClause: any = { companyId };
 
-    if (companyId) whereClause.companyId = companyId;
     if (eventType) {
       if (!VALID_EVENT_TYPES.includes(eventType.toUpperCase()))
         return formatResponse(false, null, `Invalid event type: ${eventType}`, 400);
@@ -79,12 +79,12 @@ async function getEvents(request: Request) {
       }
     }
 
-    if (isRegistrationRequired !== undefined) whereClause.isRegistrationRequired = isRegistrationRequired === 'true';
-    if (isPaid !== undefined) whereClause.isPaid = isPaid === 'true';
+    if (isRegistrationRequired !== null) whereClause.isRegistrationRequired = isRegistrationRequired === 'true';
+    if (isPaid !== null) whereClause.isPaid = isPaid === 'true';
 
     if (academicLevelId) whereClause.targetAcademicLevelIds = { has: academicLevelId };
     if (courseId) whereClause.targetCourseIds = { has: courseId };
-    if (classId) whereClause.targetClassIds = { has: classId };
+    // Events are aimed at a level, not at one classroom.
     
     const events = await prisma.event.findMany({
       where: whereClause,
@@ -114,7 +114,7 @@ async function getEvents(request: Request) {
 
 // POST /api/events
 async function createEvent(request: Request, context: any) {
-  const companyId = context.companyId || context.user?.companyId;
+  const { companyId } = context;
   try {
    
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -128,7 +128,7 @@ async function createEvent(request: Request, context: any) {
       isRegistrationRequired, maxCapacity, isPaid, price, contactPerson, contactEmail, contactPhone
     } = body;
 
-    if (!title || !startDateTime || !eventType || !eventStatus || !organizerId || !audience)
+    if (!title || !startDateTime || !eventType || !eventStatus || !audience)
       return formatResponse(false, null, "Required fields missing", 400);
 
     if (!VALID_EVENT_TYPES.includes(eventType))
@@ -138,9 +138,8 @@ async function createEvent(request: Request, context: any) {
     if (!VALID_EVENT_AUDIENCES.includes(audience))
       return formatResponse(false, null, `Invalid audience: ${audience}`, 400);
 
-    const existingOrganizer = await prisma.educator.findUnique({ where: { id: organizerId }, select: { companyId: true, userId: true } });
-    if (!existingOrganizer || !existingOrganizer.companyId)
-      return formatResponse(false, null, "Educator not found or not associated with a company", 404);
+    if (await findForeignLink(companyId, { academicLevel: targetAcademicLevelIds, course: targetCourseIds, educator: targetEducatorIds, student: targetStudentIds, department: targetDepartmentIds, parent: targetParentIds }))
+      return formatResponse(false, null, "The event names people or classes of another school.", 404);
 
     const parsedStart = new Date(startDateTime);
     if (isNaN(parsedStart.getTime())) return formatResponse(false, null, "Invalid startDateTime", 400);
@@ -160,11 +159,11 @@ async function createEvent(request: Request, context: any) {
 
     const newEvent = await prisma.event.create({
       data: {
-        companyId: existingOrganizer.companyId,
+        companyId,
         title, summary, description,
         startDateTime: parsedStart, endDateTime: parsedEnd,
         location, onlineMeetingLink, imageUrl, videoUrl,
-        eventType, eventStatus, organizerId: existingOrganizer.userId || "", audience,
+        eventType, eventStatus, organizerId: context.teacher.userId, audience,
         targetAcademicLevelIds, targetCourseIds, targetEducatorIds,
         targetStudentIds, targetDepartmentIds, targetParentIds,
         isRegistrationRequired: Boolean(isRegistrationRequired),
@@ -195,5 +194,5 @@ async function createEvent(request: Request, context: any) {
   }
 }
 
-export const GET = withApiHandler(getEvents, { requireAuth: true });
-export const POST = withApiHandler(createEvent, { requireAuth: true });
+export const GET = withTeacherApi(getEvents);
+export const POST = withTeacherApi(createEvent);

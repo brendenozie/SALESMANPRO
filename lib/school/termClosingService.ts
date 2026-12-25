@@ -5,6 +5,7 @@ import {
   resolveGradeLabel,
 } from "./assessmentPolicyService";
 import { isUnset } from "@/lib/isUnset";
+import { announceResults } from "./communication";
 
 export interface TermReadinessSummary {
   termId: string;
@@ -53,7 +54,7 @@ export async function getTermReadinessSummary(
       select: { id: true, isPublished: true },
     }),
     prisma.examSubmission.count({
-      where: { exam: { companyId, termId }, score: null },
+      where: { exam: { companyId, termId }, AND: isUnset("score") },
     }),
     prisma.assignmentSubmission.count({
       where: { assignment: { companyId, termId }, AND: isUnset("grade") },
@@ -151,6 +152,7 @@ export async function closeOrPublishTerm(params: {
   if (!term) throw new Error("Term not found.");
 
   const policy = await getEffectiveGradingPolicy(params.companyId);
+  if (term.lifecycleStatus === "CLOSED") throw new Error("This term is already closed. Reopen it before publishing again.");
   const students = await prisma.student.findMany({
     where: { companyId: params.companyId },
     include: {
@@ -158,7 +160,7 @@ export async function closeOrPublishTerm(params: {
         orderBy: { assignedAt: "desc" },
         take: 1,
       },
-      grades: {
+      Grade: {
         where: { termId: params.termId },
         include: { course: { select: { id: true, title: true } } },
       },
@@ -166,9 +168,10 @@ export async function closeOrPublishTerm(params: {
   });
 
   let snapshotsCreated = 0;
+  const reported: string[] = [];
   for (const st of students) {
     const byCourse = new Map<string, { courseTitle: string; items: any[] }>();
-    for (const g of st.grades) {
+    for (const g of st.Grade) {
       const cid = g.courseId;
       const entry = byCourse.get(cid) || {
         courseTitle: g.course?.title || "Subject",
@@ -194,6 +197,9 @@ export async function closeOrPublishTerm(params: {
       });
     }
 
+    // A pupil nobody has marked has no report to publish.
+    if (!subjectResults.length) continue;
+
     const overallAverage =
       subjectResults.length > 0
         ? Number(
@@ -205,8 +211,12 @@ export async function closeOrPublishTerm(params: {
         : 0;
     const overallResolved = resolveGradeLabel(overallAverage, policy);
 
-    await prisma.reportCardSnapshot.create({
-      data: {
+    const register = await prisma.attendanceRecord.findMany({
+      where: { studentId: st.id, date: { gte: term.startDate, lte: new Date(term.endDate.getTime() + 24 * 60 * 60 * 1000 - 1) } },
+      select: { status: true },
+    });
+    const attended = register.filter((r) => r.status === "PRESENT" || r.status === "TARDY").length;
+    const snapshot = {
         companyId: params.companyId,
         studentId: st.id,
         academicYearId: term.academicYearId,
@@ -219,14 +229,26 @@ export async function closeOrPublishTerm(params: {
         isPublished: true,
         approvedById: params.actorUserId,
         publishedAt: new Date(),
-      },
-    });
+        ...(register.length ? { attendanceRate: Math.round((attended / register.length) * 100) } : {}),
+    };
+    // Publishing again, or closing a published term, brings the pupil's report up to date instead of adding a second one.
+    const earlier = await prisma.reportCardSnapshot.findFirst({ where: { companyId: params.companyId, studentId: st.id, termId: term.id }, select: { id: true } });
+    if (earlier) await prisma.reportCardSnapshot.update({ where: { id: earlier.id }, data: snapshot });
+    else await prisma.reportCardSnapshot.create({ data: snapshot });
+    reported.push(st.id);
     snapshotsCreated++;
   }
 
   await prisma.grade.updateMany({
     where: { companyId: params.companyId, termId: term.id },
     data: { isPublished: true },
+  });
+  // Sent once per term, however often it is published.
+  await announceResults(params.companyId, {
+    studentIds: reported,
+    title: `${term.name} results are ready`,
+    message: "The school has published this term's results and report cards.",
+    key: `term-results:${term.id}`,
   });
 
   const updatedTerm = await prisma.term.update({

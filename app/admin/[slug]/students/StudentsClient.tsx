@@ -33,6 +33,7 @@ import StudentFormModal from './StudentFormModal'; // Import the new modal compo
 import StudentBulkImportModal from '@/components/admin/StudentBulkImportModal';
 import PromoteStudentModal from './PromoteStudentModal';
 import { clientFetchJson } from '@/lib/api/clientFetch';
+import type { SchoolApplication } from '@/lib/school/admissions';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => `${src}?w=${width}&q=${quality || 75}`;
 
@@ -114,9 +115,11 @@ interface StudentsClientProps {
   companyId: string;
   apiBaseUrl: string;
   isOnlineCourses?: boolean;
+  /** The website application this child is being enrolled from. */
+  application?: SchoolApplication | null;
 }
 
-export default function StudentsClient({ initialStudents, allParents, allAcademicLevels, allClassRooms, allStudentLevelStatusOptions, companyId, slug, apiBaseUrl, isOnlineCourses = false }: StudentsClientProps) {
+export default function StudentsClient({ initialStudents, allParents, allAcademicLevels, allClassRooms, allStudentLevelStatusOptions, companyId, slug, apiBaseUrl, isOnlineCourses = false, application: openedApplication = null }: StudentsClientProps) {
   const routeParams = useParams();
   const effectiveSlug = slug || (routeParams?.slug as string) || '';
   const [students, setStudents] = useState<StudentType[]>(initialStudents || []);
@@ -127,7 +130,8 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
   const [filterAcademicLevel, setFilterAcademicLevel] = useState('All'); // Filter by academic level ID
   const [filterClassRoom, setFilterClassRoom] = useState('All'); // NEW: Filter by classroom ID
   const [filterLevelStatus, setFilterLevelStatus] = useState('All'); // NEW: Filter by Junior/Senior status
-  const [showFormModal, setShowFormModal] = useState(false);
+  const [application, setApplication] = useState(openedApplication);
+  const [showFormModal, setShowFormModal] = useState(Boolean(openedApplication));
   const [showBulkImportModal, setShowBulkImportModal] = useState(false);
   // const [showPromoteStudentModal, setShowPromoteStudentModal] = useState(false);
   const [editingStudent, setEditingStudent] = useState<StudentType | null>(null);
@@ -351,6 +355,7 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
       const payload = {
         ...studentData,
         companyId: companyId,
+        ...(application && !studentData.id ? { applicationId: application.id } : {}),
         // academicLevelId is now part of the payload for POST/PATCH
         // It's used to create the StudentAcademicLevel junction entry on the backend
       };
@@ -367,8 +372,12 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
         await fetchStudentsAndParentsAndAcademicLevels();
         setShowFormModal(false);
         setEditingStudent(null);
+        if (application) {
+          setApplication(null);
+          setAlertMsg({ type: 'success', text: `${application.childFirstName} is enrolled and linked to ${application.parentName}.` });
+        }
       } else {
-        const errorData = (await res.json()).data || {} ;
+        const errorData = await res.json().catch(() => ({}));
         setError(errorData.message || `Failed to ${method === 'POST' ? 'add' : 'update'} student.`);
       }
     } catch (err: any) {
@@ -924,7 +933,9 @@ export default function StudentsClient({ initialStudents, allParents, allAcademi
       {showFormModal && (
         <StudentFormModal
           isOpen={showFormModal}
-          onClose={() => { setShowFormModal(false); setEditingStudent(null); }}
+          onClose={() => { setShowFormModal(false); setEditingStudent(null); setApplication(null); }}
+          application={application}
+          error={error}
           onSave={handleSaveStudent}
           initialData={editingStudent}
           allParents={parents}

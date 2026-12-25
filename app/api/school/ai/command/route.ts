@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
       prisma.course.findMany({
         where: {
           companyId: ctx.companyId,
-          ...(ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+          ...(ctx.role === "TEACHER"
             ? { id: { in: ctx.assignedCourseIds } }
             : {}),
         },
@@ -80,7 +80,7 @@ export async function GET(req: NextRequest) {
       prisma.classroom.findMany({
         where: {
           companyId: ctx.companyId,
-          ...(ctx.role === "TEACHER" && ctx.assignedClassroomIds.length > 0
+          ...(ctx.role === "TEACHER"
             ? { id: { in: ctx.assignedClassroomIds } }
             : {}),
         },
@@ -134,7 +134,7 @@ export async function GET(req: NextRequest) {
         ? prisma.exam.findMany({
             where: {
               companyId: ctx.companyId,
-              ...(ctx.role === "TEACHER" && ctx.assignedCourseIds.length > 0
+              ...(ctx.role === "TEACHER"
                 ? { courseId: { in: ctx.assignedCourseIds } }
                 : {}),
             },

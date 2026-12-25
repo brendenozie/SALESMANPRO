@@ -8,8 +8,6 @@ import {
   BoltIcon,
   ClockIcon, 
   ShieldCheckIcon,
-  SunIcon,
-  MoonIcon,
   CheckIcon
 } from "@heroicons/react/24/outline";
 import { format } from "date-fns";
@@ -30,8 +28,6 @@ interface DashboardProps {
 }
 
 const TransportDashboard = ({ initialData, schoolId }: DashboardProps) => {
-  // Theme State
-  // const [darkMode, setDarkMode] = useState<boolean>(true);
 
   // Dynamic Clock State
   const [currentTime, setCurrentTime] = useState<Date | null>(null);
@@ -43,14 +39,6 @@ const TransportDashboard = ({ initialData, schoolId }: DashboardProps) => {
 
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
 
-  // Synchronize Dark Mode Class
-  // useEffect(() => {
-  //   if (darkMode) {
-  //     document.documentElement.classList.add("dark");
-  //   } else {
-  //     document.documentElement.classList.remove("dark");
-  //   }
-  // }, [darkMode]);
 
   // Handle Dynamic Clock Tick
   useEffect(() => {
@@ -113,13 +101,6 @@ const TransportDashboard = ({ initialData, schoolId }: DashboardProps) => {
             </div>
 
             {/* Light/Dark Toggle */}
-            {/* <button 
-              onClick={() => setDarkMode(!darkMode)}
-              aria-label="Toggle Theme Mode"
-              className="p-4 bg-white hover:bg-slate-100 border border-slate-200 dark:bg-slate-900/50 dark:border-slate-800 dark:hover:bg-slate-900 text-slate-500 dark:text-slate-400 hover:text-blue-500 dark:hover:text-blue-400 rounded-2xl transition-all shadow-sm"
-            >
-              {darkMode ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
-            </button>*/}
           </div>
         </header>
 

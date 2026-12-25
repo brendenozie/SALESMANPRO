@@ -102,39 +102,39 @@ const PromoteStudentModal: React.FC<PromoteStudentModalProps> = ({
 
   return (
     <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl w-full max-w-lg shadow-2xl relative overflow-hidden">
+      <div className="bg-white dark:bg-slate-900 rounded-2xl w-full max-w-lg shadow-2xl relative overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between border-b px-6 py-4 bg-gray-50/50">
+        <div className="flex items-center justify-between border-b px-6 py-4 bg-gray-50/50 dark:bg-slate-950/50">
           <div>
-            <h2 className="text-xl font-bold text-gray-900">Academic Promotion</h2>
-            <p className="text-xs text-gray-500">Update student placement for the new term/year.</p>
+            <h2 className="text-xl font-bold text-gray-900 dark:text-white">Academic Promotion</h2>
+            <p className="text-xs text-gray-500 dark:text-slate-400">Update student placement for the new term/year.</p>
           </div>
-          <button onClick={onClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+          <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-slate-800 rounded-full transition-colors">
             <XMarkIcon className="h-6 w-6 text-gray-400" />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} className="p-8 space-y-6">
           {/* Current Status Card */}
-          <div className="bg-indigo-50 border border-indigo-100 p-4 rounded-xl flex items-center gap-4">
+          <div className="bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-100 dark:border-indigo-900 p-4 rounded-xl flex items-center gap-4">
             <div className="h-12 w-12 rounded-full bg-indigo-600 flex items-center justify-center text-white font-bold text-lg">
               {student.firstName[0]}
             </div>
             <div>
-              <p className="font-bold text-gray-900">{student.firstName} {student.lastName}</p>
-              <p className="text-xs text-indigo-600 font-medium">
+              <p className="font-bold text-gray-900 dark:text-white">{student.firstName} {student.lastName}</p>
+              <p className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
                 Current: {current.academicLevelName} • {current.classRoomName || 'No Class'}
               </p>
             </div>
           </div>
 
           {/* Action Toggle */}
-          <div className="flex p-1 bg-gray-100 rounded-lg">
+          <div className="flex p-1 bg-gray-100 dark:bg-slate-800 rounded-lg">
             <button
               type="button"
               onClick={() => setAction('PROMOTED')}
               className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-bold rounded-md transition-all ${
-                action === 'PROMOTED' ? 'bg-white shadow-sm text-indigo-600' : 'text-gray-500'
+                action === 'PROMOTED' ? 'bg-white dark:bg-slate-900 shadow-sm text-indigo-600 dark:text-indigo-400' : 'text-gray-500 dark:text-slate-400'
               }`}
             >
               <ArrowUpCircleIcon className="h-5 w-5" /> Promote
@@ -143,7 +143,7 @@ const PromoteStudentModal: React.FC<PromoteStudentModalProps> = ({
               type="button"
               onClick={() => setAction('RETAINED')}
               className={`flex-1 flex items-center justify-center gap-2 py-2 text-sm font-bold rounded-md transition-all ${
-                action === 'RETAINED' ? 'bg-white shadow-sm text-amber-600' : 'text-gray-500'
+                action === 'RETAINED' ? 'bg-white dark:bg-slate-900 shadow-sm text-amber-600 dark:text-amber-400' : 'text-gray-500 dark:text-slate-400'
               }`}
             >
               <ArrowPathIcon className="h-5 w-5" /> Retain/Repeat
@@ -153,7 +153,7 @@ const PromoteStudentModal: React.FC<PromoteStudentModalProps> = ({
           {/* Target Academic Level */}
           <div className="space-y-4">
             <div>
-              <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Academic Level</label>
+              <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Academic Level</label>
               <div className="relative">
                 <AcademicCapIcon className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
                 <select
@@ -161,7 +161,7 @@ const PromoteStudentModal: React.FC<PromoteStudentModalProps> = ({
                   value={form.academicLevelId}
                   onChange={e => setForm(f => ({ ...f, academicLevelId: e.target.value }))}
                   required
-                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg appearance-none bg-white disabled:bg-gray-50 disabled:text-gray-500"
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg appearance-none bg-white dark:bg-slate-900 disabled:bg-gray-50 dark:disabled:bg-slate-950 disabled:text-gray-500 dark:disabled:text-slate-400"
                 >
                   {allAcademicLevels.map(level => (
                     <option key={level.id} value={level.id}>{level.name}</option>
@@ -171,13 +171,13 @@ const PromoteStudentModal: React.FC<PromoteStudentModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Target Classroom (Optional)</label>
+              <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Target Classroom (Optional)</label>
               <div className="relative">
                 <TagIcon className="absolute left-3 top-3 h-5 w-5 text-gray-400" />
                 <select
                   value={form.classRoomId}
                   onChange={e => setForm(f => ({ ...f, classRoomId: e.target.value }))}
-                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 rounded-lg appearance-none bg-white"
+                  className="w-full pl-10 pr-4 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg appearance-none bg-white dark:bg-slate-900"
                 >
                   <option value="">No Classroom Assignment</option>
                   {allClassRooms.map(room => (
@@ -189,35 +189,35 @@ const PromoteStudentModal: React.FC<PromoteStudentModalProps> = ({
 
             <div className="grid grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Year *</label>
+                <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Year *</label>
                 <input
                   type="text"
                   required
                   placeholder="2025"
                   value={form.year}
                   onChange={e => setForm(f => ({ ...f, year: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg"
+                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-gray-500 uppercase mb-1">Term / Session</label>
+                <label className="block text-xs font-bold text-gray-500 dark:text-slate-400 uppercase mb-1">Term / Session</label>
                 <input
                   type="text"
                   placeholder="Term 1"
                   value={form.term}
                   onChange={e => setForm(f => ({ ...f, term: e.target.value }))}
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-lg"
+                  className="w-full px-4 py-2.5 border border-gray-300 dark:border-slate-700 rounded-lg"
                 />
               </div>
             </div>
           </div>
 
           {/* Footer */}
-          <div className="flex justify-end gap-3 pt-4 border-t border-gray-100">
+          <div className="flex justify-end gap-3 pt-4 border-t border-gray-100 dark:border-slate-800">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50 rounded-lg"
+              className="px-6 py-2.5 text-sm font-semibold text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-800 rounded-lg"
               disabled={isLoading}
             >
               Cancel

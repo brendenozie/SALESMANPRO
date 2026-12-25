@@ -116,5 +116,5 @@ export const POST = withApiHandler(
 
     return formatResponse(false, null, `Unsupported notification action: ${action}`, 400);
   },
-  { requireAuth: true }
+  { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { studentId: "student", studentIds: "student", classroomId: "classroom" } }
 );

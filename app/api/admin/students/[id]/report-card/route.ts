@@ -1,52 +1,29 @@
-import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
-// app/api/admin/students/[id]/promote/route.ts
+// GET /api/admin/students/[id]/report-card: a pupil's marks by subject, for staff.
 import prisma from "@/server/db/prismadb";
-import { StudentLevelStatus } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { scopedStudentWhere, teacherScope } from "@/lib/school/portalAccess";
+import { markPercent } from "@/lib/school/portalData";
 
-import { isValidObjectId } from "@/lib/auth/tenantScope";
-export const GET = withApiHandler(async (request, { params }) => {
-  const { studentId } = params;
-    if (!isValidObjectId(studentId)) {
-      return formatResponse(false, null, "Invalid ID format", 400);
-    }
-  const { searchParams } = new URL(request.url);
-  const term = searchParams.get("term");
+export const GET = withApiHandler(async (request, context: any) => {
+  const { companyId, params } = context;
+  const student = await prisma.student.findFirst({ where: { id: params.id, companyId, AND: [scopedStudentWhere(await teacherScope(context.user, companyId))] }, select: { id: true } });
+  if (!student) return formatResponse(false, null, "Student not found", 404);
+  const term = new URL(request.url).searchParams.get("term");
 
-  // 1. Fetch all grades for the student in this term
   const grades = await prisma.grade.findMany({
-    where: { studentId, ...(term && { comments: { contains: term } }) }, // Use a proper term field if added
+    where: { studentId: student.id, companyId, ...(term ? { term: { name: term } } : {}) },
     take: 500,
-    include: {
-      course: true,
-      exam: true,
-      courseAssignment: true
-    }
+    select: { score: true, maxScore: true, examId: true, course: { select: { title: true } }, exam: { select: { title: true } }, courseAssignment: { select: { title: true } } },
   });
-
-  // 2. Logic to group by Course and Calculate Weighted Average
-  const reportData = grades.reduce((acc: any, curr) => {
-    const courseTitle = curr.course.title;
-    if (!acc[courseTitle]) {
-      acc[courseTitle] = { totalScore: 0, count: 0, items: [] };
-    }
-    acc[courseTitle].totalScore += curr.score;
-    acc[courseTitle].count += 1;
-    acc[courseTitle].items.push({
-      type: curr.examId ? "Exam" : "Assignment",
-      score: curr.score,
-      title: curr.exam?.title || curr.courseAssignment?.title
-    });
-    return acc;
-  }, {});
-
-  // 3. Format final averages
-  const finalReport = Object.keys(reportData).map(course => ({
+  const subjects = new Map<string, Array<{ type: string; score: number; maxScore: number | null; title: string | null }>>();
+  for (const g of grades) {
+    subjects.set(g.course.title, [...(subjects.get(g.course.title) || []), { type: g.examId ? "Exam" : "Assignment", score: g.score, maxScore: g.maxScore, title: g.exam?.title || g.courseAssignment?.title || null }]);
+  }
+  const report = Array.from(subjects, ([course, breakdown]) => ({
     course,
-    average: reportData[course].totalScore / reportData[course].count,
-    breakdown: reportData[course].items
+    average: Math.round(breakdown.reduce((sum, b) => sum + markPercent(b.score, b.maxScore), 0) / breakdown.length),
+    breakdown,
   }));
-
-  return formatResponse(true, finalReport, "Report card generated", 200);
-}, { requireAuth: true });
+  return formatResponse(true, report, "Report card generated", 200);
+}, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.view", "school.manage"], companyRecords: { id: "student" } });

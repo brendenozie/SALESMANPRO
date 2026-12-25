@@ -13,8 +13,6 @@ import {
   CheckBadgeIcon,
   ArchiveBoxIcon,
   ExclamationTriangleIcon,
-  SunIcon,
-  MoonIcon,
   XMarkIcon,
   MagnifyingGlassIcon,
   SparklesIcon,
@@ -43,26 +41,12 @@ export default function LibraryReturnsPageClient({
   const [returnId, setReturnId] = useState("");
   const [recentReturns, setRecentReturns] = useState<ReturnLog[]>(initialHistory);
   const [isDamaged, setIsDamaged] = useState(false); 
-  const [theme, setTheme] = useState<"light" | "dark">("light");
   const [mounted, setMounted] = useState(false);
   const [searchFilter, setSearchFilter] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Sync theme with local storage & document root
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("library-theme") as "light" | "dark" | null;
-    const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-    setTheme(initialTheme);
-    document.documentElement.classList.toggle("dark", initialTheme === "dark");
-    setMounted(true);
-  }, []);
+  useEffect(() => setMounted(true), []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("library-theme", nextTheme);
-    document.documentElement.classList.toggle("dark", nextTheme === "dark");
-  };
 
   // Safe client-side time formatter
   const formatTimeAgo = (timeString: string) => {
@@ -215,18 +199,6 @@ export default function LibraryReturnsPageClient({
           </div>
           
           <div className="flex items-center gap-3">
-            {/* Theme Switcher Button */}
-            <button 
-              onClick={toggleTheme}
-              aria-label="Toggle visual theme"
-              className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl hover:border-slate-300 dark:hover:border-slate-700 text-slate-600 dark:text-slate-300 shadow-sm transition-all active:scale-95"
-            >
-              {mounted && theme === "dark" ? (
-                <SunIcon className="h-5 w-5 text-amber-400" />
-              ) : (
-                <MoonIcon className="h-5 w-5 text-indigo-600" />
-              )}
-            </button>
 
             {/* Quick System Badge */}
             <div className="flex items-center gap-2 bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/20 px-4 py-2.5 rounded-2xl text-xs font-bold text-emerald-700 dark:text-emerald-400">

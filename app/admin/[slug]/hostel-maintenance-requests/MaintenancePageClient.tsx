@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { Toaster, toast } from "react-hot-toast";
 import { 
   WrenchIcon, 
@@ -11,8 +12,6 @@ import {
   ExclamationTriangleIcon, 
   PlusIcon, 
   ChatBubbleLeftRightIcon,
-  SunIcon,
-  MoonIcon,
   AdjustmentsHorizontalIcon
 } from "@heroicons/react/24/outline";
 import FileRequestModal from "./FileRequestModal";
@@ -27,17 +26,8 @@ const MaintenancePageClient = ({ initialTickets, rooms, schoolId }: Props) => {
   const [tickets, setTickets] = useState(initialTickets);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [filter, setFilter] = useState("all tickets");
-  const [darkMode, setDarkMode] = useState(false);
+  const darkMode = useTheme().resolvedTheme === "dark";
 
-  // Sync state with HTML class list for seamless light/dark mode transitions
-  useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
 
   // Category Icon Helper with explicit fallback safety
   const getIcon = (category: string) => {
@@ -114,13 +104,6 @@ const MaintenancePageClient = ({ initialTickets, rooms, schoolId }: Props) => {
             </span>
           </div>
           
-          {/* <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-400 hover:text-orange-500 transition-all shadow-sm"
-            aria-label="Toggle structural theme layout"
-          >
-            {darkMode ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-          </button> */}
         </div>
 
         {/* Master Control Header Panel */}

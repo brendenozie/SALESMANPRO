@@ -39,25 +39,25 @@ interface StoryItem {
 
 const BOOK_THEMES = [
   {
-    coverBg: "bg-violet-100",
-    borderBottom: "border-b-violet-200",
+    coverBg: "bg-violet-100 dark:bg-violet-900/40",
+    borderBottom: "border-b-violet-200 dark:border-b-violet-900",
     hoverRing: "hover:ring-violet-200",
-    badgeBg: "bg-violet-50",
-    badgeText: "text-violet-700",
+    badgeBg: "bg-violet-50 dark:bg-violet-950/40",
+    badgeText: "text-violet-700 dark:text-violet-300",
   },
   {
-    coverBg: "bg-rose-100",
-    borderBottom: "border-b-rose-200",
+    coverBg: "bg-rose-100 dark:bg-rose-900/40",
+    borderBottom: "border-b-rose-200 dark:border-b-rose-900",
     hoverRing: "hover:ring-rose-200",
-    badgeBg: "bg-rose-50",
-    badgeText: "text-rose-700",
+    badgeBg: "bg-rose-50 dark:bg-rose-950/40",
+    badgeText: "text-rose-700 dark:text-rose-300",
   },
   {
-    coverBg: "bg-sky-100",
-    borderBottom: "border-b-sky-200",
+    coverBg: "bg-sky-100 dark:bg-sky-900/40",
+    borderBottom: "border-b-sky-200 dark:border-b-sky-900",
     hoverRing: "hover:ring-sky-200",
-    badgeBg: "bg-sky-50",
-    badgeText: "text-sky-700",
+    badgeBg: "bg-sky-50 dark:bg-sky-950/40",
+    badgeText: "text-sky-700 dark:text-sky-300",
   },
 ];
 
@@ -273,7 +273,7 @@ export default function StoryTimePage() {
   const generatedStoryText = `Once upon a time, there was ${currentHero.label} ${currentPlace.label} ${currentQuest.label}`;
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans flex flex-col justify-between px-4 py-6 sm:px-8 sm:py-8">
       {/* Persistent Sticker Album Dock */}
       <StickerAlbumModal schoolSlug={effectiveSlug} />
 
@@ -282,30 +282,30 @@ export default function StoryTimePage() {
         <nav className="flex items-center justify-between gap-4">
           <Link
             href={slug ? `/admin/${slug}/play` : "/play"}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 transition active:scale-95"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 dark:border-slate-800 transition active:scale-95"
           >
-            <HiArrowLeft className="w-4 h-4 text-slate-500" />
+            <HiArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <span>Back to Play Hub</span>
           </Link>
 
-          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold shadow-sm">
+          <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] dark:bg-slate-950 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-extrabold shadow-sm">
             <HiStar className="w-4 h-4 text-amber-400" />
             <span>{stars} Stars</span>
           </div>
         </nav>
 
         {/* Story Time Hero Header */}
-        <header className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200/80 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+        <header className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-5">
           <div className="flex items-center gap-4 sm:gap-5">
-            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-violet-100 border-2 border-violet-200 flex items-center justify-center text-violet-600 shrink-0">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-violet-100 dark:bg-violet-900/40 border-2 border-violet-200 dark:border-violet-900 flex items-center justify-center text-violet-600 dark:text-violet-400 shrink-0">
               <HiBookOpen className="w-9 h-9 sm:w-10 sm:h-10" />
             </div>
 
             <div>
-              <h1 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-2xl sm:text-4xl font-black text-slate-900 dark:text-white tracking-tight">
                 Story Time Library
               </h1>
-              <p className="text-sm sm:text-base text-slate-500 font-medium mt-1">
+              <p className="text-sm sm:text-base text-slate-500 dark:text-slate-400 font-medium mt-1">
                 Open a picture book to read, listen, and explore magical worlds
               </p>
             </div>
@@ -322,7 +322,7 @@ export default function StoryTimePage() {
           <div className="flex items-center justify-between px-1">
             <h2
               id="story-shelf-heading"
-              className="text-xl sm:text-2xl font-black text-slate-800 tracking-tight"
+              className="text-xl sm:text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight"
             >
               Pick a Picture Book
             </h2>
@@ -336,12 +336,12 @@ export default function StoryTimePage() {
               {[1, 2, 3].map((n) => (
                 <div
                   key={n}
-                  className="h-72 rounded-3xl bg-white border border-slate-200/80 p-5 animate-pulse flex flex-col justify-between"
+                  className="h-72 rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 animate-pulse flex flex-col justify-between"
                 >
-                  <div className="h-36 w-full rounded-2xl bg-slate-100" />
+                  <div className="h-36 w-full rounded-2xl bg-slate-100 dark:bg-slate-800" />
                   <div className="space-y-2 pt-3">
-                    <div className="h-5 w-3/4 rounded-lg bg-slate-100" />
-                    <div className="h-4 w-full rounded-lg bg-slate-100" />
+                    <div className="h-5 w-3/4 rounded-lg bg-slate-100 dark:bg-slate-800" />
+                    <div className="h-4 w-full rounded-lg bg-slate-100 dark:bg-slate-800" />
                   </div>
                 </div>
               ))}
@@ -357,7 +357,7 @@ export default function StoryTimePage() {
                     key={story.id}
                     type="button"
                     onClick={() => handleStorySelect(story)}
-                    className={`group bg-white rounded-3xl p-5 text-left border border-slate-200/80 border-b-4 ${story.theme.borderBottom} shadow-sm hover:shadow-md hover:-translate-y-1 active:translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between focus:outline-none focus:ring-4 ${story.theme.hoverRing}`}
+                    className={`group bg-white dark:bg-slate-900 rounded-3xl p-5 text-left border border-slate-200/80 dark:border-slate-800 border-b-4 ${story.theme.borderBottom} shadow-sm hover:shadow-md hover:-translate-y-1 active:translate-y-0.5 transition-all duration-200 cursor-pointer flex flex-col justify-between focus:outline-none focus:ring-4 ${story.theme.hoverRing}`}
                   >
                     {/* Illustrated Book Cover */}
                     <div
@@ -381,12 +381,12 @@ export default function StoryTimePage() {
                         </span>
                       )}
 
-                      <div className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/95 group-hover:bg-[#5B46E8] text-slate-600 group-hover:text-white flex items-center justify-center shadow-sm transition-colors">
+                      <div className="absolute top-3 right-3 w-9 h-9 rounded-full bg-white/95 dark:bg-slate-900/95 group-hover:bg-[#5B46E8] text-slate-600 dark:text-slate-300 group-hover:text-white flex items-center justify-center shadow-sm transition-colors">
                         <HiPlay className="w-4 h-4 translate-x-0.5" />
                       </div>
 
-                      <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/90 text-slate-700 text-[11px] font-extrabold shadow-2xs">
-                        <HiClock className="w-3.5 h-3.5 text-slate-500" />
+                      <span className="absolute bottom-2.5 left-2.5 inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-white/90 dark:bg-slate-900/90 text-slate-700 dark:text-slate-200 text-[11px] font-extrabold shadow-2xs">
+                        <HiClock className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                         <span>{story.readTime}</span>
                       </span>
                     </div>
@@ -398,10 +398,10 @@ export default function StoryTimePage() {
                       >
                         {story.themeTag}
                       </span>
-                      <h3 className="text-lg sm:text-xl font-black text-slate-800 group-hover:text-[#5B46E8] transition-colors leading-snug">
+                      <h3 className="text-lg sm:text-xl font-black text-slate-800 dark:text-slate-100 group-hover:text-[#5B46E8] transition-colors leading-snug">
                         {story.title}
                       </h3>
-                      <p className="text-xs sm:text-sm text-slate-500 font-medium leading-relaxed line-clamp-2">
+                      <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium leading-relaxed line-clamp-2">
                         {story.summary}
                       </p>
                     </div>
@@ -415,7 +415,7 @@ export default function StoryTimePage() {
         {/* Interactive Magic Story Starter Spinner */}
         <section
           aria-labelledby="story-spinner-heading"
-          className="bg-white rounded-3xl p-6 sm:p-7 border border-slate-200/80 shadow-sm space-y-5"
+          className="bg-white dark:bg-slate-900 rounded-3xl p-6 sm:p-7 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-5"
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
@@ -425,11 +425,11 @@ export default function StoryTimePage() {
               <div>
                 <h2
                   id="story-spinner-heading"
-                  className="text-base sm:text-lg font-black text-slate-900"
+                  className="text-base sm:text-lg font-black text-slate-900 dark:text-white"
                 >
                   Magic Story Idea Spinner
                 </h2>
-                <p className="text-xs font-medium text-slate-500">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
                   Spin to invent your own bedtime tale{" "}
                   {storyStarClaimed && "• +1 Storyteller Star Earned!"}
                 </p>
@@ -440,7 +440,7 @@ export default function StoryTimePage() {
               <button
                 type="button"
                 onClick={() => speakWord(generatedStoryText)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#F8F9FA] hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-extrabold transition cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#F8F9FA] dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 text-xs font-extrabold transition cursor-pointer"
               >
                 <HiSpeakerWave className="w-4 h-4 text-[#5B46E8]" />
                 <span>Hear Idea</span>
@@ -458,37 +458,37 @@ export default function StoryTimePage() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-slate-200/80 flex items-center gap-3">
+            <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3">
               <span className="text-3xl select-none">{currentHero.emoji}</span>
               <div>
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
                   1. Hero
                 </span>
-                <span className="text-xs sm:text-sm font-extrabold text-slate-800 capitalize">
+                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 capitalize">
                   {currentHero.label}
                 </span>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-slate-200/80 flex items-center gap-3">
+            <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3">
               <span className="text-3xl select-none">{currentPlace.emoji}</span>
               <div>
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
                   2. Setting
                 </span>
-                <span className="text-xs sm:text-sm font-extrabold text-slate-800">
+                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">
                   {currentPlace.label}
                 </span>
               </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-[#F8F9FA] border border-slate-200/80 flex items-center gap-3">
+            <div className="p-4 rounded-2xl bg-[#F8F9FA] dark:bg-slate-950 border border-slate-200/80 dark:border-slate-800 flex items-center gap-3">
               <span className="text-3xl select-none">{currentQuest.emoji}</span>
               <div>
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400 block">
                   3. Adventure
                 </span>
-                <span className="text-xs sm:text-sm font-extrabold text-slate-800">
+                <span className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">
                   {currentQuest.label}
                 </span>
               </div>

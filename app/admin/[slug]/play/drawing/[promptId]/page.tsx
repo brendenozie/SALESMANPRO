@@ -448,12 +448,12 @@ export default function DrawingCanvasPage() {
 
   if (isLoading || !currentPromptData) {
     return (
-      <div className="min-h-screen bg-[#F8F9FA] flex items-center justify-center p-6">
-        <div className="bg-white rounded-3xl p-8 border border-slate-200/80 shadow-sm text-center space-y-3 max-w-sm w-full">
-          <div className="w-14 h-14 rounded-2xl bg-sky-100 text-sky-600 flex items-center justify-center mx-auto animate-pulse">
+      <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-8 border border-slate-200/80 dark:border-slate-800 shadow-sm text-center space-y-3 max-w-sm w-full">
+          <div className="w-14 h-14 rounded-2xl bg-sky-100 dark:bg-sky-900/40 text-sky-600 dark:text-sky-400 flex items-center justify-center mx-auto animate-pulse">
             <HiPaintBrush className="w-7 h-7" />
           </div>
-          <p className="text-base font-black text-slate-800">
+          <p className="text-base font-black text-slate-800 dark:text-slate-100">
             Setting up your art easel...
           </p>
         </div>
@@ -462,20 +462,20 @@ export default function DrawingCanvasPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F8F9FA] text-slate-800 font-sans px-4 py-5 sm:px-8 sm:py-6 flex flex-col justify-between">
+    <div className="min-h-screen bg-[#F8F9FA] dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans px-4 py-5 sm:px-8 sm:py-6 flex flex-col justify-between">
       <div className="max-w-5xl mx-auto w-full space-y-5">
         {/* Top Studio Header Bar */}
         <nav className="flex flex-wrap items-center justify-between gap-3">
           <Link
             href={slug ? `/admin/${slug}/play/drawing` : "/play/drawing"}
-            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white text-slate-700 hover:text-slate-900 hover:bg-slate-100 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 transition active:scale-95"
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold shadow-sm border border-slate-200/80 dark:border-slate-800 transition active:scale-95"
           >
-            <HiArrowLeft className="w-4 h-4 text-slate-500" />
+            <HiArrowLeft className="w-4 h-4 text-slate-500 dark:text-slate-400" />
             <span>All Drawing Ideas</span>
           </Link>
 
           <div className="flex items-center gap-2.5">
-            <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] border border-amber-200 text-amber-700 text-xs sm:text-sm font-extrabold shadow-sm">
+            <div className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-2xl bg-[#FFFBEB] dark:bg-slate-950 border border-amber-200 dark:border-amber-900 text-amber-700 dark:text-amber-300 text-xs sm:text-sm font-extrabold shadow-sm">
               <HiStar className="w-4 h-4 text-amber-400" />
               <span>{stars} Stars</span>
             </div>
@@ -483,7 +483,7 @@ export default function DrawingCanvasPage() {
             <button
               type="button"
               onClick={handleOpenCertificate}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 text-[#5B46E8] text-xs sm:text-sm font-extrabold transition active:scale-95 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-[#ECE8FF] hover:bg-indigo-100 dark:hover:bg-indigo-900/40 text-[#5B46E8] text-xs sm:text-sm font-extrabold transition active:scale-95 cursor-pointer"
             >
               <HiAcademicCap className="w-4 h-4" />
               <span>Print Diploma</span>
@@ -492,16 +492,16 @@ export default function DrawingCanvasPage() {
         </nav>
 
         {/* Prompt Instruction Banner */}
-        <header className="bg-white rounded-3xl p-5 sm:p-6 border border-slate-200/80 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <header className="bg-white dark:bg-slate-900 rounded-3xl p-5 sm:p-6 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="flex items-start sm:items-center gap-4">
-            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-100 border border-amber-200 flex items-center justify-center text-3xl sm:text-4xl shrink-0 select-none">
+            <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-amber-100 dark:bg-amber-900/40 border border-amber-200 dark:border-amber-900 flex items-center justify-center text-3xl sm:text-4xl shrink-0 select-none">
               {currentPromptData.emoji}
             </div>
             <div>
-              <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+              <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
                 {currentPromptData.title}
               </h1>
-              <p className="text-xs sm:text-sm text-slate-500 font-medium mt-1 leading-relaxed max-w-2xl">
+              <p className="text-xs sm:text-sm text-slate-500 dark:text-slate-400 font-medium mt-1 leading-relaxed max-w-2xl">
                 {currentPromptData.guidance}
               </p>
             </div>
@@ -516,7 +516,7 @@ export default function DrawingCanvasPage() {
         </header>
 
         {/* Studio Mode Switcher & Tracing Shelf */}
-        <div className="bg-white rounded-3xl p-3.5 sm:p-4 border border-slate-200/80 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-slate-800 shadow-sm flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -524,7 +524,7 @@ export default function DrawingCanvasPage() {
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
                 !isTracingMode
                   ? "bg-[#5B46E8] text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70"
               }`}
             >
               <HiPaintBrush className="w-4 h-4" />
@@ -537,7 +537,7 @@ export default function DrawingCanvasPage() {
               className={`inline-flex items-center gap-2 px-4 py-2 rounded-2xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
                 isTracingMode
                   ? "bg-[#5B46E8] text-white shadow-sm"
-                  : "bg-slate-100 text-slate-600 hover:bg-slate-200/70"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700/70"
               }`}
             >
               <HiPencil className="w-4 h-4" />
@@ -558,7 +558,7 @@ export default function DrawingCanvasPage() {
                   className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl font-black text-sm flex items-center justify-center transition cursor-pointer ${
                     activeTemplate === tpl
                       ? "bg-amber-400 text-amber-950 shadow-xs scale-105"
-                      : "bg-[#F8F9FA] text-slate-700 hover:bg-amber-100 border border-slate-200"
+                      : "bg-[#F8F9FA] dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-amber-100 dark:hover:bg-amber-900/40 border border-slate-200 dark:border-slate-800"
                   }`}
                 >
                   {tpl}
@@ -569,8 +569,8 @@ export default function DrawingCanvasPage() {
         </div>
 
         {/* Main Art Easel Canvas */}
-        <div className="bg-white rounded-3xl p-3 sm:p-4 border border-slate-200/90 border-b-4 border-b-slate-200 shadow-sm">
-          <div className="relative w-full aspect-[16/9] max-h-[520px] bg-white rounded-2xl overflow-hidden border-2 border-slate-200/80">
+        <div className="bg-white dark:bg-slate-900 rounded-3xl p-3 sm:p-4 border border-slate-200/90 dark:border-slate-800 border-b-4 border-b-slate-200 dark:border-b-slate-800 shadow-sm">
+          <div className="relative w-full aspect-[16/9] max-h-[520px] bg-white dark:bg-slate-900 rounded-2xl overflow-hidden border-2 border-slate-200/80 dark:border-slate-800">
             <canvas
               ref={canvasRef}
               width={960}
@@ -579,12 +579,12 @@ export default function DrawingCanvasPage() {
               onPointerMove={draw}
               onPointerUp={stopDrawing}
               onPointerCancel={stopDrawing}
-              className="w-full h-full cursor-crosshair bg-white touch-none block"
+              className="w-full h-full cursor-crosshair bg-white dark:bg-slate-900 touch-none block"
             />
           </div>
 
           {/* Tactile Crayon & Action Dock */}
-          <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+          <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-4">
             {/* Crayon Swatches + Eraser */}
             <div className="flex flex-wrap items-center gap-2">
               {PALETTE_COLORS.map((c) => {
@@ -617,8 +617,8 @@ export default function DrawingCanvasPage() {
                 onClick={() => setIsEraser((prev) => !prev)}
                 className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-2xl text-xs font-extrabold border transition cursor-pointer ml-1 ${
                   isEraser
-                    ? "bg-rose-100 border-rose-300 text-rose-700"
-                    : "bg-[#F8F9FA] border-slate-200 text-slate-600 hover:bg-slate-100"
+                    ? "bg-rose-100 dark:bg-rose-900/40 border-rose-300 text-rose-700 dark:text-rose-300"
+                    : "bg-[#F8F9FA] dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                 }`}
                 title="Eraser"
               >
@@ -628,7 +628,7 @@ export default function DrawingCanvasPage() {
             </div>
 
             {/* Visual Brush Size Picker */}
-            <div className="flex items-center gap-1.5 bg-[#F8F9FA] p-1.5 rounded-2xl border border-slate-200/80">
+            <div className="flex items-center gap-1.5 bg-[#F8F9FA] dark:bg-slate-950 p-1.5 rounded-2xl border border-slate-200/80 dark:border-slate-800">
               {BRUSH_SIZES.map((b) => {
                 const active = brushSize === b.size;
                 return (
@@ -638,8 +638,8 @@ export default function DrawingCanvasPage() {
                     onClick={() => setBrushSize(b.size)}
                     className={`w-9 h-9 rounded-xl flex items-center justify-center transition cursor-pointer ${
                       active
-                        ? "bg-white text-[#5B46E8] shadow-xs border border-slate-200"
-                        : "text-slate-500 hover:bg-white/60"
+                        ? "bg-white dark:bg-slate-900 text-[#5B46E8] shadow-xs border border-slate-200 dark:border-slate-800"
+                        : "text-slate-500 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-900/60"
                     }`}
                     title={`${b.label} brush`}
                     aria-label={`${b.label} brush`}
@@ -660,7 +660,7 @@ export default function DrawingCanvasPage() {
                 type="button"
                 onClick={handleUndo}
                 disabled={!canUndo}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white hover:bg-slate-50 disabled:opacity-45 text-slate-700 border border-slate-200 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer disabled:cursor-not-allowed"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-45 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer disabled:cursor-not-allowed"
                 title="Undo last stroke"
               >
                 <HiArrowUturnLeft className="w-4 h-4" />
@@ -670,7 +670,7 @@ export default function DrawingCanvasPage() {
               <button
                 type="button"
                 onClick={clearCanvas}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white hover:bg-rose-50 text-rose-600 border border-slate-200 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-2xl bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-600 dark:text-rose-400 border border-slate-200 dark:border-slate-800 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer"
               >
                 <HiTrash className="w-4 h-4" />
                 <span>Clear</span>

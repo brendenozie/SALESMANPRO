@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
+import { useTheme } from "next-themes";
 import { Toaster, toast } from "react-hot-toast";
 import { 
   ShoppingBagIcon, 
@@ -12,8 +13,6 @@ import {
   ArrowPathIcon,
   BeakerIcon,
   CheckCircleIcon,
-  SunIcon,
-  MoonIcon
 } from "@heroicons/react/24/outline";
 
 interface Acquisition {
@@ -34,23 +33,9 @@ interface Props {
 const LibraryAcquisitionsClient: React.FC<Props> = ({ initialOrders = [], schoolId = "" }) => {
   const [orders, setOrders] = useState<Acquisition[]>(initialOrders);
   const [filter, setFilter] = useState('All Stages');
-  const [theme, setTheme] = useState<"light" | "dark">("light");
+  const theme = useTheme().resolvedTheme;
 
-  // Sync Theme
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else if (window.matchMedia("(prefers-color-scheme: dark)").matches) {
-      setTheme("dark");
-    }
-  }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("theme", nextTheme);
-  };
 
   const filteredOrders = useMemo(() => {
     if (filter === 'All Stages') return orders;
@@ -105,12 +90,6 @@ const LibraryAcquisitionsClient: React.FC<Props> = ({ initialOrders = [], school
             </div>
 
             <div className="flex items-center gap-3 w-full xl:w-auto">
-              {/* <button 
-                onClick={toggleTheme}
-                className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl hover:border-lime-500/50 transition-colors"
-              >
-                {theme === "dark" ? <SunIcon className="h-5 w-5 text-orange-400" /> : <MoonIcon className="h-5 w-5 text-slate-600" />}
-              </button> */}
 
               <div className="relative flex-grow xl:w-48">
                 <FunnelIcon className="h-4 w-4 absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />

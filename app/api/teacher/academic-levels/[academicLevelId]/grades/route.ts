@@ -1,11 +1,12 @@
 // app/api/teacher/academic-levels/[academicLevelId]/grades/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
+import { scopedStudentWhere } from "@/lib/school/portalAccess";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
-async function getGrades(req: Request, { params }: { params: { academicLevelId: string } }) {
-  const { academicLevelId } = params;
+async function getGrades(req: Request, context: any) {
+  const { academicLevelId } = context.params;
     if (!isValidObjectId(academicLevelId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
@@ -33,25 +34,27 @@ async function getGrades(req: Request, { params }: { params: { academicLevelId: 
   const companyId = educator.companyId;
 
   // Build dynamic where clause
-  const whereClause: any = {
-    academicLevelAtTimeOfGradingId: academicLevelId,
-    companyId,
-  };
+  const classId = searchParams.get("classId");
+  const pupils = await prisma.studentAcademicLevel.findMany({
+    where: { academicLevelId, ...(classId ? { classRoomId: classId } : {}), student: { companyId, ...scopedStudentWhere(context.scope) } },
+    select: { studentId: true },
+  });
+  const whereClause: any = { companyId, studentId: { in: pupils.map((p) => p.studentId) } };
   if (courseId) whereClause.courseId = courseId;
-  if (studentId) whereClause.studentId = studentId;
+  if (studentId) whereClause.AND = [{ studentId }];
   if (examId) whereClause.examId = examId;
 
   const grades = await prisma.grade.findMany({
     take: 500,
     where: whereClause,
     include: {
-      student: { select: { id: true, user: { select: { name: true, email: true } } } },
+      student: { select: { id: true, firstName: true, lastName: true, user: { select: { name: true, email: true } } } },
       course: { select: { id: true, title: true } },
       exam: { select: { id: true, title: true, type: true } },
       academicLevelAtTimeOfGrading: { select: { id: true, name: true } },
     },
     orderBy: [
-      { student: { user: { name: "asc" } } },
+      { student: { firstName: "asc" } },
       { course: { title: "asc" } },
       { createdAt: "asc" },
     ],
@@ -66,17 +69,17 @@ async function getGrades(req: Request, { params }: { params: { academicLevelId: 
     createdAt: grade.createdAt?.toISOString(),
     updatedAt: grade.updatedAt?.toISOString(),
     studentId: grade.student.id,
-    studentName: grade.student.user?.name || "N/A",
+    studentName: grade.student.user?.name || `${grade.student.firstName} ${grade.student.lastName}`.trim(),
     studentEmail: grade.student.user?.email || "N/A",
     courseId: grade.course.id,
     courseTitle: grade.course.title,
     examId: grade.exam?.id || null,
     examTitle: grade.exam?.title || null,
     examType: grade.exam?.type || null,
-    academicLevelAtTimeOfGradeName: grade.academicLevelAtTimeOfGrading.name,
+    academicLevelAtTimeOfGradeName: grade.academicLevelAtTimeOfGrading?.name || null,
   }));
 
   return formatResponse(true, formattedGrades, "Grades fetched successfully", 200);
 }
 
-export const GET = withApiHandler(getGrades, { requireAuth: true });
+export const GET = withTeacherApi(getGrades);

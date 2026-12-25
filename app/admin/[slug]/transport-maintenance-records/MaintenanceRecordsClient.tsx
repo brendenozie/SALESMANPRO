@@ -13,8 +13,6 @@ import {
   PlusIcon,
   ArrowPathIcon,
   XMarkIcon,
-  SunIcon,
-  MoonIcon
 } from "@heroicons/react/24/outline";
 import { format, startOfMonth } from "date-fns";
 
@@ -30,7 +28,6 @@ const MaintenanceRecordsClient = ({ initialData, schoolId }: MaintenanceRecordsC
   const [records, setRecords] = useState(initialData.records || []);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
 
   // Form States
   const [formData, setFormData] = useState({
@@ -41,31 +38,7 @@ const MaintenanceRecordsClient = ({ initialData, schoolId }: MaintenanceRecordsC
     status: "SCHEDULED"
   });
 
-  // Sync / Configure Light and Dark theme toggles
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const initialTheme = savedTheme || (systemPrefersDark ? "dark" : "light");
-    setTheme(initialTheme);
-    
-    if (initialTheme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("theme", nextTheme);
-    
-    if (nextTheme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  };
 
   // Dynamic calculations based on state records
   const activeRepairs = records.filter(
@@ -179,18 +152,6 @@ const MaintenanceRecordsClient = ({ initialData, schoolId }: MaintenanceRecordsC
           </div>
 
           <div className="flex gap-3 w-full md:w-auto justify-end items-center">
-            {/* Theme Toggle */}
-            {/* <button
-              onClick={toggleTheme}
-              aria-label="Toggle Theme"
-              className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl transition-all shadow-sm active:scale-95 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {theme === "dark" ? (
-                <SunIcon className="h-5 w-5 text-yellow-400" />
-              ) : (
-                <MoonIcon className="h-5 w-5 text-slate-600" />
-              )}
-            </button> */}
 
             <button 
               onClick={handleExportCSV}

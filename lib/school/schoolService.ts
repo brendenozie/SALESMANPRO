@@ -10,7 +10,9 @@
  */
 
 import prisma from "@/server/db/prismadb";
+import { markPercent } from "@/lib/school/portalData";
 import { isUnset } from "@/lib/isUnset";
+import { computeWeightedSubjectAverage, getEffectiveGradingPolicy } from "@/lib/school/assessmentPolicyService";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // TYPES
@@ -53,7 +55,7 @@ export interface StudentOverview {
   pendingAssignments: number;
   averageGrade: number | null;
   completedLessons: number;
-  attendanceRate: number; // 0-100
+  attendanceRate: number | null; // 0-100, null without a register
   upcomingAssignments: Array<{
     id: string;
     title: string;
@@ -75,7 +77,7 @@ export interface ParentChildSummary {
     admissionNumber: string;
     currentClass?: string;
   };
-  attendanceRate: number;
+  attendanceRate: number | null;
   averageGrade: number | null;
   pendingFeeBalance: number;
   pendingAssignments: number;
@@ -103,6 +105,7 @@ export interface ReportCardData {
   overallAverage: number;
   overallLetterGrade: string;
   totalAbsences: number;
+  attendance: { present: number; absent: number; total: number };
   classRank: number | null;
   principalComment?: string;
   generatedAt: Date;
@@ -164,7 +167,7 @@ export async function getSchoolDashboardStats(
     // Attendance: present records today
     prisma.attendanceRecord.count({
       where: {
-        companyId,
+        student: { companyId },
         date: { gte: today, lt: tomorrow },
         status: "PRESENT",
       },
@@ -256,7 +259,7 @@ export async function getPrincipalActionableInsights(
         select: { classroomId: true },
       }),
       prisma.grade.findMany({
-        where: { companyId, score: { not: null } },
+        where: { companyId, assessmentStatus: "ASSESSED" },
         include: { course: { select: { title: true } } },
         take: 200,
       }),
@@ -277,7 +280,7 @@ export async function getPrincipalActionableInsights(
     const title = g.course?.title;
     if (!title || typeof g.score !== "number") continue;
     if (!byCourse.has(title)) byCourse.set(title, []);
-    byCourse.get(title)!.push(g.score);
+    byCourse.get(title)!.push(markPercent(g.score, g.maxScore));
   }
   const subjectPerformance = Array.from(byCourse.entries())
     .slice(0, 5)
@@ -362,7 +365,7 @@ export async function getTeacherWorkload(
     prisma.classSchedule.findMany({
       where: {
         companyId,
-        dayOfWeek: currentDayName,
+        dayOfWeek: { equals: currentDayName, mode: "insensitive" },
         course: { id: { in: courseIds } },
       },
       include: {
@@ -396,8 +399,8 @@ export async function getTeacherWorkload(
       id: s.id,
       subject: s.course?.title ?? "—",
       classroom: s.classroom?.name ?? "—",
-      startTime: s.startTime instanceof Date ? s.startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : String(s.startTime),
-      endTime: s.endTime instanceof Date ? s.endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : String(s.endTime),
+      startTime: s.startTime instanceof Date ? s.startTime.toISOString().slice(11, 16) : String(s.startTime),
+      endTime: s.endTime instanceof Date ? s.endTime.toISOString().slice(11, 16) : String(s.endTime),
     })),
     recentSubmissions: recentSubmissions.map((sub) => ({
       id: sub.id,
@@ -457,7 +460,6 @@ export async function getStudentOverview(
     prisma.attendanceRecord.findMany({
       where: {
         studentId,
-        companyId,
         date: { gte: thirtyDaysAgo },
       },
       select: { status: true },
@@ -499,12 +501,12 @@ export async function getStudentOverview(
       : null;
 
   const presentDays = attendanceRecords.filter(
-    (a) => a.status === "PRESENT"
+    (a) => a.status === "PRESENT" || a.status === "TARDY"
   ).length;
   const attendanceRate =
     attendanceRecords.length > 0
       ? Math.round((presentDays / attendanceRecords.length) * 100)
-      : 100;
+      : null;
 
   return {
     enrolledCourses: enrollments.length,
@@ -550,12 +552,11 @@ export async function getParentChildrenSummaries(
       const thirtyDaysAgo = new Date();
       thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
-      const [attendanceRecords, grades, feeRecord, enrollments] =
+      const [attendanceRecords, grades, feeRecord] =
         await Promise.all([
           prisma.attendanceRecord.findMany({
             where: {
               studentId: child.id,
-              companyId,
               date: { gte: thirtyDaysAgo },
             },
             select: { status: true },
@@ -572,18 +573,15 @@ export async function getParentChildrenSummaries(
             },
             select: { amountPaid: true, appliedFeeItems: true },
           }),
-          prisma.courseEnrollment.count({
-            where: { studentId: child.id, companyId },
-          }),
         ]);
 
       const presentDays = attendanceRecords.filter(
-        (a) => a.status === "PRESENT"
+        (a) => a.status === "PRESENT" || a.status === "TARDY"
       ).length;
       const attendanceRate =
         attendanceRecords.length > 0
           ? Math.round((presentDays / attendanceRecords.length) * 100)
-          : 100;
+          : null;
 
       const scores = grades.map((g) => g.score).filter(Boolean) as number[];
       const averageGrade =
@@ -609,7 +607,9 @@ export async function getParentChildrenSummaries(
         attendanceRate,
         averageGrade,
         pendingFeeBalance,
-        pendingAssignments: enrollments,
+        pendingAssignments: await prisma.courseAssignment.count({
+          where: { status: "Published", dueDate: { gte: new Date() }, course: { companyId, enrollments: { some: { studentId: child.id } } }, submissions: { none: { studentId: child.id } } },
+        }),
         recentGrades: grades.map((g) => ({
           subject: g.course?.title ?? "—",
           score: g.score ?? 0,
@@ -631,9 +631,9 @@ export async function generateReportCard(
   termId: string,
   companyId: string
 ): Promise<ReportCardData> {
-  const [student, term, enrollments] = await Promise.all([
-    prisma.student.findUniqueOrThrow({
-      where: { id: studentId },
+  const [student, term, policy] = await Promise.all([
+    prisma.student.findFirstOrThrow({
+      where: { id: studentId, companyId },
       select: {
         id: true,
         firstName: true,
@@ -642,69 +642,63 @@ export async function generateReportCard(
         currentClass: true,
       },
     }),
-    prisma.term.findUniqueOrThrow({
-      where: { id: termId },
+    prisma.term.findFirstOrThrow({
+      where: { id: termId, companyId },
       select: { id: true, name: true, startDate: true, endDate: true, academicYear: { select: { name: true } } },
     }),
-    prisma.courseEnrollment.findMany({
-      where: { studentId, companyId },
-      include: { course: { select: { id: true, title: true } } },
+    getEffectiveGradingPolicy(companyId),
+  ]);
+
+  const [grades, examSubmissions, register] = await Promise.all([
+    prisma.grade.findMany({
+      where: { studentId, companyId, termId },
+      select: { courseId: true, score: true, maxScore: true, assessmentStatus: true, examId: true, courseAssignmentId: true, comments: true, course: { select: { title: true } } },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.examSubmission.findMany({
+      where: { studentId, exam: { companyId, termId } },
+      select: { score: true, examId: true, exam: { select: { totalPoints: true, courseId: true, course: { select: { title: true } } } } },
+    }),
+    prisma.attendanceRecord.findMany({
+      where: { studentId, date: { gte: term.startDate, lte: new Date(term.endDate.getTime() + 24 * 60 * 60 * 1000 - 1) } },
+      select: { status: true },
     }),
   ]);
 
-  const subjectResults = await Promise.all(
-    enrollments.map(async (enrollment) => {
-      const courseId = enrollment.courseId;
+  const bySubject = new Map<string, { title: string; marks: any[] }>();
+  const add = (courseId: string, title: string, mark: any) => {
+    const entry = bySubject.get(courseId) || { title, marks: [] };
+    entry.marks.push(mark);
+    bySubject.set(courseId, entry);
+  };
+  for (const g of grades) add(g.courseId, g.course?.title || "Subject", g);
+  // An exam already in the mark book is not counted a second time.
+  const examsInMarkBook = new Set(grades.map((g) => g.examId).filter(Boolean));
+  for (const sub of examSubmissions) {
+    if (typeof sub.score !== "number" || !sub.exam?.courseId || examsInMarkBook.has(sub.examId)) continue;
+    add(sub.exam.courseId, sub.exam.course?.title || "Subject", { score: sub.score, maxScore: sub.exam.totalPoints, examId: sub.examId });
+  }
 
-      const [grades, examSubmissions] = await Promise.all([
-        prisma.grade.findMany({
-          where: { studentId, courseId, companyId, termId },
-          select: { score: true, comments: true },
-        }),
-        prisma.examSubmission.findMany({
-          where: {
-            studentId,
-            exam: { courseId, companyId, termId },
-          },
-          select: { score: true },
-        }),
-      ]);
-
-      const allScores = [
-        ...grades.map((g) => g.score).filter(Boolean),
-        ...examSubmissions.map((e) => e.score).filter(Boolean),
-      ] as number[];
-
-      const averageScore =
-        allScores.length > 0
-          ? Math.round(allScores.reduce((a, b) => a + b, 0) / allScores.length)
-          : 0;
-
-      const teacherComment = grades[0]?.comments ?? undefined;
-
-      return {
-        courseId,
-        courseName: enrollment.course.title,
-        assignments: grades.length,
-        exams: examSubmissions.length,
-        averageScore,
-        letterGrade: scoreToLetterGrade(averageScore),
-        teacherComment,
-      };
-    })
-  );
-
-  const overallScores = subjectResults.map((s) => s.averageScore);
-  const overallAverage =
-    overallScores.length > 0
-      ? Math.round(overallScores.reduce((a, b) => a + b, 0) / overallScores.length)
-      : 0;
-
-  // Attendance for this student in the term period
-  const termStart = term.startDate || new Date();
-  const absences = await prisma.attendanceRecord.count({
-    where: { studentId, companyId, status: "ABSENT", date: { gte: termStart } },
+  // Subjects nobody has marked are left off rather than shown as a zero.
+  const subjectResults = Array.from(bySubject.entries()).flatMap(([courseId, { title, marks }]) => {
+    const { finalPercent } = computeWeightedSubjectAverage(marks, policy);
+    if (finalPercent === null) return [];
+    const averageScore = Math.round(finalPercent);
+    return [{
+      courseId,
+      courseName: title,
+      assignments: marks.filter((m) => !m.examId).length,
+      exams: marks.filter((m) => m.examId).length,
+      averageScore,
+      letterGrade: scoreToLetterGrade(averageScore),
+      teacherComment: marks.find((m) => m.comments)?.comments ?? undefined,
+    }];
   });
+
+  const overallAverage = subjectResults.length
+    ? Math.round(subjectResults.reduce((a, s) => a + s.averageScore, 0) / subjectResults.length)
+    : 0;
+  const absences = register.filter((r) => r.status === "ABSENT").length;
 
   return {
     student: {
@@ -721,8 +715,13 @@ export async function generateReportCard(
     },
     subjects: subjectResults,
     overallAverage,
-    overallLetterGrade: scoreToLetterGrade(overallAverage),
+    overallLetterGrade: subjectResults.length ? scoreToLetterGrade(overallAverage) : "N/A",
     totalAbsences: absences,
+    attendance: {
+      present: register.filter((r) => r.status === "PRESENT" || r.status === "TARDY").length,
+      absent: absences,
+      total: register.length,
+    },
     classRank: null, // computed separately when bulk-generating
     generatedAt: new Date(),
   };
@@ -739,8 +738,9 @@ export async function bulkGenerateReportCards(
 ): Promise<ReportCardData[]> {
   // Get all students in the classroom via StudentAcademicLevel
   const studentLinks = await prisma.studentAcademicLevel.findMany({
-    where: { classRoomId: classroomId },
+    where: { classRoomId: classroomId, student: { companyId } },
     select: { studentId: true },
+    distinct: ["studentId"],
   });
 
   const cards = await Promise.all(
@@ -772,7 +772,9 @@ export async function getAttendanceSummary(
 ) {
   const { classroomId, startDate, endDate } = options;
 
-  const where: Record<string, unknown> = { companyId };
+  // Through the pupils: older register entries were saved without the school's id.
+  const pupils = await prisma.student.findMany({ where: { companyId }, select: { id: true } });
+  const where: Record<string, unknown> = { studentId: { in: pupils.map((p) => p.id) } };
   if (classroomId) where.classroomId = classroomId;
   if (startDate || endDate) {
     where.date = {};
@@ -792,7 +794,7 @@ export async function getAttendanceSummary(
     absent,
     late,
     total,
-    rate: total > 0 ? Math.round((present / total) * 100) : 0,
+    rate: total > 0 ? Math.round(((present + late) / total) * 100) : null,
   };
 }
 
@@ -845,6 +847,16 @@ export async function getFinancialSummary(
 // COMPREHENSIVE PRINCIPAL / SCHOOL ADMIN DASHBOARD DATA (100% LIVE DB)
 // ─────────────────────────────────────────────────────────────────────────────
 
+/** The day's register entry of each pupil. A lesson's entry stands in only when the day's register was not taken. */
+function oneEntryPerPupil<T extends { studentId: string; classScheduleId: string | null }>(rows: T[]): T[] {
+  const chosen = new Map<string, T>();
+  for (const row of rows) {
+    const kept = chosen.get(row.studentId);
+    if (!kept || !row.classScheduleId || kept.classScheduleId) chosen.set(row.studentId, row);
+  }
+  return Array.from(chosen.values());
+}
+
 export interface PrincipalDashboardFilters {
   academicYears: Array<{ id: string; name: string; isActive: boolean }>;
   terms: Array<{ id: string; name: string; academicYearId: string; isActive: boolean }>;
@@ -880,6 +892,9 @@ export interface PrincipalDashboardPayload {
     totalAcademicLevels: number;
     totalCourses: number;
     incompleteStudentRecordsCount: number;
+    /** Admission applications and website enquiries nobody has opened. */
+    newApplications: number;
+    newEnquiries: number;
   };
   attendance: {
     rateToday: number | null;
@@ -956,10 +971,10 @@ export async function getPrincipalDashboardData(
   } = {}
 ): Promise<PrincipalDashboardPayload> {
   const now = new Date();
+  // Registers are stored by calendar day in UTC (lib/school/register.ts), so the dashboard's day is the same one.
   const today = new Date(now);
-  today.setHours(0, 0, 0, 0);
-  const tomorrow = new Date(today);
-  tomorrow.setDate(tomorrow.getDate() + 1);
+  today.setUTCHours(0, 0, 0, 0);
+  const tomorrow = new Date(today.getTime() + 24 * 60 * 60 * 1000);
 
   const fourteenDaysAhead = new Date(today);
   fourteenDaysAhead.setDate(fourteenDaysAhead.getDate() + 14);
@@ -1020,16 +1035,16 @@ export async function getPrincipalDashboardData(
     ...(filteredStudentIds !== null ? { id: { in: filteredStudentIds } } : {}),
   };
 
-  const attendanceWhereBase: any = {
-    companyId,
-    ...(selectedLevelId ? { academicLevelId: selectedLevelId } : {}),
-  };
+  // Through the pupils: older register entries were saved without the school's id, and some without a level.
+  const pupilIds = filteredStudentIds ?? (await prisma.student.findMany({ where: { companyId }, select: { id: true } })).map((s) => s.id);
+  const attendanceWhereBase: any = { studentId: { in: pupilIds } };
 
   const gradeWhereBase: any = {
     companyId,
     ...(activeAcademicYear && options.academicYearId ? { academicYearId: activeAcademicYear.id } : {}),
     ...(activeTerm && options.termId ? { termId: activeTerm.id } : {}),
-    ...(selectedLevelId ? { academicLevelAtTimeOfGradingId: selectedLevelId } : {}),
+    ...(filteredStudentIds ? { studentId: { in: filteredStudentIds } } : {}),
+    assessmentStatus: "ASSESSED",
   };
 
   const feeWhereBase: any = {
@@ -1053,6 +1068,8 @@ export async function getPrincipalDashboardData(
     prevAttendanceRow,
     markingBacklogCount,
     pendingExamGradingCount,
+    newApplications,
+    newEnquiries,
     grades,
     upcomingExams,
     upcomingEvents,
@@ -1097,11 +1114,13 @@ export async function getPrincipalDashboardData(
     prisma.course.count({ where: { companyId, status: "PUBLISHED" } }),
     prisma.attendanceRecord.findMany({
       where: { ...attendanceWhereBase, date: { gte: today, lt: tomorrow } },
-      select: { status: true, classroomId: true },
+      orderBy: { createdAt: "asc" },
+      select: { studentId: true, status: true, classroomId: true, classScheduleId: true },
     }),
     prisma.attendanceRecord.findMany({
       where: { ...attendanceWhereBase, date: { gte: sevenDaysAgo, lt: tomorrow } },
-      select: { date: true, status: true },
+      orderBy: { createdAt: "asc" },
+      select: { studentId: true, date: true, status: true, classScheduleId: true },
     }),
     prisma.attendanceRecord.findFirst({
       where: { ...attendanceWhereBase, date: { lt: today } },
@@ -1112,16 +1131,21 @@ export async function getPrincipalDashboardData(
       where: { course: { companyId }, AND: isUnset("grade") },
     }),
     prisma.examSubmission.count({
-      where: { exam: { companyId }, score: null },
+      where: { exam: { companyId }, AND: isUnset("score") },
     }),
+    prisma.inquiry.count({ where: { companyId, status: "New", kind: "ADMISSION" } }),
+    prisma.inquiry.count({ where: { companyId, status: "New", OR: [{ kind: { isSet: false } }, { kind: { not: "ADMISSION" } }] } }),
     prisma.grade.findMany({
       where: gradeWhereBase,
-      include: {
+      select: {
+        score: true,
+        maxScore: true,
+        studentId: true,
+        recordedById: true,
         course: { select: { title: true } },
         student: { select: { firstName: true, lastName: true } },
         recordedBy: { select: { user: { select: { name: true } } } },
       },
-      take: 500,
     }),
     prisma.exam.findMany({
       where: {
@@ -1186,14 +1210,16 @@ export async function getPrincipalDashboardData(
   let absentToday = 0;
   let excusedToday = 0;
   const markedClassroomIds = new Set<string>();
-  for (const row of todayAttendanceRows) {
+  // One entry a day for each pupil, however many lessons were also marked.
+  const todayByPupil = oneEntryPerPupil(todayAttendanceRows);
+  for (const row of todayByPupil) {
     if (row.classroomId) markedClassroomIds.add(row.classroomId);
     if (row.status === "PRESENT") presentToday++;
     else if (row.status === "TARDY") tardyToday++;
     else if (row.status === "ABSENT") absentToday++;
     else if (row.status === "EXCUSED") excusedToday++;
   }
-  const markedToday = todayAttendanceRows.length;
+  const markedToday = todayByPupil.length;
   const unmarkedToday = Math.max(0, totalStudents - markedToday);
   const rateToday =
     markedToday > 0 ? Math.round(((presentToday + tardyToday) / markedToday) * 100) : null;
@@ -1204,13 +1230,15 @@ export async function getPrincipalDashboardData(
   let previousDayLabel: string | null = null;
   if (prevAttendanceRow?.date) {
     const prevStart = new Date(prevAttendanceRow.date);
-    prevStart.setHours(0, 0, 0, 0);
+    prevStart.setUTCHours(0, 0, 0, 0);
     const prevEnd = new Date(prevStart);
     prevEnd.setDate(prevEnd.getDate() + 1);
-    const prevRows = await prisma.attendanceRecord.findMany({
+    const prevEntries = await prisma.attendanceRecord.findMany({
       where: { ...attendanceWhereBase, date: { gte: prevStart, lt: prevEnd } },
-      select: { status: true },
+      orderBy: { createdAt: "asc" },
+      select: { studentId: true, status: true, classScheduleId: true },
     });
+    const prevRows = oneEntryPerPupil(prevEntries);
     if (prevRows.length > 0) {
       const prevPresent = prevRows.filter((r) => r.status === "PRESENT" || r.status === "TARDY").length;
       previousDayRate = Math.round((prevPresent / prevRows.length) * 100);
@@ -1226,8 +1254,12 @@ export async function getPrincipalDashboardData(
     const key = d.toISOString().slice(0, 10);
     dailyMap.set(key, { present: 0, total: 0 });
   }
+  const recentByDay = new Map<string, typeof recentAttendanceRows>();
   for (const r of recentAttendanceRows) {
-    const key = new Date(r.date).toISOString().slice(0, 10);
+    const day = new Date(r.date).toISOString().slice(0, 10);
+    recentByDay.set(day, [...(recentByDay.get(day) || []), r]);
+  }
+  for (const [key, entries] of Array.from(recentByDay)) for (const r of oneEntryPerPupil(entries)) {
     const bucket = dailyMap.get(key);
     if (bucket) {
       bucket.total++;
@@ -1235,9 +1267,9 @@ export async function getPrincipalDashboardData(
     }
   }
   const attendanceDaily = Array.from(dailyMap.entries()).map(([iso, counts]) => {
-    const d = new Date(iso + "T00:00:00");
+    const d = new Date(iso + "T00:00:00Z");
     return {
-      label: d.toLocaleDateString("en-US", { weekday: "short", day: "numeric" }),
+      label: d.toLocaleDateString("en-US", { weekday: "short", day: "numeric", timeZone: "UTC" }),
       rate: counts.total > 0 ? Math.round((counts.present / counts.total) * 100) : 0,
       present: counts.present,
       total: counts.total,
@@ -1342,8 +1374,10 @@ export async function getPrincipalDashboardData(
   const byTeacher = new Map<string, { name: string; count: number }>();
   let totalScoreSum = 0;
 
-  for (const g of grades as any[]) {
-    if (typeof g.score !== "number") continue;
+  for (const raw of grades as any[]) {
+    if (typeof raw.score !== "number") continue;
+    // As a percentage of what the paper was out of.
+    const g = { ...raw, score: Math.max(0, Math.min(100, (raw.score / (raw.maxScore > 0 ? raw.maxScore : 100)) * 100)) };
     totalScoreSum += g.score;
 
     const courseTitle = g.course?.title;
@@ -1401,6 +1435,24 @@ export async function getPrincipalDashboardData(
 
   // Prioritized Actionable Alerts
   const actionableAlerts: PrincipalDashboardAlert[] = [];
+  if (newApplications > 0) {
+    actionableAlerts.push({
+      id: "new-applications",
+      title: `${newApplications} New Admission Application(s)`,
+      detail: "Sent from the school website and waiting for a decision",
+      href: `/admin/${adminSlug}/inquiries`,
+      severity: "warning",
+    });
+  }
+  if (newEnquiries > 0) {
+    actionableAlerts.push({
+      id: "new-enquiries",
+      title: `${newEnquiries} Unanswered Website Enquiry(ies)`,
+      detail: "Questions from the school website",
+      href: `/admin/${adminSlug}/inquiries`,
+      severity: "info",
+    });
+  }
   if (unmarkedClassroomsToday.length > 0) {
     actionableAlerts.push({
       id: "unmarked-attendance",
@@ -1502,6 +1554,8 @@ export async function getPrincipalDashboardData(
       totalAcademicLevels: academicLevels.length,
       totalCourses,
       incompleteStudentRecordsCount,
+      newApplications,
+      newEnquiries,
     },
     attendance: {
       rateToday,

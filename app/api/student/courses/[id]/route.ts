@@ -8,6 +8,8 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 
 import { formatResponse } from "@/lib/formatResponse";
+import { schoolStaffAccess } from "@/lib/school/portalAccess";
+import { writableFields } from "@/lib/auth/tenantRecords";
 
 import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { z } from "zod";
@@ -18,7 +20,8 @@ const requestPayloadSchema = z.object({}).passthrough();
  * GET /api/courses/[id]
  * Fetch a single course by ID.
  */
-const getHandler = async (request: Request, { params }: { params: { id: string } }) => {
+const getHandler = async (request: Request, context: any) => {
+  const { params } = context;
 
   const { id } = params;
     if (!isValidObjectId(id)) {
@@ -34,7 +37,12 @@ const getHandler = async (request: Request, { params }: { params: { id: string }
       },
     });
 
-    if (!course) return formatResponse(false, null, "Course not found", 404);
+    // People of the course's own school: its staff, and pupils and parents linked to it.
+    const mine = { where: { userId: context.user.id, companyId: course?.companyId || "" }, select: { id: true } };
+    const belongs =
+      course?.companyId &&
+      ((await schoolStaffAccess(context.user, course.companyId)) || (await prisma.student.findFirst(mine)) || (await prisma.parent.findFirst(mine)));
+    if (!course || !belongs) return formatResponse(false, null, "Course not found", 404);
 
     return formatResponse(true, course);
   } catch (error) {
@@ -67,7 +75,7 @@ const putHandler = async (request: Request, context: any) => {
     // Update direct fields
     await prisma.course.update({
       where: { id },
-      data: dataToUpdate,
+      data: writableFields("course", dataToUpdate),
     });
 
     // Handle academic level relations
@@ -154,6 +162,6 @@ const deleteHandler = async (request: Request, { params }: { params: { id: strin
 
 // Export withApiHandler wrappers
 export const GET = withApiHandler(getHandler);
-export const PUT = withApiHandler(putHandler, { requireAuth: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "EDUCATOR", "HEADTEACHER", "STAFF"] });
-export const DELETE = withApiHandler(deleteHandler, { requireAuth: true, allowedRoles: ["SUPER_ADMIN", "GHUBA_ADMIN", "ADMIN", "EDUCATOR", "HEADTEACHER"] });
+export const PUT = withApiHandler(putHandler, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "course", academicLevelIds: "academicLevel" } });
+export const DELETE = withApiHandler(deleteHandler, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "course" } });
 

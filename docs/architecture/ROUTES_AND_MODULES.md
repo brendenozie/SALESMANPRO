@@ -35,7 +35,7 @@ Areas and owners. For individual routes use `npm run arch:find -- <term>`; the f
 | Webhooks | `app/api/webhooks/`, `app/api/mpesa/` | Provider signature or shared secret |
 | POS and devices | `app/api/pos/`, `app/api/devices/`, `app/api/access/` | Per handler |
 | Staff and agents | `app/api/agent/`, `app/api/staff/`, `app/api/attendance/` | Per handler |
-| School | `app/api/school/`, `app/api/teacher/`, `app/api/student/`, `app/api/parent/`, `app/api/learning/` | `resolveSchoolActorContext` or per handler |
+| School | `app/api/school/`, `app/api/teacher/`, `app/api/student/`, `app/api/parent/`, `app/api/learning/` | `resolveSchoolActorContext`, `withTeacherApi` or `authorizeStudent` |
 | Online courses | `app/api/lms/`, `app/api/site/[slug]/me/courses/` | Staff routes: `school.view`, `school.manage` or `finance.*`. Learner routes: `courseAccess` in `lib/lms/access.ts`. Public: reviews, checkout preview, certificate check |
 | Services | `app/api/services/`, `app/api/site/[slug]/me/bookings/` | `services.view` or `services.manage`; staff with `OWN_RECORDS` get only their own work. Public: `availability`, `quote`, `bookings` (POST), `bookings/public`, `queue/public`, `app/api/site/[slug]/booking-info/` |
 | Healthcare | `app/api/admin/health-*/`, `app/api/admin/patients/`, `doctors/`, `prescriptions/`; `app/api/doctor/`, `app/api/patient/`; `app/api/site/[slug]/me/healthcare/` | `healthcare.*` permissions; the portals show a person's own records. Public: `app/api/site/[slug]/healthcare/booking/` |

@@ -165,9 +165,9 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
     }, [grades, students]);
   
     const getScoreColor = (score: number) => {
-      if (score >= 80) return 'text-emerald-600 bg-emerald-50';
-      if (score >= 50) return 'text-amber-600 bg-amber-50';
-      return 'text-rose-600 bg-rose-50';
+      if (score >= 80) return 'text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40';
+      if (score >= 50) return 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40';
+      return 'text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/40';
     };
   
     // Mocking trend data (In a real app, you'd fetch this from a 'previousReport' API)
@@ -219,20 +219,20 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
     }, [gradesByStudent]);
 
   return (
-    <div className="min-h-screen bg-[#F8FAFC]">
+    <div className="min-h-screen bg-[#F8FAFC] dark:bg-slate-950">
       {/* Updated Navigation with Export Feedback */}
-      <nav className="sticky top-0 z-30 bg-white/80 backdrop-blur-md border-b border-slate-200 px-6 py-4">
+      <nav className="sticky top-0 z-30 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-6 py-4">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-4">
               <button 
                 onClick={() => window.history.back()} 
-                className="p-2.5 bg-white border border-slate-200 rounded-xl hover:bg-slate-50 transition-all shadow-sm"
+                className="p-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl hover:bg-slate-50 dark:hover:bg-slate-800 transition-all shadow-sm"
               >
-                <ArrowLeftIcon className="h-5 w-5 text-slate-600" />
+                <ArrowLeftIcon className="h-5 w-5 text-slate-600 dark:text-slate-300" />
               </button>
               <div>
-                <h1 className="text-xl font-bold text-slate-900 leading-none">Class Performance</h1>
-                <p className="text-xs text-slate-500 mt-1 font-medium uppercase tracking-wider">{academicLevelInfo?.name || 'Academic Report'}</p>
+                <h1 className="text-xl font-bold text-slate-900 dark:text-white leading-none">Class Performance</h1>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 font-medium uppercase tracking-wider">{academicLevelInfo?.name || 'Academic Report'}</p>
               </div>
             </div>
                     
@@ -242,8 +242,8 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
               disabled={isExporting}
               className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition-all shadow-sm
                 ${exportSuccess 
-                  ? 'bg-emerald-50 text-emerald-600 border border-emerald-200' 
-                  : 'bg-white border border-slate-200 text-slate-700 hover:bg-slate-50'
+                  ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900' 
+                  : 'bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                 }`}
             >
               {isExporting ? (
@@ -263,11 +263,11 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
         
         {/* --- 3. New Distribution Chart Component --- */}
         <section className="mb-8">
-          <div className="bg-white rounded-[2rem] p-8 shadow-sm border border-slate-100">
+          <div className="bg-white dark:bg-slate-900 rounded-[2rem] p-8 shadow-sm border border-slate-100 dark:border-slate-800">
             <div className="flex items-center justify-between mb-6">
               <div className="flex items-center gap-2">
-                <ChartPieIcon className="h-5 w-5 text-indigo-600" />
-                <h3 className="text-sm font-black uppercase tracking-widest text-slate-800">Grade Distribution</h3>
+                <ChartPieIcon className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                <h3 className="text-sm font-black uppercase tracking-widest text-slate-800 dark:text-slate-100">Grade Distribution</h3>
               </div>
               <div className="flex gap-4 text-[10px] font-bold uppercase tracking-tighter text-slate-400">
                 <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-full bg-emerald-500"/> Excellent</span>
@@ -277,7 +277,7 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
             </div>
 
             {/* The Heat-Bar */}
-            <div className="relative h-12 w-full bg-slate-100 rounded-2xl overflow-hidden flex shadow-inner">
+            <div className="relative h-12 w-full bg-slate-100 dark:bg-slate-800 rounded-2xl overflow-hidden flex shadow-inner">
               {distributionData.map((segment, i) => (
                 <motion.div
                   key={segment.label}
@@ -297,7 +297,7 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
             <div className="grid grid-cols-3 mt-4">
               {distributionData.map((segment) => (
                 <div key={segment.label} className="text-center">
-                  <p className="text-lg font-black text-slate-900">{segment.width.toFixed(0)}%</p>
+                  <p className="text-lg font-black text-slate-900 dark:text-white">{segment.width.toFixed(0)}%</p>
                   <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">{segment.label}</p>
                 </div>
               ))}
@@ -309,16 +309,16 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
           <motion.div 
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}
-            className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center justify-between group"
+            className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 flex items-center justify-between group"
           >
             <div className="flex items-center gap-5">
-              <div className="p-4 rounded-2xl bg-indigo-50 text-indigo-600 group-hover:scale-110 transition-transform">
+              <div className="p-4 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform">
                 <ChartBarIcon className="h-7 w-7" />
               </div>
               <div>
-                <p className="text-sm font-semibold text-slate-500">Class Average</p>
+                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">Class Average</p>
                 <div className="flex items-baseline gap-2">
-                  <p className="text-2xl font-black text-slate-900">{stats.avg}%</p>
+                  <p className="text-2xl font-black text-slate-900 dark:text-white">{stats.avg}%</p>
                   <span className={`text-xs font-bold flex items-center ${delta >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>
                     {delta >= 0 ? '↑' : '↓'} {Math.abs(delta).toFixed(1)}%
                   </span>
@@ -333,20 +333,20 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
             </div>
           </motion.div>
           {[
-            { label: 'Overall Average', value: `${stats.avg}%`, icon: ChartBarIcon, color: 'text-indigo-600', bg: 'bg-indigo-50' },
-            { label: 'Pass Rate', value: `${stats.passRate}%`, icon: StarIcon, color: 'text-emerald-600', bg: 'bg-emerald-50' },
-            { label: 'Students Enrolled', value: stats.totalStudents, icon: UserGroupIcon, color: 'text-sky-600', bg: 'bg-sky-50' },
+            { label: 'Overall Average', value: `${stats.avg}%`, icon: ChartBarIcon, color: 'text-indigo-600 dark:text-indigo-400', bg: 'bg-indigo-50 dark:bg-indigo-950/40' },
+            { label: 'Pass Rate', value: `${stats.passRate}%`, icon: StarIcon, color: 'text-emerald-600 dark:text-emerald-400', bg: 'bg-emerald-50 dark:bg-emerald-950/40' },
+            { label: 'Students Enrolled', value: stats.totalStudents, icon: UserGroupIcon, color: 'text-sky-600 dark:text-sky-400', bg: 'bg-sky-50 dark:bg-sky-950/40' },
           ].map((item, i) => (
             <motion.div 
               initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.1 }}
-              key={item.label} className="bg-white p-6 rounded-3xl shadow-sm border border-slate-100 flex items-center gap-5"
+              key={item.label} className="bg-white dark:bg-slate-900 p-6 rounded-3xl shadow-sm border border-slate-100 dark:border-slate-800 flex items-center gap-5"
             >
               <div className={`p-4 rounded-2xl ${item.bg}`}>
                 <item.icon className={`h-7 w-7 ${item.color}`} />
               </div>
               <div>
-                <p className="text-sm font-semibold text-slate-500">{item.label}</p>
-                <p className="text-2xl font-black text-slate-900">{item.value}</p>
+                <p className="text-sm font-semibold text-slate-500 dark:text-slate-400">{item.label}</p>
+                <p className="text-2xl font-black text-slate-900 dark:text-white">{item.value}</p>
               </div>
             </motion.div>
           ))}
@@ -375,61 +375,61 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
 
           {/* Intervention Insight */}
           <div
-            className="bg-white p-6 rounded-[2rem] border border-rose-100 shadow-sm flex items-center justify-between relative overflow-hidden">
+            className="bg-white dark:bg-slate-900 p-6 rounded-[2rem] border border-rose-100 dark:border-rose-900 shadow-sm flex items-center justify-between relative overflow-hidden">
             <div>
               <div className="flex items-center gap-2 mb-2 text-rose-500">
                 <ExclamationCircleIcon className="h-5 w-5" />
                 <span className="text-[10px] font-bold uppercase tracking-widest">Intervention Required</span>
               </div>
-              <h3 className="text-xl font-bold text-slate-900">{insights?.atRiskCount} Students at Risk</h3>
-              <p className="text-slate-500 text-sm mt-1">
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white">{insights?.atRiskCount} Students at Risk</h3>
+              <p className="text-slate-500 dark:text-slate-400 text-sm mt-1">
                 {insights?.criticalStudent?.student.name} and others are falling below passing thresholds.
               </p>
             </div>
             <button
-              className="bg-rose-50 text-rose-600 px-4 py-2 rounded-xl text-xs font-bold hover:bg-rose-100 transition-colors">
+              className="bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 px-4 py-2 rounded-xl text-xs font-bold hover:bg-rose-100 dark:hover:bg-rose-900/40 transition-colors">
               View List
             </button>
           </div>
           </section>
 
         {/* Filter Toolbar */}
-        <section className="bg-white rounded-[2rem] shadow-sm border border-slate-100 p-2 mb-8 flex flex-col lg:flex-row gap-2">
+        <section className="bg-white dark:bg-slate-900 rounded-[2rem] shadow-sm border border-slate-100 dark:border-slate-800 p-2 mb-8 flex flex-col lg:flex-row gap-2">
           <div className="relative flex-1">
             <MagnifyingGlassIcon className="absolute left-4 top-1/2 -translate-y-1/2 h-5 w-5 text-slate-400" />
             <input 
               type="text" placeholder="Search student or course..." 
               value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-              className="w-full pl-12 pr-4 py-3 bg-transparent border-none focus:ring-0 text-slate-700 placeholder:text-slate-400 font-medium"
+              className="w-full pl-12 pr-4 py-3 bg-transparent border-none focus:ring-0 text-slate-700 dark:text-slate-200 placeholder:text-slate-400 font-medium"
             />
           </div>
-          <div className="h-10 w-px bg-slate-100 hidden lg:block self-center" />
+          <div className="h-10 w-px bg-slate-100 dark:bg-slate-800 hidden lg:block self-center" />
           <div className="flex flex-wrap items-center gap-2 p-1">
-            <div className="flex items-center gap-2 bg-slate-50 rounded-2xl px-3 py-1 border border-slate-100">
+            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-950 rounded-2xl px-3 py-1 border border-slate-100 dark:border-slate-800">
               <FunnelIcon className="h-4 w-4 text-slate-400" />
               <select 
                 value={selectedCourse} onChange={e => setSelectedCourse(e.target.value)}
-                className="bg-transparent border-none text-sm font-bold text-slate-600 focus:ring-0 py-2 cursor-pointer"
+                className="bg-transparent border-none text-sm font-bold text-slate-600 dark:text-slate-300 focus:ring-0 py-2 cursor-pointer"
               >
                 <option value="all">All Courses</option>
                 {courses.map(c => <option key={c.id} value={c.id}>{c.title}</option>)}
               </select>
             </div>
-            <div className="flex items-center gap-2 bg-slate-50 rounded-2xl px-3 py-1 border border-slate-100">
+            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-950 rounded-2xl px-3 py-1 border border-slate-100 dark:border-slate-800">
               <FunnelIcon className="h-4 w-4 text-slate-400" />
               <select
                 value={selectedStudent} onChange={e => setSelectedStudent(e.target.value)}
-                className="bg-transparent border-none text-sm font-bold text-slate-600 focus:ring-0 py-2 cursor-pointer"
+                className="bg-transparent border-none text-sm font-bold text-slate-600 dark:text-slate-300 focus:ring-0 py-2 cursor-pointer"
               >
                 <option value="all">All Students</option>
                 {students.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
               </select>
             </div>
-            <div className="flex items-center gap-2 bg-slate-50 rounded-2xl px-3 py-1 border border-slate-100">
+            <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-950 rounded-2xl px-3 py-1 border border-slate-100 dark:border-slate-800">
               <FunnelIcon className="h-4 w-4 text-slate-400" />
               <select 
                 value={selectedExam} onChange={e => setSelectedExam(e.target.value)}
-                className="bg-transparent border-none text-sm font-bold text-slate-600 focus:ring-0 py-2 cursor-pointer"
+                className="bg-transparent border-none text-sm font-bold text-slate-600 dark:text-slate-300 focus:ring-0 py-2 cursor-pointer"
               >
                 <option value="all">All Exams</option>
                 {exams.map(ex => <option key={ex.id} value={ex.id}>{ex.title} ({ex.courseTitle})</option>)}
@@ -439,11 +439,11 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
         </section>
 
         {/* Data Table */}
-        <div className="bg-white rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100 overflow-hidden">
+        <div className="bg-white dark:bg-slate-900 rounded-[2rem] shadow-xl shadow-slate-200/50 border border-slate-100 dark:border-slate-800 overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full border-collapse">
               <thead>
-                <tr className="bg-slate-50/50 border-b border-slate-100">
+                <tr className="bg-slate-50/50 dark:bg-slate-950/50 border-b border-slate-100 dark:border-slate-800">
                   <th className="px-8 py-5 text-left">
                     <span className="text-xs font-black uppercase tracking-widest text-slate-400">Student Identity</span>
                   </th>
@@ -452,30 +452,30 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
                   </th>
                   {courses.map(course => (
                     <th key={course.id} className="px-6 py-5 text-center min-w-[140px]">
-                      <span className="text-xs font-bold text-slate-700 block">{course.title}</span>
-                      <span className="text-[10px] text-indigo-500 font-bold bg-indigo-50 px-2 py-0.5 rounded-full mt-1 inline-block">
+                      <span className="text-xs font-bold text-slate-700 dark:text-slate-200 block">{course.title}</span>
+                      <span className="text-[10px] text-indigo-500 font-bold bg-indigo-50 dark:bg-indigo-950/40 px-2 py-0.5 rounded-full mt-1 inline-block">
                         AVG: {grades.filter(g => g.courseId === course.id).length ? (grades.filter(g => g.courseId === course.id).reduce((s, g) => s + g.score, 0) / grades.filter(g => g.courseId === course.id).length).toFixed(0) : '-'}%
                       </span>
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-50">
+              <tbody className="divide-y divide-slate-50 dark:divide-slate-800">
                 <AnimatePresence>
                   {gradesByStudent.map(({ student, grades: studentGrades }, idx) => {
                     const studentAvg = studentGrades.length ? (studentGrades.reduce((s, g) => s + g.score, 0) / studentGrades.length).toFixed(0) : '0';
                     return (
                       <motion.tr 
                         initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: idx * 0.05 }}
-                        key={student.id} className="hover:bg-slate-50/80 transition-colors group"
+                        key={student.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/80 transition-colors group"
                       >
                         <td className="px-8 py-5">
                           <div className="flex items-center gap-3">
-                            <div className="h-10 w-10 rounded-full bg-gradient-to-tr from-slate-200 to-slate-100 flex items-center justify-center text-slate-500 font-bold text-sm">
+                            <div className="h-10 w-10 rounded-full bg-gradient-to-tr from-slate-200 dark:from-slate-900 to-slate-100 dark:to-slate-900 flex items-center justify-center text-slate-500 dark:text-slate-400 font-bold text-sm">
                               {student.name.charAt(0)}
                             </div>
                             <div>
-                              <p className="text-sm font-bold text-slate-900 group-hover:text-indigo-600 transition-colors">{student.name}</p>
+                              <p className="text-sm font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">{student.name}</p>
                               <p className="text-xs text-slate-400 font-medium">{student.email}</p>
                             </div>
                           </div>
@@ -491,14 +491,14 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
                             <td key={course.id} className="px-6 py-5">
                               {grade ? (
                                 <div className="text-center">
-                                  <span className="text-sm font-bold text-slate-700">{grade.score}</span>
+                                  <span className="text-sm font-bold text-slate-700 dark:text-slate-200">{grade.score}</span>
                                   <div className={`text-[10px] font-black mt-1 uppercase ${grade.gradeStatus === 'PASSED' ? 'text-emerald-500' : 'text-rose-500'}`}>
                                     {grade.gradeValue || '-'}
                                   </div>
                                 </div>
                               ) : (
                                 <div className="flex justify-center">
-                                  <div className="h-1 w-4 bg-slate-100 rounded-full" />
+                                  <div className="h-1 w-4 bg-slate-100 dark:bg-slate-800 rounded-full" />
                                 </div>
                               )}
                             </td>
@@ -513,11 +513,11 @@ export default function ClassReportsClient({ academicLevelId, classId }: ClientP
           </div>
           {gradesByStudent.length === 0 && (
             <div className="py-20 text-center">
-              <div className="bg-slate-50 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
+              <div className="bg-slate-50 dark:bg-slate-950 w-20 h-20 rounded-full flex items-center justify-center mx-auto mb-4">
                 <MagnifyingGlassIcon className="h-10 w-10 text-slate-300" />
               </div>
-              <h3 className="text-lg font-bold text-slate-900">No results found</h3>
-              <p className="text-slate-500">Try adjusting your filters or search terms</p>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white">No results found</h3>
+              <p className="text-slate-500 dark:text-slate-400">Try adjusting your filters or search terms</p>
             </div>
           )}
         </div>

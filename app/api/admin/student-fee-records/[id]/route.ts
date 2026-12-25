@@ -77,7 +77,7 @@ async function deleteStudentFee(req: Request, context: Context) {
       await cacheDel(`tenant:${id}:studentFeeRecords:*`);
       await cacheDel(`admin:studentFeeRecords:*`);
     } catch (e) {}
-    return formatResponse(true, null, 'Student fee record deleted successfully.', 204);
+    return formatResponse(true, null, 'Student fee record deleted successfully.', 200);
   } catch (error: any) {
     console.error('Error deleting student fee record:', error);
     return formatResponse(false, null, 'Failed to delete student fee record', 500);
@@ -85,6 +85,6 @@ async function deleteStudentFee(req: Request, context: Context) {
 }
 
 // Export handlers wrapped with withApiHandler
-export const GET = withApiHandler(getStudentFee);
-export const PUT = withApiHandler(updateStudentFee);
-export const DELETE = withApiHandler(deleteStudentFee);
+export const GET = withApiHandler(getStudentFee, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { id: "studentFeeRecord" } });
+export const PUT = withApiHandler(updateStudentFee, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "studentFeeRecord" } });
+export const DELETE = withApiHandler(deleteStudentFee, { requireAuth: true, requireTenant: true, requiredPermissions: ["finance.transactions"], companyRecords: { id: "studentFeeRecord" } });

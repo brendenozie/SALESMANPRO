@@ -185,10 +185,10 @@ export default function ClassSchedulePageClient({
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 min-h-screen font-sans">
+    <div className="p-4 sm:p-6 lg:p-8 space-y-8 bg-gray-50 dark:bg-slate-950 min-h-screen font-sans">
       {/* Header */}
       <motion.div
-        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-200"
+        className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 pb-4 border-b border-gray-200 dark:border-slate-800"
         initial="hidden"
         animate="visible"
         variants={containerVariants}
@@ -196,16 +196,16 @@ export default function ClassSchedulePageClient({
         <motion.div variants={itemVariants} className="flex items-center gap-4">
           <button
             onClick={() => router.back()}
-            className={`p-2 rounded-full text-gray-600 hover:bg-gray-200 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
+            className={`p-2 rounded-full text-gray-600 dark:text-slate-300 hover:bg-gray-200 dark:hover:bg-slate-700 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
             aria-label="Back to Class List"
           >
             <ArrowLeftIcon className="h-6 w-6" />
           </button>
           <div>
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 tracking-tight">
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
               Class Schedule <span style={{ color: primaryColor }}>{course.title}</span>
             </h1>
-            <p className="text-sm text-gray-600 mt-1">
+            <p className="text-sm text-gray-600 dark:text-slate-300 mt-1">
               View the weekly timetable and upcoming events for {course.academicLevelName} - {course.title}.
             </p>
           </div>
@@ -220,7 +220,7 @@ export default function ClassSchedulePageClient({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}
             className={`mb-6 p-3 rounded-md flex items-center gap-2 ${
-              statusMessage.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+              statusMessage.type === 'success' ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-300' : 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300'
             }`}
           >
             {statusMessage.type === 'success' ? (
@@ -234,21 +234,21 @@ export default function ClassSchedulePageClient({
       </AnimatePresence>
 
       {/* Week Navigation */}
-      <motion.div variants={itemVariants} className="flex justify-center items-center gap-4 bg-white p-4 rounded-xl shadow-sm border border-gray-200">
+      <motion.div variants={itemVariants} className="flex justify-center items-center gap-4 bg-white dark:bg-slate-900 p-4 rounded-xl shadow-sm border border-gray-200 dark:border-slate-800">
         <button
           onClick={handlePreviousWeek}
-          className={`p-2 rounded-full text-gray-600 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
+          className={`p-2 rounded-full text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
           aria-label="Previous Week"
         >
           <ChevronLeftIcon className="h-6 w-6" />
         </button>
-        <h2 className="text-xl font-semibold text-gray-800">
+        <h2 className="text-xl font-semibold text-gray-800 dark:text-slate-100">
           {weekDays[0].toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} -{' '}
           {weekDays[4].toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}
         </h2>
         <button
           onClick={handleNextWeek}
-          className={`p-2 rounded-full text-gray-600 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
+          className={`p-2 rounded-full text-gray-600 dark:text-slate-300 hover:bg-gray-100 dark:hover:bg-slate-800 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[${accentColor}]`}
           aria-label="Next Week"
         >
           <ChevronRightIcon className="h-6 w-6" />
@@ -257,35 +257,35 @@ export default function ClassSchedulePageClient({
 
       {/* Schedule Table */}
       <motion.div
-        className="bg-white rounded-xl shadow-md border border-gray-200 overflow-x-auto"
+        className="bg-white dark:bg-slate-900 rounded-xl shadow-md border border-gray-200 dark:border-slate-800 overflow-x-auto"
         initial="hidden"
         animate="visible"
         variants={containerVariants}
       >
-        <table className="min-w-full divide-y divide-gray-200">
-          <thead className="bg-gray-50">
+        <table className="min-w-full divide-y divide-gray-200 dark:divide-slate-800">
+          <thead className="bg-gray-50 dark:bg-slate-950">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider sticky left-0 bg-gray-50 z-10 w-24">
+              <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider sticky left-0 bg-gray-50 dark:bg-slate-950 z-10 w-24">
                 Time
               </th>
               {weekDays.map((day, index) => (
-                <th key={index} className="px-4 py-3 text-center text-xs font-medium text-gray-500 uppercase tracking-wider">
+                <th key={index} className="px-4 py-3 text-center text-xs font-medium text-gray-500 dark:text-slate-400 uppercase tracking-wider">
                   {day.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' })}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="bg-white divide-y divide-gray-200">
+          <tbody className="bg-white dark:bg-slate-900 divide-y divide-gray-200 dark:divide-slate-800">
             {timeSlots.map((timeSlot, timeIndex) => (
-              <tr key={timeIndex} className="hover:bg-gray-50">
-                <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900 sticky left-0 bg-white z-10">
+              <tr key={timeIndex} className="hover:bg-gray-50 dark:hover:bg-slate-800">
+                <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white sticky left-0 bg-white dark:bg-slate-900 z-10">
                   {timeSlot}
                 </td>
                 {weekDays.map((day, dayIndex) => {
                   const dayName = day.toLocaleDateString('en-US', { weekday: 'long' });
                   const items = scheduleGrid[dayName]?.[timeSlot] || [];
                   return (
-                    <td key={dayIndex} className="px-4 py-3 align-top border-l border-gray-100">
+                    <td key={dayIndex} className="px-4 py-3 align-top border-l border-gray-100 dark:border-slate-800">
                       <div className="space-y-2">
                         {items.length > 0 ? (
                           items.map((item: any, itemIdx: number) => (
@@ -298,9 +298,9 @@ export default function ClassSchedulePageClient({
                               style={{ borderColor: item.type === 'lesson' ? primaryColor : accentColor }}
                             >
                               <p className="font-semibold">{item.title}</p>
-                              <p className="text-gray-700">{item.time}</p>
+                              <p className="text-gray-700 dark:text-slate-200">{item.time}</p>
                               {item.type === 'lesson' && item.room && ( // Only display room if it exists
-                                <p className="text-gray-600 flex items-center gap-1">
+                                <p className="text-gray-600 dark:text-slate-300 flex items-center gap-1">
                                   <MapPinIcon className="h-3 w-3" /> {item.room}
                                 </p>
                               )}
@@ -311,11 +311,11 @@ export default function ClassSchedulePageClient({
                               )}
                               {item.type === 'event' && (
                                 <>
-                                  <p className="text-gray-600 flex items-center gap-1">
+                                  <p className="text-gray-600 dark:text-slate-300 flex items-center gap-1">
                                     <SparklesIcon className="h-3 w-3" /> {item.eventType}
                                   </p>
                                   {item.location && (
-                                    <p className="text-gray-600 flex items-center gap-1">
+                                    <p className="text-gray-600 dark:text-slate-300 flex items-center gap-1">
                                       <MapPinIcon className="h-3 w-3" /> {item.location}
                                     </p>
                                   )}
@@ -340,7 +340,7 @@ export default function ClassSchedulePageClient({
           </tbody>
         </table>
         {(schedule.length === 0 && events.length === 0) && (
-          <div className="p-8 text-center text-gray-500">
+          <div className="p-8 text-center text-gray-500 dark:text-slate-400">
             <CalendarDaysIcon className="h-16 w-16 mx-auto mb-4 text-gray-300" />
             <p className="text-lg">No schedule or events found for this class.</p>
             <p className="text-sm mt-2">Please contact your administrator or add events via the class management menu.</p>

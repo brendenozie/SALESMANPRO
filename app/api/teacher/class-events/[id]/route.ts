@@ -1,7 +1,7 @@
 // app/api/events/[id]/route.ts
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
@@ -13,15 +13,16 @@ const VALID_EVENT_TYPES = ["GENERAL","ACADEMIC","SPORTS","CULTURAL","MEETING","W
 const VALID_EVENT_STATUSES = ["SCHEDULED","POSTPONED","CANCELLED","COMPLETED"];
 const VALID_EVENT_AUDIENCES = ["ALL","ACADEMIC_LEVEL","COURSE","EDUCATOR","STUDENT","DEPARTMENT","STAFF","PARENT"];
 
-async function getEvent(request: Request, { params }: { params: { id: string } }) {
+async function getEvent(request: Request, context: any) {
+  const { params } = context;
   const { id } = params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
 
   try {
-    const event = await prisma.event.findUnique({
-      where: { id },
+    const event = await prisma.event.findFirst({
+      where: { id, companyId: context.companyId },
       include: {
         organizer: { select: { id: true, name: true, email: true } },
         company: { select: { id: true, name: true } },
@@ -80,13 +81,14 @@ async function patchEvent(request: Request, context: any) {
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
-  const companyId = context.companyId || context.user?.companyId;
+  const { companyId } = context;
 
   try {
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
     if (!parsed_body.success) return parsed_body.response;
     const body = parsed_body.data as any;
-    const existingEvent = await prisma.event.findUnique({ where: { id } });
+    // A teacher changes the events they organise. The office changes any.
+    const existingEvent = await prisma.event.findFirst({ where: { id, companyId, ...(context.scope ? { organizerId: context.teacher.userId } : {}) } });
     if (!existingEvent) return formatResponse(false, null, "Event not found", 404);
 
     const updateData: any = {};
@@ -170,13 +172,13 @@ async function patchEvent(request: Request, context: any) {
   }
 }
 
-async function deleteEvent(request: Request, { params }: { params: { id: string } }) {
-  const { id } = params;
+async function deleteEvent(_request: Request, context: any) {
+  const { id } = context.params;
     if (!isValidObjectId(id)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
   try {
-    const existingEvent = await prisma.event.findUnique({ where: { id } });
+    const existingEvent = await prisma.event.findFirst({ where: { id, companyId: context.companyId, ...(context.scope ? { organizerId: context.teacher.userId } : {}) } });
     if (!existingEvent) return formatResponse(false, null, "Event not found", 404);
 
     await prisma.event.delete({ where: { id } });
@@ -187,6 +189,6 @@ async function deleteEvent(request: Request, { params }: { params: { id: string 
   }
 }
 
-export const GET = withApiHandler(getEvent, { requireAuth: true });
-export const PATCH = withApiHandler(patchEvent, { requireAuth: true });
-export const DELETE = withApiHandler(deleteEvent, { requireAuth: true });
+export const GET = withTeacherApi(getEvent);
+export const PATCH = withTeacherApi(patchEvent);
+export const DELETE = withTeacherApi(deleteEvent);

@@ -76,7 +76,7 @@ export const GET = withApiHandler(
       200,
     );
   },
-  { requireAuth: true, requiredPermissions: ["finance.view", "finance.transactions", "school.manage"], companyRecords: { studentId: "student", studentFeeRecordId: "studentFeeRecord", studentIds: "student" } },
+  { requireAuth: true, requiredPermissions: ["finance.view", "finance.transactions"], companyRecords: { studentId: "student", studentFeeRecordId: "studentFeeRecord", studentIds: "student" } },
 );
 
 // =========================================================================

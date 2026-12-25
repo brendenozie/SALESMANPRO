@@ -1,9 +1,8 @@
 // // app/api/teacher/courses/[courseId]/grades-data/route.ts
 
 import prisma from "@/server/db/prismadb";
-import { withApiHandler } from "@/lib/hooks/withApiHandler";
+import { withTeacherApi } from "@/lib/school/teacherApi";
 import { formatResponse } from "@/lib/formatResponse";
-import { verifyAuth } from "@/lib/verifyAuth";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 const GradeStatus = {
@@ -12,9 +11,7 @@ const GradeStatus = {
   PENDING: "PENDING",
 } as const;
 
-export const GET = withApiHandler(async (request: Request, { params }: { params: { courseId: string } }) => {
-  const auth = await verifyAuth(request);
-  if (!auth.success) return formatResponse(false, null, auth.error, 401);
+export const GET = withTeacherApi(async (request: Request, { params, companyId }) => {
 
   const { courseId } = params;
     if (!isValidObjectId(courseId)) {
@@ -39,7 +36,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     // 1. Fetch Course details
     // companyId: educatorProfile.companyId ?? undefined 
     const course = await prisma.course.findUnique({
-      where: { id: courseId, },
+      where: { id: courseId, companyId },
       select: {
         id: true,
         title: true,
@@ -55,10 +52,7 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
       take: 500,
       where: { 
         classRoomId: classroomId,
-        student: { 
-          // companyId: educatorProfile.companyId,
-          user: { isNot: {} } // Protection against orphaned records
-        } 
+        student: { companyId } 
       },
       include: {
         student: {
@@ -68,12 +62,12 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
         },
         classRoom: { select: { name: true } }
       },
-      orderBy: { student: { user: { name: "asc" } } },
+      orderBy: { student: { firstName: "asc" } },
     });
 
     const formattedStudents = classroomStudents.map(item => ({
       studentId: item.student.id,
-      name: item.student.user?.name || "Unknown",
+      name: item.student.user?.name || `${item.student.firstName} ${item.student.lastName}`.trim(),
       email: item.student.user?.email || "N/A",
       avatarUrl: item.student.profilePicture || item.student.user?.image || null,
     }));
@@ -96,14 +90,15 @@ export const GET = withApiHandler(async (request: Request, { params }: { params:
     ]);
 
     const allAssessments = [
-      ...exams.map(e => ({ id: e.id, name: e.title, type: e.type, maxScore: e.totalPoints, date: e.date })),
-      ...courseAssignments.map(a => ({ id: a.id, name: a.title, type: a.type || "Assignment", maxScore: a.maxGrade, date: a.dueDate }))
+      ...exams.map(e => ({ id: e.id, name: e.title, type: e.type, kind: 'EXAM', maxScore: e.totalPoints, date: e.date })),
+      ...courseAssignments.map(a => ({ id: a.id, name: a.title, type: a.type || "Assignment", kind: "ASSIGNMENT", maxScore: a.maxGrade, date: a.dueDate }))
     ];
 
     // 4. Fetch Grades for these specific classroom students
     const grades = await prisma.grade.findMany({
-      where: { 
-        courseId, 
+      where: {
+        companyId,
+        courseId,
         studentId: { in: studentIds } 
       },
     });

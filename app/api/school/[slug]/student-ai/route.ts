@@ -10,7 +10,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
-import { resolveSchoolActorContext, SchoolActorContext } from "@/lib/school/schoolAuthContext";
+import { resolveSchoolActorContext, SchoolActorContext, SchoolAuthorizationError } from "@/lib/school/schoolAuthContext";
 import {
   StudentLearningCompanionService,
   StudentLearningMode,
@@ -22,24 +22,20 @@ import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const portalPayloadSchema = z.object({}).passthrough();
+/** The pupil a request is about. Staff name one of theirs; a pupil is always themselves. */
 async function ensureTargetStudentId(
   ctx: SchoolActorContext,
   explicitStudentId?: string
 ): Promise<string | undefined> {
-  if (explicitStudentId) return explicitStudentId;
-  if (ctx.studentId) return ctx.studentId;
-  if (ctx.userId) {
-    const byUser = await prisma.student.findFirst({
-      where: { userId: ctx.userId, companyId: ctx.companyId },
+  if (ctx.role === "STUDENT") return ctx.studentId;
+  if (explicitStudentId) {
+    const pupil = await prisma.student.findFirst({
+      where: { id: explicitStudentId, companyId: ctx.companyId },
       select: { id: true },
     });
-    if (byUser) return byUser.id;
+    if (pupil && (ctx.role !== "PARENT" || ctx.linkedChildIds.includes(pupil.id))) return pupil.id;
   }
-  const fallback = await prisma.student.findFirst({
-    where: { companyId: ctx.companyId },
-    select: { id: true },
-  });
-  return fallback?.id;
+  throw new SchoolAuthorizationError("Choose a pupil you are allowed to help.", 403);
 }
 
 export async function GET(
@@ -190,7 +186,7 @@ export async function POST(
     });
   } catch (err: any) {
     return NextResponse.json(
-      { success: false, error: "Student AI Learning Companion error." },
+      { success: false, error: err.code === "ASSESSMENT_UNAVAILABLE" ? err.message : "Student AI Learning Companion error." },
       { status: err.statusCode || 500 },
     );
   }

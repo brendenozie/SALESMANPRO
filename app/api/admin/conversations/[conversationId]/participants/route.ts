@@ -2,6 +2,7 @@ import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
+import { conversationAccess } from "@/lib/auth/conversationAccess";
 import { Prisma } from "@prisma/client";
 
 import { isValidObjectId } from "@/lib/auth/tenantScope";
@@ -57,6 +58,9 @@ export const GET = withApiHandler(
     if (!isValidObjectId(conversationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
     }
+    if (!(await conversationAccess((context as any).user, conversationId))) {
+      return formatResponse(false, null, "Conversation not found", 404);
+    }
     const cacheKey = buildTenantCacheKey(conversationId, "participants", {});
 
     try {
@@ -103,6 +107,9 @@ export const PATCH = withApiHandler(
     const { conversationId } = await context.params;
     if (!isValidObjectId(conversationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!(await conversationAccess((context as any).user, conversationId))) {
+      return formatResponse(false, null, "Conversation not found", 404);
     }
     const companyId = (context as any)?.companyId || context.companyId;
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -192,6 +199,9 @@ export const POST = withApiHandler(
     const { conversationId } = await context.params;
     if (!isValidObjectId(conversationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!(await conversationAccess((context as any).user, conversationId))) {
+      return formatResponse(false, null, "Conversation not found", 404);
     }
     const companyId = (context as any)?.companyId || context.companyId;
     const parsed_body = await parseJsonBody(request, portalPayloadSchema);
@@ -325,6 +335,9 @@ export const DELETE = withApiHandler(
     const { conversationId } = await context.params;
     if (!isValidObjectId(conversationId)) {
       return formatResponse(false, null, "Invalid ID format", 400);
+    }
+    if (!(await conversationAccess((context as any).user, conversationId))) {
+      return formatResponse(false, null, "Conversation not found", 404);
     }
     const { searchParams } = new URL(request.url);
     const userId = searchParams.get("userId");

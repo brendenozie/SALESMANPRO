@@ -88,7 +88,7 @@ const createCourse = async (request: Request, context: any) => {
   const parsed_body = await parseJsonBody(request, requestPayloadSchema);
   if (!parsed_body.success) return parsed_body.response;
   const body = parsed_body.data as any;
-  const companyId = context.companyId || context.user?.companyId || body.companyId;
+  const { companyId } = context;
   const { title, description, imageUrl, credits, code, academicLevelIds } = body;
 
   if (!title || !companyId || !code) {
@@ -139,5 +139,6 @@ const createCourse = async (request: Request, context: any) => {
 // Exported handlers
 // --------------------
 export const GET = withApiHandler(getCourses);
-export const POST = withApiHandler(createCourse);
+// Subjects are created by the school, never from a pupil's account.
+export const POST = withApiHandler(createCourse, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { academicLevelIds: "academicLevel" } });
 

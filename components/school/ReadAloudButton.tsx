@@ -104,9 +104,9 @@ export default function ReadAloudButton({
       {/* Mini Animated Equalizer bars when speaking */}
       {isSpeaking && (
         <span className="flex items-center gap-0.5 h-3 ml-1">
-          <span className="w-1 bg-white rounded-full animate-bounce h-2" style={{ animationDelay: "0ms" }} />
-          <span className="w-1 bg-white rounded-full animate-bounce h-3" style={{ animationDelay: "150ms" }} />
-          <span className="w-1 bg-white rounded-full animate-bounce h-1.5" style={{ animationDelay: "300ms" }} />
+          <span className="w-1 bg-white dark:bg-slate-900 rounded-full animate-bounce h-2" style={{ animationDelay: "0ms" }} />
+          <span className="w-1 bg-white dark:bg-slate-900 rounded-full animate-bounce h-3" style={{ animationDelay: "150ms" }} />
+          <span className="w-1 bg-white dark:bg-slate-900 rounded-full animate-bounce h-1.5" style={{ animationDelay: "300ms" }} />
         </span>
       )}
     </button>

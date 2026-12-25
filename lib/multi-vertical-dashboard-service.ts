@@ -20,6 +20,8 @@ import { clinicPatientWhere } from "@/lib/healthcare/patients";
 import { balanceOf } from "@/lib/healthcare/billing";
 import { ACCOUNT_ID, withAccounts } from "@/lib/travel/accounts";
 import prisma from "@/server/db/prismadb";
+import { RELEASED_GRADES, scopedStudentWhere, teacherScope, visibleAnnouncements } from "@/lib/school/portalAccess";
+import { markPercent } from "@/lib/school/portalData";
 import { getPropertyStage, isPropertyOpen, isRental, STAGE_LABELS } from "@/lib/properties/propertyStatus";
 import { dealMoney } from "@/lib/automotive/deals";
 import { getVehicleStage, type VehicleStage } from "@/lib/automotive/vehicleStatus";
@@ -6842,7 +6844,7 @@ export async function getStudentDashboardData(companyId: string, userId: string)
         orderBy: { assignedAt: "desc" },
         take: 1,
       },
-      Grade: { include: { course: true }, orderBy: { createdAt: "desc" }, take: 8 },
+      Grade: { where: RELEASED_GRADES, include: { course: true, exam: { select: { title: true } }, courseAssignment: { select: { title: true } } }, orderBy: { createdAt: "desc" }, take: 20 },
       enrolledCourses: {
         include: {
           course: {
@@ -6908,19 +6910,8 @@ export async function getStudentDashboardData(companyId: string, userId: string)
       : Promise.resolve([]),
     companyId
       ? prisma.announcement.findMany({
-          where: {
-            companyId,
-            status: "PUBLISHED",
-            OR: [
-              { audience: "ALL" },
-              { audience: "STUDENT" },
-              { audience: "STUDENT", targetStudentIds: { has: student.id } },
-              ...(academicLevelId
-                ? [{ audience: "ACADEMIC_LEVEL" as const, targetAcademicLevelIds: { has: academicLevelId } }]
-                : []),
-            ],
-          },
-          orderBy: { createdAt: "desc" },
+          where: visibleAnnouncements(companyId, { studentIds: [student.id], levels: academicLevelId ? [academicLevelId] : [], courses: courseIds }),
+          orderBy: { publishedAt: "desc" },
           take: 5,
         }).catch(() => [])
       : Promise.resolve([]),
@@ -6977,14 +6968,14 @@ export async function getStudentDashboardData(companyId: string, userId: string)
 
   const totalAtt = attendanceRecords.length;
   const presentAtt = attendanceRecords.filter((a) => a.status === "PRESENT" || a.status === "TARDY").length;
-  const attendanceRate = totalAtt > 0 ? `${Math.round((presentAtt / totalAtt) * 100)}%` : "100%";
+  const attendanceRate = totalAtt > 0 ? `${Math.round((presentAtt / totalAtt) * 100)}%` : "—";
 
   const avgScore =
     student.Grade.length > 0
-      ? student.Grade.reduce((acc, curr) => acc + (Number(curr.score ?? curr.gradeValue) || 0), 0) /
+      ? student.Grade.reduce((acc, curr) => acc + markPercent(curr.score, curr.maxScore), 0) /
         student.Grade.length
       : null;
-  const cbc = avgScore !== null ? scoreToCbcRating(avgScore) : { code: "ME", descriptor: "Meeting Expectation" };
+  const cbc = avgScore !== null ? scoreToCbcRating(avgScore) : { code: "—", descriptor: "No released marks yet" };
 
   const courseMap = new Map<
     string,
@@ -6997,7 +6988,7 @@ export async function getStudentDashboardData(companyId: string, userId: string)
       name: cc.course.title,
       teacher: cc.educator?.user?.name || "Class Teacher",
       schedule: "Classroom Session",
-      currentGrade: latestGrade ? `${latestGrade.score ?? latestGrade.gradeValue ?? 0}%` : cbc.code,
+      currentGrade: latestGrade ? `${markPercent(latestGrade.score, latestGrade.maxScore)}%` : "Not marked yet",
     });
   }
   for (const ec of student.enrolledCourses) {
@@ -7007,7 +6998,7 @@ export async function getStudentDashboardData(companyId: string, userId: string)
         name: ec.course.title,
         teacher: "Course Instructor",
         schedule: "Enrolled Subject",
-        currentGrade: `${ec.progress ?? 0}%`,
+        currentGrade: ((g) => (g ? `${markPercent(g.score, g.maxScore)}%` : "Not marked yet"))(student.Grade.find((g) => g.courseId === ec.course.id)),
         progress: ec.progress ?? 0,
       });
     }
@@ -7050,8 +7041,15 @@ export async function getStudentDashboardData(companyId: string, userId: string)
   const todayDayNames = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
   const todayDay = todayDayNames[new Date().getDay()];
   const todaySlots = timetable.filter((s) => String(s.dayOfWeek || "").toUpperCase() === todayDay);
-  const activeDaySlots = todaySlots.length > 0 ? todaySlots : timetable;
-  const nextSlot = activeDaySlots[0] || null;
+  // Lesson times are a time of day kept in UTC. The next lesson is today's first unfinished one, or the first of the next day with any.
+  const slotTime = (d: Date) => new Date(d).toISOString().slice(11, 16);
+  const nowTime = new Date().toTimeString().slice(0, 5);
+  const upcomingSlots = [0, 1, 2, 3, 4, 5, 6].flatMap((ahead) =>
+    timetable.filter(
+      (s) => String(s.dayOfWeek || "").toUpperCase() === todayDayNames[(new Date().getDay() + ahead) % 7] && (ahead > 0 || slotTime(s.endTime) > nowTime),
+    ),
+  );
+  const nextSlot = upcomingSlots[0] || null;
 
   const mem: any = companionMemory?.metadata || {};
   const xp = typeof mem.xp === "number" ? mem.xp : 0;
@@ -7070,15 +7068,15 @@ export async function getStudentDashboardData(companyId: string, userId: string)
     studentStats: [
       { title: "CBC Standing", value: cbc.code, description: cbc.descriptor, color: "bg-blue-50" },
       { title: "Assignments Due", value: upcomingAssignments.length.toString(), description: "Pending tasks", color: "bg-purple-50" },
-      { title: "Classes Today", value: activeDaySlots.length.toString(), description: todaySlots.length > 0 ? "Scheduled today" : "Weekly sessions", color: "bg-yellow-50" },
-      { title: "Attendance", value: attendanceRate, description: totalAtt > 0 ? `${totalAtt} recorded days` : "Current term", color: "bg-green-50" },
+      { title: "Classes Today", value: todaySlots.length.toString(), description: todaySlots.length > 0 ? "Scheduled today" : "No lessons today", color: "bg-yellow-50" },
+      { title: "Attendance", value: attendanceRate, description: totalAtt > 0 ? `${totalAtt} recorded days` : "No register yet", color: "bg-green-50" },
     ],
     nextLesson: nextSlot
       ? {
           courseId: nextSlot.courseId,
           title: nextSlot.course.title,
           topic: nextSlot.topic || "Classroom Lesson",
-          time: new Date(nextSlot.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          time: slotTime(nextSlot.startTime),
           location: nextSlot.classroom?.name || "Assigned Room",
           dayOfWeek: String(nextSlot.dayOfWeek || todayDay),
         }
@@ -7094,9 +7092,9 @@ export async function getStudentDashboardData(companyId: string, userId: string)
     myCourses: Array.from(courseMap.values()),
     recentGrades: student.Grade.slice(0, 5).map((g) => ({
       id: g.id,
-      assignment: g.course.title + " Assessment",
+      assignment: g.exam?.title || g.courseAssignment?.title || `${g.course.title} Assessment`,
       subject: g.course.title,
-      grade: `${g.score ?? g.gradeValue ?? 0}%`,
+      grade: `${markPercent(g.score, g.maxScore)}%`,
       date: g.createdAt?.toLocaleDateString("en-US", { month: "short", day: "numeric" }) || "",
     })),
     teacherFeedback: recentSubmissions.map((sub) => ({
@@ -7106,8 +7104,8 @@ export async function getStudentDashboardData(companyId: string, userId: string)
       grade: sub.grade !== null ? `${sub.grade}/${sub.assignment.maxGrade || 100}` : "Graded",
       feedback: sub.comments || "Work reviewed by your teacher.",
     })),
-    personalTimetable: activeDaySlots.slice(0, 6).map((slot) => ({
-      time: new Date(slot.startTime).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    personalTimetable: todaySlots.slice(0, 8).map((slot) => ({
+      time: slotTime(slot.startTime),
       event: slot.course.title,
       location: slot.classroom?.name || "Room assigned",
     })),
@@ -7158,13 +7156,28 @@ export async function getParentDashboardData(companyId: string, userId: string) 
             },
           },
           AttendanceRecord: { take: 1, orderBy: { date: "desc" } },
-          Grade: { take: 1, orderBy: { createdAt: "desc" } },
+          Grade: { where: RELEASED_GRADES, take: 1, orderBy: { createdAt: "desc" } },
+          enrolledCourses: { select: { courseId: true } },
+          assignmentSubmission: { select: { assignmentId: true } },
+          feeRecords: { select: { amountPaid: true, appliedFeeItems: true } },
         },
       },
     },
   }).catch(() => null);
 
   if (!parent) return null;
+
+  const notices = await prisma.announcement.findMany({
+    where: visibleAnnouncements(companyId, {
+      parentId: parent.id,
+      studentIds: parent.children.map((c) => c.id),
+      levels: parent.children.flatMap((c) => c.StudentAcademicLevel.map((l) => l.academicLevelId)),
+      courses: parent.children.flatMap((c) => c.enrolledCourses.map((e) => e.courseId)),
+    }),
+    orderBy: { publishedAt: "desc" },
+    take: 5,
+    select: { id: true, title: true, summary: true, content: true, type: true, publishedAt: true },
+  });
 
   const now = new Date();
   const currentDay = now.toLocaleDateString("en-US", { weekday: "long" }).toUpperCase();
@@ -7176,12 +7189,12 @@ export async function getParentDashboardData(companyId: string, userId: string) 
 
     const currentClass = classroomCourses
       .flatMap((c) => c.classSchedules)
-      .filter((s) => s.classroomId === classroom?.id && s.dayOfWeek === currentDay)
+      .filter((s) => s.classroomId === classroom?.id && String(s.dayOfWeek).toUpperCase() === currentDay)
       .find((s) => {
         const start = new Date(s.startTime);
         const end = new Date(s.endTime);
         const currentTime = now.getHours() * 60 + now.getMinutes();
-        return currentTime >= start.getHours() * 60 + start.getMinutes() && currentTime <= end.getHours() * 60 + end.getMinutes();
+        return currentTime >= start.getUTCHours() * 60 + start.getUTCMinutes() && currentTime <= end.getUTCHours() * 60 + end.getUTCMinutes();
       });
 
     return {
@@ -7193,9 +7206,24 @@ export async function getParentDashboardData(companyId: string, userId: string) 
       currentStatus: currentClass
         ? `In ${currentClass.course?.title || "Unknown Course"} with ${currentClass.educator?.user?.name || "Teacher"}`
         : "No active class",
-      totalPendingTasks: classroomCourses.reduce((acc, c) => acc + c.assignments.length, 0),
+      totalPendingTasks: new Set(
+        classroomCourses
+          .flatMap((c) => c.assignments)
+          .filter((a) => (!a.classroomId || a.classroomId === classroom?.id) && !child.assignmentSubmission.some((s) => s.assignmentId === a.id))
+          .map((a) => a.id),
+      ).size,
+      feeBalance: child.feeRecords.reduce((sum, r) => sum + Math.max(0, ((r.appliedFeeItems as any[]) || []).reduce((t, i) => t + (Number(i?.amount) || 0), 0) - (r.amountPaid || 0)), 0),
       recentGrade: child.Grade[0]?.gradeValue || null,
       lastAttendance: child.AttendanceRecord[0]?.status || "No data",
+      // Today's lessons, for the family's shared timeline.
+      timetable: Array.from(
+        new Map(
+          classroomCourses
+            .flatMap((c) => c.classSchedules)
+            .filter((s) => s.classroomId === classroom?.id && String(s.dayOfWeek).toUpperCase() === currentDay)
+            .map((s) => [s.id, { time: new Date(s.startTime).toISOString().slice(11, 16), event: s.course?.title || "Lesson", location: classroom?.name || "" }]),
+        ).values(),
+      ),
     };
   });
 
@@ -7204,6 +7232,7 @@ export async function getParentDashboardData(companyId: string, userId: string) 
       totalChildren: childrenSummaries.length,
       familyPendingTasks: childrenSummaries.reduce((acc, c) => acc + c.totalPendingTasks, 0),
       attendanceAlerts: childrenSummaries.filter((c) => c.lastAttendance === "ABSENT").length,
+      announcements: notices.map((n) => ({ id: n.id, title: n.title, content: n.summary || n.content || "" })),
     },
     children: childrenSummaries,
   };
@@ -7228,12 +7257,13 @@ export async function getEducatorDashboardData(companyId: string, userId: string
 
   if (!educator || (educator.Company?.id && educator.Company.id !== companyId)) return null;
 
-  const [classesScheduled, assignments, announcements] = await Promise.all([
+  const dayName = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"][new Date().getDay()];
+  const scope = await teacherScope({ id: userId }, companyId);
+  const [classesScheduled, assignments, dueCount, pupilCount, announcements] = await Promise.all([
     prisma.classSchedule.findMany({
-      where: { educatorId: educator.id, companyId },
+      where: { educatorId: educator.id, companyId, dayOfWeek: { equals: dayName, mode: "insensitive" } },
       include: { course: true, classroom: true },
       orderBy: { startTime: "asc" },
-      take: 100,
     }).catch(() => []),
     prisma.courseAssignment.findMany({
       where: { createdById: educator.id, status: { not: "Archived" } },
@@ -7241,17 +7271,17 @@ export async function getEducatorDashboardData(companyId: string, userId: string
       orderBy: { dueDate: "asc" },
       take: 5,
     }).catch(() => []),
+    prisma.courseAssignment.count({ where: { createdById: educator.id, status: "Published", dueDate: { gte: new Date() } } }).catch(() => 0),
+    // Each pupil once, however many of their subjects this teacher takes.
+    prisma.student.count({ where: { companyId, ...scopedStudentWhere(scope || { educatorId: educator.id, courseIds: educator.CourseEducatorAssignment.map((c) => c.courseId), levelIds: [], assignedLevelIds: [], classroomIds: [], classroomNames: [] }) } }).catch(() => 0),
     prisma.announcement.findMany({
-      where: { companyId, status: "PUBLISHED", audience: { in: ["ALL", "STAFF", "EDUCATOR"] } },
+      where: visibleAnnouncements(companyId, { educatorId: educator.id, levels: scope?.assignedLevelIds, courses: educator.CourseEducatorAssignment.map((c) => c.courseId) }),
       orderBy: { publishedAt: "desc" },
       take: 3,
     }).catch(() => []),
   ]);
 
-  const totalStudents = educator.CourseEducatorAssignment.reduce(
-    (acc, curr) => acc + (curr.course.enrollments.length || 0),
-    0
-  );
+  const totalStudents = pupilCount;
   const assignedCourseIds = educator.CourseEducatorAssignment.map((c) => c.courseId);
   const pendingSubmissionsRaw =
     assignedCourseIds.length > 0
@@ -7272,7 +7302,7 @@ export async function getEducatorDashboardData(companyId: string, userId: string
     teacherRole: educator.specialty || "Lead Educator",
     teacherStats: [
       { title: "Total Students", value: totalStudents.toString(), color: "bg-blue-50" },
-      { title: "Assignments Due", value: assignments.length.toString(), color: "bg-purple-50" },
+      { title: "Assignments Due", value: dueCount.toString(), color: "bg-purple-50" },
       { title: "Today's Classes", value: classesScheduled.length.toString(), color: "bg-yellow-50" },
     ],
     assignments: assignments.map((a) => ({
@@ -7280,8 +7310,8 @@ export async function getEducatorDashboardData(companyId: string, userId: string
       title: a.title,
       class: a.course.title,
       dueDate: a.dueDate.toLocaleDateString(),
-      status: a.isPublished ? "Published" : "Draft",
-      color: a.isPublished ? "bg-green-500" : "bg-yellow-500",
+      status: a.status === "Published" ? "Published" : "Draft",
+      color: a.status === "Published" ? "bg-green-500" : "bg-yellow-500",
     })),
     recentAnnouncements: announcements.map((ann) => ({
       id: ann.id,

@@ -96,7 +96,6 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
                 questionText: true,
                 questionType: true,
                 options: true,
-                correctAnswer: true,
                 points: true,
               },
             },
@@ -115,8 +114,8 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
     const sub = ex.submissions[0];
     let status: RealStudentExamItem["status"] = "Upcoming";
     if (sub) {
-      status = sub.score !== null && sub.score !== undefined ? "Graded" : "Submitted";
-    } else if (ex.date < now) {
+      status = ex.isPublished && sub.score !== null && sub.score !== undefined ? "Graded" : "Submitted";
+    } else if (ex.date < now && !(ex.isOnline && ex.isPublished)) {
       status = "Completed";
     }
 
@@ -131,14 +130,14 @@ export default async function StudentExamsServerPage({ params }: PageProps) {
       maxScore: ex.totalPoints || 100,
       isOnline: Boolean(ex.isOnline),
       status,
-      score: sub?.score ?? null,
-      feedback: sub?.feedback ?? null,
-      questions: ex.questions.map((q) => ({
+      score: ex.isPublished ? sub?.score ?? null : null,
+      feedback: ex.isPublished ? sub?.feedback ?? null : null,
+      // Never the answers, and no questions before the school opens the exam.
+      questions: (ex.isPublished && ex.isOnline && !sub && ex.date <= now ? ex.questions : []).map((q) => ({
         id: q.id,
         questionText: q.questionText,
         questionType: String(q.questionType || "MULTIPLE_CHOICE"),
         options: Array.isArray(q.options) ? q.options : [],
-        correctAnswer: q.correctAnswer || undefined,
         points: q.points || 10,
       })),
     };

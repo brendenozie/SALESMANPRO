@@ -20,6 +20,8 @@ import {
 import { SchoolOperationsService } from "@/lib/school/schoolOperationsService";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
 
+import { RELEASED_GRADES, visibleAnnouncements } from "@/lib/school/portalAccess";
+import { markPercent } from "@/lib/school/portalData";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
@@ -69,23 +71,23 @@ export async function POST(
         },
       }),
       prisma.grade.findMany({
-        where: { studentId: targetStudentId, companyId: ctx.companyId },
+        where: { studentId: targetStudentId, companyId: ctx.companyId, AND: [RELEASED_GRADES] },
         include: { course: true },
         orderBy: { createdAt: "desc" },
         take: 20,
       }),
       prisma.attendanceRecord.findMany({
-        where: { studentId: targetStudentId, companyId: ctx.companyId },
+        where: { studentId: targetStudentId },
         orderBy: { date: "desc" },
         take: 40,
       }),
       prisma.studentFeeRecord.findMany({
         where: { studentId: targetStudentId },
-        orderBy: { updatedAt: "desc" },
+        orderBy: { id: "desc" },
         take: 5,
       }),
       prisma.announcement.findMany({
-        where: { companyId: ctx.companyId, status: "PUBLISHED" },
+        where: visibleAnnouncements(ctx.companyId, { parentId: ctx.parentId, studentIds: [targetStudentId] }),
         orderBy: { createdAt: "desc" },
         take: 5,
       }),
@@ -108,25 +110,25 @@ export async function POST(
       (a) => a.status === "PRESENT" || a.status === "TARDY",
     ).length;
     const attendanceRate =
-      attendance.length > 0 ? Math.round((presentDays / attendance.length) * 100) : 100;
+      attendance.length > 0 ? Math.round((presentDays / attendance.length) * 100) : null;
 
     const avgScore =
       grades.length > 0
-        ? Math.round(grades.reduce((acc, g) => acc + g.score, 0) / grades.length)
-        : 0;
+        ? Math.round(grades.reduce((acc, g) => acc + markPercent(g.score, g.maxScore), 0) / grades.length)
+        : null;
 
     const weakSubjects = grades
-      .filter((g) => g.score < 60)
+      .filter((g) => markPercent(g.score, g.maxScore) < 60)
       .map((g) => ({
         subject: g.course.title,
-        percentage: Math.round(g.score),
+        percentage: markPercent(g.score, g.maxScore),
       }));
 
     const strongSubjects = grades
-      .filter((g) => g.score >= 75)
+      .filter((g) => markPercent(g.score, g.maxScore) >= 75)
       .map((g) => ({
         subject: g.course.title,
-        percentage: Math.round(g.score),
+        percentage: markPercent(g.score, g.maxScore),
       }));
 
     let totalFeeBilled = 0;
@@ -146,8 +148,8 @@ export async function POST(
       {
         prompt: `Parent Question: "${question}"
 Student Name: ${childName} (${gradeLevel})
-Average Score: ${avgScore}%
-Attendance Rate: ${attendanceRate}%
+Average Score: ${avgScore === null ? "no released marks yet" : `${avgScore}%`}
+Attendance Rate: ${attendanceRate === null ? "no register taken yet" : `${attendanceRate}%`}
 Total Fees Billed: KES ${totalFeeBilled} | Paid: KES ${totalFeePaid} | Balance: KES ${feeBalance}`,
         systemPrompt: "You are a warm, transparent School Parent AI Advisor.",
         jsonSchema: true,
@@ -169,14 +171,14 @@ Total Fees Billed: KES ${totalFeeBilled} | Paid: KES ${totalFeePaid} | Balance: 
 
     const reply =
       `### 👨‍👩‍👧 Parent Update for **${childName}** (${gradeLevel})\n\n` +
-      `📚 **Academic Performance:** Overall average is **${avgScore}%** across ${grades.length} recorded assessment(s).\n` +
+      `📚 **Academic Performance:** ${avgScore === null ? "The school has not released any marks yet." : `Overall average is **${avgScore}%** across ${grades.length} released assessment(s).`}\n` +
       (strongSubjects.length > 0
         ? `• **Strengths:** Excelling in ${strongSubjects.map((s) => `${s.subject} (${s.percentage}%)`).join(", ")}.\n`
         : "") +
       (weakSubjects.length > 0
         ? `• **Focus Areas for Home Revision:** Needs extra practice in ${weakSubjects.map((s) => `${s.subject} (${s.percentage}%)`).join(", ")}.\n`
         : "") +
-      `\n📅 **Attendance:** **${attendanceRate}%** (${presentDays}/${attendance.length || 0} recorded days present).\n\n` +
+      `\n📅 **Attendance:** ${attendanceRate === null ? "No register has been taken yet." : `**${attendanceRate}%** (${presentDays}/${attendance.length} recorded days present).`}\n\n` +
       `💳 **Verified Fee Statement:**\n` +
       `• **Total Billed:** KES ${totalFeeBilled.toLocaleString()}\n` +
       `• **Total Paid:** KES ${totalFeePaid.toLocaleString()}\n` +

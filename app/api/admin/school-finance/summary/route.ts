@@ -12,23 +12,13 @@ import { getFinancialSummary } from "@/lib/school/schoolService";
 import { findCompanyCached } from "@/lib/company-fetcher";
 
 export const GET = withApiHandler(
-  async (request: NextRequest) => {
+  async (request: NextRequest, context: any) => {
     const { searchParams } = new URL(request.url);
-    let companyId = searchParams.get("companyId");
-    const slug = searchParams.get("slug");
+    // The company the caller was authorized for, also when the page sends a slug.
+    const companyId = context.companyId as string;
     const termId = searchParams.get("termId") || undefined;
-
-    if (!companyId && slug) {
-      const company = await findCompanyCached(slug);
-      if (company) companyId = company.id;
-    }
-
-    if (!companyId) {
-      return formatResponse(false, null, "companyId or slug is required", 400);
-    }
-
     const summary = await getFinancialSummary(companyId, termId);
     return formatResponse(true, summary, "School financial summary retrieved", 200);
   },
-  { requireAuth: true }
+  { requireAuth: true, requireTenant: true, companyFromSlug: true, requiredPermissions: ["finance.view", "finance.transactions"] }
 );

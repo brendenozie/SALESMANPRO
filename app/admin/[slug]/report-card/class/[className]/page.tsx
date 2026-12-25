@@ -35,8 +35,8 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
   const resolvedSearchParams = await Promise.resolve(searchParams);
   const { slug, className } = resolvedParams;
   const decodedClass = decodeURIComponent(className);
-  const academicYear = resolvedSearchParams?.academicYear || "2026";
-  const termName = resolvedSearchParams?.term || "Term 1";
+  const academicYear = resolvedSearchParams?.academicYear;
+  const termName = resolvedSearchParams?.term;
 
   const auth = await authorizeSchoolDocumentAccess(slug, { requireStaffOrEducator: true });
   if (!auth.authorized || !auth.company) {
@@ -98,8 +98,10 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
     prisma.term.findFirst({
       where: {
         companyId: company.id,
-        name: { contains: termName },
+        ...(termName ? { name: { contains: termName } } : { isActive: true }),
+        ...(academicYear ? { academicYear: { is: { name: academicYear } } } : {}),
       },
+      orderBy: { startDate: "desc" },
       select: { id: true },
     }),
   ]);
@@ -132,7 +134,7 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
               {decodedClass} — Batch CBC Report Cards
             </h1>
             <p className="text-[11px] text-slate-400">
-              {students.length} Learners • {termName} {academicYear}
+              {students.length} Learners • {reports[0].termInfo.term} {reports[0].termInfo.academicYear}
             </p>
           </div>
         </div>
@@ -253,12 +255,14 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
                       <tr key={idx} className={idx % 2 === 0 ? "bg-white" : "bg-slate-50/50"}>
                         <td className="py-2.5 px-3 font-semibold text-slate-900">{area.name}</td>
                         <td className="py-2.5 px-3 text-center font-mono font-bold text-slate-800">
-                          {area.score}%
+                          {area.score === null ? "—" : `${area.score}%`}
                         </td>
                         <td className="py-2.5 px-3 text-center">
                           <span
                             className={`inline-block px-2.5 py-0.5 rounded-md font-bold text-[11px] ${
-                              area.rating.code === "EE"
+                              !area.rating
+                                ? "bg-slate-100 text-slate-700 border border-slate-300"
+                                : area.rating.code === "EE"
                                 ? "bg-emerald-100 text-emerald-800 border border-emerald-300"
                                 : area.rating.code === "ME"
                                 ? "bg-blue-100 text-blue-800 border border-blue-300"
@@ -267,7 +271,7 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
                                 : "bg-rose-100 text-rose-800 border border-rose-300"
                             }`}
                           >
-                            {area.rating.code}
+                            {area.rating ? area.rating.code : "Not assessed"}
                           </span>
                         </td>
                         <td className="py-2.5 px-3 text-slate-600 text-[11px] leading-relaxed">
@@ -282,30 +286,17 @@ export default async function BatchClassReportCardPage({ params, searchParams }:
 
             {/* Overall Rating & Summary */}
             {(() => {
-              const summary = report.summary || {
-                overallRating: report.overallRating,
-                overallScore:
-                  report.learningAreaResults.length > 0
-                    ? Math.round(
-                        report.learningAreaResults.reduce((a, c) => a + c.score, 0) /
-                          report.learningAreaResults.length,
-                      )
-                    : 70,
-                exceedingCount: report.learningAreaResults.filter((r) => r.rating?.code === "EE").length,
-                meetingCount: report.learningAreaResults.filter((r) => r.rating?.code === "ME").length,
-                approachingCount: report.learningAreaResults.filter((r) => r.rating?.code === "AE").length,
-                belowCount: report.learningAreaResults.filter((r) => r.rating?.code === "BE").length,
-              };
+              const summary = report.summary;
 
               return (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row justify-between items-center gap-4 text-xs">
                   <div>
                     <span className="text-slate-500 block uppercase text-[10px] font-bold">Overall Term Rating</span>
                     <span className="font-extrabold text-slate-900 text-base">
-                      {summary.overallRating.descriptor} ({summary.overallRating.code})
+                      {summary.overallRating ? `${summary.overallRating.descriptor} (${summary.overallRating.code})` : "Not yet assessed"}
                     </span>
                     <p className="text-[11px] text-slate-600 mt-0.5">
-                      Mean Assessment Score: <strong className="font-mono">{summary.overallScore}%</strong>
+                      Mean Assessment Score: <strong className="font-mono">{summary.overallScore === null ? "—" : `${summary.overallScore}%`}</strong>
                     </p>
                   </div>
 

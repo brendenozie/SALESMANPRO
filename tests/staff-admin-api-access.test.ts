@@ -149,6 +149,10 @@ const PARAM_MODEL: Record<string, string> = {
   "exam-questions/[id]": "examQuestion",
   "exam-submissions/[id]": "examSubmission",
   "exams/[id]": "exam",
+  "assignment-submissions/[id]": "assignmentSubmission",
+  "fee-structure/[id]": "feeStructure",
+  "student-fee-records/[id]": "studentFeeRecord",
+  "report-card/[studentId]": "student",
   "fee-items/[id]": "feeItem",
   "fees/[id]": "studentFeeRecord",
   "fees/invoice/[recordId]": "studentFeeRecord",
@@ -246,7 +250,7 @@ const PARAM_MODEL: Record<string, string> = {
 };
 
 /** Routes whose id is not what their folder suggests. */
-const ROUTE_MODEL: Record<string, string> = { "exams/[id]/eligible-students": "courseAssignment" };
+const ROUTE_MODEL: Record<string, string> = {};
 
 /** Path segments that are a fixed choice, not a record. */
 // A document is stored inside its application: the guard is on the application, and no file exists here to open.

@@ -9,8 +9,6 @@ import {
   PencilSquareIcon,
   ChevronRightIcon,
   XMarkIcon,
-  SunIcon,
-  MoonIcon
 } from "@heroicons/react/24/outline";
 import { useRouter } from "next/navigation";
 
@@ -31,22 +29,12 @@ const ExamCategoriesClient = ({ initialData, schoolId }: Props) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [darkMode, setDarkMode] = useState(false );
   
   // Form State
   const [formData, setFormData] = useState({ name: "", description: "" });
 
   const router = useRouter();
 
-  // Handle systemic or inline dark mode class matching
-  useEffect(() => {
-    const root = window.document.documentElement;
-    if (darkMode) {
-      root.classList.add("dark");
-    } else {
-      root.classList.remove("dark");
-    }
-  }, [darkMode]);
 
   const openModal = (cat?: ExamCategory) => {
     if (cat) {
@@ -126,14 +114,6 @@ const ExamCategoriesClient = ({ initialData, schoolId }: Props) => {
           </div>
 
           <div className="flex items-center gap-4 w-full sm:w-auto justify-between sm:justify-end">
-            {/* Stunning Custom Theme Toggle */}
-            {/* <button
-              onClick={() => setDarkMode(!darkMode)}
-              className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-amber-400 hover:scale-105 transition-all shadow-sm"
-              aria-label="Toggle Theme"
-            >
-              {darkMode ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
-            </button> */}
 
             <button 
               onClick={() => openModal()}

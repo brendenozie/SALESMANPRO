@@ -9,8 +9,6 @@ import {
   XMarkIcon,
   IdentificationIcon,
   CogIcon,
-  SunIcon,
-  MoonIcon
 } from "@heroicons/react/24/outline";
 
 interface Vehicle {
@@ -36,7 +34,6 @@ const TransportFleetClient = ({ initialVehicles, schoolId }: Props) => {
   const [fleet, setFleet] = useState<Vehicle[]>(initialVehicles);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [theme, setTheme] = useState<"light" | "dark">("light");
 
   // Form State
   const [formData, setFormData] = useState({
@@ -47,32 +44,7 @@ const TransportFleetClient = ({ initialVehicles, schoolId }: Props) => {
     type: "BUS" 
   });
 
-  // Sync / set light and dark theme classes
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "light" | "dark" | null;
-    const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    
-    const initialTheme = savedTheme || (systemPrefersDark ? "dark" : "light");
-    setTheme(initialTheme);
-    
-    if (initialTheme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  }, []);
 
-  const toggleTheme = () => {
-    const nextTheme = theme === "dark" ? "light" : "dark";
-    setTheme(nextTheme);
-    localStorage.setItem("theme", nextTheme);
-    
-    if (nextTheme === "dark") {
-      document.documentElement.classList.add("dark");
-    } else {
-      document.documentElement.classList.remove("dark");
-    }
-  };
 
   // Toggle Maintenance Status
   const toggleMaintenance = async (vehicleId: string, currentStatus: string) => {
@@ -144,18 +116,6 @@ const TransportFleetClient = ({ initialVehicles, schoolId }: Props) => {
           </div>
 
           <div className="flex gap-3 items-center">
-            {/* Theme Toggle Button */}
-            {/* <button
-              onClick={toggleTheme}
-              aria-label="Toggle Theme"
-              className="p-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 rounded-2xl transition-all shadow-sm active:scale-95 hover:bg-slate-100 dark:hover:bg-slate-800"
-            >
-              {theme === "dark" ? (
-                <SunIcon className="h-5 w-5 text-yellow-400" />
-              ) : (
-                <MoonIcon className="h-5 w-5 text-slate-600" />
-              )}
-            </button> */}
 
             <button 
               onClick={() => setIsModalOpen(true)}

@@ -2,6 +2,8 @@ import { NextRequest } from "next/server";
 import prisma from "@/server/db/prismadb";
 import { StudentLevelStatus, ROLES } from "@prisma/client";
 import { formatResponse } from "@/lib/formatResponse";
+import { AccountInUseError, familyAccount } from "@/lib/school/familyAccounts";
+import { closeApplication, parentOfApplication } from "@/lib/school/admissions";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { cacheGet, cacheSet, cacheDel } from "@/lib/cache";
 
@@ -187,7 +189,7 @@ async function handlePOST(request: Request, context: { companyId?: string }) {
     year,
     term,
     phone,
-    parentId,
+    parentId: chosenParentId,
     admissionNumber: customAdmissionNumber,
     address,
     bio,
@@ -198,6 +200,7 @@ async function handlePOST(request: Request, context: { companyId?: string }) {
     assessmentNumber,
     birthCertificateNumber,
     specialNeeds,
+    applicationId,
   } = body;
   const companyId = context.companyId || bodyCompanyId;
   if (!companyId) {
@@ -215,21 +218,17 @@ async function handlePOST(request: Request, context: { companyId?: string }) {
   }
 
   // Atomic pipeline transaction
-  const finalizedStudentData = await prisma.$transaction(async (tx) => {
+  let finalizedStudentData: any;
+  try {
+  finalizedStudentData = await prisma.$transaction(async (tx) => {
     let resolvedUserId: string | null = null;
+    // A child enrolled from a website application is linked to the parent who applied.
+    const parentId = chosenParentId || (applicationId ? await parentOfApplication(tx, companyId, applicationId, () => generateUniqueLoginCode(tx)) : null);
 
     // 1. If email is provided, create/upsert User account for older students
     const trimmedEmail = email?.trim();
     if (trimmedEmail && trimmedEmail.length > 0) {
-      const user = await tx.user.upsert({
-        where: { email: trimmedEmail },
-        update: { role: ROLES.STUDENT },
-        create: {
-          email: trimmedEmail,
-          name: `${firstName} ${lastName}`.trim(),
-          role: ROLES.STUDENT,
-        },
-      });
+      const user = await familyAccount(tx, { email: trimmedEmail, name: `${firstName} ${lastName}`.trim(), role: "STUDENT", companyId, image: profilePicture });
       resolvedUserId = user.id;
     }
 
@@ -308,12 +307,19 @@ async function handlePOST(request: Request, context: { companyId?: string }) {
       });
     }
 
+    if (applicationId) await closeApplication(tx, companyId, applicationId, newStudent);
+
     // 7. Query fully populated model matching the structure expected by GET
     return await tx.student.findUnique({
       where: { id: newStudent.id },
       include: studentIncludeConfig,
     });
   });
+  } catch (error: any) {
+    if (error instanceof AccountInUseError) return formatResponse(false, null, error.message, error.statusCode);
+    if (error?.code === "P2002") return formatResponse(false, null, "This admission number or email address is already in use.", 409);
+    throw error;
+  }
 
   // Invalidate global list view cache cleanly
   try {

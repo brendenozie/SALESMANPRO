@@ -11,17 +11,18 @@ import {
 } from "@heroicons/react/24/outline";
 import { useStoreContext } from "@/contexts/StoreContext";
 import { useEditableContent } from "@/contexts/EditableContentContext";
+import { useSchoolLinks } from "../schoolLinks";
 
 export default function SchoolFooter() {
   const { storeFormData } = useStoreContext();
   const { buildUrl } = useEditableContent();
+  const links = useSchoolLinks();
 
   const schoolName = storeFormData?.name || "Institutional Academy";
   const description =
     storeFormData?.description ||
     "Nurturing principled, curious, and future-ready learners through holistic academic excellence.";
   const primaryColor = storeFormData?.themeSettings?.primaryColor || "#0F294A";
-  const slug = storeFormData?.slug || "";
   const year = new Date().getFullYear();
 
   return (
@@ -50,23 +51,23 @@ export default function SchoolFooter() {
           </h3>
           <ul className="space-y-2.5 text-sm">
             <li>
-              <Link href="/school" className="hover:text-white transition-colors">
+              <Link href={links.portal} className="hover:text-white transition-colors">
                 Parent &amp; Guardian Portal
               </Link>
             </li>
             <li>
-              <Link href="/school" className="hover:text-white transition-colors">
+              <Link href={links.portal} className="hover:text-white transition-colors">
                 Student Learning Portal
               </Link>
             </li>
             <li>
-              <Link href="/signin" className="hover:text-white transition-colors">
+              <Link href={links.portal} className="hover:text-white transition-colors">
                 Teacher &amp; Faculty Login
               </Link>
             </li>
             <li>
               <Link
-                href={slug ? `/admin/${slug}` : "/signin"}
+                href={links.portal}
                 className="hover:text-white transition-colors"
               >
                 School Administration
@@ -82,27 +83,27 @@ export default function SchoolFooter() {
           </h3>
           <ul className="space-y-2.5 text-sm">
             <li>
-              <Link href="#academics" className="hover:text-white transition-colors">
+              <Link href={links.section("academics")} className="hover:text-white transition-colors">
                 Academic Departments
               </Link>
             </li>
             <li>
-              <Link href="#admissions" className="hover:text-white transition-colors">
+              <Link href={links.section("admissions")} className="hover:text-white transition-colors">
                 Admissions Process
               </Link>
             </li>
             <li>
-              <Link href="#notices" className="hover:text-white transition-colors">
+              <Link href={links.section("notices")} className="hover:text-white transition-colors">
                 Notices &amp; Term Calendar
               </Link>
             </li>
             <li>
-              <Link href={buildUrl("/courses/about")} className="hover:text-white transition-colors">
+              <Link href={links.about} className="hover:text-white transition-colors">
                 About Our School
               </Link>
             </li>
             <li>
-              <Link href={buildUrl("/courses/contact")} className="hover:text-white transition-colors">
+              <Link href={links.apply} className="hover:text-white transition-colors">
                 Admissions Office
               </Link>
             </li>

@@ -227,10 +227,10 @@ function getFallbackDashboardData(type: 'student' | 'principal' | 'tutor' | 'par
       studentName: 'Student',
       studentGradeLevel: 'Enrolled',
       studentStats: [
-        { title: 'CBC Standing', value: 'ME', description: 'Meeting Expectation', color: 'bg-blue-50' },
+        { title: 'CBC Standing', value: '—', description: 'No released marks yet', color: 'bg-blue-50' },
         { title: 'Assignments Due', value: '0', description: 'Pending tasks', color: 'bg-purple-50' },
         { title: 'Classes Today', value: '0', description: 'Scheduled sessions', color: 'bg-yellow-50' },
-        { title: 'Attendance', value: '100%', description: 'Current term', color: 'bg-green-50' },
+        { title: 'Attendance', value: '—', description: 'No register yet', color: 'bg-green-50' },
       ],
       nextLesson: null,
       upcomingAssignments: [],
@@ -245,52 +245,30 @@ function getFallbackDashboardData(type: 'student' | 'principal' | 'tutor' | 'par
   }
   if (type === 'parent') {
     return {
-      stats: { totalChildren: 0, familyPendingTasks: 0, attendanceAlerts: 0 },
+      stats: { totalChildren: 0, familyPendingTasks: 0, attendanceAlerts: 0, announcements: [] },
       children: [],
     };
   }
   if (type === 'principal') {
     return null;
   }
-  // Tutor
+  // Tutor. Shown when the teacher's own record cannot be found, so it holds no figures of its own.
   return {
-    teacherName: 'Lead Educator',
+    teacherName: 'Educator',
     teacherRole: 'Teacher',
     teacherStats: [
-      { title: 'Total Students', value: '120', color: 'bg-blue-50' },
-      { title: 'Assignments Due', value: '15', color: 'bg-purple-50' },
-      { title: "Today's Classes", value: '4', color: 'bg-yellow-50' },
+      { title: 'Total Students', value: '0', color: 'bg-blue-50' },
+      { title: 'Assignments Due', value: '0', color: 'bg-purple-50' },
+      { title: "Today's Classes", value: '0', color: 'bg-yellow-50' },
     ],
-    assignments: [
-      { id: 'mock-a1', title: 'Algebra Problem Set', class: 'Mathematics', dueDate: 'Friday', status: 'Published', color: 'bg-emerald-500' },
-    ],
+    assignments: [],
     recentAnnouncements: [
-      { id: 'ann-1', text: 'Faculty meeting this Friday at 3 PM', type: 'info' as const },
+      { id: 'no-profile', text: 'Your teacher profile is not linked to this school yet. Ask the school office to add you.', type: 'warning' as const },
     ],
-    myClasses: [
-      { id: 'c-1', name: 'Mathematics 10A', students: 30, schedule: '08:30 - 09:30 AM' },
-    ],
-    tutorStats: [
-      { title: 'Courses Assigned', value: '3', description: 'Currently teaching', color: 'bg-blue-50' },
-      { title: 'Total Students', value: '120', description: 'Across all courses', color: 'bg-green-50' },
-      { title: 'Pending Grading', value: '15', description: 'Assignments to review', color: 'bg-red-50' },
-      { title: 'Upcoming Classes', value: '4', description: 'Scheduled this week', color: 'bg-purple-50' },
-    ],
-    coursesTaught: [
-      { id: 'mock-tc1', title: 'Advanced Algebra', totalStudents: 40 },
-      { id: 'mock-tc2', title: 'Introduction to Biology', totalStudents: 50 },
-    ],
-    recentSubmissions: [
-      { studentName: 'Alice Smith', assignment: 'Essay on Photosynthesis', status: 'Submitted', submissionDate: '2025-07-01' },
-      { studentName: 'Bob Johnson', assignment: 'Math Problem Set 5', status: 'Submitted', submissionDate: '2025-06-30' },
-    ],
-    pendingGrading: [
-      { id: 'pg1', assignment: 'Physics Quiz', student: 'Charlie Brown' },
-      { id: 'pg2', assignment: 'Chemistry Lab Report', student: 'Diana Prince' },
-    ],
+    myClasses: [],
+    pendingMarkingQueue: [],
   };
 }
-
 
 // --- Centralized Error Handling ---
 function logError(message: string, error?: unknown) {

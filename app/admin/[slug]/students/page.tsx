@@ -5,12 +5,14 @@ import { findCompanyCached } from '@/lib/company-fetcher';
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
+import { openApplication } from "@/lib/school/admissions";
 
 interface PageProps {
+  searchParams?: Promise<{ application?: string }>;
   params: Promise<{ slug: string }>;
 }
 
-export default async function StudentsManagementPage({ params }: PageProps) {
+export default async function StudentsManagementPage({ params, searchParams }: PageProps) {
   const { slug } = await params;
 
   let initialStudents: StudentType[] = [];
@@ -66,8 +68,12 @@ export default async function StudentsManagementPage({ params }: PageProps) {
     console.error("[StudentsManagementPage] Error fetching data:", err);
   }
 
+  const applicationId = (await searchParams)?.application;
+  const application = applicationId && taxonomy.educationModel === "SCHOOL" ? await openApplication(company.id, applicationId) : null;
+
   return (
     <StudentsClient
+      application={application}
       initialStudents={initialStudents}
       allParents={allParents}
       allAcademicLevels={allAcademicLevels}

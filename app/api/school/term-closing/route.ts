@@ -54,13 +54,20 @@ export const POST = withApiHandler(async (request: NextRequest) => {
     return formatResponse(true, { term }, "Term reopened for review", 200);
   }
 
-  const res = await closeOrPublishTerm({
-    companyId: ctx.companyId,
-    termId,
-    actorUserId: ctx.userId || ctx.actorId,
-    targetStatus: action === "CLOSE" ? "CLOSED" : "PUBLISHED",
-    forceClose,
-  });
+  let res: Awaited<ReturnType<typeof closeOrPublishTerm>>;
+  try {
+    res = await closeOrPublishTerm({
+      companyId: ctx.companyId,
+      termId,
+      actorUserId: ctx.userId || ctx.actorId,
+      targetStatus: action === "CLOSE" ? "CLOSED" : "PUBLISHED",
+      forceClose,
+    });
+  } catch (err: any) {
+    // The service explains what is still missing.
+    if (err?.constructor === Error) return formatResponse(false, null, err.message, 409);
+    throw err;
+  }
 
   return formatResponse(
     true,
