@@ -1035,8 +1035,16 @@ test("H13: school@v1 is decoupled from CoursesLayout into dedicated SchoolLayout
   const shellSrc = fs.readFileSync(path.join(LAYOUTS_DIR, "SchoolLayout/SchoolLayout.tsx"), "utf8");
   assert.ok(shellSrc.includes("overflow-x-clip"), "SchoolLayout must enforce overflow-x-clip");
   const siteSrc = fs.readFileSync(path.join(LAYOUTS_DIR, "SchoolLayout/body/SchoolSite.tsx"), "utf8");
-  assert.ok(siteSrc.includes("buildUrl("), "SchoolSite must wrap tenant links with buildUrl()");
-  assert.ok(siteSrc.includes("/school"), "SchoolSite must link to Parent & Student Portal (/school)");
+  // The header, the footer and the page share their links, so none of them can drift.
+  const linksSrc = fs.readFileSync(path.join(LAYOUTS_DIR, "SchoolLayout/schoolLinks.ts"), "utf8");
+  assert.ok(linksSrc.includes("buildUrl("), "School links must be wrapped with buildUrl()");
+  assert.ok(linksSrc.includes("/signin?callbackUrl="), "The Parent & Student Portal must lead to sign-in");
+  for (const rel of requiredFiles.slice(1)) {
+    const src = fs.readFileSync(path.join(LAYOUTS_DIR, rel), "utf8");
+    assert.ok(src.includes("useSchoolLinks()"), `${rel} must use the shared school links`);
+    assert.ok(src.includes("links.portal"), `${rel} must link to the Parent & Student Portal`);
+    assert.ok(!src.includes('href="/school"'), `${rel} must not link to /school, which has no page`);
+  }
 });
 
 runAllTests().catch((err) => {
