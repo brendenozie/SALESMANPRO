@@ -1,4 +1,5 @@
 "use client";
+import { BRAND_TEXT, brandText } from '@/components/site/courses/academy';
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -48,6 +49,8 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
+    setFormStatus('submitting');
+    setSubmitStatus('idle');
     const formattedContent = `NEW INQUIRY\n\nName: ${formData.name}\nEmail: ${formData.email}\n\nMessage:\n${formData.message}`;
 
     try {
@@ -58,9 +61,11 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
       });
       if (!res.ok) throw new Error("API Error");
       setSubmitStatus('success');
+      setFormStatus('success');
       setFormData({ name: '', email: '', message: '' });
     } catch (error) {
       setSubmitStatus('error');
+      setFormStatus('idle');
     } finally {
       setIsSubmitting(false);
     }
@@ -166,7 +171,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                 </h3>
               </EditableElement>
               <EditableElement targetId="courses3.home.cta.brandTagline" fieldType="text" label="Brand Tagline">
-                <p className="text-xl text-gray-300 mt-2 font-medium">
+                <p className="text-xl text-gray-300 dark:text-slate-400 mt-2 font-medium">
                   {storeFormData?.tagline || "Your Future, Our Expertise"}
                 </p>
               </EditableElement>
@@ -187,7 +192,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                   <motion.div variants={itemVariants}>
                     <EditableElement targetId="courses3.home.cta.headline" fieldType="text" label="Form Headline">
                       <h2 className="text-3xl sm:text-4xl font-black mb-3 leading-tight text-gray-900 dark:text-white flex items-center gap-2">
-                        Get in <span style={{ color: primaryColor }}>Touch</span>
+                        Get in <span className={BRAND_TEXT} style={brandText(primaryColor)}>Touch</span>
                       </h2>
                     </EditableElement>
                   </motion.div>
@@ -203,7 +208,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                   <form onSubmit={handleSubmit} className="space-y-6">
                     {/* Candidate Name Input */}
                     <div className="relative border-b border-gray-300 dark:border-zinc-700 pb-1 focus-within:border-gray-900 dark:focus-within:border-white transition-colors">
-                      <UserIcon className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <UserIcon className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-slate-400" />
                       <input 
                         type="text" 
                         name="name"
@@ -217,7 +222,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
 
                     {/* Contact Email Input */}
                     <div className="relative border-b border-gray-300 dark:border-zinc-700 pb-1 focus-within:border-gray-900 dark:focus-within:border-white transition-colors">
-                      <EnvelopeIcon className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+                      <EnvelopeIcon className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 dark:text-slate-400" />
                       <input 
                         type="email" 
                         name="email" 
@@ -231,7 +236,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
 
                     {/* Inquiry Specifications */}
                     <div className="relative border-b border-gray-300 dark:border-zinc-700 pb-1 focus-within:border-gray-900 dark:focus-within:border-white transition-colors">
-                      <ChatBubbleBottomCenterTextIcon className="absolute left-0 top-3 h-4 w-4 text-gray-400" />
+                      <ChatBubbleBottomCenterTextIcon className="absolute left-0 top-3 h-4 w-4 text-gray-400 dark:text-slate-400" />
                       <textarea 
                         name="message"
                         required
@@ -245,6 +250,7 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
 
                     {/* Action Dispatch Frame */}
                     <EditableElement targetId="courses3.home.cta.submitButton" fieldType="text" label="Send Button Text">
+                      {submitStatus === 'error' && <p role="alert" className="text-sm font-semibold text-rose-600 dark:text-rose-400">Your message was not sent. Please check your connection and try again.</p>}
                       <motion.button
                         whileHover={{ scale: 1.02 }}
                         whileTap={{ scale: 0.98 }}
@@ -289,8 +295,8 @@ export default function ContactFormSection({ storeFormData: propStoreFormData }:
                   <button
                     type="button"
                     onClick={handleResetForm}
-                    className="text-xs font-semibold uppercase tracking-widest hover:underline transition-colors"
-                    style={{ color: accentColor }}
+                    className={`text-xs font-semibold uppercase tracking-widest hover:underline transition-colors ${BRAND_TEXT}`}
+                    style={brandText(accentColor)}
                   >
                     Submit Another Inquiry
                   </button>

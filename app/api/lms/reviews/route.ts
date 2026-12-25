@@ -1,142 +1,71 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { verifyAuth } from "@/lib/verifyAuth";
-import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
-import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
-
+import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { assertEducationModel } from "@/lib/education/educationModelGuard";
+import { courseAccess, isActiveEnrolment, isOnSale, LMS_MANAGE, LMS_MODELS, LmsError, staffCourse } from "@/lib/lms/access";
+import { answer } from "@/lib/lms/http";
+import { notifyAcademy } from "@/lib/lms/notifications";
+import { courseReviews, refreshCourseRating } from "@/lib/lms/reviews";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
-const payloadSchema = z.object({}).passthrough();
-export const GET = withApiHandler(async (request: Request, context: any) => {
-  const { searchParams } = new URL(request.url);
-  const companyId = searchParams.get("companyId");
-  const courseId = searchParams.get("courseId");
+const payloadSchema = z.object({ courseId: z.string(), rating: z.coerce.number().min(1).max(5), comment: z.string().max(2000).optional().nullable() }).passthrough();
 
-  if (!companyId || !courseId) {
-    return formatResponse(false, null, "companyId and courseId are required", 400);
-  }
+/** Public: reviews are shown beside a course that is on sale. */
+export const GET = withApiHandler(async (request: Request) =>
+  answer(async () => {
+    const courseId = new URL(request.url).searchParams.get("courseId");
+    const course = isValidObjectId(courseId) ? await prisma.course.findUnique({ where: { id: courseId! }, select: { companyId: true, status: true } }) : null;
+    if (!course || !isOnSale(course.status)) return formatResponse(true, [], "No reviews", 200);
+    const reviews = await courseReviews(course.companyId, courseId!);
+    return formatResponse(true, reviews.slice(0, 50).map(({ userId: _private, courseId: _c, ...r }) => r), "Course reviews fetched", 200);
+  }),
+  // The route policy file asks for a sign-in on this address, which its other methods need.
+  { requireAuth: false, routeAccess: { skipPolicyCheck: true } },
+);
 
-  const rows = await prisma.aIAgentTask.findMany({
-    where: { companyId, taskType: "LMS_COURSE_REVIEW" },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-  });
+export const POST = withApiHandler(async (request: Request, context: any) =>
+  answer(async () => {
+    const parsed = await parseJsonBody(request, payloadSchema);
+    if (!parsed.success) return parsed.response;
+    const { courseId, rating, comment } = parsed.data;
+    const { course, enrollment } = await courseAccess(context.user, courseId);
+    await assertEducationModel(course.companyId, [...LMS_MODELS], "Course reviews");
+    if (!isActiveEnrolment(enrollment?.status)) throw new LmsError("Only enrolled learners can submit a course review.", 403);
 
-  const reviews = rows
-    .filter((r: any) => (r.output || r.result)?.courseId === courseId)
-    .map((r: any) => {
-      const payload = r.output || r.result || {};
-      return {
-        id: r.id,
-        rating: payload.rating ?? 5,
-        comment: payload.comment || "",
-        reviewerName: payload.reviewerName || "Learner",
-        createdAt: r.createdAt,
-      };
+    const agent = await prisma.aIAgent.upsert({
+      where: { companyId_agentKey: { companyId: course.companyId, agentKey: "LMS_OPERATIONS_ASSISTANT" } },
+      update: {},
+      create: { companyId: course.companyId, agentKey: "LMS_OPERATIONS_ASSISTANT", name: "LMS Operations Assistant", description: "Tracks LMS reviews, live sessions, and learning paths." },
+      select: { id: true },
     });
-
-  return formatResponse(true, reviews, "Course reviews fetched", 200);
-});
-
-export const POST = withApiHandler(async (request: Request, context: any) => {
-  const auth = { success: Boolean(context?.user?.id), user: context?.user as any, error: "Unauthorized" };
-  if (!auth.success || !auth.user?.id) return formatResponse(false, null, "Authentication required", 401);
-  const parsedBody = await parseJsonBody(request, payloadSchema);
-  if (!parsedBody.success) return parsedBody.response;
-  const body = parsedBody.data as any;
-  const requestedCompanyId = context.companyId || context.user?.companyId || body.companyId;
-  const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
-  if (!scope.authorized || !scope.companyId) {
-    return formatResponse(false, null, scope.error || "Forbidden", scope.status);
-  }
-  const companyId = scope.companyId;
-  const { courseId, rating, comment } = body;
-
-  if (!courseId || !rating) {
-    return formatResponse(false, null, "courseId and rating are required", 400);
-  }
-
-  try {
-    await assertEducationModel(
-      companyId,
-      ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"],
-      "Course reviews"
-    );
-  } catch (err: any) {
-    if (err instanceof EducationModelError) {
-      const modelErrorMsg = err.message || "Education model restriction";
-      return formatResponse(false, null, modelErrorMsg, err.statusCode);
-    }
-    throw err;
-  }
-
-  const enrollment = await prisma.courseEnrollment.findFirst({
-    where: { companyId, courseId, userId: auth.user.id },
-  });
-
-  if (!enrollment) {
-    return formatResponse(
-      false,
-      null,
-      "Only enrolled learners can submit a course review.",
-      403
-    );
-  }
-
-  const cleanRating = Math.min(5, Math.max(1, Math.round(Number(rating))));
-
-  const lmsAgent = await prisma.aIAgent.upsert({
-    where: {
-      companyId_agentKey: {
-        companyId,
-        agentKey: "LMS_OPERATIONS_ASSISTANT",
-      },
-    },
-    update: {},
-    create: {
-      companyId,
-      agentKey: "LMS_OPERATIONS_ASSISTANT",
-      name: "LMS Operations Assistant",
-      description: "Tracks LMS reviews, live sessions, and learning paths.",
-    },
-    select: { id: true },
-  });
-
-  const created = await prisma.aIAgentTask.create({
-    data: {
-      agentId: lmsAgent.id,
-      companyId,
-      userId: auth.user.id,
-      taskType: "LMS_COURSE_REVIEW",
+    const person = await prisma.user.findUnique({ where: { id: context.user.id }, select: { name: true } });
+    const cleanRating = Math.round(rating);
+    const data = {
       title: `Course review (${cleanRating}/5)`,
-      status: "COMPLETED",
-      output: {
-        courseId,
-        rating: cleanRating,
-        comment: (comment || "").trim(),
-        reviewerName: auth.user.name || "Verified Learner",
-      },
-    },
-  });
+      output: { courseId, rating: cleanRating, comment: (comment || "").trim(), reviewerName: person?.name || "Verified Learner" },
+    };
+    const mine = (await courseReviews(course.companyId, courseId)).find((r) => r.userId === context.user.id);
+    const saved = mine
+      ? await prisma.aIAgentTask.update({ where: { id: mine.id }, data })
+      : await prisma.aIAgentTask.create({ data: { agentId: agent.id, companyId: course.companyId, userId: context.user.id, taskType: "LMS_COURSE_REVIEW", status: "COMPLETED", ...data } });
+    await refreshCourseRating(course.companyId, courseId);
+    if (!mine) await notifyAcademy({ companyId: course.companyId, courseId, page: "reviews", key: `lms-review-left:${saved.id}`, title: `${cleanRating}/5 for ${course.title}`, message: data.output.comment || `${data.output.reviewerName} rated "${course.title}".` });
+    return formatResponse(true, { id: saved.id, rating: cleanRating, updated: Boolean(mine) }, mine ? "Review updated" : "Review submitted", mine ? 200 : 201);
+  }),
+);
 
-  // Update Course.rating average
-  const allRows = await prisma.aIAgentTask.findMany({
-    where: { companyId, taskType: "LMS_COURSE_REVIEW" },
-    select: { output: true },
-  });
-  const courseRatings = allRows
-    .filter((r: any) => r.output?.courseId === courseId && typeof r.output?.rating === "number")
-    .map((r: any) => Number(r.output.rating));
-
-  if (courseRatings.length > 0) {
-    const avg = Number((courseRatings.reduce((a, b) => a + b, 0) / courseRatings.length).toFixed(2));
-    await prisma.course.update({
-      where: { id: courseId },
-      data: { rating: avg },
-    });
-  }
-
-  return formatResponse(true, created, "Review submitted", 201);
-});
+/** The academy removes a review, for example an abusive one. */
+export const DELETE = withApiHandler(async (request: Request, context: any) =>
+  answer(async () => {
+    const id = new URL(request.url).searchParams.get("id");
+    const row = isValidObjectId(id) ? await prisma.aIAgentTask.findFirst({ where: { id: id!, companyId: context.companyId, taskType: "LMS_COURSE_REVIEW" }, select: { id: true, output: true } }) : null;
+    if (!row) throw new LmsError("Review not found", 404);
+    const course = await staffCourse(context.authContext, context.companyId, (row.output as any)?.courseId);
+    await prisma.aIAgentTask.delete({ where: { id: row.id } });
+    await refreshCourseRating(context.companyId, course.id);
+    return formatResponse(true, { id: row.id }, "Review removed", 200);
+  }),
+  { requireAuth: true, requireTenant: true, requiredPermissions: LMS_MANAGE },
+);

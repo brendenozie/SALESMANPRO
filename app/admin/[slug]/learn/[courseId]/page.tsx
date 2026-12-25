@@ -45,7 +45,7 @@ export default async function CoursePlayerPage({ params, searchParams }: PagePro
     );
   }
 
-  const playerData = await getCoursePlayerData(company.id, courseId, session.user.id);
+  const playerData = await getCoursePlayerData(company.id, courseId, session.user as any);
   if (!playerData) {
     return <div className="p-8 text-slate-500">Course not found in this academy.</div>;
   }

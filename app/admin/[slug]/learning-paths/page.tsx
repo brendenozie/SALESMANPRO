@@ -6,6 +6,8 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
+import { hasAnyPermission } from "@/lib/rbac";
+import { LMS_MANAGE } from "@/lib/lms/access";
 import LearningPathsClient from "./LearningPathsClient";
 
 interface PageProps {
@@ -23,7 +25,7 @@ export default async function LearningPathsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Academy not found.</div>;
   }
-  await requireAdminPage(company, "learning-paths");
+  const auth = await requireAdminPage(company, "learning-paths");
 
   const userRole = (session.user as any)?.role?.toUpperCase() || "STUDENT";
   const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);
@@ -42,7 +44,7 @@ export default async function LearningPathsPage({ params }: PageProps) {
     );
   }
 
-  const canCreate = ["SUPER_ADMIN", "ADMIN", "EDUCATOR", "TEACHER", "TUTOR", "LECTURER"].includes(userRole);
+  const canCreate = auth.isSuperAdmin || auth.isCompanyOwner || hasAnyPermission(auth, LMS_MANAGE);
 
   const [sessions, paths, courses] = await Promise.all([
     prisma.aIAgentTask.findMany({

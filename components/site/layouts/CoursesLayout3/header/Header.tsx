@@ -212,6 +212,10 @@ export default function Header() {
       return;
     }
 
+    // Learners have their account on the website. The admin is for the academy's own people.
+
+    if ((storeFormData as any)?.isCourseBusiness && ['USER', 'CONSUMER', 'CLIENT', 'STUDENT'].includes(String(user?.role || 'USER').toUpperCase())) return router.push(buildUrl('/courses/profile'));
+
     const targetSlug = slug || (user as any)?.companySlug;
     if (targetSlug) {
       router.push(`/admin/${targetSlug}`);
@@ -232,7 +236,7 @@ export default function Header() {
   };
 
   const selectCategory = (catId: string) => {
-    router.push(`/courses/product?categoryId=${catId}`);
+    router.push(`/courses/products?category=${catId}`);
     setCategoriesOpen(false);
     setMobileMenuOpen(false);
   };
@@ -314,7 +318,7 @@ export default function Header() {
           {/* Desktop nav */}
           <nav className="hidden lg:flex items-center gap-6" aria-label="Main navigation">
             <Link href={buildUrl('/')} className="text-slate-700 dark:text-slate-200 hover:text-black dark:hover:text-white font-semibold transition-colors">Home</Link>
-            <Link href={buildUrl('/courses')} className="text-slate-700 dark:text-slate-200 hover:text-black dark:hover:text-white font-semibold flex items-center gap-2">
+            <Link href={buildUrl('/courses/products')} className="text-slate-700 dark:text-slate-200 hover:text-black dark:hover:text-white font-semibold flex items-center gap-2">
               <BookOpenIcon className="w-4 h-4 text-slate-500 dark:text-slate-400" /> Courses
             </Link>
             <Link href={buildUrl('/courses/profile')} className="text-slate-700 dark:text-slate-200 hover:text-black dark:hover:text-white font-semibold flex items-center gap-2">

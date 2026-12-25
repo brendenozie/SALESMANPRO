@@ -34,8 +34,9 @@ export default function MoriahFooter() {
   const regionalAddresses = addresses?.length > 0 
     ? addresses.slice(0, 3) 
     : [{
-        label: "Global Headquarters",
-        address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+        // An online academy may have no address. Never show visitors one that is not its own.
+        label: (storeFormData as any)?.isCourseBusiness && !legacyAddress ? "Contact" : "Global Headquarters",
+        address: legacyAddress || ((storeFormData as any)?.isCourseBusiness ? "" : "Lusingeti Road, Number 31, Industrial Area, Nairobi"),
         contactPhone: contactPhone,
         contactEmail: contactEmail,
         isMain: true,
@@ -82,7 +83,7 @@ export default function MoriahFooter() {
               {['Home', 'Courses', 'Events', 'FAQs', 'Contact'].map((item) => (
                 <li key={item}>
                   <Link 
-                    href={item === 'Home' ? `` : `/courses/${item.toLowerCase()}`}
+                    href={({ Home: '/', Courses: '/courses/products', Events: '/events', FAQs: '/courses/helpcenter', Contact: '/courses/contact' } as Record<string, string>)[item]}
                     className="text-sm hover:text-blue-500 transition-colors flex items-center group"
                   >
                     {item}
@@ -192,8 +193,8 @@ export default function MoriahFooter() {
              </div>
              <div className="h-4 w-px bg-white/10 hidden md:block" />
              <div className="flex gap-4 text-[10px] font-black uppercase tracking-widest text-slate-600">
-                <Link href="#" className="hover:text-white transition-colors">Privacy</Link>
-                <Link href="#" className="hover:text-white transition-colors">Terms</Link>
+                <Link href="/courses/privacypolicy" className="hover:text-white transition-colors">Privacy</Link>
+                <Link href="/courses/termsofservice" className="hover:text-white transition-colors">Terms</Link>
              </div>
           </div>
         </div>

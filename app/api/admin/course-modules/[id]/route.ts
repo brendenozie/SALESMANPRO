@@ -1,4 +1,5 @@
 import { cacheDel } from "@/lib/cache";
+import { courseWriteRefusal } from "@/lib/lms/teaching";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
@@ -53,6 +54,10 @@ export const PATCH = withApiHandler(async (req, context: any) => {
     if (companyId && existing.companyId !== companyId) {
       return formatResponse(false, null, "Forbidden: cross-tenant module access", 403);
     }
+    {
+      const refusal = await courseWriteRefusal(context.authContext, existing.companyId, existing.courseId, {});
+      if (refusal) return formatResponse(false, null, refusal.message, refusal.status);
+    }
     await assertEducationModel(existing.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
 
     const updated = await prisma.module.update({
@@ -67,7 +72,7 @@ export const PATCH = withApiHandler(async (req, context: any) => {
     });
 
     try {
-      await cacheDel(`course:curriculum:${updated.courseId}`);
+      await cacheDel(`tenant:${existing.companyId}:course:curriculum:${updated.courseId}`);
     } catch { }
 
     return formatResponse(true, updated, "Module updated", 200);
@@ -83,7 +88,7 @@ export const PATCH = withApiHandler(async (req, context: any) => {
   }
 }, { requireAuth: true, requireTenant: true, requiredPermissions: ["school.manage"], companyRecords: { id: "module", courseId: "course" } });
 
-export const DELETE = withApiHandler(async (req, context: { params: Promise<{ id: string }> } & { companyId?: string }) => {
+export const DELETE = withApiHandler(async (req, context: any) => {
   const auth = await verifyAuth(req);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
@@ -100,12 +105,16 @@ export const DELETE = withApiHandler(async (req, context: { params: Promise<{ id
     if (companyId && existing.companyId !== companyId) {
       return formatResponse(false, null, "Forbidden: cross-tenant module access", 403);
     }
+    {
+      const refusal = await courseWriteRefusal(context.authContext, existing.companyId, existing.courseId, {});
+      if (refusal) return formatResponse(false, null, refusal.message, refusal.status);
+    }
     await assertEducationModel(existing.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
 
     await prisma.module.delete({ where: { id } });
 
     try {
-      await cacheDel(`course:curriculum:${existing.courseId}`);
+      await cacheDel(`tenant:${existing.companyId}:course:curriculum:${existing.courseId}`);
     } catch { }
 
     return formatResponse(true, { deletedId: id }, "Module deleted successfully", 200);

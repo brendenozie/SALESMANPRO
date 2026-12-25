@@ -121,9 +121,20 @@ How it works:
 | Promotion and term closing | `lib/school/academicProgressionService.ts`, `lib/school/termClosingService.ts` |
 | Payroll | `lib/school/payrollService.ts` |
 | Adaptive learning | `lib/learning-engine/` |
-| Online courses | `lib/lms/` |
+| Online courses | `lib/lms/`, see below |
 
 Parents may see only their own children, and teachers their assigned classes; the actor context is what enforces that.
+
+### Online courses
+
+An academy (`isCourseBusiness`: ONLINE_COURSES or TRAINING_INSTITUTE) shares models and website themes with schools, but not rules or pages. Report: [online-courses-certification](../online-courses-certification.md).
+
+- **Access** (`lib/lms/access.ts`): `courseAccess` decides from the course's own company. Full access needs an active enrolment, a granted benefit, a free published course, or staff rights in that company.
+- **Paying**: `/api/lms/checkout` prices on the server and creates its own order (several courses share it by price). `fulfillOrderAccessEntitlements` opens the courses after `syncAuthoritativePayment`. An M-Pesa prompt replaces the order's `trackingNumber`, so find course orders by `channelMetadata.courseId`.
+- **Finishing** (`lib/lms/progress.ts`): all visible lessons and every published quiz at half marks. Certificates are made there only, once per person and course.
+- **Visible lessons**: once any lesson of a course is published, unpublished ones are hidden. Courses where none was ever marked show all.
+- **Money**: `lib/lms/revenue.ts` counts confirmed orders less refunds, for the dashboard and instructor payouts alike.
+- **Messages** (`lib/lms/notifications.ts`): through NotificationService, linking to the academy's website for learners.
 
 ## 7. Property, hospitality and restaurants
 

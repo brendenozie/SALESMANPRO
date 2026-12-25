@@ -2659,3 +2659,14 @@ API-1608-POST,BATCH-153,P0,"/api/admin/offers/[offerId]/tenancy",POST,"app/api/a
 API-0572-PUT,BATCH-058,P0,"/api/admin/property/blocks",PUT,"app/api/admin/property/blocks/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-0574-POST,BATCH-058,P0,"/api/admin/property/deposits",POST,"app/api/admin/property/deposits/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1609-POST,BATCH-154,P2,"/api/site/[slug]/me/applications/[offerId]/documents",POST,"app/api/site/[slug]/me/applications/[offerId]/documents/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1610-POST,BATCH-155,P2,"/api/lms/announcements",POST,"app/api/lms/announcements/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1611-GET,BATCH-155,P2,"/api/lms/assessments",GET,"app/api/lms/assessments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1611-POST,BATCH-155,P2,"/api/lms/assessments",POST,"app/api/lms/assessments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1611-DELETE,BATCH-155,P2,"/api/lms/assessments",DELETE,"app/api/lms/assessments/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1612-GET,BATCH-155,P2,"/api/lms/checkout/status",GET,"app/api/lms/checkout/status/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1613-GET,BATCH-155,P2,"/api/lms/my-access",GET,"app/api/lms/my-access/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1160-DELETE,BATCH-109,P2,"/api/lms/reviews",DELETE,"app/api/lms/reviews/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1614-GET,BATCH-155,P2,"/api/lms/submissions",GET,"app/api/lms/submissions/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1614-PATCH,BATCH-155,P2,"/api/lms/submissions",PATCH,"app/api/lms/submissions/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1615-GET,BATCH-155,P2,"/api/site/[slug]/me/courses",GET,"app/api/site/[slug]/me/courses/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1615-PATCH,BATCH-155,P2,"/api/site/[slug]/me/courses",PATCH,"app/api/site/[slug]/me/courses/route.ts",,,,,,,,,,,,NOT VERIFIED

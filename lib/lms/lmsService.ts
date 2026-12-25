@@ -1,18 +1,20 @@
 import prisma from "@/server/db/prismadb";
 import { getBatchLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 import { isUnset } from "@/lib/isUnset";
+import { courseAccess, courseScope, dripDaysOf, isActiveEnrolment, visibleModules, LmsError } from "./access";
+import type { AuthorizationContext } from "@/lib/rbac";
 
 export async function getOnlineLearnerDashboardData(companyId: string, userId: string) {
   const [enrollments, certificates, progressRecords, publishedCourses] = await Promise.all([
     prisma.courseEnrollment.findMany({
-      where: { companyId, userId },
+      where: { companyId, userId, status: { in: ["ENROLLED", "IN_PROGRESS", "COMPLETED"] } },
       include: {
         course: {
           include: {
             modules: {
               orderBy: { order: "asc" },
               include: {
-                lessons: { orderBy: { order: "asc" }, select: { id: true, title: true, duration: true } },
+                lessons: { orderBy: { order: "asc" }, select: { id: true, title: true, duration: true, isPublished: true } },
               },
             },
             CourseEducatorAssignment: {
@@ -61,7 +63,7 @@ export async function getOnlineLearnerDashboardData(companyId: string, userId: s
   const lastProgress = progressRecords[0] || null;
 
   const enrolledCourses = enrollments.map((e) => {
-    const totalLessons = e.course.modules.reduce((sum, m) => sum + m.lessons.length, 0);
+    const totalLessons = visibleModules(e.course.modules).reduce((sum, m) => sum + m.lessons.length, 0);
     return {
       enrollmentId: e.id,
       courseId: e.courseId,
@@ -77,7 +79,7 @@ export async function getOnlineLearnerDashboardData(companyId: string, userId: s
     };
   });
 
-  const resumeTarget = lastProgress?.lesson?.module?.courseId
+  const resumeTarget = lastProgress?.lesson?.module?.courseId && enrolledCourseIds.has(lastProgress.lesson.module.courseId)
     ? {
         courseId: lastProgress.lesson.module.courseId,
         lessonId: lastProgress.lessonId,
@@ -136,7 +138,7 @@ export async function getOnlineLearnerDashboardData(companyId: string, userId: s
   };
 }
 
-export async function getOnlineInstructorDashboardData(companyId: string, userId: string) {
+export async function getOnlineInstructorDashboardData(companyId: string, userId: string, auth?: AuthorizationContext | null) {
   const educator = await prisma.educator.findFirst({
     where: { userId, companyId },
     include: { user: { select: { name: true } } },
@@ -145,14 +147,8 @@ export async function getOnlineInstructorDashboardData(companyId: string, userId
   const courses = await prisma.course.findMany({
     where: {
       companyId,
-      ...(educator
-        ? {
-            OR: [
-              { CourseEducatorAssignment: { some: { educatorId: educator.id } } },
-              { CourseEducatorAssignment: { none: {} } },
-            ],
-          }
-        : {}),
+      // Without their rights to hand, assume the narrowest: courses they teach or nobody teaches.
+      ...(auth ? await courseScope(auth, companyId) : { CourseEducatorAssignment: { some: { educatorId: educator?.id || "000000000000000000000000" } } }),
     },
     include: {
       modules: {
@@ -221,8 +217,18 @@ export async function getOnlineInstructorDashboardData(companyId: string, userId
   };
 }
 
-export async function getCoursePlayerData(companyId: string, courseId: string, userId: string) {
-  const [course, enrollment, progressRows, certificate] = await Promise.all([
+export async function getCoursePlayerData(companyId: string, courseId: string, user: { id: string; [key: string]: any }) {
+  const userId = user.id;
+  // The one place that decides who may open a course. A draft is "not found" to anyone who is not on it.
+  const access = await courseAccess(user, courseId).catch((error) => {
+    if (error instanceof LmsError) return null;
+    throw error;
+  });
+  if (!access || access.course.companyId !== companyId) return null;
+  const { enrollment, full: hasFullAccess } = access;
+  const isStaffUser = Boolean(access.staff);
+
+  const [course, progressRows, certificate, submissions] = await Promise.all([
     prisma.course.findFirst({
       where: { id: courseId, companyId },
       include: {
@@ -261,9 +267,6 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
         },
       },
     }),
-    prisma.courseEnrollment.findFirst({
-      where: { companyId, courseId, userId },
-    }),
     prisma.userProgress.findMany({
       where: {
         companyId,
@@ -275,6 +278,10 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
     prisma.courseCertificate.findFirst({
       where: { companyId, courseId, userId, AND: isUnset("revokedAt") },
     }),
+    prisma.assignmentSubmission.findMany({
+      where: { courseId, student: { is: { userId } } },
+      select: { assignmentId: true, grade: true, comments: true, submittedAt: true, gradedAt: true, submissionContent: true, submissionUrl: true },
+    }),
   ]);
 
   if (!course) return null;
@@ -284,43 +291,11 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
     progressByLesson[row.lessonId] = row.progressPercentage;
   }
 
-  const allLessonIds = course.modules.flatMap((m) => m.lessons.map((l) => l.id));
+  const allLessonIds = visibleModules(course.modules, isStaffUser).flatMap((m) => m.lessons.map((l) => l.id));
   const authoredActivitiesMap = await getBatchLessonAuthoredActivities(allLessonIds).catch(() => ({} as Record<string, any[]>));
 
-  const isEnrolled = Boolean(
-    enrollment && ["ENROLLED", "IN_PROGRESS", "COMPLETED"].includes(String(enrollment.status).toUpperCase())
-  );
-  const isFreeCourse = Number(course.price ?? 0) <= 0;
-  let hasFullAccess = isEnrolled || isFreeCourse;
-  let isStaffUser = false;
-
-  if (userId) {
-    const [dbUser, activeEntitlement] = await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: { role: true, companyId: true },
-      }),
-      !hasFullAccess
-        ? prisma.benefitEntitlement.findFirst({
-            where: {
-              userId,
-              resourceId: courseId,
-              resourceType: { in: ["COURSE", "CLASS"] },
-              status: { in: ["ACTIVE", "COMPLETED"] },
-            },
-            select: { id: true, expiresAt: true },
-          })
-        : Promise.resolve(null),
-    ]);
-    const role = String(dbUser?.role || "").toUpperCase();
-    isStaffUser =
-      role === "SUPER_ADMIN" ||
-      (dbUser?.companyId === companyId && ["ADMIN", "EDUCATOR", "HEADTEACHER", "STAFF"].includes(role));
-    const entitlementValid = Boolean(
-      activeEntitlement && (!activeEntitlement.expiresAt || new Date() <= new Date(activeEntitlement.expiresAt))
-    );
-    hasFullAccess = hasFullAccess || isStaffUser || entitlementValid;
-  }
+  const modules = visibleModules(course.modules, isStaffUser);
+  const workByAssignment = new Map(submissions.map((s) => [s.assignmentId, s]));
 
   return {
     course: {
@@ -329,14 +304,13 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
       description: course.description || "",
       instructor: course.CourseEducatorAssignment?.[0]?.educator?.user?.name || "Course Instructor",
       hasFullAccess,
-      modules: course.modules.map((m) => ({
+      modules: modules.map((m) => ({
         id: m.id,
         title: m.title,
         description: m.description || "",
         order: m.order,
         lessons: m.lessons.map((l) => {
-          const dripTag = (l.objectives || []).find((o) => o.startsWith("__dripDays:"));
-          const dripDays = dripTag ? Math.max(0, Number(dripTag.replace("__dripDays:", "")) || 0) : 0;
+          const dripDays = dripDaysOf(l.objectives);
           const unlockAt =
             dripDays > 0 && enrollment?.enrolledAt
               ? new Date(enrollment.enrolledAt.getTime() + dripDays * 86_400_000)
@@ -370,13 +344,23 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
             description: mat.description || "",
           }))
         : [],
-      assignments: course.assignments.map((a) => ({
+      assignments: (hasFullAccess ? course.assignments : []).map((a) => ({
         id: a.id,
         title: a.title,
         description: a.description || "",
         dueDate: a.dueDate.toISOString(),
         maxGrade: a.maxGrade ?? 100,
         type: a.type,
+        submission: workByAssignment.has(a.id)
+          ? {
+              grade: workByAssignment.get(a.id)!.grade,
+              graded: workByAssignment.get(a.id)!.grade != null,
+              feedback: workByAssignment.get(a.id)!.comments || "",
+              submittedAt: workByAssignment.get(a.id)!.submittedAt.toISOString(),
+              text: a.courseAssignmentQuestions.length ? "" : workByAssignment.get(a.id)!.submissionContent || "",
+              link: workByAssignment.get(a.id)!.submissionUrl || "",
+            }
+          : null,
         questions: a.courseAssignmentQuestions.map((q) => ({
           id: q.id,
           questionText: q.questionText,
@@ -386,7 +370,8 @@ export async function getCoursePlayerData(companyId: string, courseId: string, u
         })),
       })),
     },
-    enrollment: enrollment
+    isStaff: isStaffUser,
+    enrollment: enrollment && isActiveEnrolment(enrollment.status)
       ? {
           id: enrollment.id,
           progress: enrollment.progress,

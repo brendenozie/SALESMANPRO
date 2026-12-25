@@ -1,8 +1,7 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import {
   AcademicCapIcon,
@@ -15,12 +14,28 @@ import {
 } from '@heroicons/react/24/outline';
 import { StarIcon as StarIconSolid } from '@heroicons/react/24/solid';
 import { CheckoutBenefitsPanel, EvaluatedBreakdown } from '@/components/benefits/CheckoutBenefitsPanel';
+import Link from 'next/link';
+import { useSession } from 'next-auth/react';
+import { useStoreContext } from '@/contexts/StoreContext';
+import { EditableElement, useEditableContent } from '@/contexts/EditableContentContext';
+import type { PublicCourseDetail } from '@/lib/lms/publicCourses';
+import { CourseCard } from '@/components/site/courses/Catalogue';
+import { count, goToSignIn, money } from '@/components/site/courses/academy';
 
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number; }) =>
-  `${src}?w=${width}&q=${quality || 75}`;
-
-export default function CourseDetailView({ course, storeFormData }: any) {
+export default function CourseDetailView({ course, currency, canEnrol }: { course: PublicCourseDetail; currency: string; canEnrol: boolean }) {
   const router = useRouter();
+  const { storeFormData } = (useStoreContext() || {}) as any;
+  const { buildUrl } = useEditableContent();
+  const { status: signedIn } = useSession();
+  const [enrolled, setEnrolled] = useState(false);
+
+  // Someone who already has the course continues it instead of buying it again.
+  useEffect(() => {
+    if (signedIn !== 'authenticated' || !canEnrol) return;
+    let open = true;
+    fetch(`/api/lms/my-access?courseId=${course.id}`).then((r) => r.json()).then((j) => { if (open && j?.success) setEnrolled(Boolean(j.data?.enrolled)); }).catch(() => {});
+    return () => { open = false; };
+  }, [signedIn, course.id, canEnrol]);
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#1e3a8a';
   const [activeModule, setActiveModule] = useState<number | null>(0);
   const [enrolling, setEnrolling] = useState(false);
@@ -29,21 +44,14 @@ export default function CourseDetailView({ course, storeFormData }: any) {
   const [appliedAward, setAppliedAward] = useState("");
   const [benefitBreakdown, setBenefitBreakdown] = useState<EvaluatedBreakdown | null>(null);
 
-  const curriculum = Array.isArray(course?.modules) && course.modules.length > 0
-    ? course.modules.map((m: any) => ({
-      title: m.title,
-      duration: `${m.lessons?.length || 0} Lessons`,
-      topics: (m.lessons || []).map((l: any) => l.title),
-    }))
-    : [];
-
-  const totalLessons = curriculum.reduce((acc: number, m: any) => acc + (m.topics?.length || 0), 0);
-  const priceLabel = course?.price && Number(course.price) > 0 ? `KSh ${Number(course.price).toLocaleString()}` : "Free";
+  const curriculum = course.modules.map((mod) => ({ title: mod.title, duration: count(mod.lessons.length, 'Lesson'), topics: mod.lessons }));
+  const totalLessons = course.lessonsCount;
+  const priceLabel = money(currency, course.price);
+  const learnUrl = buildUrl(`/courses/learn/${course.id}`);
 
   const handleEnroll = async () => {
-    const companyId = course?.companyId || storeFormData?.id;
-    const slug = storeFormData?.slug;
-    if (!companyId || !course?.id) return;
+    if (enrolled) return router.push(learnUrl);
+    if (signedIn === 'unauthenticated') return goToSignIn();
     setEnrolling(true);
     setEnrollError(null);
     try {
@@ -51,29 +59,28 @@ export default function CourseDetailView({ course, storeFormData }: any) {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          companyId,
           courseId: course.id,
           couponCode: appliedCoupon || undefined,
           awardCode: appliedAward || undefined,
         }),
       });
       if (res.status === 401) {
-        router.push(`/signin`);
+        goToSignIn();
         return;
       }
       const json = await res.json();
-      if (res.status === 402 && slug) {
+      if (res.status === 402) {
         const qp = new URLSearchParams({ courseId: course.id });
         if (appliedCoupon) qp.set("couponCode", appliedCoupon);
         if (appliedAward) qp.set("awardCode", appliedAward);
-        router.push(`/site/${slug}/courses/checkout?${qp.toString()}`);
+        router.push(buildUrl(`/courses/checkout?${qp.toString()}`));
         return;
       }
       if (!res.ok || !json.success) {
         setEnrollError(json.message || "Unable to enrol in this course.");
         return;
       }
-      router.push(slug ? `/admin/${slug}/learn/${course.id}` : `/dashboards`);
+      router.push(learnUrl);
     } catch {
       setEnrollError("Network error while enrolling.");
     } finally {
@@ -94,47 +101,58 @@ export default function CourseDetailView({ course, storeFormData }: any) {
           >
             <div className="flex items-center gap-3 mb-8">
               <span className="px-4 py-1 rounded-full bg-slate-100 dark:bg-zinc-900 text-[10px] font-black uppercase tracking-[0.2em] text-slate-500">
-                {course.gradeLevel || 'Advanced Placement'}
+                {course.level || 'Online course'}
               </span>
-              <div className="flex items-center gap-1 text-amber-400">
-                <StarIconSolid className="w-4 h-4" />
-                <span className="text-xs font-bold text-slate-900 dark:text-white">4.9 (1.2k Reviews)</span>
-              </div>
+              {course.reviewCount > 0 && (
+                <a href="#course-reviews" className="flex items-center gap-1 text-amber-400">
+                  <StarIconSolid className="w-4 h-4" />
+                  <span className="text-xs font-bold text-slate-900 dark:text-white">{course.rating.toFixed(1)} ({count(course.reviewCount, 'review')})</span>
+                </a>
+              )}
             </div>
 
             <h1 className="text-5xl lg:text-7xl font-serif font-bold text-slate-900 dark:text-white leading-[1.1] mb-8">
-              {course.title || "Modern Architectural Principles"}
+              {course.title}
             </h1>
 
             <p className="text-lg text-slate-500 dark:text-zinc-400 font-light leading-relaxed max-w-xl mb-12">
-              {course.description || "Master the intersection of classical aesthetics and modern engineering. A comprehensive pathway designed for the next generation of innovators."}
+              {course.description}
             </p>
 
             <div className="flex flex-wrap gap-8 mb-12">
-              <div className="flex items-center gap-3">
+              {course.learners > 0 && <div className="flex items-center gap-3">
                 <div className="p-3 rounded-2xl bg-slate-50 dark:bg-zinc-900">
                   <UsersIcon className="w-5 h-5 text-slate-400" />
                 </div>
                 <div>
                   <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Enrolled</p>
-                  <p className="font-bold dark:text-white">{course.enrolledStudents?.toLocaleString() || '0'}</p>
+                  <p className="font-bold dark:text-white">{course.learners.toLocaleString('en-US')}</p>
                 </div>
-              </div>
+              </div>}
               <div className="flex items-center gap-3">
                 <div className="p-3 rounded-2xl bg-slate-50 dark:bg-zinc-900">
                   <GlobeAltIcon className="w-5 h-5 text-slate-400" />
                 </div>
                 <div>
                   <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Structure</p>
-                  <p className="font-bold dark:text-white">{curriculum.length} Modules &bull; {totalLessons} Lessons</p>
+                  <p className="font-bold dark:text-white">{count(curriculum.length, 'Module')} &bull; {count(totalLessons, 'Lesson')}</p>
                 </div>
               </div>
+              {course.duration && (
+                <div className="flex items-center gap-3">
+                  <div className="p-3 rounded-2xl bg-slate-50 dark:bg-zinc-900"><ClockIcon className="w-5 h-5 text-slate-400" /></div>
+                  <div>
+                    <p className="text-[10px] uppercase font-bold text-slate-400 tracking-widest">Duration</p>
+                    <p className="font-bold dark:text-white">{course.duration}</p>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {Number(course?.price || 0) > 0 && (
+            {canEnrol && !enrolled && course.price > 0 && (
               <div className="mb-6 max-w-xl">
                 <CheckoutBenefitsPanel
-                  companyId={course?.companyId || storeFormData?.id}
+                  companyId={course.companyId}
                   resourceType="COURSE"
                   resourceId={course?.id}
                   originalPrice={Number(course?.price || 0)}
@@ -152,7 +170,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
             )}
 
             <div className="flex flex-col sm:flex-row gap-4">
-              <motion.button
+              {canEnrol && <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
                 disabled={enrolling}
@@ -160,8 +178,8 @@ export default function CourseDetailView({ course, storeFormData }: any) {
                 className="px-10 py-5 rounded-2xl text-white font-bold uppercase text-[11px] tracking-[0.2em] shadow-2xl shadow-blue-500/20 disabled:opacity-50"
                 style={{ backgroundColor: primaryColor }}
               >
-                {enrolling ? "Enrolling..." : `Enroll Now (${priceLabel})`}
-              </motion.button>
+                {enrolled ? "Continue Learning" : enrolling ? "Enrolling..." : `Enroll Now (${priceLabel})`}
+              </motion.button>}
               <button
                 type="button"
                 onClick={() => document.getElementById("course-outline-section")?.scrollIntoView({ behavior: "smooth" })}
@@ -175,14 +193,8 @@ export default function CourseDetailView({ course, storeFormData }: any) {
 
         {/* Hero Image / Visual Side */}
         <div className="w-full lg:w-1/2 relative h-[50vh] lg:h-full bg-slate-100">
-          <Image
-            src={course.imageUrl || 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?q=80&w=1200'}
-            alt="Course Focus"
-            fill
-            className="object-cover"
-            loader={loader}
-            priority
-          />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={course.imageUrl || 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?q=80&w=1200'} alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-r from-white dark:from-[#050505] via-transparent lg:block hidden" />
 
           {/* Floating Accolade */}
@@ -193,7 +205,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
             className="absolute bottom-12 right-12 bg-white/80 dark:bg-black/80 backdrop-blur-xl p-6 rounded-[2rem] border border-white/20 shadow-2xl max-w-xs"
           >
             <CheckBadgeIcon className="w-10 h-10 text-blue-500 mb-4" />
-            <p className="text-sm font-bold dark:text-white leading-tight">University Accredited Certification upon completion.</p>
+            <p className="text-sm font-bold dark:text-white leading-tight"><EditableElement targetId="courses.detail.certificateNote" label="Certificate note" defaultValue="Finish the course and download your certificate." inline>{(v) => <>{v}</>}</EditableElement></p>
           </motion.div>
         </div>
       </section>
@@ -208,12 +220,11 @@ export default function CourseDetailView({ course, storeFormData }: any) {
             <h3 className="text-4xl font-serif font-bold text-slate-900 dark:text-white mb-8 leading-tight">
               A meticulously <span className="italic font-light">structured</span> learning experience.
             </h3>
-            <p className="text-slate-500 dark:text-zinc-400 mb-12 font-light leading-relaxed">
-              We break down complex subjects into digestible modules, ensuring a balance between theoretical depth and practical application.
-            </p>
+            {course.audience && <p className="text-slate-500 dark:text-zinc-400 mb-8 font-light leading-relaxed"><strong className="font-semibold text-slate-900 dark:text-white">Who it is for: </strong>{course.audience}</p>}
+            {course.outcomes.length > 0 && <h4 className="mb-4 font-bold text-slate-900 dark:text-white">What you will learn</h4>}
 
             <div className="space-y-4">
-              {['12 Comprehensive Modules', 'Exclusive Interview Series', 'Downloadable Assets', 'Private Community Access'].map((feat, i) => (
+              {course.outcomes.map((feat, i) => (
                 <div key={i} className="flex items-center gap-3">
                   <div className="w-5 h-5 rounded-full bg-blue-50 dark:bg-blue-900/30 flex items-center justify-center">
                     <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
@@ -222,10 +233,24 @@ export default function CourseDetailView({ course, storeFormData }: any) {
                 </div>
               ))}
             </div>
+            {course.requirements.length > 0 && (
+              <div className="mt-10">
+                <h4 className="mb-4 font-bold text-slate-900 dark:text-white">Before you start</h4>
+                <ul className="list-disc space-y-2 pl-5 text-sm text-slate-600 dark:text-zinc-300">{course.requirements.map((r) => <li key={r}>{r}</li>)}</ul>
+              </div>
+            )}
+            {course.instructors.map((person) => (
+              <div key={person.name} className="mt-10 border-t border-slate-100 pt-8 dark:border-zinc-800">
+                <p className="text-[10px] font-black uppercase tracking-[0.3em] text-slate-400">Instructor</p>
+                <p className="mt-2 text-lg font-bold text-slate-900 dark:text-white">{person.name}</p>
+                {person.bio && <p className="mt-2 text-sm font-light leading-relaxed text-slate-500 dark:text-zinc-400">{person.bio}</p>}
+              </div>
+            ))}
           </div>
 
           {/* Right: The Curriculum List */}
           <div className="lg:col-span-7 space-y-4">
+            {curriculum.length === 0 && <p className="rounded-[2rem] border border-dashed border-slate-300 p-10 text-center text-slate-500 dark:border-zinc-700 dark:text-zinc-400">The lessons of this course are being prepared.</p>}
             {curriculum.map((module, idx) => (
               <div
                 key={idx}
@@ -265,7 +290,7 @@ export default function CourseDetailView({ course, storeFormData }: any) {
                         {module.topics.map((topic, i) => (
                           <div key={i} className="flex items-center gap-3">
                             <AcademicCapIcon className="w-4 h-4 opacity-40" />
-                            <span className="text-sm font-light">{topic}</span>
+                            <span className="text-sm font-light">{topic.title}{topic.minutes > 0 && <span className="opacity-60"> · {topic.minutes} min</span>}{topic.preview && <Link href={`${learnUrl}?lessonId=${topic.id}`} className="ml-2 font-semibold underline">Free preview</Link>}</span>
                           </div>
                         ))}
                       </div>
@@ -278,8 +303,47 @@ export default function CourseDetailView({ course, storeFormData }: any) {
         </div>
       </section>
 
+      {course.reviews.length > 0 && (
+        <section id="course-reviews" className="border-t border-slate-100 px-6 py-24 dark:border-zinc-900 lg:px-24">
+          <div className="mx-auto max-w-7xl">
+            <h2 className="font-serif text-4xl font-bold text-slate-900 dark:text-white">What learners say</h2>
+            <div className="mt-10 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {course.reviews.map((r) => (
+                <figure key={r.id} className="rounded-[2rem] border border-slate-100 bg-slate-50/50 p-8 dark:border-zinc-800 dark:bg-zinc-900/50">
+                  <p className="text-sm font-bold text-amber-500" aria-label={`${r.rating} out of 5`}>{'★'.repeat(r.rating)}<span className="text-slate-300 dark:text-zinc-700">{'★'.repeat(5 - r.rating)}</span></p>
+                  {r.comment && <blockquote className="mt-4 text-sm font-light leading-relaxed text-slate-600 dark:text-zinc-300">{r.comment}</blockquote>}
+                  <figcaption className="mt-4 text-xs font-bold text-slate-900 dark:text-white">{r.reviewerName}</figcaption>
+                </figure>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {course.faqs.length > 0 && (
+        <section className="border-t border-slate-100 px-6 py-24 dark:border-zinc-900 lg:px-24">
+          <div className="mx-auto max-w-3xl">
+            <h2 className="font-serif text-4xl font-bold text-slate-900 dark:text-white">Questions</h2>
+            <div className="mt-8 divide-y divide-slate-100 dark:divide-zinc-800">
+              {course.faqs.map((f) => (
+                <details key={f.q} className="py-5"><summary className="cursor-pointer font-bold text-slate-900 dark:text-white">{f.q}</summary><p className="mt-3 whitespace-pre-line text-sm font-light leading-relaxed text-slate-600 dark:text-zinc-300">{f.a}</p></details>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      {course.related.length > 0 && (
+        <section className="border-t border-slate-100 px-6 py-24 dark:border-zinc-900 lg:px-24">
+          <div className="mx-auto max-w-7xl">
+            <h2 className="font-serif text-4xl font-bold text-slate-900 dark:text-white">More courses</h2>
+            <div className="mt-10 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">{course.related.map((c) => <CourseCard key={c.id} course={c} currency={currency} />)}</div>
+          </div>
+        </section>
+      )}
+
       {/* --- STICKY MOBILE ACTION BAR --- */}
-      <div className="lg:hidden fixed bottom-6 left-6 right-6 z-[100]">
+      {canEnrol && <div className="lg:hidden fixed bottom-6 left-6 right-6 z-[100]">
         <div className="bg-white/80 dark:bg-black/80 backdrop-blur-2xl p-4 rounded-[2.5rem] border border-white/20 shadow-2xl flex items-center gap-4">
           <div className="flex-1">
             <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Course Access</p>
@@ -292,10 +356,10 @@ export default function CourseDetailView({ course, storeFormData }: any) {
             className="px-8 py-4 rounded-2xl text-white font-bold uppercase text-[10px] tracking-widest shadow-xl disabled:opacity-50"
             style={{ backgroundColor: primaryColor }}
           >
-            {enrolling ? "Enrolling..." : "Enroll Now"}
+            {enrolled ? "Continue" : enrolling ? "Enrolling..." : "Enroll Now"}
           </button>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

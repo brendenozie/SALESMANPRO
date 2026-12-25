@@ -37,10 +37,11 @@ export default function Footer() {
       ? addresses.slice(0, 3)
       : [
           {
-            label: "Global Headquarters",
+            // An online academy may have no address. Never show visitors one that is not its own.
+            label: (storeFormData as any)?.isCourseBusiness && !legacyAddress ? "Contact" : "Global Headquarters",
             address:
               legacyAddress ||
-              "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+              ((storeFormData as any)?.isCourseBusiness ? "" : "Lusingeti Road, Number 31, Industrial Area, Nairobi"),
             contactPhone: contactPhone,
             contactEmail: contactEmail,
             isMain: true,
@@ -101,9 +102,7 @@ export default function Footer() {
                 <li key={item}>
                   <Link
                     href={
-                      item === "Home"
-                        ? `/`
-                        : `/courses/${item.toLowerCase()}`
+                      ({ Home: "/", Courses: "/courses/products", FAQs: "/courses/helpcenter", Contact: "/courses/contact" } as Record<string, string>)[item]
                     }
                     className="group flex items-center text-gray-300 hover:text-white transition-all text-sm font-medium"
                   >
@@ -127,7 +126,7 @@ export default function Footer() {
               {StoreCategory?.slice(0, 4).map((cat: any) => (
                 <li key={cat.id}>
                   <Link
-                    href={`/courses/category/${cat.id}`}
+                    href={`/courses/products?category=${cat.id}`}
                     className="group flex items-center text-gray-300 hover:text-white transition-all text-sm font-medium"
                   >
                     <ChevronRightIcon

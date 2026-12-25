@@ -2,10 +2,12 @@ import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
+import { findEnrolment, isActiveEnrolment, isOnSale, staffAccess } from "@/lib/lms/access";
+import { announceEnrolment } from "@/lib/lms/notifications";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { evaluateCheckoutBenefits } from "@/lib/benefits/pricingEngine";
 import { reserveCheckoutBenefits } from "@/lib/benefits/reservationService";
 import { activateBenefitEntitlement } from "@/lib/benefits/entitlementService";
-import { notifyBenefitEvent } from "@/lib/benefits/notificationBridge";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -21,13 +23,21 @@ export const POST = withApiHandler(
     const parsedBody = await parseJsonBody(request, payloadSchema);
     if (!parsedBody.success) return parsedBody.response;
     const body = parsedBody.data as any;
-    const companyId = context.companyId || user?.companyId || body.companyId;
     const { courseId, promoCode, couponCode, awardId, awardCode, programmeId } = body;
     const effectiveCoupon = couponCode || promoCode || undefined;
 
-    if (!companyId || !courseId) {
-      return formatResponse(false, null, "companyId and courseId are required", 400);
+    if (!isValidObjectId(courseId)) {
+      return formatResponse(false, null, "Valid courseId is required", 400);
     }
+    // The academy is the course's own. A learner may belong to any other business, or to none.
+    const course = await prisma.course.findUnique({
+      where: { id: courseId },
+      select: { id: true, title: true, status: true, price: true, companyId: true },
+    });
+    if (!course) {
+      return formatResponse(false, null, "Course not found for this academy", 404);
+    }
+    const companyId = course.companyId;
 
     try {
       await assertEducationModel(
@@ -43,28 +53,17 @@ export const POST = withApiHandler(
       throw err;
     }
 
-    const course = await prisma.course.findFirst({
-      where: { id: courseId, companyId },
-      select: { id: true, title: true, status: true, price: true },
-    });
-
-    if (!course) {
-      return formatResponse(false, null, "Course not found for this academy", 404);
-    }
-
-    const userRole = String(user.role || "").toUpperCase();
-    const isStaff = ["SUPER_ADMIN", "ADMIN", "EDUCATOR", "TUTOR", "LECTURER"].includes(userRole);
-    if (course.status !== "PUBLISHED" && !isStaff) {
+    // Staff of this academy only. An admin of another business pays like everyone else.
+    const isStaff = Boolean(await staffAccess(user, companyId));
+    if (!isOnSale(course.status) && !isStaff) {
       return formatResponse(false, null, "This course is not currently open for enrolment", 403);
     }
 
     const userId = user.id;
 
-    const existing = await prisma.courseEnrollment.findFirst({
-      where: { companyId, courseId, userId },
-    });
+    const existing = await findEnrolment(userId, courseId);
 
-    if (existing && ["ENROLLED", "IN_PROGRESS", "COMPLETED"].includes(existing.status)) {
+    if (existing && isActiveEnrolment(existing.status)) {
       return formatResponse(true, existing, "Already enrolled in this course", 200);
     }
 
@@ -108,7 +107,7 @@ export const POST = withApiHandler(
 
     const idempotencyKey =
       request.headers.get("idempotency-key") ||
-      `lms-enroll:${companyId}:${course.id}:${userId}:${effectiveCoupon || awardId || awardCode || "free"}`;
+      `lms-enroll:${companyId}:${course.id}:${userId}:${effectiveCoupon || awardId || awardCode || "free"}${existing ? `:again-${existing.updatedAt?.getTime() || existing.id}` : ""}`;
 
     let reservationId: string | undefined;
     if (breakdown.appliedBenefits.length > 0 && !isStaff) {
@@ -165,15 +164,7 @@ export const POST = withApiHandler(
       ? await prisma.courseEnrollment.findUnique({ where: { id: entitlement.enrollmentId } })
       : await prisma.courseEnrollment.findFirst({ where: { companyId, courseId, userId } });
 
-    await notifyBenefitEvent({
-      eventType: "ENROLLMENT_ACTIVATED",
-      companyId,
-      recipientUserId: userId,
-      programmeName: course.title,
-      entityId: entitlement.id,
-      amount: breakdown.grantContribution || breakdown.totalBenefitValue,
-      currency: breakdown.currency,
-    });
+    if (enrollment) await announceEnrolment({ companyId, courseId, userId, enrollmentId: enrollment.id });
 
     return formatResponse(
       true,

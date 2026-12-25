@@ -12,6 +12,8 @@ import {
   HashtagIcon,
   CreditCardIcon, // New icon for credits
 } from '@heroicons/react/24/outline';
+import CourseInfoFields from '@/components/admin/courses/CourseInfoFields';
+import { cleanCourseInfo } from '@/lib/lms/courseInfo';
 
 const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => `${src}?w=${width}&q=${quality || 75}`;
 
@@ -54,6 +56,8 @@ export type CourseType = {
   price?: number | null;
   status?: string | null;
   isPublicStorefront?: boolean;
+  duration?: string | null;
+  publicInfo?: any;
   totalLessons: number;
   studentsEnrolled: number;
   companyId: string;
@@ -77,10 +81,11 @@ interface CourseFormModalProps {
   allDepartments: DepartmentOption[];
   allAcademicLevels: AcademicLevelOption[];
   isOnlineCourses?: boolean;
+  categories?: Array<{ id: string; name: string }>;
   currency?: string;
 }
 
-const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, onClose, onSave, isLoading, companyId, allEducators, allDepartments, allAcademicLevels, isOnlineCourses = false, currency = "KES" }) => {
+const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, onClose, onSave, isLoading, companyId, allEducators, allDepartments, allAcademicLevels, isOnlineCourses = false, currency = "KES", categories = [] }) => {
   const [formData, setFormData] = useState({
     id: courseData?.id || '',
     title: courseData?.title || '',
@@ -122,6 +127,10 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
       });
     }
   }, [courseData]);
+
+  const [duration, setDuration] = useState(courseData?.duration || '');
+  const [info, setInfo] = useState(() => cleanCourseInfo(courseData?.publicInfo));
+  useEffect(() => { setDuration(courseData?.duration || ''); setInfo(cleanCourseInfo(courseData?.publicInfo)); }, [courseData]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const target = e.target as HTMLInputElement;
@@ -184,6 +193,10 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
     payload.price = parseFloat(payload.price) || 0;
     if (isOnlineCourses) {
       payload.courseType = "ONLINE_COURSE";
+      payload.duration = duration;
+      payload.publicInfo = info;
+      payload.educatorIds = formData.educatorIds; // an empty list removes the last instructor
+      delete payload.rating; // learners' reviews set it
     }
 
     await onSave(payload);
@@ -261,7 +274,7 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
                   </div>
                 </div>
               )}
-              <div>
+              {!isOnlineCourses && <div>
                 <label htmlFor="rating" className="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Rating (0.0 - 5.0)</label>
                 <div className="relative mt-1">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -270,7 +283,7 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
                   <input type="number" name="rating" id="rating" value={formData.rating} onChange={handleChange} step="0.1" min="0" max="5"
                     className="block w-full pl-10 pr-4 py-2 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base" />
                 </div>
-              </div>
+              </div>}
               {isOnlineCourses && (
                 <div className="flex items-center pt-6">
                   <input
@@ -317,6 +330,8 @@ const CourseFormModal: React.FC<CourseFormModalProps> = ({ isOpen, courseData, o
           </div>
 
           {/* Department (School only) */}
+          {isOnlineCourses && <CourseInfoFields info={info} onChange={setInfo} duration={duration} onDuration={setDuration} categories={categories} />}
+
           {!isOnlineCourses && (
             <div className="bg-slate-50 dark:bg-slate-800/50 p-5 sm:p-6 rounded-xl border border-slate-200 dark:border-slate-800">
               <h3 className="text-lg font-semibold text-slate-800 dark:text-slate-100 mb-4 flex items-center gap-2">

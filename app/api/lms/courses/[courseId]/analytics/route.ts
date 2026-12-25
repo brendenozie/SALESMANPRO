@@ -1,48 +1,17 @@
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
-import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
+import { assertEducationModel } from "@/lib/education/educationModelGuard";
 import { getCourseAnalytics } from "@/lib/lms/lmsService";
+import { LMS_MODELS, LMS_VIEW, LmsError, staffCourse } from "@/lib/lms/access";
+import { answer } from "@/lib/lms/http";
 
-export const GET = withApiHandler(
-  async (request: Request, context: { params: Promise<{ courseId: string }> | { courseId: string } }) => {
-    const auth = await verifyAuth(request);
-    if (!auth.success || !auth.user?.id) {
-      return formatResponse(false, null, auth.error || "Unauthorized", 401);
-    }
-
-    const userRole = (auth.user.role || "").toUpperCase();
-    if (!["SUPER_ADMIN", "ADMIN", "EDUCATOR", "TEACHER", "TUTOR", "LECTURER"].includes(userRole)) {
-      return formatResponse(false, null, "Forbidden: Instructor or Admin role required", 403);
-    }
-
-    const { courseId } = await Promise.resolve(context.params);
-    const { searchParams } = new URL(request.url);
-    const companyId = searchParams.get("companyId");
-
-    if (!companyId || !courseId) {
-      return formatResponse(false, null, "companyId and courseId are required", 400);
-    }
-
-    try {
-      await assertEducationModel(
-        companyId,
-        ["ONLINE_COURSES", "TRAINING_INSTITUTE", "HYBRID"],
-        "Course analytics"
-      );
-    } catch (err: any) {
-      if (err instanceof EducationModelError) {
-      const modelErrorMsg = err.message || "Education model restriction";
-      return formatResponse(false, null, modelErrorMsg, err.statusCode);
-    }
-      throw err;
-    }
-
-    const analytics = await getCourseAnalytics(companyId, courseId);
-    if (!analytics) {
-      return formatResponse(false, null, "Course not found", 404);
-    }
-
+export const GET = withApiHandler(async (_request: Request, context: any) =>
+  answer(async () => {
+    await assertEducationModel(context.companyId, [...LMS_MODELS], "Course analytics");
+    const course = await staffCourse(context.authContext, context.companyId, context.params.courseId);
+    const analytics = await getCourseAnalytics(context.companyId, course.id);
+    if (!analytics) throw new LmsError("Course not found", 404);
     return formatResponse(true, analytics, "Course analytics retrieved", 200);
-  }
+  }),
+  { requireAuth: true, requireTenant: true, requiredPermissions: LMS_VIEW },
 );

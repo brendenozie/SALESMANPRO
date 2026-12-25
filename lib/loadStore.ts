@@ -6,6 +6,8 @@ import { getComponentNameForCategory } from "@/components/site/layouts/siteBodyC
 import { getGhubaHomepageCached } from "@/lib/ghuba-fetcher";
 import { isGhubaMarketplace } from "@/lib/ghuba-helpers";
 import prisma from "@/server/db/prismadb";
+import { isCourseBusiness } from "@/lib/lms/courseBusiness";
+import { publicCourses } from "@/lib/lms/publicCourses";
 
 // Safe per-request memoization helper compatible with React 18 types
 const requestCache = ((React as any).cache || (<T extends (...args: any[]) => any>(fn: T): T => fn)) as <T extends (...args: any[]) => any>(fn: T) => T;
@@ -27,6 +29,7 @@ export const loadStore = requestCache(async (slug: string): Promise<LoadedStore>
 
   const isGhuba = isGhubaMarketplace(slug, raw);
   const pageData = transformCompanyToStoreForm(raw);
+  if (isCourseBusiness(raw)) (pageData as any).courses = await publicCourses(raw.id, 24);
 
   const heroListingIds = new Set<string>();
   const addHeroDestination = (slide: any) => {

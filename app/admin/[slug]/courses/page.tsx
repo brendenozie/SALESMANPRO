@@ -4,6 +4,7 @@ import ComplimentaryAccessPanel from "@/components/admin/ComplimentaryAccessPane
 import { getAuthSession } from '@/lib/auth';
 import { findCompanyCached } from '@/lib/company-fetcher';
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import prisma from "@/server/db/prismadb";
 import { serverFetchJson } from "@/lib/api/serverFetch";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 
@@ -61,6 +62,10 @@ export default async function AdminCoursesPage({ params }: PageProps) {
     console.error("[AdminCoursesPage] Error fetching courses data:", err);
   }
 
+  const categories = isOnlineCourses
+    ? (await prisma.storeCategory.findMany({ where: { companyId }, select: { id: true, displayName: true }, orderBy: { displayName: "asc" } })).map((c) => ({ id: c.id, name: c.displayName || "Untitled" }))
+    : [];
+
   return (
     <div className="space-y-6">
       <CoursesClient
@@ -68,6 +73,7 @@ export default async function AdminCoursesPage({ params }: PageProps) {
         allEducators={allEducators}
         allDepartments={allDepartments}
         allAcademicLevels={allAcademicLevels}
+        categories={categories}
         companyId={companyId}
         slug={slug}
         currency={currency}

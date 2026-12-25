@@ -400,6 +400,12 @@
       "api": "/api/admin/property/*, /api/admin/offers/[offerId]/tenancy, /api/admin/offers/[offerId]/request-info, /api/properties/[id]/book, prisma: HostelRoom, HostelFee, HostelMaintenanceRequest, OfferContract, PropertyLease",
       "change": "Property businesses. A lease puts its tenant in the unit and ending it empties the unit; a second live lease, a full unit or a checkout during a lease returns 409. HostelRoom.isAvailable is set by the server only. HostelFee.status follows its payments and is not accepted from a client: record money at /fees/[id]/pay. A lease holds a deposit only with depositReceived, or through POST /deposits. Rooms return rentPerMonth instead of costPerMonth. Leases, landlords, invoices, deposits and expenses, also in sync, need property.manage or finance.view. Stays are booked only for listings priced by the night. New optional fields: HostelRoom.listingId, HostelFee.payments, paymentRefs and reminderSentAt, HostelMaintenanceRequest.assignedToId, assignedToName and activity, OfferContract.leaseId and documents",
       "desktopAction": "Do not set unit availability or invoice status offline: queue the action and show a refusal. Add the new columns in a forward-only migration. Hide rents from staff without the permissions above."
+    },
+    {
+      "date": "2026-12-25",
+      "api": "/api/lms/*, /api/admin/courses, /api/admin/course-modules, /api/admin/course-lessons, /api/admin/course-materials, prisma: Course",
+      "change": "Online academies only; schools are unchanged. The course decides the company, and staff routes under /api/lms refuse customers with 403. Instructors get only their own courses, and 403 when they publish, price or delete. A card checkout returns to the academy website. POST /api/lms/quizzes/submit no longer returns the right answers, and returns awaitingMarking for written work. uploadedById is optional for course materials. New optional field: Course.publicInfo",
+      "desktopAction": "Add the new column in a forward-only migration. Show refusals from the course routes instead of retrying them."
     }
   ]
 }

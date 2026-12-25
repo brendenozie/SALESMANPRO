@@ -1,20 +1,19 @@
 import prisma from "@/server/db/prismadb";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
-import { verifyAuth } from "@/lib/verifyAuth";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
+import { courseScope, isInstructorOnly, LMS_MANAGE } from "@/lib/lms/access";
+import { notifyAcademy } from "@/lib/lms/notifications";
 import { formatResponse } from "@/lib/formatResponse";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 
-import { isValidObjectId, resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
+import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
 const payloadSchema = z.object({}).passthrough();
 export const POST = withApiHandler(
   async (request: Request, context: any) => {
-    const auth = await verifyAuth(request);
-    if (!auth.success || !auth.user?.id) {
-      return formatResponse(false, null, auth.error || "Unauthorized", 401);
-    }
+    const user = context.user;
 
     const { courseId } = await Promise.resolve(context.params);
     if (!isValidObjectId(courseId)) {
@@ -24,13 +23,7 @@ export const POST = withApiHandler(
     if (!parsedBody.success) return parsedBody.response;
     const body = parsedBody.data as any;
     const { action, notes } = body;
-    const requestedCompanyId = context.companyId || context.user?.companyId || body.companyId;
-
-    const scope = await resolveAuthorizedCompany(auth.user, requestedCompanyId);
-    if (!scope.authorized || !scope.companyId) {
-      return formatResponse(false, null, scope.error || "Forbidden", scope.status);
-    }
-    const companyId = scope.companyId;
+    const companyId = context.companyId;
 
     if (!courseId || !action) {
       return formatResponse(false, null, "courseId and action are required", 400);
@@ -51,7 +44,7 @@ export const POST = withApiHandler(
     }
 
     const course = await prisma.course.findFirst({
-      where: { id: courseId, companyId },
+      where: { AND: [{ id: courseId, companyId }, await courseScope(context.authContext, companyId)] },
       include: { modules: { include: { lessons: { select: { id: true } } } } },
     });
 
@@ -59,10 +52,9 @@ export const POST = withApiHandler(
       return formatResponse(false, null, "Course not found", 404);
     }
 
-    const userRole = (auth.user.role || "").toUpperCase();
 
     if (action === "SUBMIT_FOR_REVIEW") {
-      if (course.modules.length === 0) {
+      if (!course.modules.some((mod) => mod.lessons.length > 0)) {
         return formatResponse(
           false,
           null,
@@ -97,7 +89,7 @@ export const POST = withApiHandler(
           proposedAction: {
             courseId: course.id,
             courseTitle: course.title,
-            requestedById: auth.user.id,
+            requestedById: user.id,
             targetEntityType: "Course",
             modulesCount: course.modules.length,
             notes: notes || "",
@@ -105,11 +97,12 @@ export const POST = withApiHandler(
           status: "PENDING",
         },
       });
+      await notifyAcademy({ companyId, title: "Course ready for review", message: `${user.name || "An instructor"} asked to publish "${course.title}".`, page: "courses", key: `lms-review:${approval.id}`, exceptUserId: user.id });
       return formatResponse(true, approval, "Course submitted for academy admin review", 201);
     }
 
     if (action === "APPROVE" || action === "REQUEST_CHANGES") {
-      if (!["SUPER_ADMIN", "ADMIN"].includes(userRole)) {
+      if (isInstructorOnly(context.authContext)) {
         return formatResponse(false, null, "Forbidden: Only Academy Admins can approve or reject courses", 403);
       }
 
@@ -122,6 +115,7 @@ export const POST = withApiHandler(
         },
       });
 
+      await revalidateCompanyCache(companyId).catch(() => null);
       const pendingApprovals = await prisma.aIAgentApproval.findMany({
         where: {
           companyId,
@@ -140,13 +134,18 @@ export const POST = withApiHandler(
           where: { id: { in: matchingIds } },
           data: {
             status: action === "APPROVE" ? "APPROVED" : "REJECTED",
-            reviewedBy: auth.user.id,
+            reviewedBy: user.id,
             reviewedAt: new Date(),
             rejectionReason: action === "REQUEST_CHANGES" ? (notes || null) : null,
           },
         });
       }
 
+      await notifyAcademy({
+        companyId, courseId: course.id, admins: false, exceptUserId: user.id, page: "course-builder", key: `lms-review-result:${course.id}:${updated.updatedAt?.getTime()}`,
+        title: action === "APPROVE" ? `Published: ${course.title}` : `Changes requested: ${course.title}`,
+        message: action === "APPROVE" ? `"${course.title}" was approved and is on the website.` : `"${course.title}" was returned to draft.${notes ? ` Note: ${notes}` : ""}`,
+      });
       return formatResponse(
         true,
         updated,
@@ -156,5 +155,6 @@ export const POST = withApiHandler(
     }
 
     return formatResponse(false, null, "Invalid review action", 400);
-  }
+  },
+  { requireAuth: true, requireTenant: true, requiredPermissions: LMS_MANAGE },
 );

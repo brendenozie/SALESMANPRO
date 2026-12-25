@@ -28,7 +28,7 @@ export const COURSES_SECTIONS: AuthenticSectionDefinition[] = [
     editableProps: ["headline", "subline", "buttonText"],
     defaultContent: {
       headline: "Master In-Demand Skills with Industry Leaders",
-      subline: "Accredited online courses, masterclasses and live mentor workshops.",
+      subline: "Online courses, masterclasses and live workshops.",
       buttonText: "Explore Courses",
     },
   },
@@ -39,7 +39,7 @@ export const COURSES_SECTIONS: AuthenticSectionDefinition[] = [
     type: "featuresBadges",
     category: "content",
     editableProps: ["title", "subtitle"],
-    defaultContent: { title: "Why Learn With Us", subtitle: "Flexible paced learning with recognized certifications" },
+    defaultContent: { title: "Why Learn With Us", subtitle: "Learn at your own pace, with a certificate for every course you finish" },
   },
   {
     id: "school-overview",

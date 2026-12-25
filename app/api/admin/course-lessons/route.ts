@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheDel } from "@/lib/cache";
+import { courseWriteRefusal } from "@/lib/lms/teaching";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import { saveLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 
@@ -48,6 +49,10 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
     return formatResponse(false, null, "Forbidden: cross-tenant lesson creation", 403);
   }
 
+  {
+    const refusal = await courseWriteRefusal(context.authContext, mod.companyId, mod.courseId, {});
+    if (refusal) return formatResponse(false, null, refusal.message, refusal.status);
+  }
   try {
     await assertEducationModel(mod.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
   } catch (error: any) {
@@ -80,7 +85,7 @@ export const POST = withApiHandler(async (request: Request, context: any) => {
   }
 
   try {
-    await cacheDel(`course:curriculum:${mod.courseId}`);
+    await cacheDel(`tenant:${mod.companyId}:course:curriculum:${mod.courseId}`);
   } catch {}
 
   return formatResponse(true, created, "Lesson created", 201);

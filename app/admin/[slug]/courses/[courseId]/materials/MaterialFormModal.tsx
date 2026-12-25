@@ -164,14 +164,14 @@ const MaterialFormModal: React.FC<MaterialFormModalProps> = ({ materialData, onC
                 </div>
               </div>
               <div>
-                <label htmlFor="uploadedById" className="block text-sm font-medium text-gray-700 mb-1">Uploaded By <span className="text-red-500">*</span></label>
+                <label htmlFor="uploadedById" className="block text-sm font-medium text-gray-700 mb-1">Uploaded By</label>
                 <div className="relative mt-1">
                   <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                     <UserIcon className="h-5 w-5 text-gray-400" />
                   </div>
-                  <select name="uploadedById" id="uploadedById" value={formData.uploadedById} onChange={handleChange} required
+                  <select name="uploadedById" id="uploadedById" value={formData.uploadedById} onChange={handleChange}
                     className="block w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg shadow-sm focus:ring-indigo-500 focus:border-indigo-500 text-base bg-white">
-                    <option value="">-- Select Uploader --</option>
+                    <option value="">-- Not set --</option>
                     {allEducators.map(educator => (
                       <option key={educator.id} value={educator.id}>{educator.name} ({educator.email})</option>
                     ))}

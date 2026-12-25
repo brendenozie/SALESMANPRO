@@ -1,5 +1,6 @@
 "use client";
 
+import { useAcademy } from '@/components/site/courses/academy';
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { 
@@ -42,11 +43,11 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
   const primaryColor = storeFormData?.themeSettings?.primaryColor || '#fd2121';
 
   return (
-    <section className="relative min-h-[85vh] flex items-center bg-white overflow-hidden pt-20">
+    <section className="relative min-h-[85vh] flex items-center bg-white dark:bg-slate-950 overflow-hidden pt-20">
       {/* Editor mode slide selector toolbar */}
       {isEditorMode && slides.length > 1 && (
         <div className="absolute top-4 left-6 z-50 flex items-center gap-2 bg-black/80 text-white px-3 py-1.5 rounded-full text-xs shadow-lg backdrop-blur-md">
-          <span className="font-semibold text-gray-300">Edit Slide:</span>
+          <span className="font-semibold text-gray-300 dark:text-slate-400">Edit Slide:</span>
           {slides.map((_: any, idx: number) => (
             <button
               key={idx}
@@ -66,7 +67,7 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
 
       {/* Structural Background Layout */}
       <div className="absolute inset-0 z-0 flex">
-        <div className="w-full lg:w-1/2 bg-gray-50" /> {/* Subtle split background */}
+        <div className="w-full lg:w-1/2 bg-gray-50 dark:bg-slate-900" /> {/* Subtle split background */}
         <div className="hidden lg:block w-1/2 relative">
           <EditableElement targetId="courses2.home.hero.imageUrl" fieldType="image" label="Hero Media Background">
             <Image decoding="async"
@@ -101,7 +102,7 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
                 style={{ backgroundColor: primaryColor }} 
               />
               <EditableElement targetId="courses2.home.hero.tagline" fieldType="text" label="Hero Tagline">
-                <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-gray-500">
+                <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-gray-500 dark:text-slate-300">
                   {storeFormData?.tagline || "Professional Excellence"}
                 </span>
               </EditableElement>
@@ -110,7 +111,7 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
             {/* Corporate Typography */}
             <motion.div variants={fadeUp}>
               <EditableElement targetId="courses2.home.hero.headline" fieldType="text" label="Hero Headline">
-                <h1 className="text-5xl lg:text-7xl font-bold text-gray-900 leading-[1.1] tracking-tight mb-8">
+                <h1 className="text-5xl lg:text-7xl font-bold text-gray-900 dark:text-white leading-[1.1] tracking-tight mb-8">
                   {activeHeroSlide?.headline || "Drive Success Through Strategic Learning."}
                 </h1>
               </EditableElement>
@@ -119,7 +120,7 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
             <motion.div variants={fadeUp}>
               <EditableElement targetId="courses2.home.hero.subline" fieldType="textarea" label="Hero Subline">
                 <p 
-                  className="text-lg text-gray-600 leading-relaxed max-w-lg mb-10 border-l-2 pl-6"
+                  className="text-lg text-gray-600 dark:text-slate-300 leading-relaxed max-w-lg mb-10 border-l-2 pl-6"
                   style={{ borderColor: `${primaryColor}40` }}
                 >
                   {activeHeroSlide?.subline || "Empowering organizations and professionals with industry-validated curriculum and measurable learning outcomes."}
@@ -137,7 +138,7 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
                   onClick={() => {
                     if (typeof window !== 'undefined') {
                       const slideDest = (activeHeroSlide as any)?.destination || (activeHeroSlide?.stats as any)?.__destination;
-                      window.location.href = resolveDestination(slideDest, activeHeroSlide?.ctaLink || '/courses/courses');
+                      window.location.href = resolveDestination(slideDest, activeHeroSlide?.ctaLink || '/courses/products');
                     }
                   }}
                 >
@@ -149,11 +150,11 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
               {activeHeroSlide?.videoLink && (
                 <button 
                   type="button"
-                  className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-gray-900 hover:text-gray-600 transition-colors"
+                  className="flex items-center gap-2 text-sm font-bold uppercase tracking-widest text-gray-900 dark:text-white hover:text-gray-600 dark:hover:text-white transition-colors"
                   onClick={() => { if (typeof window !== 'undefined') window.open(activeHeroSlide?.videoLink || '', '_blank'); }}
                 >
-                  <div className="w-10 h-10 rounded-full border border-gray-200 flex items-center justify-center">
-                    <PlayIcon className="w-3 h-3 text-gray-900" />
+                  <div className="w-10 h-10 rounded-full border border-gray-200 dark:border-slate-800 flex items-center justify-center">
+                    <PlayIcon className="w-3 h-3 text-gray-900 dark:text-white" />
                   </div>
                   Overview
                 </button>
@@ -161,38 +162,39 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
             </motion.div>
 
             {/* Trust Signals */}
-            <motion.div 
+            {!storeFormData?.isCourseBusiness && <motion.div 
               variants={fadeUp}
               className="mt-16 grid grid-cols-3 gap-4"
             >
               <div className="space-y-2">
-                <CheckBadgeIcon className="w-5 h-5 text-gray-400" />
+                <CheckBadgeIcon className="w-5 h-5 text-gray-400 dark:text-slate-400" />
                 <EditableElement targetId="courses2.home.hero.trust1.label" fieldType="text" label="Trust Signal 1 Label" defaultValue="Certified" inline>
-                  <p className="text-[10px] font-black uppercase text-gray-400">Certified</p>
+                  <p className="text-[10px] font-black uppercase text-gray-400 dark:text-slate-400">Certified</p>
                 </EditableElement>
                 <EditableElement targetId="courses2.home.hero.trust1.value" fieldType="text" label="Trust Signal 1 Value" defaultValue="Accredited Programs" inline>
-                  <p className="text-sm font-bold text-gray-900">Accredited Programs</p>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">Accredited Programs</p>
                 </EditableElement>
               </div>
               <div className="space-y-2">
-                <ShieldCheckIcon className="w-5 h-5 text-gray-400" />
+                <ShieldCheckIcon className="w-5 h-5 text-gray-400 dark:text-slate-400" />
                 <EditableElement targetId="courses2.home.hero.trust2.label" fieldType="text" label="Trust Signal 2 Label" defaultValue="Security" inline>
-                  <p className="text-[10px] font-black uppercase text-gray-400">Security</p>
+                  <p className="text-[10px] font-black uppercase text-gray-400 dark:text-slate-400">Security</p>
                 </EditableElement>
                 <EditableElement targetId="courses2.home.hero.trust2.value" fieldType="text" label="Trust Signal 2 Value" defaultValue="Safe Enrollment" inline>
-                  <p className="text-sm font-bold text-gray-900">Safe Enrollment</p>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">Safe Enrollment</p>
                 </EditableElement>
               </div>
               <div className="space-y-2">
-                <ChartBarIcon className="w-5 h-5 text-gray-400" />
+                <ChartBarIcon className="w-5 h-5 text-gray-400 dark:text-slate-400" />
                 <EditableElement targetId="courses2.home.hero.trust3.label" fieldType="text" label="Trust Signal 3 Label" defaultValue="Outcomes" inline>
-                  <p className="text-[10px] font-black uppercase text-gray-400">Outcomes</p>
+                  <p className="text-[10px] font-black uppercase text-gray-400 dark:text-slate-400">Outcomes</p>
                 </EditableElement>
                 <EditableElement targetId="courses2.home.hero.trust3.value" fieldType="text" label="Trust Signal 3 Value" defaultValue="Career Growth" inline>
-                  <p className="text-sm font-bold text-gray-900">Career Growth</p>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">Career Growth</p>
                 </EditableElement>
               </div>
-            </motion.div>
+            </motion.div>}
+            {storeFormData?.isCourseBusiness && <HeroFigures store={storeFormData} />}
           </motion.div>
 
           {/* Right Column: High-Impact Image Card (Mobile only, or inset for desktop) */}
@@ -212,5 +214,20 @@ export default function ProfessionalHero({ storeFormData: propStoreFormData }: {
         </div>
       </div>
     </section>
+  );
+}
+
+function HeroFigures({ store }: { store: any }) {
+  const figures = useAcademy(store)?.figures.slice(0, 3) || [];
+  if (figures.length === 0) return null;
+  return (
+    <div className="mt-16 grid grid-cols-3 gap-4">
+      {figures.map((f) => (
+        <div key={f.label} className="space-y-1">
+          <p className="text-2xl font-bold text-gray-900 dark:text-white">{f.value}</p>
+          <p className="text-[10px] font-black uppercase text-gray-400 dark:text-slate-400">{f.label}</p>
+        </div>
+      ))}
+    </div>
   );
 }

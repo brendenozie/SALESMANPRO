@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptySection } from '@/components/site/courses/academy';
 import { ThemeSectionContainer } from '@/lib/website-builder/createThemeSectionAdapter';
 
 import React from "react";
@@ -33,6 +34,12 @@ export default function CoursesSite({ pageData, companyId }: { pageData: StoreFo
   const faqsData = { data: pageData.faqs || [] };
   
   
+  const academy = (pageData as any)?.isCourseBusiness;
+  const none = (list: unknown) => academy && !(Array.isArray(list) && list.length > 0);
+  const testimonials = none(pageData?.testimonials) ? <EmptySection>Learner reviews appear here once you add testimonials.</EmptySection> : <TestimonialsSection storeFormData={pageData} />;
+  const events = none((pageData as any)?.events) ? <EmptySection>Events appear here once you publish one.</EmptySection> : <PopularBlogsSection storeFormData={pageData} />;
+  const faqs = none(pageData?.faqs) ? <EmptySection>Questions and answers appear here once you add FAQs.</EmptySection> : <FAQSection storeFormData={pageData} />;
+
   const sectionMap: Record<string, React.ReactNode> = {
     'hero': <HeroSection storeFormData={pageData} />,
     'courses-hero': <HeroSection storeFormData={pageData} />,
@@ -44,16 +51,16 @@ export default function CoursesSite({ pageData, companyId }: { pageData: StoreFo
     'courses-main-courses': <MainCoursesSection storeFormData={pageData} />,
     'about': <AboutSection storeFormData={pageData} />,
     'courses-about': <AboutSection storeFormData={pageData} />,
-    'testimonials': <TestimonialsSection storeFormData={pageData} />,
-    'courses-testimonials': <TestimonialsSection storeFormData={pageData} />,
-    'popular-blogs': <PopularBlogsSection storeFormData={pageData} />,
-    'courses-popular-blogs': <PopularBlogsSection storeFormData={pageData} />,
+    'testimonials': testimonials,
+    'courses-testimonials': testimonials,
+    'popular-blogs': events,
+    'courses-popular-blogs': events,
     'cta': <CtaSection storeFormData={pageData} />,
     'courses-cta': <CtaSection storeFormData={pageData} />,
-    'faq': <FAQSection storeFormData={pageData} />,
-    'courses-faq': <FAQSection storeFormData={pageData} />,
-    'faqs': <FAQSection storeFormData={pageData} />,
-    'courses-faqs': <FAQSection storeFormData={pageData} />,
+    'faq': faqs,
+    'courses-faq': faqs,
+    'faqs': faqs,
+    'courses-faqs': faqs,
   };
 
   const staticFallback = (
@@ -74,16 +81,16 @@ export default function CoursesSite({ pageData, companyId }: { pageData: StoreFo
         <AboutSection storeFormData={pageData} />
       </div>
       <div id="section-testimonials" data-editor-section="testimonials" data-editor-component="TestimonialsSection">
-        <TestimonialsSection storeFormData={pageData} />
+        {testimonials}
       </div>
       <div id="section-popular-blogs" data-editor-section="popular-blogs" data-editor-component="PopularBlogsSection">
-        <PopularBlogsSection storeFormData={pageData} />
+        {events}
       </div>
       <div id="section-cta" data-editor-section="cta" data-editor-component="CtaSection">
         <CtaSection storeFormData={pageData} />
       </div>
       <div id="section-faq" data-editor-section="faq" data-editor-component="FAQSection">
-        <FAQSection storeFormData={pageData} />
+        {faqs}
       </div>
     </>
   );

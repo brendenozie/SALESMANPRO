@@ -4,6 +4,9 @@ import { redirect } from "next/navigation";
 import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import AnnouncementForm from "@/components/admin/courses/AnnouncementForm";
+import { hasAnyPermission } from "@/lib/rbac";
+import { courseScope, LMS_MANAGE } from "@/lib/lms/access";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import { resolveVerticalTaxonomy } from "@/lib/vertical-dashboard-resolver";
 import DiscussionsClient from "./DiscussionsClient";
@@ -23,7 +26,8 @@ export default async function DiscussionsPage({ params }: PageProps) {
   if (!company) {
     return <div className="p-8 text-slate-500">Academy not found.</div>;
   }
-  await requireAdminPage(company, "discussions");
+  const auth = await requireAdminPage(company, "discussions");
+  const mayWrite = auth.isSuperAdmin || auth.isCompanyOwner || hasAnyPermission(auth, LMS_MANAGE);
 
   const userRole = (session.user as any)?.role?.toUpperCase() || "";
   const taxonomy = resolveVerticalTaxonomy(company, slug, userRole);
@@ -49,12 +53,12 @@ export default async function DiscussionsPage({ params }: PageProps) {
 
   const [courses, topics] = await Promise.all([
     prisma.course.findMany({
-      where: { companyId: company.id },
+      where: { AND: [{ companyId: company.id }, await courseScope(auth, company.id)] },
       select: { id: true, title: true },
       orderBy: { title: "asc" },
     }),
     prisma.discussionTopic.findMany({
-      where: { companyId: company.id },
+      where: { companyId: company.id, course: { is: { AND: [{ companyId: company.id }, await courseScope(auth, company.id)] } } },
       include: {
         course: { select: { id: true, title: true } },
         posts: {
@@ -81,6 +85,8 @@ export default async function DiscussionsPage({ params }: PageProps) {
   );
 
   return (
+    <>
+      {mayWrite && <div className="bg-slate-50 px-4 pt-6 dark:bg-slate-950 sm:px-6 lg:px-8"><AnnouncementForm companyId={company.id} courses={courses} /></div>}
     <DiscussionsClient
       slug={slug}
       companyId={company.id}
@@ -88,5 +94,6 @@ export default async function DiscussionsPage({ params }: PageProps) {
       courses={courses}
       initialPosts={initialPosts}
     />
+    </>
   );
 }

@@ -6,8 +6,29 @@ import { AcademicCapIcon, ArrowRightIcon, SparklesIcon, ExclamationTriangleIcon 
 import { useParams, useRouter } from 'next/navigation';
 import { signIn } from 'next-auth/react';
 import { useStoreContext } from '@/contexts/StoreContext';
+import SignInFirst from '@/components/site/courses/SignInFirst';
+import { useEditableContent } from '@/contexts/EditableContentContext';
+import { useSession } from 'next-auth/react';
 
 export default function LoginPage() {
+  const { storeFormData } = useStoreContext();
+  const { status } = useSession();
+  const { buildUrl } = useEditableContent();
+  const router = useRouter();
+  const [byCode, setByCode] = useState(false);
+  const isAcademy = Boolean((storeFormData as any)?.isCourseBusiness);
+  const arrived = isAcademy && status === 'authenticated';
+  useEffect(() => { if (arrived) router.replace(buildUrl('/courses/profile')); }, [arrived, router, buildUrl]);
+  // Schools give pupils and staff a six-digit code. An academy's learners register with their email.
+  if (!isAcademy || byCode) return <CodeLogin />;
+  return (
+    <SignInFirst message="Sign in to continue your courses, or create an account to start your first one.">
+      <button type="button" onClick={() => setByCode(true)} className="mt-6 text-xs font-semibold text-slate-500 underline dark:text-slate-400">I was given a six-digit code</button>
+    </SignInFirst>
+  );
+}
+
+function CodeLogin() {
   const { storeFormData } = useStoreContext();
   const router = useRouter();
   const params = useParams<{ slug?: string }>();

@@ -214,6 +214,8 @@ export const ADMIN_ROUTE_POLICIES: RoutePolicy[] = [
   { prefix: "subjects", anyOf: ["school.view", "school.manage"], label: "Subjects" },
   { prefix: "courses", anyOf: ["school.view", "school.manage"], label: "Courses" },
   { prefix: "course-", anyOf: ["school.view", "school.manage"], label: "Courses" },
+  { prefix: "enrollments", anyOf: ["school.view", "school.manage"], label: "Enrolments" },
+  { prefix: "discussions", anyOf: ["school.view", "school.manage"], label: "Course Q&A" },
   { prefix: "learning-paths", anyOf: ["school.view", "school.manage"], label: "Learning Paths" },
   { prefix: "lessons", anyOf: ["school.view", "school.manage"], label: "Lessons" },
   { prefix: "learn", anyOf: ["school.view", "school.manage"], label: "LMS" },

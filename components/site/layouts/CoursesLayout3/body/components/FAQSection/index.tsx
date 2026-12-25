@@ -1,4 +1,5 @@
 "use client";
+import { BRAND_TEXT, brandText } from '@/components/site/courses/academy';
 
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -62,7 +63,7 @@ const FAQItem: React.FC<FAQItemProps> = ({ faq, primaryColor, accentColor, index
 
   return (
     <motion.div
-      className="bg-white rounded-xl shadow-md mb-4 overflow-hidden border border-gray-100"
+      className="bg-white dark:bg-slate-950 rounded-xl shadow-md mb-4 overflow-hidden border border-gray-100 dark:border-slate-800"
       variants={faqItemVariants}
       whileHover={{ scale: 1.01, boxShadow: "0 8px 20px rgba(0,0,0,0.08)" }}
     >
@@ -72,8 +73,8 @@ const FAQItem: React.FC<FAQItemProps> = ({ faq, primaryColor, accentColor, index
         onClick={() => setIsOpen(!isOpen)}
         aria-expanded={isOpen}
       >
-        <h3 className="text-lg font-semibold text-gray-900 flex-grow flex items-center">
-          <QuestionMarkCircleIcon className="w-6 h-6 mr-3 shrink-0" style={{ color: primaryColor }} />
+        <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex-grow flex items-center">
+          <QuestionMarkCircleIcon className={`w-6 h-6 mr-3 shrink-0 ${BRAND_TEXT}`} style={brandText(primaryColor)} />
           <EditableElement targetId={`courses3.home.faq.faq${index ?? 0}.question`} fieldType="text" label={`FAQ Question ${index !== undefined ? index + 1 : ''}`}>
             <span>{faq.question}</span>
           </EditableElement>
@@ -94,7 +95,7 @@ const FAQItem: React.FC<FAQItemProps> = ({ faq, primaryColor, accentColor, index
             className="px-6 pb-6 pt-0"
           >
             <EditableElement targetId={`courses3.home.faq.faq${index ?? 0}.answer`} fieldType="textarea" label={`FAQ Answer ${index !== undefined ? index + 1 : ''}`}>
-              <p className="text-gray-700 leading-relaxed">{faq.answer}</p>
+              <p className="text-gray-700 dark:text-slate-200 leading-relaxed">{faq.answer}</p>
             </EditableElement>
           </motion.div>
         )}
@@ -179,7 +180,7 @@ export default function FAQSection({ storeFormData: propStoreFormData }: any = {
 
   return (
     <motion.section
-      className="py-20 bg-gray-50 px-4 sm:px-6 lg:px-8"
+      className="py-20 bg-gray-50 dark:bg-slate-900 px-4 sm:px-6 lg:px-8"
       initial="hidden"
       whileInView="visible"
       viewport={{ once: true, amount: 0.2 }}
@@ -188,8 +189,8 @@ export default function FAQSection({ storeFormData: propStoreFormData }: any = {
       <div className="max-w-3xl mx-auto">
         <motion.div variants={sectionTitleVariants} className="text-center mb-12">
           <EditableElement targetId="courses3.home.faq.title" fieldType="text" label="FAQ Title">
-            <h2 className="text-4xl md:text-5xl font-extrabold text-gray-900 leading-tight">
-              Frequently Asked <span style={{ color: primaryColor }}>Questions</span>
+            <h2 className="text-4xl md:text-5xl font-extrabold text-gray-900 dark:text-white leading-tight">
+              Frequently Asked <span className={BRAND_TEXT} style={brandText(primaryColor)}>Questions</span>
             </h2>
           </EditableElement>
         </motion.div>

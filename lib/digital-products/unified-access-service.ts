@@ -187,15 +187,16 @@ export async function fulfillOrderAccessEntitlements(params: {
         },
       });
 
+      let enrollmentId = existing?.id;
       if (existing) {
-        if (existing.status !== "ENROLLED" && existing.status !== "COMPLETED") {
+        if (!["ENROLLED", "IN_PROGRESS", "COMPLETED"].includes(existing.status)) {
           await prisma.courseEnrollment.update({
             where: { id: existing.id },
             data: { status: "ENROLLED", orderId: order.id },
           });
         }
       } else {
-        await prisma.courseEnrollment.create({
+        const created = await prisma.courseEnrollment.create({
           data: {
             companyId,
             courseId: course.id,
@@ -207,8 +208,14 @@ export async function fulfillOrderAccessEntitlements(params: {
             lessonsCompleted: 0,
           },
         });
+        enrollmentId = created.id;
       }
       summary.courseEnrollments++;
+      // Said once per order, however often the gateway confirms it. Only academies send it.
+      import("@/lib/lms/notifications")
+        .then(({ announceEnrolment }) =>
+          announceEnrolment({ companyId, courseId: course.id, userId: isObjectId(params.customerUserId) ? params.customerUserId : existing?.userId, enrollmentId: enrollmentId!, reason: order.id }))
+        .catch((err) => console.warn("[unifiedAccess] Enrolment message:", err?.message || err));
     }
   }
 

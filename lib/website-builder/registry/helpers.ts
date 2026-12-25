@@ -33,7 +33,7 @@ export function makeBookingPages(subfolder: string): TemplatePageDefinition[] {
 export function makeCoursePages(subfolder: string): TemplatePageDefinition[] {
   return [
     { id: "p-home", slug: "home", title: "Home", pageType: "HOME", isHomepage: true },
-    { id: "p-courses", slug: "courses", title: "Courses", pageType: "COURSE_LIST", nativeSubpath: `${subfolder}/courses` },
+    { id: "p-courses", slug: "courses", title: "Courses", pageType: "COURSE_LIST", nativeSubpath: `${subfolder}/products` },
     { id: "p-about", slug: "about", title: "About", pageType: "ABOUT", nativeSubpath: `${subfolder}/about` },
     { id: "p-contact", slug: "contact", title: "Contact", pageType: "CONTACT", nativeSubpath: `${subfolder}/contact` },
     { id: "p-cart", slug: "cart", title: "Cart", pageType: "CART", nativeSubpath: `${subfolder}/cart` },

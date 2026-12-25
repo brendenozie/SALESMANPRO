@@ -3,6 +3,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheDel } from "@/lib/cache";
+import { courseWriteRefusal } from "@/lib/lms/teaching";
 import { assertEducationModel, EducationModelError } from "@/lib/education/educationModelGuard";
 import { saveLessonAuthoredActivities } from "@/lib/learning-engine/lessonActivitiesStore";
 
@@ -49,6 +50,10 @@ export const PATCH = withApiHandler(
       return formatResponse(false, null, "Forbidden: cross-tenant lesson access", 403);
     }
 
+    {
+      const refusal = await courseWriteRefusal(context.authContext, existing.module.companyId, existing.module.courseId, {});
+      if (refusal) return formatResponse(false, null, refusal.message, refusal.status);
+    }
     try {
       await assertEducationModel(existing.module.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
     } catch (error: any) {
@@ -80,7 +85,7 @@ export const PATCH = withApiHandler(
     }
 
     try {
-      await cacheDel(`course:curriculum:${existing.module.courseId}`);
+      await cacheDel(`tenant:${existing.module.companyId}:course:curriculum:${existing.module.courseId}`);
     } catch {}
 
     return formatResponse(true, updated, "Lesson updated", 200);
@@ -109,6 +114,10 @@ export const DELETE = withApiHandler(
       return formatResponse(false, null, "Forbidden: cross-tenant lesson access", 403);
     }
 
+    {
+      const refusal = await courseWriteRefusal(context.authContext, existing.module.companyId, existing.module.courseId, {});
+      if (refusal) return formatResponse(false, null, refusal.message, refusal.status);
+    }
     try {
       await assertEducationModel(existing.module.companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
     } catch (error: any) {
@@ -122,7 +131,7 @@ export const DELETE = withApiHandler(
     await prisma.lesson.delete({ where: { id } });
 
     try {
-      await cacheDel(`course:curriculum:${existing.module.courseId}`);
+      await cacheDel(`tenant:${existing.module.companyId}:course:curriculum:${existing.module.courseId}`);
     } catch {}
 
     return formatResponse(true, { deletedId: id }, "Lesson deleted", 200);

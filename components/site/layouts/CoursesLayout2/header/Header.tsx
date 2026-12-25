@@ -1,5 +1,6 @@
 'use client';
 
+import { useEditableContent } from '@/contexts/EditableContentContext';
 import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence, useScroll, useMotionValueEvent } from 'framer-motion';
 import { useRouter } from 'next/navigation';
@@ -23,6 +24,7 @@ const loader = ({ src }: { src: string }) => src;
 
 export default function MoriahHeader() {
   const router = useRouter();
+  const { buildUrl } = useEditableContent();
   const { storeFormData } = useStoreContext() || {};
   const stateCtx = useStateContext ? useStateContext() : undefined;
   const cart = stateCtx?.cart ?? [];
@@ -53,6 +55,8 @@ export default function MoriahHeader() {
   const handleUserAction = () => {
     setMobileMenuOpen(false);
     if (!user) return router.push(`/courses/login`);
+    // Learners have their account on the website. The admin is for the academy's own people.
+    if ((storeFormData as any)?.isCourseBusiness && ['USER', 'CONSUMER', 'CLIENT', 'STUDENT'].includes(String(user?.role || 'USER').toUpperCase())) return router.push(buildUrl('/courses/profile'));
     const targetSlug = slug || (user as any)?.companySlug;
     if (targetSlug) {
       router.push(`/admin/${targetSlug}`);
@@ -64,9 +68,10 @@ export default function MoriahHeader() {
   };
 
   const navLinks = [
-    { name: 'Programs', href: `/courses` },
-    { name: 'Community', href: `/courses/community` },
-    { name: 'Success Stories', href: `/courses/success-stories` },
+    { name: 'Programs', href: `/courses/products` },
+    ...((storeFormData as any)?.isCourseBusiness
+      ? [{ name: 'About', href: `/courses/about` }]
+      : [{ name: 'Community', href: `/courses/community` }, { name: 'Success Stories', href: `/courses/success-stories` }]),
     { name: 'Contact', href: `/courses/contact` },
   ];
 

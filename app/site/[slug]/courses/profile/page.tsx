@@ -10,10 +10,18 @@ import Section from '@/components/site/Section/Section';
 import NewsletterSection from '@/components/site/NewsletterSection/NewsletterSection';
 import { useStore } from '@/contexts/StoreContext';
 import { useStateContext } from '@/contexts/ContextProvider';
+import { useStoreContext } from '@/contexts/StoreContext';
+import LearnerAccount from '@/components/site/courses/LearnerAccount';
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";;//process.env.NEXT_PUBLIC_API_URL || "/api";
 
 export default function ProfilePage() {
+  const context = useStoreContext() as any;
+  // An academy's learners get their courses here. Other stores that use this theme keep the shop account.
+  return context?.storeFormData?.isCourseBusiness ? <LearnerAccount /> : <ShopProfile />;
+}
+
+function ShopProfile() {
   const _routeParams = useParams();
   const storeSlug = String((_routeParams as any)?.slug || "");
   const store = useStore();

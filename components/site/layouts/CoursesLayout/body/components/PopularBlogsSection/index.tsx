@@ -114,7 +114,7 @@ export default function LatestEventsSection({ storeFormData }: any) {
                 </EditableElement>
               </div>
               <button 
-                className="shrink-0 px-8 py-4 rounded-2xl bg-white text-slate-900 font-bold text-xs uppercase tracking-widest hover:bg-slate-100 transition-colors shadow-xl"
+                className="shrink-0 px-8 py-4 rounded-2xl bg-white dark:bg-slate-950 text-slate-900 dark:text-white font-bold text-xs uppercase tracking-widest hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-xl"
               >
                 Secure Spot
               </button>
@@ -136,7 +136,7 @@ export default function LatestEventsSection({ storeFormData }: any) {
                    >
                      <TicketIcon className="w-6 h-6" style={{ color: primaryColor }} />
                    </div>
-                   <div className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-2">
+                   <div className="text-[10px] font-black text-slate-400 dark:text-slate-400 uppercase tracking-[0.2em] mb-2">
                      {formatDate(event.startDateTime)}
                    </div>
                    <EditableElement targetId={`courses.home.blogs.event${idx + 1}.title`} fieldType="text" label={`Event ${idx + 2} Title`}>
@@ -146,7 +146,7 @@ export default function LatestEventsSection({ storeFormData }: any) {
                    </EditableElement>
                 </div>
                 <div className="flex items-center justify-between mt-6">
-                  <span className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400">
+                  <span className="flex items-center gap-1.5 text-[10px] font-bold text-slate-400 dark:text-slate-400">
                     <ClockIcon className="w-4 h-4" /> {event.eventTime}
                   </span>
                   <div className="w-10 h-10 rounded-full border border-slate-100 dark:border-slate-800 flex items-center justify-center group-hover:bg-slate-900 dark:group-hover:bg-white dark:group-hover:text-slate-900 group-hover:text-white transition-all">
@@ -163,7 +163,7 @@ export default function LatestEventsSection({ storeFormData }: any) {
         <div className="mt-12 flex flex-wrap items-center gap-8 justify-center py-8 border-t border-slate-200 dark:border-slate-800">
            <div className="flex -space-x-3">
              {[1,2,3,4].map(i => (
-               <div key={i} className="w-10 h-10 rounded-full border-4 border-white dark:border-slate-950 bg-slate-200 overflow-hidden">
+               <div key={i} className="w-10 h-10 rounded-full border-4 border-white dark:border-slate-950 bg-slate-200 dark:bg-slate-700 overflow-hidden">
                  <img src={`https://i.pravatar.cc/100?img=${i+10}`} alt="user" />
                </div>
              ))}

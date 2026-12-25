@@ -20,7 +20,7 @@ const FAQItem = ({ faq, primaryColor, activeId, setActiveId, index }: any) => {
     <motion.div
       layout
       className={`relative border-b border-gray-100 transition-all duration-300 ${
-        isOpen ? 'bg-gray-50/50' : 'bg-white hover:bg-gray-50'
+        isOpen ? 'bg-gray-50/50 dark:bg-slate-900/50' : 'bg-white dark:bg-slate-950 hover:bg-gray-50 dark:hover:bg-slate-800'
       }`}
     >
       <button
@@ -29,12 +29,12 @@ const FAQItem = ({ faq, primaryColor, activeId, setActiveId, index }: any) => {
         className="w-full py-10 px-6 text-left flex items-start justify-between group"
       >
         <div className="flex gap-6 items-start">
-          <span className="text-[10px] font-black text-gray-300 mt-1.5 tracking-tighter">
+          <span className="text-[10px] font-black text-gray-300 dark:text-slate-400 mt-1.5 tracking-tighter">
             {String(index + 1).padStart(2, '0')}
           </span>
           <EditableElement targetId={`courses2.home.faqs.faq${index}.question`} fieldType="text" label={`FAQ Question ${index + 1}`}>
             <span className={`text-xl font-bold tracking-tight transition-colors duration-300 ${
-              isOpen ? 'text-gray-900' : 'text-gray-600 group-hover:text-gray-900'
+              isOpen ? 'text-gray-900 dark:text-white' : 'text-gray-600 dark:text-slate-300 group-hover:text-gray-900 dark:group-hover:text-white'
             }`}>
               {faq.question}
             </span>
@@ -43,9 +43,9 @@ const FAQItem = ({ faq, primaryColor, activeId, setActiveId, index }: any) => {
         
         <div className="flex-shrink-0 ml-4">
           {isOpen ? (
-            <MinusIcon className="w-5 h-5 text-gray-900" />
+            <MinusIcon className="w-5 h-5 text-gray-900 dark:text-white" />
           ) : (
-            <PlusIcon className="w-5 h-5 text-gray-300 group-hover:text-gray-900" />
+            <PlusIcon className="w-5 h-5 text-gray-300 dark:text-slate-400 group-hover:text-gray-900 dark:group-hover:text-white" />
           )}
         </div>
       </button>
@@ -60,7 +60,7 @@ const FAQItem = ({ faq, primaryColor, activeId, setActiveId, index }: any) => {
           >
             <div className="pl-16 pr-12 pb-10">
               <EditableElement targetId={`courses2.home.faqs.faq${index}.answer`} fieldType="textarea" label={`FAQ Answer ${index + 1}`}>
-                <p className="text-gray-500 leading-relaxed text-base max-w-2xl border-l-2 pl-8" style={{ borderColor: primaryColor }}>
+                <p className="text-gray-500 dark:text-slate-300 leading-relaxed text-base max-w-2xl border-l-2 pl-8" style={{ borderColor: primaryColor }}>
                   {faq.answer}
                 </p>
               </EditableElement>
@@ -87,7 +87,7 @@ export default function ProfessionalFAQ({ storeFormData: propStoreFormData }: { 
   ];
 
   return (
-    <section className="py-32 bg-white relative">
+    <section className="py-32 bg-white dark:bg-slate-950 relative">
       <div className="container mx-auto px-6 lg:px-8">
         <div className="grid lg:grid-cols-12 gap-16 items-start">
           
@@ -99,21 +99,21 @@ export default function ProfessionalFAQ({ storeFormData: propStoreFormData }: { 
               viewport={{ once: true }}
             >
               <div className="flex items-center gap-3 mb-8">
-                <QuestionMarkCircleIcon className="w-5 h-5 text-gray-400" />
+                <QuestionMarkCircleIcon className="w-5 h-5 text-gray-400 dark:text-slate-400" />
                 <EditableElement targetId="courses2.home.faqs.badge" fieldType="text" label="FAQ Badge">
-                  <span className="text-[11px] font-black uppercase tracking-[0.4em] text-gray-400">Institutional Knowledge</span>
+                  <span className="text-[11px] font-black uppercase tracking-[0.4em] text-gray-400 dark:text-slate-400">Institutional Knowledge</span>
                 </EditableElement>
               </div>
               
               <EditableElement targetId="courses2.home.faqs.title" fieldType="text" label="FAQ Title">
-                <h2 className="text-5xl lg:text-7xl font-bold text-gray-900 tracking-tighter leading-none mb-10">
+                <h2 className="text-5xl lg:text-7xl font-bold text-gray-900 dark:text-white tracking-tighter leading-none mb-10">
                   Strategic <br />
-                  <span className="text-gray-300 font-light italic">clarity.</span>
+                  <span className="text-gray-300 dark:text-slate-400 font-light italic">clarity.</span>
                 </h2>
               </EditableElement>
 
               <EditableElement targetId="courses2.home.faqs.description" fieldType="textarea" label="FAQ Description">
-                <p className="text-gray-500 text-lg leading-relaxed max-w-sm mb-12 font-medium">
+                <p className="text-gray-500 dark:text-slate-300 text-lg leading-relaxed max-w-sm mb-12 font-medium">
                   Our support protocols ensure a seamless transition into the academic environment. Access our full library of documentation for deep technical inquiries.
                 </p>
               </EditableElement>
@@ -123,14 +123,14 @@ export default function ProfessionalFAQ({ storeFormData: propStoreFormData }: { 
                 <div className="absolute inset-0 opacity-[0.05] pointer-events-none" 
                      style={{ backgroundImage: 'radial-gradient(#fff 0.5px, transparent 0.5px)', backgroundSize: '20px 20px' }} />
                 
-                <p className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-500 mb-2">Direct Inquiry</p>
+                <p className="text-[10px] font-black uppercase tracking-[0.3em] text-gray-500 dark:text-slate-300 mb-2">Direct Inquiry</p>
                 <EditableElement targetId="courses2.home.faqs.supportOffice" fieldType="text" label="Support Box Title">
                   <p className="text-xl font-bold text-white mb-8">Liaison Support Office</p>
                 </EditableElement>
                 
                 <button type="button" className="flex items-center gap-4 text-[10px] font-black uppercase tracking-[0.2em] text-white group">
                   <span className="border-b border-white/20 pb-1 group-hover:border-white transition-all">Submit Support Ticket</span>
-                  <div className="w-10 h-10 border border-white/10 flex items-center justify-center transition-all group-hover:bg-white group-hover:text-gray-900">
+                  <div className="w-10 h-10 border border-white/10 flex items-center justify-center transition-all group-hover:bg-white group-hover:text-gray-900 dark:group-hover:text-white">
                     <ArrowRightIcon className="w-4 h-4" />
                   </div>
                 </button>
@@ -139,7 +139,7 @@ export default function ProfessionalFAQ({ storeFormData: propStoreFormData }: { 
           </div>
 
           {/* Right Column: The Ledger Accordion */}
-          <div className="lg:col-span-7 border-t border-gray-100">
+          <div className="lg:col-span-7 border-t border-gray-100 dark:border-slate-800">
             <motion.div
               initial="hidden"
               whileInView="visible"
@@ -160,10 +160,10 @@ export default function ProfessionalFAQ({ storeFormData: propStoreFormData }: { 
               ))}
             </motion.div>
             
-            <div className="mt-12 flex items-center gap-4 text-gray-400">
-              <div className="h-[1px] flex-grow bg-gray-100" />
+            <div className="mt-12 flex items-center gap-4 text-gray-400 dark:text-slate-400">
+              <div className="h-[1px] flex-grow bg-gray-100 dark:bg-slate-800" />
               <span className="text-[9px] font-black uppercase tracking-widest">End of Record</span>
-              <div className="h-[1px] flex-grow bg-gray-100" />
+              <div className="h-[1px] flex-grow bg-gray-100 dark:bg-slate-800" />
             </div>
           </div>
 

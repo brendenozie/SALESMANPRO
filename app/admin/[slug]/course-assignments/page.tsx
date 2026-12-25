@@ -3,6 +3,11 @@ import prisma from "@/server/db/prismadb";
 import CourseAssignmentsClient, { CourseAssignmentType, CourseOption, AcademicLevelOption } from "./CourseAssignmentsClient";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import AssessmentsClient from "@/components/admin/courses/AssessmentsClient";
+import { hasAnyPermission } from "@/lib/rbac";
+import { courseScope, LMS_MANAGE } from "@/lib/lms/access";
+import { ASSESSMENT_INCLUDE, presentAssessment } from "@/lib/lms/assessments";
+import { isCourseBusiness } from "@/lib/lms/courseBusiness";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 
 const apiBaseUrl = process.env.NEXT_PUBLIC_API_URL || "/api";
@@ -20,9 +25,19 @@ export default async function GlobalCourseAssignmentsManagementPage({ params }: 
   if (!company) {
     return <div>Company not found</div>;
   }
-  await requireAdminPage(company, "course-assignments");
+  const auth = await requireAdminPage(company, "course-assignments");
 
   const companyId = company.id;
+
+  // Online academies write quizzes and mark work here. Schools keep their own screen below.
+  if (isCourseBusiness(company)) {
+    const mine = { AND: [{ companyId }, await courseScope(auth, company.id)] };
+    const [courses, rows] = await Promise.all([
+      prisma.course.findMany({ where: mine, select: { id: true, title: true }, orderBy: { title: "asc" } }),
+      prisma.courseAssignment.findMany({ where: { course: { is: mine } }, include: ASSESSMENT_INCLUDE, orderBy: { createdAt: "desc" }, take: 500 }),
+    ]);
+    return <AssessmentsClient companyId={companyId} courses={courses} initial={rows.map(presentAssessment)} canEdit={auth.isSuperAdmin || auth.isCompanyOwner || hasAnyPermission(auth, LMS_MANAGE)} />;
+  }
 
   const [assignmentsRaw, coursesRaw, levelsRaw] = await Promise.all([
     prisma.courseAssignment.findMany({

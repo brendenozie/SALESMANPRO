@@ -2,6 +2,7 @@ import prisma from "@/server/db/prismadb";
 import { withAuthAndRateLimit } from "@/lib/hooks/withAuthAndRateLimit";
 import { formatResponse } from "@/lib/formatResponse";
 import { cacheDel } from "@/lib/cache";
+import { courseWriteRefusal } from "@/lib/lms/teaching";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { verifyAuth } from "@/lib/verifyAuth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
@@ -71,6 +72,10 @@ export const POST = withApiHandler(async (request, context: any) => {
     return formatResponse(false, null, "Missing required Module fields (title, courseId)", 400);
   }
 
+  {
+    const refusal = await courseWriteRefusal(context.authContext, companyId, courseId, {});
+    if (refusal) return formatResponse(false, null, refusal.message, refusal.status);
+  }
   try {
     await assertEducationModel(companyId, [...ALLOWED_LMS_MODELS], "Course curriculum builder");
     const existingCount = await prisma.module.count({ where: { courseId } });
@@ -109,7 +114,7 @@ export const POST = withApiHandler(async (request, context: any) => {
     });
 
     try {
-      await cacheDel(`course:curriculum:${courseId}`);
+      await cacheDel(`tenant:${companyId}:course:curriculum:${courseId}`);
     } catch { }
 
     return formatResponse(true, newModule, "Module created successfully", 201);

@@ -19,10 +19,11 @@ const CourseMaterialSchema = z
     courseId: z.string().min(1),
     title: z.string().min(1),
     description: z.string().optional(),
-    fileUrl: z.string().url().optional(),
-    linkUrl: z.string().url().optional(),
+    // The form sends the unused one empty.
+    fileUrl: z.preprocess((v) => v || undefined, z.string().url().optional()),
+    linkUrl: z.preprocess((v) => v || undefined, z.string().url().optional()),
     type: z.nativeEnum(CourseMaterialType),
-    uploadedById: z.string().min(1),
+    uploadedById: z.string().optional().nullable(), // an academy owner need not be an instructor
   })
   .refine((data) => !(data.fileUrl && data.linkUrl), {
     message: "Provide either fileUrl or linkUrl, not both.",
@@ -118,13 +119,13 @@ export const POST = withApiHandler(async (req: Request, context: any) => {
 
   const [course, educator] = await Promise.all([
     prisma.course.findUnique({ where: { id: courseId }, select: { id: true } }),
-    prisma.educator.findUnique({ where: { id: uploadedById }, select: { id: true } }),
+    uploadedById ? prisma.educator.findUnique({ where: { id: uploadedById }, select: { id: true } }) : Promise.resolve(null),
   ]);
 
   if (!course)
     return formatResponse(false, null, "Invalid courseId.", 400);
 
-  if (!educator)
+  if (uploadedById && !educator)
     return formatResponse(false, null, "Invalid uploadedById.", 400);
 
   const created = await prisma.courseMaterial.create({
@@ -135,7 +136,7 @@ export const POST = withApiHandler(async (req: Request, context: any) => {
       fileUrl,
       linkUrl,
       type,
-      uploadedById,
+      uploadedById: uploadedById || undefined,
     },
     select: {
       id: true,

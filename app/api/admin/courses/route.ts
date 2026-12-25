@@ -6,6 +6,9 @@ import { verifyAuth } from "@/lib/verifyAuth";
 import { resolveAuthorizedCompany } from "@/lib/auth/tenantScope";
 import { formatResponse } from "@/lib/formatResponse";
 import { Prisma } from "@prisma/client";
+import { courseWriteRefusal, ownTeacherRecord, scopedCourses } from "@/lib/lms/teaching";
+import { cleanCourseInfo } from "@/lib/lms/courseInfo";
+import { revalidateCompanyCache } from "@/lib/company-fetcher";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -25,6 +28,8 @@ const COURSE_SELECT = {
   status: true,
   courseType: true,
   isPublicStorefront: true,
+  duration: true,
+  publicInfo: true,
   companyId: true,
   departmentId: true,
   createdAt: true,
@@ -81,7 +86,7 @@ const mapCourse = (course: any) => {
 };
 
 
-export const GET = withApiHandler(async (request: Request) => {
+export const GET = withApiHandler(async (request: Request, context: any) => {
   const auth = await verifyAuth(request);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
@@ -93,7 +98,9 @@ export const GET = withApiHandler(async (request: Request) => {
   }
   const companyId = scope.companyId;
 
-  const cacheKey = buildTenantCacheKey(companyId, "courses", {});
+  // An academy's instructors see the courses they teach. Schools are not affected.
+  const mine = await scopedCourses(context.authContext, companyId);
+  const cacheKey = buildTenantCacheKey(companyId, "courses", mine ? { teacher: context.user.id } : {});
 
   try {
     const cached = await cacheGet(cacheKey);
@@ -101,7 +108,7 @@ export const GET = withApiHandler(async (request: Request) => {
   } catch (e) {}
 
   const courses = await prisma.course.findMany({
-    where: { companyId },
+    where: mine ? { AND: [{ companyId }, mine] } : { companyId },
     select: COURSE_SELECT,
     take: 200,
     orderBy: { title: "asc" },
@@ -116,7 +123,7 @@ export const GET = withApiHandler(async (request: Request) => {
 
 
 // Scoped to context.companyId
-export const POST = withApiHandler(async (request: Request) => {
+export const POST = withApiHandler(async (request: Request, context: any) => {
   const auth = await verifyAuth(request);
   if (!auth.success) return formatResponse(false, null, auth.error, 401);
 
@@ -130,6 +137,11 @@ export const POST = withApiHandler(async (request: Request) => {
     return formatResponse(false, null, scope.error || "Forbidden", scope.status);
   }
   const companyId = scope.companyId;
+
+  const refusal = await courseWriteRefusal(context.authContext, companyId, null, body);
+  if (refusal) return formatResponse(false, null, refusal.message, refusal.status);
+  if (price !== undefined && !(Number(price) >= 0)) return formatResponse(false, null, "Price must be zero or more.", 400);
+  const teacherId = educatorIds?.length ? null : await ownTeacherRecord(context.authContext, companyId);
 
   if (!title || !code) {
     return formatResponse(false, null, "Title and Code are required.", 400);
@@ -148,14 +160,17 @@ export const POST = withApiHandler(async (request: Request) => {
         ...(status !== undefined ? { status } : {}),
         ...(courseType !== undefined ? { courseType } : {}),
         ...(isPublicStorefront !== undefined ? { isPublicStorefront: Boolean(isPublicStorefront) } : {}),
+        ...(body.duration !== undefined ? { duration: String(body.duration || "").slice(0, 100) || null } : {}),
+        ...(body.publicInfo !== undefined ? { publicInfo: cleanCourseInfo(body.publicInfo) as any } : {}),
         companyId,
         departmentId,
         // Atomic relationship creation
         academicLevels: academicLevelIds ? {
           create: academicLevelIds.map((id: string) => ({ academicLevelId: id }))
         } : undefined,
-        CourseEducatorAssignment: educatorIds ? {
-          create: educatorIds.map((id: string) => ({ educatorId: id }))
+        // Whoever creates a course teaches it until someone else is chosen.
+        CourseEducatorAssignment: educatorIds?.length || teacherId ? {
+          create: (educatorIds?.length ? educatorIds : [teacherId]).map((id: string) => ({ educatorId: id }))
         } : undefined,
       },
       select: COURSE_SELECT,
@@ -163,6 +178,7 @@ export const POST = withApiHandler(async (request: Request) => {
 
     
     try {
+      await revalidateCompanyCache(companyId);
       await cacheDel(`tenant:${companyId}:courses:*`);
       await cacheDel(`admin:courses:*`);
     } catch (e) {}

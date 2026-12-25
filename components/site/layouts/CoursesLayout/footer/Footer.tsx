@@ -34,8 +34,9 @@ export default function Footer() {
   const regionalAddresses = addresses?.length > 0 
     ? addresses.slice(0, 3) 
     : [{
-        label: "Global Headquarters",
-        address: legacyAddress || "Lusingeti Road, Number 31, Industrial Area, Nairobi",
+        // An online academy may have no address. Never show visitors one that is not its own.
+        label: (storeFormData as any)?.isCourseBusiness && !legacyAddress ? "Contact" : "Global Headquarters",
+        address: legacyAddress || ((storeFormData as any)?.isCourseBusiness ? "" : "Lusingeti Road, Number 31, Industrial Area, Nairobi"),
         contactPhone: contactPhone,
         contactEmail: contactEmail,
         isMain: true
@@ -103,7 +104,7 @@ export default function Footer() {
               {['Home', 'Courses', 'FAQs', 'Contact'].map((item) => (
                 <li key={item}>
                   <Link 
-                    href={`${item === 'Home' ? '' : `/courses/${item.toLowerCase()}`}`}
+                    href={({ Home: '/', Courses: '/courses/products', FAQs: '/courses/helpcenter', Contact: '/courses/contact' } as Record<string, string>)[item]}
                     className="group flex items-center text-sm font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white transition-colors"
                   >
                     <ChevronRightIcon className="h-3 w-3 mr-2 opacity-0 -ml-5 group-hover:opacity-100 group-hover:ml-0 transition-all" style={{ color: primaryColor }} />
@@ -150,7 +151,7 @@ export default function Footer() {
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-slate-900 dark:text-white uppercase tracking-wider flex items-center gap-1.5">
                         {label}
-                        {(loc?.isMain || idx === 0) && (
+                        {fullAddress && (loc?.isMain || idx === 0) && (
                           <span 
                             className="px-1.5 py-0.5 rounded text-[9px] font-bold text-white uppercase"
                             style={{ backgroundColor: primaryColor }}
@@ -203,11 +204,11 @@ export default function Footer() {
             <div className="p-6 rounded-[2rem] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <div className="flex items-center gap-2 mb-4">
                 <div className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">Admissions Active</span>
+                <span className="text-[10px] font-black uppercase tracking-widest text-slate-500">{(storeFormData as any)?.isCourseBusiness ? "Questions?" : "Admissions Active"}</span>
               </div>
-              <p className="text-xs text-slate-500 leading-relaxed mb-4">Current response time for inquiries is under 24 hours.</p>
+              <p className="text-xs text-slate-500 leading-relaxed mb-4">{(storeFormData as any)?.isCourseBusiness ? "Ask about a course, a payment or your certificate." : "Current response time for inquiries is under 24 hours."}</p>
               <Link href={`/courses/contact`} className="text-[10px] font-black uppercase tracking-widest flex items-center gap-2 hover:underline" style={{ color: primaryColor }}>
-                Apply Now <ChevronRightIcon className="w-3 h-3" />
+                {(storeFormData as any)?.isCourseBusiness ? "Contact Us" : "Apply Now"} <ChevronRightIcon className="w-3 h-3" />
               </Link>
             </div>
           </div>

@@ -1,4 +1,5 @@
 "use client";
+import { BRAND_TEXT, brandText } from '@/components/site/courses/academy';
 
 import React from 'react';
 import { motion } from 'framer-motion';
@@ -67,7 +68,7 @@ export default function LatestEventsSection({ storeFormData: propStoreFormData }
           >
             <EditableElement targetId="courses3.home.blogs.title" fieldType="text" label="Events Title">
               <h2 className="text-4xl md:text-5xl font-black text-gray-900 dark:text-white tracking-tight mb-4">
-                Upcoming <span style={{ color: primaryColor }}>Events</span>
+                Upcoming <span className={BRAND_TEXT} style={brandText(primaryColor)}>Events</span>
               </h2>
             </EditableElement>
             <EditableElement targetId="courses3.home.blogs.description" fieldType="textarea" label="Events Description">
@@ -80,8 +81,8 @@ export default function LatestEventsSection({ storeFormData: propStoreFormData }
           <EditableElement targetId="courses3.home.blogs.calendarLink" fieldType="text" label="Calendar Link Text">
             <motion.a
               href="/events"
-              className="flex items-center gap-2 font-bold text-sm uppercase tracking-widest transition-opacity hover:opacity-70"
-              style={{ color: primaryColor }}
+              className={`flex items-center gap-2 font-bold text-sm uppercase tracking-widest transition-opacity hover:opacity-70 ${BRAND_TEXT}`}
+              style={brandText(primaryColor)}
             >
               Full Calendar
               <ChevronRightIcon className="w-5 h-5" />
@@ -108,9 +109,9 @@ export default function LatestEventsSection({ storeFormData: propStoreFormData }
             
             {/* High-Contrast Date Badge */}
             <div className="absolute top-8 left-8 z-20 pointer-events-none">
-              <div className="bg-white rounded-2xl p-4 shadow-2xl text-center min-w-[80px]">
-                <p className="text-3xl font-black text-gray-900 leading-none">{getDayAndMonth(mainEvent.eventDate).day}</p>
-                <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mt-1">{getDayAndMonth(mainEvent.eventDate).month}</p>
+              <div className="bg-white dark:bg-slate-950 rounded-2xl p-4 shadow-2xl text-center min-w-[80px]">
+                <p className="text-3xl font-black text-gray-900 dark:text-white leading-none">{getDayAndMonth(mainEvent.eventDate).day}</p>
+                <p className="text-[10px] font-bold text-gray-400 dark:text-slate-400 uppercase tracking-widest mt-1">{getDayAndMonth(mainEvent.eventDate).month}</p>
               </div>
             </div>
 
@@ -126,10 +127,10 @@ export default function LatestEventsSection({ storeFormData: propStoreFormData }
               >
                 <div className="flex flex-wrap gap-4 mb-4">
                   <span className="flex items-center gap-1.5 text-white/80 text-sm font-medium backdrop-blur-md bg-white/10 px-3 py-1 rounded-full border border-white/20">
-                    <ClockIcon className="w-4 h-4" style={{ color: accentColor }} /> 10:00 AM
+                    <ClockIcon className={`w-4 h-4 ${BRAND_TEXT}`} style={brandText(accentColor)} /> 10:00 AM
                   </span>
                   <span className="flex items-center gap-1.5 text-white/80 text-sm font-medium backdrop-blur-md bg-white/10 px-3 py-1 rounded-full border border-white/20">
-                    <MapPinIcon className="w-4 h-4" style={{ color: accentColor }} /> Main Campus
+                    <MapPinIcon className={`w-4 h-4 ${BRAND_TEXT}`} style={brandText(accentColor)} /> Main Campus
                   </span>
                 </div>
                 
@@ -140,7 +141,7 @@ export default function LatestEventsSection({ storeFormData: propStoreFormData }
                 </EditableElement>
                 
                 <EditableElement targetId="courses3.home.blogs.event0.description" fieldType="textarea" label="Main Event Description">
-                  <p className="text-gray-300 text-lg mb-8 line-clamp-2">
+                  <p className="text-gray-300 dark:text-slate-400 text-lg mb-8 line-clamp-2">
                     {mainEvent.description}
                   </p>
                 </EditableElement>
@@ -184,7 +185,7 @@ export default function LatestEventsSection({ storeFormData: propStoreFormData }
                 </div>
                 
                 <div className="flex flex-col justify-center">
-                  <p className="text-[10px] font-black uppercase tracking-widest mb-1" style={{ color: primaryColor }}>
+                  <p className={`text-[10px] font-black uppercase tracking-widest mb-1 ${BRAND_TEXT}`} style={brandText(primaryColor)}>
                     {formatDate(event.eventDate)}
                   </p>
                   <EditableElement targetId={`courses3.home.blogs.event${idx + 1}.title`} fieldType="text" label={`Side Event ${idx + 1} Title`}>
@@ -192,7 +193,7 @@ export default function LatestEventsSection({ storeFormData: propStoreFormData }
                       {event.title}
                     </h4>
                   </EditableElement>
-                  <div className="flex items-center gap-2 text-gray-400 text-xs">
+                  <div className="flex items-center gap-2 text-gray-400 dark:text-slate-400 text-xs">
                     <ClockIcon className="w-3.5 h-3.5" />
                     <span>View Schedule</span>
                   </div>
@@ -206,13 +207,13 @@ export default function LatestEventsSection({ storeFormData: propStoreFormData }
               style={{ backgroundColor: `${primaryColor}10`, border: `1px dashed ${primaryColor}` }}
             >
               <EditableElement targetId="courses3.home.blogs.promoTitle" fieldType="text" label="Promo Box Title">
-                <h5 className="text-xl font-black" style={{ color: primaryColor }}>Host your own event?</h5>
+                <h5 className={`text-xl font-black ${BRAND_TEXT}`} style={brandText(primaryColor)}>Host your own event?</h5>
               </EditableElement>
               <EditableElement targetId="courses3.home.blogs.promoDescription" fieldType="textarea" label="Promo Box Description">
                 <p className="text-sm text-gray-500 dark:text-gray-400">Our campus facilities are available for educational workshops and community gatherings.</p>
               </EditableElement>
               <EditableElement targetId="courses3.home.blogs.promoButton" fieldType="text" label="Promo Button">
-                <button type="button" className="text-sm font-bold underline" style={{ color: primaryColor }}>Inquire Now</button>
+                <button type="button" className={`text-sm font-bold underline ${BRAND_TEXT}`} style={brandText(primaryColor)}>Inquire Now</button>
               </EditableElement>
             </div>
           </div>

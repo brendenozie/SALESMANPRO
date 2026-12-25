@@ -11,6 +11,8 @@ import {
   ShieldCheckIcon,
   ArrowLeftIcon,
 } from "@heroicons/react/24/outline";
+import { useEditableContent } from "@/contexts/EditableContentContext";
+import { goToSignIn } from "@/components/site/courses/academy";
 import { CheckoutBenefitsPanel, EvaluatedBreakdown } from "@/components/benefits/CheckoutBenefitsPanel";
 
 export default function CourseCheckoutPage() {
@@ -18,6 +20,9 @@ export default function CourseCheckoutPage() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const slug = String(params?.slug || "");
+  const { buildUrl } = useEditableContent();
+  const [orderId, setOrderId] = useState<string | null>(searchParams.get("orderId"));
+  const [waiting, setWaiting] = useState(Boolean(searchParams.get("orderId")));
   const courseId = searchParams.get("courseId") || "";
   const initialCoupon = searchParams.get("couponCode") || "";
   const initialAward = searchParams.get("awardCode") || "";
@@ -69,6 +74,46 @@ export default function CourseCheckoutPage() {
       .finally(() => setLoadingCourse(false));
   }, [courseId, couponCode, selectedBumpIds]);
 
+  // The gateway decides. This page only asks our records until it has.
+  useEffect(() => {
+    if (!orderId || !waiting) return;
+    let stopped = false;
+    let tries = 0;
+    let timer: ReturnType<typeof setTimeout>;
+    const cardReference = searchParams.get("reference") || searchParams.get("trxref");
+    const look = async () => {
+      tries += 1;
+      try {
+        if (tries === 1 && cardReference) await fetch(`/api/payments/verify?provider=paystack&format=json&reference=${encodeURIComponent(cardReference)}`).catch(() => null);
+        const res = await fetch(`/api/lms/checkout/status?orderId=${encodeURIComponent(orderId)}`);
+        const json = await res.json();
+        if (stopped) return;
+        if (res.status === 401) return goToSignIn();
+        if (res.status === 404) { setWaiting(false); setOrderId(null); return; }
+        const state = json.data?.state;
+        if (state === "PAID") {
+          setWaiting(false); setError(null); setCompleted(true);
+          setSuccessMsg("Payment received. Your course is open.");
+          return;
+        }
+        if (["FAILED", "CANCELLED", "REFUNDED"].includes(state)) {
+          setWaiting(false); setSuccessMsg(null); setOrderId(null);
+          setError(state === "CANCELLED" ? "The payment was cancelled and nothing was charged. You can try again." : state === "REFUNDED" ? "This payment was returned to you." : "The payment did not go through. You can try again.");
+          return;
+        }
+      } catch { /* offline for a moment; ask again */ }
+      if (stopped) return;
+      if (tries >= 40) {
+        setWaiting(false);
+        setSuccessMsg("We have not had an answer from the payment provider yet. Your course opens as soon as it confirms, and we will email you.");
+        return;
+      }
+      timer = setTimeout(look, 3000);
+    };
+    look();
+    return () => { stopped = true; clearTimeout(timer); };
+  }, [orderId, waiting, searchParams]);
+
   async function handleCheckout(e: React.FormEvent) {
     e.preventDefault();
     if (!courseId) return;
@@ -92,7 +137,7 @@ export default function CourseCheckoutPage() {
         }),
       });
       if (res.status === 401) {
-        router.push(`/signin?callbackUrl=${encodeURIComponent(window.location.href)}`);
+        goToSignIn();
         return;
       }
       const json = await res.json();
@@ -108,6 +153,7 @@ export default function CourseCheckoutPage() {
         setCompleted(true);
         setSuccessMsg("Your enrollment is now active! You can start learning immediately.");
       } else {
+        if (json.data?.order?.id) { setOrderId(json.data.order.id); setWaiting(true); }
         setSuccessMsg(
           json.message ||
             "M-Pesa STK Push sent! Complete the prompt on your phone — your course access unlocks automatically once confirmed."
@@ -119,6 +165,8 @@ export default function CourseCheckoutPage() {
       setSubmitting(false);
     }
   }
+
+  useEffect(() => { if (searchParams.get("orderId")) setSuccessMsg("Checking your payment..."); }, [searchParams]);
 
   const bumpTotal = recommendedUpsells
     .filter((u) => selectedBumpIds.includes(u.id))
@@ -134,10 +182,10 @@ export default function CourseCheckoutPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-10 px-4">
+    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-10 pt-32 px-4">
       <div className="max-w-3xl mx-auto space-y-6">
         <Link
-          href={courseId ? `/site/${slug}/courses/products/${courseId}` : `/site/${slug}/courses/products`}
+          href={buildUrl(courseId ? `/courses/products/${courseId}` : "/courses/products")}
           className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-emerald-600"
         >
           <ArrowLeftIcon className="h-4 w-4" /> Back to Course
@@ -151,7 +199,7 @@ export default function CourseCheckoutPage() {
             <div>
               <h1 className="text-xl font-black tracking-tight">{courseTitle}</h1>
               <p className="text-xs text-slate-500">
-                Apply a scholarship award or coupon, then complete any remaining co-payment securely.
+                Add a coupon or scholarship code if you have one, then pay to start.
               </p>
             </div>
           </div>
@@ -179,10 +227,10 @@ export default function CourseCheckoutPage() {
                 <div className="rounded-2xl border border-purple-200 dark:border-purple-800/60 bg-purple-50/60 dark:bg-purple-950/20 p-4 space-y-3">
                   <div>
                     <h2 className="text-xs font-black uppercase tracking-wider text-purple-800 dark:text-purple-300">
-                      1-Click Order Bumps (Bundle &amp; Save)
+                      Add Another Course
                     </h2>
                     <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                      Add companion courses to this enrolment in one click.
+                      Pay for them together with this one.
                     </p>
                   </div>
                   <div className="space-y-2">
@@ -220,7 +268,7 @@ export default function CourseCheckoutPage() {
 
               {!isZero && (
                 <div className="space-y-4">
-                  <h2 className="text-sm font-black">Select Co-Payment Method</h2>
+                  <h2 className="text-sm font-black">How would you like to pay?</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                       type="button"
@@ -284,27 +332,28 @@ export default function CourseCheckoutPage() {
                     <CheckCircleIcon className="h-5 w-5 shrink-0" />
                     <span>{successMsg}</span>
                   </div>
-                  <Link
-                    href={`/admin/${slug}/learn/${courseId}`}
+                  {completed && <Link
+                    href={buildUrl(`/courses/learn/${courseId}`)}
                     className="inline-block px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-bold"
                   >
                     Open Course Player
-                  </Link>
+                  </Link>}
+                  {waiting && <p className="text-xs text-emerald-800 dark:text-emerald-300">Waiting for the payment to be confirmed. You can leave this page open.</p>}
                 </div>
               )}
 
               {!completed && (
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || waiting}
                   className="w-full py-3.5 px-6 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-sm font-black flex items-center justify-center gap-2 transition-colors"
                 >
                   <ShieldCheckIcon className="h-5 w-5" />
-                  {submitting
-                    ? "Processing..."
+                  {submitting || waiting
+                    ? waiting ? "Waiting for payment..." : "Processing..."
                     : isZero
-                      ? `Complete Fully Funded Enrollment (${currencyCode} 0)`
-                      : `Pay Co-Payment: ${currencyCode} ${Number(finalDue).toLocaleString()}`}
+                      ? `Complete Free Enrolment`
+                      : `Pay ${currencyCode} ${Number(finalDue).toLocaleString()}`}
                 </button>
               )}
             </form>

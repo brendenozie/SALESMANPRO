@@ -15,13 +15,18 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { formatResponse } from "@/lib/formatResponse";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { evaluateCheckoutBenefits } from "@/lib/benefits/pricingEngine";
-import { attachReservationToOrder, reserveCheckoutBenefits } from "@/lib/benefits/reservationService";
+import { attachReservationToOrder, releaseOrRefundBenefitReservation, reserveCheckoutBenefits } from "@/lib/benefits/reservationService";
 import { activateBenefitEntitlement } from "@/lib/benefits/entitlementService";
 import { processOrderPayment } from "@/lib/orders/processOrderPayment";
 import { isObjectId } from "@/lib/benefits/types";
+import { randomBytes } from "crypto";
+import { verifyAuth } from "@/lib/verifyAuth";
+import { returnUrl } from "@/lib/travel/customerAccess";
+import { ACTIVE_ENROLMENT, findEnrolment, isActiveEnrolment, isOnSale, usesLms } from "@/lib/lms/access";
+import { announceEnrolment } from "@/lib/lms/notifications";
 
-/** Gyms call a programme on sale "active". */
-const ON_SALE = new Set<string>(["PUBLISHED", "ACTIVE"]);
+/** A prompt sent this recently is still on the learner's phone, so asking again must not send a second one. */
+const PROMPT_OPEN_MS = 90_000;
 
 const checkoutSchema = z.object({
   courseId: z.string().min(1),
@@ -36,8 +41,10 @@ const checkoutSchema = z.object({
 });
 
 export const GET = withApiHandler(
-  async (request: Request, context: any) => {
+  async (request: Request) => {
     const { searchParams } = new URL(request.url);
+    // The preview is public, but a signed-in learner sees the offers meant for them.
+    const viewer = (await verifyAuth(request).catch(() => null))?.user;
     const courseId = searchParams.get("courseId");
     const couponCode = searchParams.get("couponCode") || undefined;
     const bumpIdsParam = searchParams.get("bumpCourseIds");
@@ -51,7 +58,7 @@ export const GET = withApiHandler(
       where: { id: courseId },
       select: { id: true, title: true, price: true, status: true, companyId: true },
     });
-    if (!course || !ON_SALE.has(course.status)) {
+    if (!course || !isOnSale(course.status)) {
       return formatResponse(false, null, "Published course not found", 404);
     }
 
@@ -86,8 +93,8 @@ export const GET = withApiHandler(
       resourceType: "COURSE",
       resourceId: course.id,
       originalPrice,
-      userId: context?.user?.id || undefined,
-      beneficiaryEmail: context?.user?.email || undefined,
+      userId: viewer?.id || undefined,
+      beneficiaryEmail: viewer?.email || undefined,
       couponCode,
     });
 
@@ -109,7 +116,7 @@ export const GET = withApiHandler(
       200
     );
   },
-  { requireAuth: false, requireTenant: false }
+  { requireAuth: false, requireTenant: false, routeAccess: { skipPolicyCheck: true } }
 );
 
 export const POST = withApiHandler(
@@ -134,18 +141,20 @@ export const POST = withApiHandler(
     if (!course) {
       return formatResponse(false, null, "Course not found", 404);
     }
-    if (!ON_SALE.has(course.status)) {
+    if (!isOnSale(course.status)) {
       return formatResponse(false, null, "Course is not currently open for enrollment", 403);
     }
 
-    const existingEnrollment = await prisma.courseEnrollment.findFirst({
-      where: { companyId: course.companyId, courseId: course.id, userId: user.id },
-    });
-    if (existingEnrollment && ["ENROLLED", "IN_PROGRESS", "COMPLETED"].includes(existingEnrollment.status)) {
+    const existingEnrollment = await findEnrolment(user.id, course.id);
+    if (existingEnrollment && isActiveEnrolment(existingEnrollment.status)) {
       return formatResponse(true, { completed: true, enrollment: existingEnrollment }, "Already enrolled", 200);
     }
 
-    const validBumpIds = (data.bumpCourseIds || []).filter((id) => isObjectId(id) && id !== course.id);
+    const askedBumpIds = Array.from(new Set((data.bumpCourseIds || []).filter((id) => isObjectId(id) && id !== course.id)));
+    const alreadyMine = askedBumpIds.length
+      ? await prisma.courseEnrollment.findMany({ where: { userId: user.id, courseId: { in: askedBumpIds }, status: { in: [...ACTIVE_ENROLMENT] } }, select: { courseId: true } })
+      : [];
+    const validBumpIds = askedBumpIds.filter((id) => !alreadyMine.some((e) => e.courseId === id));
     const bumpCourses = validBumpIds.length
       ? await prisma.course.findMany({
           where: { companyId: course.companyId, status: "PUBLISHED", id: { in: validBumpIds } },
@@ -168,7 +177,26 @@ export const POST = withApiHandler(
 
     const idempotencyKey =
       request.headers.get("idempotency-key") ||
-      `lms-chk:${course.id}:${user.id}:${data.couponCode || data.awardCode || "std"}:${Math.floor(Date.now() / 60000)}`;
+      `lms-chk:${course.id}:${user.id}:${randomBytes(8).toString("hex")}`;
+
+    const wanted = [course.id, ...bumpCourses.map((b) => b.id)].sort().join();
+    if (!breakdown.isZeroPayment) {
+      if (data.paymentOption === "mpesa" && !data.phone) {
+        return formatResponse(false, { breakdown }, "M-Pesa phone number is required", 400);
+      }
+      const recent = await prisma.customerOrder.findMany({
+        where: { companyId: course.companyId, paymentStatus: "INITIATED", paymentOption: data.paymentOption, email: user.email || undefined, createdAt: { gte: new Date(Date.now() - PROMPT_OPEN_MS) } },
+        orderBy: { createdAt: "desc" },
+        take: 10,
+      });
+      const open = recent.find((o) => {
+        const meta = o.channelMetadata as any;
+        return meta?.userId === user.id && [meta.courseId, ...(meta.bumpCourseIds || [])].sort().join() === wanted && o.totalFinalPrice === breakdown.finalPayableAmount;
+      });
+      if (open && data.paymentOption === "mpesa") {
+        return formatResponse(true, { completed: false, order: { id: open.id, trackingNumber: open.trackingNumber, totalFinalPrice: open.totalFinalPrice }, authorizationUrl: null, breakdown }, "We already sent a prompt to your phone. Enter your M-Pesa PIN to finish.", 200);
+      }
+    }
 
     let reservationId: string | undefined;
     if (breakdown.appliedBenefits.length > 0) {
@@ -221,6 +249,19 @@ export const POST = withApiHandler(
         actorUserId: user.id,
       });
 
+      // Everything chosen was covered, so the added courses open too.
+      for (const bump of bumpCourses) {
+        await activateBenefitEntitlement({
+          idempotencyKey: `ent:${idempotencyKey}:${bump.id}`,
+          companyId: course.companyId, userId: user.id, beneficiaryEmail: user.email || "learner@salesmanpro.local",
+          resourceType: "COURSE", resourceId: bump.id, grantSource,
+          originalPrice: Number(bump.price ?? 0), discountAmount: Number(bump.price ?? 0), sponsoredAmount: 0, paidAmount: 0,
+          currency: breakdown.currency, actorUserId: user.id,
+        });
+      }
+      const opened = await prisma.courseEnrollment.findMany({ where: { userId: user.id, courseId: { in: [course.id, ...bumpCourses.map((b) => b.id)] } }, select: { id: true, courseId: true } });
+      for (const e of opened) await announceEnrolment({ companyId: course.companyId, courseId: e.courseId, userId: user.id, enrollmentId: e.id });
+
       return formatResponse(
         true,
         { completed: true, entitlement, breakdown },
@@ -230,9 +271,11 @@ export const POST = withApiHandler(
     }
 
     // Co-payment / Paid course: create authoritative CustomerOrder & initiate M-Pesa / Paystack
-    if (data.paymentOption === "mpesa" && !data.phone) {
-      return formatResponse(false, { breakdown }, "M-Pesa phone number is required", 400);
-    }
+    // What each course cost in this order, so reports and instructor shares add up to what was paid.
+    const priceOf = (price: number | null | undefined) => Math.max(0, Number(price ?? 0));
+    const paidShare = (price: number | null | undefined) => (coursePrice > 0 ? Math.round((priceOf(price) / coursePrice) * breakdown.finalPayableAmount * 100) / 100 : 0);
+    const bumpLines = bumpCourses.map((b) => ({ productId: b.id, quantity: 1, price: priceOf(b.price), totalPrice: paidShare(b.price), discount: Math.max(0, Math.round((priceOf(b.price) - paidShare(b.price)) * 100) / 100), tax: 0 }));
+    const mainShare = Math.round((breakdown.finalPayableAmount - bumpLines.reduce((sum, l) => sum + l.totalPrice, 0)) * 100) / 100;
 
     const trackingNumber = `CRS-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
     const order = await prisma.customerOrder.create({
@@ -271,18 +314,11 @@ export const POST = withApiHandler(
               productId: course.id,
               quantity: 1,
               price: Number(course.price ?? 0),
-              totalPrice: breakdown.finalPayableAmount,
-              discount: breakdown.totalBenefitValue,
+              totalPrice: mainShare,
+              discount: Math.max(0, Math.round((priceOf(course.price) - mainShare) * 100) / 100),
               tax: breakdown.taxAmount,
             },
-            ...bumpCourses.map((b) => ({
-              productId: b.id,
-              quantity: 1,
-              price: Math.max(0, Number(b.price ?? 0)),
-              totalPrice: Math.max(0, Number(b.price ?? 0)),
-              discount: 0,
-              tax: 0,
-            })),
+            ...bumpLines,
           ],
         },
       },
@@ -293,17 +329,29 @@ export const POST = withApiHandler(
       await attachReservationToOrder(reservationId, order.id);
     }
 
-    const paymentResult = await processOrderPayment({
-      order,
-      paymentOption: data.paymentOption || "mpesa",
-      companyId: course.companyId,
-      email: user.email || "learner@salesmanpro.local",
-      paymentData: {
-        mpesaPhone: data.phone || undefined,
-        email: user.email || undefined,
-        initialUrl: data.callbackOrigin || undefined,
-      },
-    });
+    const store = await prisma.company.findUnique({ where: { id: course.companyId }, select: { slug: true, domain: true } });
+    let paymentResult: Awaited<ReturnType<typeof processOrderPayment>>;
+    try {
+      paymentResult = await processOrderPayment({
+        order,
+        paymentOption: data.paymentOption || "mpesa",
+        companyId: course.companyId,
+        email: user.email || "learner@salesmanpro.local",
+        paymentData: {
+          mpesaPhone: data.phone || undefined,
+          email: user.email || undefined,
+        },
+        returnUrl: store && (await usesLms(course.companyId)) ? returnUrl(request, store, `/courses/checkout?courseId=${course.id}&orderId=${order.id}`) : undefined,
+      });
+      // The M-Pesa helper answers "sent" even when Safaricom refused the prompt; only a prompt with an id was sent.
+      if (data.paymentOption === "mpesa" && !(paymentResult as any)?.checkoutRequestId) throw new Error("Safaricom did not accept the prompt");
+    } catch (error: any) {
+      // Nothing was charged. Free the coupon so the learner can use it on the next try.
+      console.error("[lms/checkout] payment not started:", order.id, error?.message || error);
+      await prisma.customerOrder.update({ where: { id: order.id }, data: { paymentStatus: "FAILED", deliveryStatus: "Payment could not be started" } });
+      if (reservationId) await releaseOrRefundBenefitReservation({ reservationId, mode: "RELEASE", reason: "PAYMENT_NOT_STARTED", actorUserId: user.id }).catch(() => null);
+      return formatResponse(false, { order: { id: order.id }, breakdown }, "The payment could not be started and nothing was charged. Please try again or choose another way to pay.", 502);
+    }
 
     return formatResponse(
       true,

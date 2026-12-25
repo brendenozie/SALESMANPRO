@@ -3,6 +3,7 @@
  * Maps live Prisma models into normalized document data structures.
  */
 
+import { learnerUrl } from "@/lib/lms/notifications";
 import prisma from "../../server/db/prismadb";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import {
@@ -1484,7 +1485,7 @@ export async function mapCertificateToDocumentData(
         name: branding.name,
         title: "Academy Director",
       },
-      verificationUrl: `https://salesmanpro.com/verify/certificate/${courseCert.certificateNo}`,
+      verificationUrl: await learnerUrl(companyId, `/courses/verify?number=${courseCert.certificateNo}`),
       footerText: `Official Digital Credential — ${branding.name}`,
     };
   }

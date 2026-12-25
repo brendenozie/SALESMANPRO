@@ -67,7 +67,7 @@ export default function LearningPathsClient({
           action: "CREATE_LIVE_SESSION",
           title: sessionTitle.trim(),
           courseId: sessionCourseId || null,
-          scheduledAt,
+          scheduledAt: new Date(scheduledAt).toISOString(),
           meetingUrl: meetingUrl.trim(),
         }),
       });

@@ -839,8 +839,8 @@ const EXPLICIT_THEME_PROFILES: Record<string, ThemeDestinationProfile> = {
       },
     },
     listRoutes: {
-      PRODUCT_LIST: "/courses/courses",
-      CATEGORY_LIST: "/courses/courses",
+      PRODUCT_LIST: "/courses/products",
+      CATEGORY_LIST: "/courses/products",
       ABOUT: "/courses/about",
       CONTACT: "/courses/contact",
     },
