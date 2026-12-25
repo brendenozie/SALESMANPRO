@@ -2652,3 +2652,10 @@ API-1603-GET,BATCH-151,P1,"/api/logistics/places",GET,"app/api/logistics/places/
 API-0975-POST,BATCH-096,P1,"/api/logistics/track/[trackingNumber]",POST,"app/api/logistics/track/[trackingNumber]/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1604-GET,BATCH-152,P2,"/api/site/[slug]/booking-info",GET,"app/api/site/[slug]/booking-info/route.ts",,,,,,,,,,,,NOT VERIFIED
 API-1605-GET,BATCH-152,P2,"/api/site/[slug]/logistics-info",GET,"app/api/site/[slug]/logistics-info/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1606-GET,BATCH-153,P0,"/api/admin/offers/[offerId]/documents/[documentId]",GET,"app/api/admin/offers/[offerId]/documents/[documentId]/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1607-POST,BATCH-153,P0,"/api/admin/offers/[offerId]/request-info",POST,"app/api/admin/offers/[offerId]/request-info/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1608-GET,BATCH-153,P0,"/api/admin/offers/[offerId]/tenancy",GET,"app/api/admin/offers/[offerId]/tenancy/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1608-POST,BATCH-153,P0,"/api/admin/offers/[offerId]/tenancy",POST,"app/api/admin/offers/[offerId]/tenancy/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0572-PUT,BATCH-058,P0,"/api/admin/property/blocks",PUT,"app/api/admin/property/blocks/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-0574-POST,BATCH-058,P0,"/api/admin/property/deposits",POST,"app/api/admin/property/deposits/route.ts",,,,,,,,,,,,NOT VERIFIED
+API-1609-POST,BATCH-154,P2,"/api/site/[slug]/me/applications/[offerId]/documents",POST,"app/api/site/[slug]/me/applications/[offerId]/documents/route.ts",,,,,,,,,,,,NOT VERIFIED

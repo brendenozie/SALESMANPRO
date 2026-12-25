@@ -1,37 +1,37 @@
 # API Audit Inventory
 
-- **Git Commit**: `234886f5c`
-- **Discovered At**: `2026-12-25T01:03:51.994Z`
-- **Total Route Files**: **1599**
-- **Total HTTP Method Handlers (Audit Denominator)**: **2653**
-- **Total Audit Batches**: **152**
+- **Git Commit**: `311acb79d`
+- **Discovered At**: `2026-12-25T04:14:48.004Z`
+- **Total Route Files**: **1603**
+- **Total HTTP Method Handlers (Audit Denominator)**: **2660**
+- **Total Audit Batches**: **154**
 
 ## Denominator Breakdown
 
 ### By HTTP Method
 | Method | Handler Count |
 |---|---:|
-| GET | 1088 |
-| POST | 814 |
+| GET | 1090 |
+| POST | 818 |
 | DELETE | 269 |
 | PATCH | 215 |
-| PUT | 192 |
+| PUT | 193 |
 | OPTIONS | 74 |
 | UNKNOWN | 1 |
 
 ### By Priority Tier
 | Tier | Handler Count |
 |---|---:|
-| P0 (Critical Security & Financial) | 1850 |
+| P0 (Critical Security & Financial) | 1856 |
 | P1 (Core Multi-Tenant Operations) | 248 |
-| P2 (Platform & Verticals) | 429 |
+| P2 (Platform & Verticals) | 430 |
 | P3 (System, Cron & Utilities) | 126 |
 
 ### By Access Level (Static Initial Classification)
 | Access Level | Handler Count |
 |---|---:|
-| admin | 1546 |
-| authenticated | 527 |
+| admin | 1552 |
+| authenticated | 528 |
 | unclassified_or_public | 405 |
 | super-admin | 132 |
 | cron | 21 |
@@ -39,29 +39,29 @@
 | public | 8 |
 
 ### Infrastructure Signals (Route Files)
-- **Routes accessing Prisma/MongoDB**: 1217 / 1599
-- **Routes with external dependencies**: 309 / 1599
-- **Routes with cache signals**: 597 / 1599
-- **Routes with rate-limiting signals**: 1533 / 1599
+- **Routes accessing Prisma/MongoDB**: 1213 / 1603
+- **Routes with external dependencies**: 308 / 1603
+- **Routes with cache signals**: 594 / 1603
+- **Routes with rate-limiting signals**: 1537 / 1603
 
 ### Static Risk Flags (Initial Automated Triage — Requires Batch Verification)
 | Static Flag | Route Files Flagged |
 |---|---:|
-| `WILDCARD_CORS` | 1181 |
+| `WILDCARD_CORS` | 1184 |
 | `NO_AUTH_DETECTED` | 286 |
 | `NO_SCHEMA_VALIDATION_DETECTED` | 101 |
 | `BODY_COMPANY_ID_TRUST_RISK` | 85 |
 | `NO_RATE_LIMIT` | 66 |
 | `UNBOUNDED_FINDMANY_RISK` | 28 |
 | `NO_TRY_CATCH` | 28 |
-| `POTENTIAL_N_PLUS_1_LOOP` | 6 |
+| `POTENTIAL_N_PLUS_1_LOOP` | 5 |
 
 ## Category Breakdown
 | Category | Priority | Route Files | HTTP Handlers |
 |---|---|---:|---:|
-| admin | P0 | 857 | 1546 |
+| admin | P0 | 860 | 1552 |
+| site | P2 | 93 | 133 |
 | super-admin | P0 | 89 | 132 |
-| site | P2 | 92 | 132 |
 | ai | P2 | 58 | 75 |
 | pos | P0 | 26 | 52 |
 | shop | P2 | 31 | 49 |
@@ -2804,3 +2804,10 @@
 | API-0975-POST | BATCH-096 | P1 | `/api/logistics/track/[trackingNumber]` | POST | unclassified_or_public | None | delivery | NO_AUTH_DETECTED | NOT VERIFIED |
 | API-1604-GET | BATCH-152 | P2 | `/api/site/[slug]/booking-info` | GET | unclassified_or_public | None |  | NO_AUTH_DETECTED, WILDCARD_CORS | NOT VERIFIED |
 | API-1605-GET | BATCH-152 | P2 | `/api/site/[slug]/logistics-info` | GET | unclassified_or_public | None |  | NO_AUTH_DETECTED | NOT VERIFIED |
+| API-1606-GET | BATCH-153 | P0 | `/api/admin/offers/[offerId]/documents/[documentId]` | GET | admin | withApiHandler(auth) | auditLog, offerContract | WILDCARD_CORS | NOT VERIFIED |
+| API-1607-POST | BATCH-153 | P0 | `/api/admin/offers/[offerId]/request-info` | POST | admin | withApiHandler(auth) | offerContract | WILDCARD_CORS | NOT VERIFIED |
+| API-1608-GET | BATCH-153 | P0 | `/api/admin/offers/[offerId]/tenancy` | GET | admin | withApiHandler(auth) | hostelRoom, offerContract | WILDCARD_CORS | NOT VERIFIED |
+| API-1608-POST | BATCH-153 | P0 | `/api/admin/offers/[offerId]/tenancy` | POST | admin | withApiHandler(auth) | hostelRoom, offerContract | WILDCARD_CORS | NOT VERIFIED |
+| API-0572-PUT | BATCH-058 | P0 | `/api/admin/property/blocks` | PUT | admin | withApiHandler(auth) | hostelBlock, hostelRoom, propertyLease | WILDCARD_CORS | NOT VERIFIED |
+| API-0574-POST | BATCH-058 | P0 | `/api/admin/property/deposits` | POST | admin | withApiHandler(auth) | propertyDeposit, propertyLease | WILDCARD_CORS | NOT VERIFIED |
+| API-1609-POST | BATCH-154 | P2 | `/api/site/[slug]/me/applications/[offerId]/documents` | POST | authenticated | getServerSession |  | — | NOT VERIFIED |
