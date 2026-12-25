@@ -44,7 +44,7 @@
 | School management | Implemented | `lib/school/`, `app/school/` | | |
 | Online courses | Implemented | `lib/lms/`, `lib/education/` | | |
 | Adaptive learning | Unverified | `lib/learning-engine/` | | |
-| Property and rent | Partial | `lib/properties/` | `npm run test:real-estate` | Rental applications have no document upload. Property inventory and vendors do not work |
+| Property management: units, tenancies, applications, rent, repairs, portal | Implemented | `lib/properties/`, `docs/property-management.md` | `npm run test:property-management` (passed 2026-12-25), `npm run test:real-estate` | Live gateways, message delivery and file storage not tried. No owner payouts, e-signature, or property stock and vendors |
 | Restaurant, kitchen, tables and food delivery | Implemented | `lib/restaurant/`, `lib/pos/restaurantService.ts` | `npm run test:restaurant` (passed 2026-12-23) | Split bills are recorded but not paid share by share. Report: [restaurant-certification](../restaurant-certification.md) |
 | Fitness | Implemented | `server/services/fitnessService.ts`, `lib/fitness/`, `app/admin/[slug]/fitness-*`, `app/site/[slug]/fitness/` | `npm run test:fitness-business` | One website theme. Refunds are recorded, not sent to the gateway. See `docs/fitness-certification.md` |
 | Events and ticketing | Implemented | `app/api/events/`, `lib/events/` | `tests/event-ticketing-workflows.test.ts` | Refunds are recorded, not sent to the gateway. No offline check-in. `EventTicket.requiresApproval` is stored but not used |

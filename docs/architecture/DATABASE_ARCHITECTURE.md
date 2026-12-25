@@ -74,8 +74,11 @@ Stock lives in **three places**: `marketplaceListings.quantity`, `Product.quanti
 | `PatientInvoices` | Patient bill. `payments` and `amountPaid` change together. Invoices paid before payments were recorded have no `amountPaid` |
 | `Booking` | Property and accommodation booking |
 | `FinanceAppointment` | Legal and finance appointments |
-| `PropertyLease` | Tenancy and rent |
-| `Inquiry`, `Showing`, `OfferContract` | Leads on a property or vehicle. `activity` holds notes, replies, assignments and messages sent. `Showing.clientId` is unset for a visitor without an account |
+| `PropertyLease` | Tenancy and rent. Write it only through `lib/properties/tenancies.ts` |
+| `HostelRoom`, `HostelAllocation`, `HostelMember` | A unit, who is in it, and a person's resident record at one business. `isAvailable` is written only by `syncUnit`; `listingId` is the website listing that advertises the unit |
+| `HostelFee` | Rent invoice. `payments` and `amountPaid` change together in `lib/properties/payments.ts`; `status` follows them |
+| `HostelMaintenanceRequest` | Repair. `assignedToId` is a user id, `activity` its history |
+| `Inquiry`, `Showing`, `OfferContract` | Leads on a property or vehicle. `activity` holds notes, replies, assignments and messages sent. `OfferContract.leaseId` is the tenancy a rental application became, and `documents` its private files. `Showing.clientId` is unset for a visitor without an account |
 
 These coexist. `lib/services/unifiedBookingsReader.ts` reads them as one list.
 

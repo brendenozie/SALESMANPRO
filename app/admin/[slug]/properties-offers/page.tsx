@@ -4,6 +4,8 @@ import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
 import prisma from "@/server/db/prismadb";
+import { documentsOf } from "@/lib/properties/applicationDocuments";
+import { isRental } from "@/lib/properties/propertyStatus";
 import { leadPageScope } from "@/lib/properties/pageAccess";
 import OffersClientPage, { OfferContract, SelectOption } from "./OffersClientPage";
 
@@ -41,7 +43,7 @@ export default async function OffersPage({ params }: OffersPageProps) {
         orderBy: { offerDate: "desc" },
         take: 200,
         include: {
-          property: { select: { name: true, id: true } },
+          property: { select: { name: true, id: true, listingTransactionType: true, type: true } },
           client: { select: { name: true, id: true } },
           agent: { select: { name: true, id: true } },
         },
@@ -85,6 +87,10 @@ export default async function OffersPage({ params }: OffersPageProps) {
       clientEmail: offer.clientEmail || undefined,
       clientPhone: offer.clientPhone || undefined,
       activity: offer.activity as unknown as OfferContract["activity"],
+      reference: offer.reference,
+      leaseId: offer.leaseId,
+      rental: offer.property ? isRental(offer.property) : false,
+      documents: documentsOf(offer),
       contractUrl: offer.contractUrl || undefined,
       createdAt: offer.createdAt.toISOString(),
       updatedAt: offer.updatedAt.toISOString(),

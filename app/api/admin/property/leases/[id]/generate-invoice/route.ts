@@ -3,6 +3,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { cacheDel } from "@/lib/cache";
+import { getBillingPeriodKey } from "@/lib/properties/rentAutomationWorker";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -28,7 +29,11 @@ async function generateLeaseInvoice(req: Request, context: HandlerContext) {
   if (!parsed_body.success) return formatResponse(false, null, "Invalid request payload", 400);
   const body = parsed_body.data as any;
   const now = new Date();
-  const billingMonth = body.billingPeriod || `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  if (body.billingPeriod && !/^\d{4}(-(0[1-9]|1[0-2]|Q[1-4]))?$/.test(String(body.billingPeriod))) return formatResponse(false, null, "Choose a valid billing period", 400);
+  // The same number the automatic billing uses, so a period is billed once whichever comes first.
+  const billingMonth = body.billingPeriod || getBillingPeriodKey(now, lease.paymentFrequency);
+  const serviceCharge = Number(body.serviceCharge || 0);
+  if (!(serviceCharge >= 0)) return formatResponse(false, null, "Enter a valid service charge", 400);
   const invoiceNumber = `RENT-${lease.leaseNumber}-${billingMonth}`;
 
   const existingInvoice = await prisma.hostelFee.findUnique({
@@ -47,8 +52,8 @@ async function generateLeaseInvoice(req: Request, context: HandlerContext) {
       hostelMemberId: lease.hostelMemberId,
       roomId: lease.roomId,
       rentAmount: lease.rentAmount,
-      messAmount: Number(body.serviceCharge || 0),
-      totalAmount: lease.rentAmount + Number(body.serviceCharge || 0),
+      messAmount: serviceCharge,
+      totalAmount: lease.rentAmount + serviceCharge,
       dueDate,
       status: "PENDING",
     },
@@ -64,5 +69,5 @@ async function generateLeaseInvoice(req: Request, context: HandlerContext) {
 export const POST = withApiHandler(generateLeaseInvoice, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true, requiredPermissions: ["property.manage"],
+  requireRateLimit: true, requiredPermissions: ["property.manage", "finance.transactions"],
 });

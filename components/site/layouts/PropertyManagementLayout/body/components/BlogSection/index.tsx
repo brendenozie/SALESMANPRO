@@ -1,10 +1,10 @@
 "use client";
-import { EditableElement } from "@/components/site/EditableElement";
 
 import React from 'react';
 import { motion } from 'framer-motion';
 import Image from 'next/image';
 import Link from 'next/link';
+import { EmptySection, Words } from "../../../sectionText";
 import { CalendarDaysIcon, UserCircleIcon } from '@heroicons/react/24/solid'; // New icons for date and author
 
 // Mocking the image loader since Next.js Image is not available
@@ -41,15 +41,10 @@ const itemVariants = {
 //──────────────────────────────────────────────────────────────────────────────
 // BlogSection
 //──────────────────────────────────────────────────────────────────────────────
-export default function BlogSection({ posts, slug }: any) {
+export default function BlogSection({ posts: all, sectionContent }: any) {
+  const posts = (all || []).filter((post: any) => post?.slug && (!post.status || post.status === "PUBLISHED")).slice(0, 6);
   // Handle empty posts array gracefully
-  if (!posts || posts.length === 0) {
-    return (
-      <section className="bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 py-16 sm:py-24 text-center text-gray-700 dark:text-gray-300">
-        <p className="text-xl">No blog posts available at the moment. Check back soon for new insights!</p>
-      </section>
-    );
-  }
+  if (!posts.length) return <EmptySection>Your published articles appear here.</EmptySection>;
 
   return (
     <section id="blog" className="bg-gradient-to-b from-gray-50 to-white dark:from-gray-950 dark:to-gray-900 py-16 sm:py-24">
@@ -62,9 +57,7 @@ export default function BlogSection({ posts, slug }: any) {
           viewport={{ once: true, amount: 0.5 }}
           transition={{ duration: 0.7, ease: "easeOut" }}
         >
-          <EditableElement targetId="home.blog.title" label="Blog Section Title" defaultValue="Our Latest Insights" inline>
-            Our Latest <span className="text-emerald-600 dark:text-teal-400">Insights</span>
-          </EditableElement>
+          <Words id="home.blog.title" section="BlogSection" name="title" label="Section Title" value={sectionContent?.title} text="Our Latest Insights" accent="text-emerald-600 dark:text-teal-400" />
           <span className="block w-32 h-1 bg-amber-500 mx-auto mt-4 rounded-full" /> {/* Accent line */}
         </motion.h2>
 
@@ -76,7 +69,10 @@ export default function BlogSection({ posts, slug }: any) {
           whileInView="visible"
           viewport={{ once: true, amount: 0.2 }}
         >
-          {posts.map((post:any) => (
+          {posts.map((post:any) => {
+            const image = post.imageUrl || post.coverImage || post.thumbnailUrl;
+            const date = post.publishedAt || post.publishDate || post.createdAt;
+            return (
             <Link key={post.id} href={`/blog/${post.slug}`} passHref>
               <motion.article
                 className="block bg-white dark:bg-gray-850 rounded-3xl shadow-xl hover:shadow-2xl transition-all duration-300 group
@@ -86,10 +82,10 @@ export default function BlogSection({ posts, slug }: any) {
                 whileTap={{ scale: 0.98 }} // Satisfying tap effect
                 aria-label={`Read post: ${post.title}`}
               >
-                {post.imageUrl && (
+                {image && (
                   <div className="relative h-56 w-full overflow-hidden">
                     <Image decoding="async"
-                      src={post.imageUrl || `https://placehold.co/100x100/E0F2F7/0288D1?text=CH}`}
+                      src={image}
                       alt={`Cover image for ${post.title}`}
                       layout="fill"
                       objectFit="cover"
@@ -131,14 +127,14 @@ export default function BlogSection({ posts, slug }: any) {
                         <UserCircleIcon className="w-9 h-9 text-gray-400 dark:text-gray-600" /> // Placeholder if no avatar
                       )}
                       <div className="flex flex-col">
-                        {post.author?.name && (
+                        {(post.author?.name || post.authorName) && (
                           <span className="text-sm font-medium text-gray-800 dark:text-gray-200">
-                            {post.author.name}
+                            {post.author?.name || post.authorName}
                           </span>
                         )}
                         <span className="text-xs text-gray-500 dark:text-gray-400 flex items-center">
                           <CalendarDaysIcon className="w-3 h-3 mr-1" />
-                          {new Date(post.publishedAt).toLocaleDateString("en-KE", {
+                          {date && new Date(date).toLocaleDateString("en-KE", {
                             month: "short",
                             day: "numeric",
                             year: "numeric",
@@ -146,23 +142,21 @@ export default function BlogSection({ posts, slug }: any) {
                         </span>
                       </div>
                     </div>
-                    <Link href={`/blog/${post.slug}`} passHref>
-                      <motion.a
+                      <motion.span
                         whileHover={{ scale: 1.05 }}
                         whileTap={{ scale: 0.95 }}
                         className="inline-flex items-center text-sm font-semibold bg-gradient-to-br from-emerald-500 to-teal-600 text-white uppercase px-5 py-2.5 rounded-full
                                    shadow-md hover:shadow-lg focus:outline-none focus:ring-4 focus:ring-amber-400/70 transition duration-300"
-                        aria-label={`Read the full article: ${post.title}`}
                       >
                         Read More
                         <svg className="ml-2 w-4 h-4" fill="currentColor" viewBox="0 0 20 20" xmlns="http://www.w3.org/2000/svg"><path fillRule="evenodd" d="M10.293 15.707a1 1 0 010-1.414L14.586 10l-4.293-4.293a1 1 0 111.414-1.414l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0z" clipRule="evenodd"></path><path fillRule="evenodd" d="M4.293 15.707a1 1 0 010-1.414L8.586 10 4.293 5.707a1 1 0 011.414-1.414l5 5a1 1 0 010 1.414l-5 5a1 1 0 01-1.414 0z" clipRule="evenodd"></path></svg>
-                      </motion.a>
-                    </Link>
+                      </motion.span>
                   </div>
                 </div>
               </motion.article>
             </Link>
-          ))}
+            );
+          })}
         </motion.div>
 
         {/* Optional: View All Blog Posts Button */}
@@ -174,7 +168,7 @@ export default function BlogSection({ posts, slug }: any) {
             viewport={{ once: true, amount: 0.5 }}
             transition={{ delay: 0.3, duration: 0.7 }}
           >
-            <Link href={`/blog`} passHref>
+            <Link href={`/blog`} passHref legacyBehavior>
               <motion.a
                 className="inline-flex items-center justify-center px-8 py-4 border border-transparent text-base font-medium rounded-full shadow-lg
                            text-white bg-gradient-to-br from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700

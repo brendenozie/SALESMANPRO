@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Toaster, toast } from "react-hot-toast";
+import { toast } from "react-hot-toast";
 import { 
   ArrowsRightLeftIcon, 
   InboxArrowDownIcon,
@@ -11,119 +11,51 @@ import {
   XMarkIcon
 } from "@heroicons/react/24/outline";
 
-const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: any) => {
+const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, companyId, canManage }: any) => {
   const [unassigned, setUnassigned] = useState(initialUnassigned);
   const [rooms, setRooms] = useState(initialRooms);
   const [selectedStudent, setSelectedStudent] = useState<any>(null);
   const [transferSource, setTransferSource] = useState<any>(null); 
   const [searchTerm, setSearchTerm] = useState("");
 
-  const handleTransferOrAssign = async (targetRoom: any) => {
-    // 1. Logic for Transferring an existing resident
-    if (transferSource) {
-      if (targetRoom.id === transferSource.fromRoomId) {
-        toast.error("Resident is already in this room");
-        return;
-      }
-      if (targetRoom.occupancy >= targetRoom.capacity) {
-        toast.error("Target room is full");
-        return;
-      }
+  const [busy, setBusy] = useState(false);
 
-      const promise = fetch("/api/admin/property/transfer", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          allocationId: transferSource.allocationId, 
-          targetRoomId: targetRoom.id 
-        }),
-      });
-
-      toast.promise(promise, {
-        loading: 'Transferring resident...',
-        success: () => {
-          setRooms((prev: any) => prev.map((r: any) => {
-            if (r.id === transferSource.fromRoomId) {
-              return { 
-                ...r, 
-                occupancy: r.occupancy - 1, 
-                residents: r.residents.filter((res: any) => res.allocationId !== transferSource.allocationId) 
-              };
-            }
-            if (r.id === targetRoom.id) {
-              return { 
-                ...r, 
-                occupancy: r.occupancy + 1, 
-                residents: [...r.residents, { 
-                  allocationId: transferSource.allocationId, 
-                  name: transferSource.studentName, 
-                  joinedAt: new Date().toISOString() 
-                }] 
-              };
-            }
-            return r;
-          }));
-          setTransferSource(null);
-          return "Transfer successful!";
-        },
-        error: "Transfer failed."
-      });
-      return;
-    }
-
-    // 2. Logic for Assigning a new resident from the sidebar
-    if (selectedStudent) {
-      if (targetRoom.occupancy >= targetRoom.capacity) {
-        toast.error("This room is already at capacity");
-        return;
-      }
-
-      const promise = fetch("/api/admin/property/allocate", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ 
-          roomId: targetRoom.id, 
-          // Use the type to decide which ID to send based on your XOR API logic
-          studentId: selectedStudent.type === 'STUDENT' ? selectedStudent.id : null,
-          educatorId: selectedStudent.type === 'STAFF' ? selectedStudent.id : null,
-          companyId: schoolId
-        }),
-      });
-
-      toast.promise(promise, {
-        loading: 'Finalizing assignment...',
-        success: (response) => {
-          setUnassigned(unassigned.filter((s: any) => s.id !== selectedStudent.id));
-          setRooms(rooms.map((r: any) => 
-            r.id === targetRoom.id 
-              ? { 
-                  ...r, 
-                  occupancy: r.occupancy + 1,
-                  residents: [...r.residents, { name: selectedStudent.name, joinedAt: new Date().toISOString() }] 
-                }
-              : r
-          ));
-          setSelectedStudent(null);
-          return "Assignment secured!";
-        },
-        error: "Assignment failed."
-      });
-    }
+  // The server decides whether a move is allowed. Reload the lists from it instead of guessing the result.
+  const send = async (url: string, method: string, body: object) => {
+    const res = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...body, companyId }) });
+    const json = await res.json().catch(() => null);
+    if (!res.ok) throw new Error(json?.message || json?.error || "That did not work. Please try again.");
+    const fresh = await fetch(`/api/admin/property/room-assignments?companyId=${companyId}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    if (fresh?.data) { setUnassigned(fresh.data.unassigned); setRooms(fresh.data.rooms); }
   };
 
-  const totalAvailableBeds = rooms.reduce((acc: number, r: any) => acc + (r.capacity - r.occupancy), 0);
+  const handleTransferOrAssign = async (targetRoom: any) => {
+    if (busy) return;
+    if (targetRoom.id === transferSource?.fromRoomId) { toast.error("Resident is already in this unit"); return; }
+    const person = selectedStudent;
+    const work = transferSource
+      ? send("/api/admin/property/transfer", "PATCH", { allocationId: transferSource.allocationId, targetRoomId: targetRoom.id })
+      : send("/api/admin/property/allocate", "POST", {
+          roomId: targetRoom.id,
+          ...(person.type === "STUDENT" ? { studentId: person.id } : person.type === "STAFF" ? { educatorId: person.id } : { consumerId: person.id }),
+        });
+    setBusy(true);
+    await toast.promise(work, { loading: "Saving...", success: `Moved to ${targetRoom.roomNumber}`, error: (e: Error) => e.message }).then(() => { setTransferSource(null); setSelectedStudent(null); }).catch(() => {});
+    setBusy(false);
+  };
+
+  const totalAvailableBeds = rooms.reduce((acc: number, r: any) => acc + Math.max(0, r.capacity - r.occupancy), 0);
 
   return (
     <main className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200 p-6 lg:p-12 font-sans selection:bg-indigo-500/30">
-      <Toaster position="bottom-right" toastOptions={{ style: { background: '#0F172A', color: '#fff', border: '1px solid #1E293B' }}} />
       
-      <div className="max-w-7xl mx-auto h-[85vh] flex flex-col">
+      <div className="max-w-7xl mx-auto lg:h-[85vh] flex flex-col">
         {/* Header */}
         <header className="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-10">
           <div>
             <div className="flex items-center gap-2 mb-2">
               <span className="h-1 w-10 bg-indigo-500 rounded-full" />
-              <span className="text-indigo-400 text-[10px] font-black uppercase tracking-[0.2em]">Deployment Logic</span>
+              <span className="text-indigo-400 text-[10px] font-black uppercase tracking-[0.2em]">Who lives where</span>
             </div>
             <h1 className="text-5xl font-black text-slate-900 dark:text-white tracking-tighter">
               Room <span className="text-slate-500">Assignments.</span>
@@ -142,19 +74,19 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
                 </button>
               )}
 
-              <div className="px-6 py-3 bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center gap-4 backdrop-blur-md">
+              <div className="px-6 py-3 bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-2xl flex items-center gap-4 backdrop-blur-md">
                 <div className="relative flex items-center justify-center">
                   <div className="h-3 w-3 rounded-full bg-emerald-500 animate-ping absolute" />
                   <div className="h-2 w-2 rounded-full bg-emerald-500 relative" />
                 </div>
-                <span className="text-xs font-black text-white uppercase tracking-widest">{totalAvailableBeds} Beds Vacant</span>
+                <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-widest">{totalAvailableBeds} spaces vacant</span>
               </div>
           </div>
         </header>
 
         <div className="flex-grow grid grid-cols-12 gap-8 overflow-hidden">
           {/* Left Side: Unassigned Residents */}
-          <section className="col-span-12 lg:col-span-4 bg-slate-900/30 border border-slate-200 dark:border-slate-800 rounded-[3rem] flex flex-col overflow-hidden backdrop-blur-sm">
+          <section className="col-span-12 lg:col-span-4 bg-slate-50 dark:bg-slate-900/30 border border-slate-200 dark:border-slate-800 rounded-[3rem] flex flex-col overflow-hidden backdrop-blur-sm">
             <div className="p-8 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="p-2 bg-indigo-500/10 rounded-lg text-indigo-400">
@@ -167,23 +99,25 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
               </span>
             </div>
 
-            <div className="px-8 py-4 border-b border-slate-200 dark:border-slate-800 bg-black/20">
+            <div className="px-8 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-black/20">
                 <div className="relative group">
                   <MagnifyingGlassIcon className="h-4 w-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 group-focus-within:text-indigo-400 transition-colors" />
                   <input 
-                    className="w-full bg-transparent border-none rounded-xl py-2 pl-10 pr-4 text-xs outline-none text-white placeholder:text-slate-600" 
-                    placeholder="Filter by name or ADM..." 
+                    className="w-full bg-transparent border-none rounded-xl py-2 pl-10 pr-4 text-xs outline-none text-slate-900 dark:text-white placeholder:text-slate-500" 
+                    placeholder="Filter by name, phone or number..." 
                     onChange={(e) => setSearchTerm(e.target.value)}
                   />
                 </div>
             </div>
 
             <div className="flex-grow overflow-y-auto p-6 space-y-4 custom-scrollbar">
+              {unassigned.length === 0 && <p className="text-xs text-slate-500 text-center py-6">Everyone has a unit.</p>}
               {unassigned
                 .filter((s: any) => s.name.toLowerCase().includes(searchTerm.toLowerCase()) || s.idNumber.toLowerCase().includes(searchTerm.toLowerCase()))
                 .map((resident: any) => (
                 <button 
-                  key={resident.id} 
+                  key={resident.id}
+                  disabled={!canManage || busy}
                   onClick={() => {
                     setSelectedStudent(resident);
                     setTransferSource(null); // Assignment mode cancels transfer mode
@@ -191,18 +125,18 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
                   className={`w-full text-left p-5 border rounded-[2rem] transition-all duration-300 relative overflow-hidden group ${
                     selectedStudent?.id === resident.id 
                     ? 'bg-indigo-600 border-indigo-400 shadow-xl shadow-indigo-500/20 scale-[1.02]' 
-                    : 'bg-slate-800/20 border-slate-200 dark:border-slate-800 hover:border-indigo-500/40'
+                    : 'bg-slate-100 dark:bg-slate-800/20 border-slate-200 dark:border-slate-800 hover:border-indigo-500/40'
                   }`}
                 >
                   <div className="flex justify-between items-center relative z-10">
                     <div>
-                      <p className="text-sm font-black text-white tracking-tight">{resident.name}</p>
+                      <p className={`text-sm font-black tracking-tight ${selectedStudent?.id === resident.id ? "text-white" : "text-slate-900 dark:text-white"}`}>{resident.name}</p>
                       <div className="flex items-center gap-2 mt-1">
                         <p className={`text-[10px] font-bold uppercase ${selectedStudent?.id === resident.id ? 'text-indigo-100' : 'text-slate-500'}`}>
                           {resident.idNumber}
                         </p>
                         <span className={`text-[8px] px-1.5 py-0.5 rounded-md font-bold ${resident.type === 'STAFF' ? 'bg-amber-500/20 text-amber-500' : 'bg-blue-500/20 text-blue-400'}`}>
-                          {resident.type}
+                          {resident.type === 'CONSUMER' ? 'Tenant' : resident.type === 'STAFF' ? 'Staff' : 'Student'}
                         </span>
                       </div>
                     </div>
@@ -214,8 +148,9 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
           </section>
 
           {/* Right Side: Room Grid */}
-          <section className="col-span-12 lg:col-span-8 bg-slate-900/10 border border-slate-200 dark:border-slate-800 rounded-[3rem] flex flex-col overflow-hidden">
+          <section className="col-span-12 lg:col-span-8 bg-slate-50 dark:bg-slate-900/10 border border-slate-200 dark:border-slate-800 rounded-[3rem] flex flex-col overflow-hidden">
             <div className="flex-grow overflow-y-auto p-10 grid grid-cols-1 md:grid-cols-2 gap-8 custom-scrollbar">
+              {rooms.length === 0 && <p className="text-sm text-slate-500">No units yet. Add them under Units first.</p>}
               {rooms.map((room: any) => {
                 const isFull = room.occupancy >= room.capacity;
                 const isActiveAction = (selectedStudent || transferSource) && !isFull;
@@ -236,7 +171,7 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
                           {room.roomNumber}
                         </h4>
                         <div className="flex items-center gap-2 mt-1">
-                          <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{room.wing} Wing</span>
+                          <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">{room.wing}</span>
                           <span className="text-slate-700">•</span>
                           <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Floor {room.floor}</span>
                         </div>
@@ -252,6 +187,9 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
                         <div 
                           key={i} 
                           onClick={(e) => {
+                            if (!canManage || busy) return;
+                            // While someone is waiting for a unit, a click anywhere on a card moves them in.
+                            if (selectedStudent) return;
                             e.stopPropagation();
                             setTransferSource({
                               allocationId: res.allocationId,
@@ -269,17 +207,17 @@ const RoomAssignmentsClient = ({ initialUnassigned, initialRooms, schoolId }: an
                         >
                           <div className="flex items-center gap-3">
                             <div className={`h-2 w-2 rounded-full ${transferSource?.allocationId === res.allocationId ? 'bg-amber-400 animate-pulse' : 'bg-indigo-400'}`} />
-                            <span className="text-xs font-black text-white uppercase tracking-tight">{res.name}</span>
+                            <span className="text-xs font-black text-slate-900 dark:text-white uppercase tracking-tight">{res.name}</span>
                           </div>
                           <ArrowsRightLeftIcon className="h-4 w-4 text-amber-500 opacity-0 group-hover/resident:opacity-100 transition-opacity" />
                         </div>
                       ))}
 
                       {/* Ghost Slots */}
-                      {Array.from({ length: room.capacity - room.occupancy }).map((_, i) => (
+                      {Array.from({ length: Math.max(0, room.capacity - room.occupancy) }).map((_, i) => (
                         <div key={i} className={`p-4 rounded-2xl border border-dashed flex items-center justify-between transition-colors ${isActiveAction ? 'border-indigo-500/40 bg-indigo-500/5' : 'border-slate-200 dark:border-slate-800'}`}>
-                          <span className={`text-[10px] font-black uppercase tracking-widest italic ${isActiveAction ? 'text-indigo-400 animate-pulse' : 'text-slate-700'}`}>
-                            {transferSource ? "Transfer Here" : selectedStudent ? "Deploy Here" : "Vacant Slot"}
+                          <span className={`text-[10px] font-black uppercase tracking-widest italic ${isActiveAction ? 'text-indigo-600 dark:text-indigo-400 animate-pulse' : 'text-slate-500'}`}>
+                            {transferSource ? "Transfer here" : selectedStudent ? "Move in here" : "Vacant"}
                           </span>
                           <PlusCircleIcon className={`h-5 w-5 ${isActiveAction ? 'text-indigo-500' : 'text-slate-800'}`} />
                         </div>

@@ -14,6 +14,7 @@ import {
 
 interface Props {
   slug: string;
+  showMoney: boolean;
   currency: string;
   property: any;
   blocks: any[];
@@ -25,6 +26,7 @@ interface Props {
 
 export default function PropertyWorkspaceClient({
   slug,
+  showMoney,
   currency,
   property,
   blocks,
@@ -50,14 +52,14 @@ export default function PropertyWorkspaceClient({
     .filter((e) => e.status === "APPROVED" || e.status === "PAID")
     .reduce((s, e) => s + (e.amount || 0), 0);
 
-  const tabs = [
+  const tabs = ([
     { id: "overview", label: "Overview", icon: BuildingOffice2Icon },
     { id: "units", label: `Units (${rooms.length})`, icon: HomeModernIcon },
     { id: "leases", label: `Leases (${leases.length})`, icon: DocumentTextIcon },
     { id: "financials", label: "Financials", icon: CurrencyDollarIcon },
     { id: "maintenance", label: `Maintenance (${maintenanceItems.length})`, icon: WrenchScrewdriverIcon },
     { id: "inspections", label: `Inspections (${inspections.length})`, icon: ClipboardDocumentCheckIcon },
-  ] as const;
+  ] as const).filter((t) => showMoney || (t.id !== "leases" && t.id !== "financials"));
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 p-4 sm:p-8 font-sans">
@@ -118,6 +120,7 @@ export default function PropertyWorkspaceClient({
               <p className="text-2xl font-extrabold mt-1">{occupiedCount} / {rooms.length} Occupied</p>
               <p className="text-xs text-slate-500 mt-1">{blocks.length} linked blocks</p>
             </div>
+            {showMoney && <>
             <div className="p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
               <p className="text-xs text-slate-500 uppercase font-bold">Active Leases</p>
               <p className="text-2xl font-extrabold mt-1">{leases.filter((l) => l.status === "ACTIVE" || l.status === "EXPIRING_SOON").length}</p>
@@ -133,6 +136,7 @@ export default function PropertyWorkspaceClient({
               <p className="text-2xl font-extrabold mt-1">{currency} {(totalCollected - totalExpenses).toLocaleString()}</p>
               <p className="text-xs text-slate-500 mt-1">Expenses: {currency} {totalExpenses.toLocaleString()}</p>
             </div>
+            </>}
           </div>
         )}
 

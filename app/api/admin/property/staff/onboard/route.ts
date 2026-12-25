@@ -7,6 +7,8 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 
+import { StaffRole } from "@prisma/client";
+
 const portalPayloadSchema = z.object({}).passthrough();
   async function onboardStaff(req: Request, context: HandlerContext) {
     const companyId = context.companyId;
@@ -16,13 +18,21 @@ const portalPayloadSchema = z.object({}).passthrough();
       const parsed_body = await parseJsonBody(req, portalPayloadSchema);
       if (!parsed_body.success) return parsed_body.response;
       const body = parsed_body.data as any;
-      const { name, role, phoneNumber, staffId, shiftLabel, userId } = body;
+      const { name, role, phoneNumber, staffId, shiftLabel, userId: chosenUserId } = body;
+      const email = String(body.email || "").trim().toLowerCase();
+      // The login must already be a team member's: an email typed here proves nothing about whose it is.
+      const account = email
+        ? await prisma.user.findFirst({ where: { email, OR: [{ staffProfile: { is: { companyId } } }, { companyId, role: { in: ["ADMIN", "STAFF", "AGENT"] } }] }, select: { id: true } })
+        : null;
+      if (email && !account) return formatResponse(false, null, "No team member signs in with this email. Add them under Staff first, or leave the email empty", 404);
+      const userId = chosenUserId || account?.id;
       const foreign = await findForeignLink(companyId, { user: userId });
       if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
 
-        if (!name || !staffId) {
-          return formatResponse(false, null, "Missing required fields: name, staffId", 400);
+        if (!name || !staffId || !phoneNumber || !shiftLabel) {
+          return formatResponse(false, null, "Enter the name, staff ID, phone number and shift", 400);
         }
+        if (role && !(role in StaffRole)) return formatResponse(false, null, "Choose a valid role", 400);
 
         const existing = await prisma.hostelStaff.findUnique({
       where: { staffId },
@@ -42,7 +52,7 @@ const portalPayloadSchema = z.object({}).passthrough();
             isOnDuty: false,
         ...(userId && { userId }),
           },
-      include: { user: true },
+      include: { user: { select: { id: true, name: true, email: true } } },
         });
 
 

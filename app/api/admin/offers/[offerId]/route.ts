@@ -5,6 +5,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { afterwards, findCustomerContact, findLeadCompany, findTeamMember, followOffer, isPropertyBusiness, leadEvent, leadKind, notifyTeam, seesOwnLeadsOnly, tellCustomer, visibleLeads } from "@/lib/properties/leads";
 
+import { isRental } from "@/lib/properties/propertyStatus";
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
 import { changeDealStatus, dealMoney, DealError } from "@/lib/automotive/deals";
@@ -89,7 +90,7 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
 
           const existing = await prisma.offerContract.findFirst({
             where: { id: offerId, companyId, ...visibleLeads(context, "offerContract") },
-            select: { id: true, status: true, agentId: true, propertyId: true, offerAmount: true, tradeInValue: true, depositAmount: true, payments: true },
+            select: { id: true, status: true, agentId: true, propertyId: true, offerAmount: true, tradeInValue: true, depositAmount: true, payments: true, leaseId: true },
           });
           if (!existing) {
             return formatResponse(false, null, "Offer not found.", 404);
@@ -174,6 +175,7 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
               if (!VALID_STATUSES.includes(status)) {
                 return formatResponse(false, null, `Invalid status. Must be one of: ${VALID_STATUSES.join(", ")}`, 400);
               }
+              if (existing.leaseId && status !== existing.status) return formatResponse(false, null, "This application became a tenancy. End the lease instead", 409);
               updateData.status = status;
             }
 
@@ -229,9 +231,11 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
             }
             if (company && decided && isPropertyBusiness(company)) {
               await followOffer(company, updatedOffer, status);
+              const listed = await prisma.marketplaceListings.findFirst({ where: { id: updatedOffer.propertyId, companyId }, select: { listingTransactionType: true, type: true } });
+              const word = listed && isRental(listed) ? "application" : "offer";
               const text: Record<string, string> = {
-                Accepted: `Good news: your offer for ${updatedOffer.propertyName} has been accepted. We will contact you about the next steps.`,
-                Rejected: `Thank you for your interest in ${updatedOffer.propertyName}. We are unable to accept your offer this time.`,
+                Accepted: `Good news: your ${word} for ${updatedOffer.propertyName} has been accepted. We will contact you about the next steps.`,
+                Rejected: `Thank you for your interest in ${updatedOffer.propertyName}. We are unable to accept your ${word} this time.`,
                 Closed: `Congratulations! The agreement for ${updatedOffer.propertyName} is complete.`,
               };
               if (text[status]) {
@@ -242,7 +246,7 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
                   if (!contact.email && !contact.phone) return;
                   await tellCustomer({
                     company, model: "offerContract", id: updatedOffer.id, key: `${status}-${Date.now()}`, name: updatedOffer.clientName, ...contact,
-                    subject: `Your offer for ${updatedOffer.propertyName}: ${status.toLowerCase()}`, text: text[status],
+                    subject: `Your ${word} for ${updatedOffer.propertyName}: ${status.toLowerCase()}`, text: text[status],
                   });
                 })());
               }
@@ -264,7 +268,7 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
 
             const existing = await prisma.offerContract.findFirst({
               where: { id: offerId, companyId, ...visibleLeads(context, "offerContract") },
-              select: { id: true, status: true, payments: true, depositAmount: true },
+              select: { id: true, status: true, payments: true, depositAmount: true, leaseId: true },
             });
             if (!existing) {
               return formatResponse(false, null, "Offer not found.", 404);
@@ -273,6 +277,8 @@ async function handlePatchOffer(request: Request, context: HandlerContext) {
               if (existing.status === "Closed" || existing.payments.length || Number(existing.depositAmount) > 0) return formatResponse(false, null, "A deal with a sale or payments is part of your records and cannot be deleted", 409);
               if (existing.status === "Accepted") return formatResponse(false, null, "Cancel this deal first, so the vehicle goes back on sale", 409);
             }
+
+            if (existing.leaseId) return formatResponse(false, null, "This application became a tenancy and is part of your records", 409);
 
             await prisma.offerContract.delete({ where: { id: offerId } });
 

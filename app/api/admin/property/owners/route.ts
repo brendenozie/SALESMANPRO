@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { LIVE_LEASE, rentPerMonth } from "@/lib/properties/units";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -16,20 +17,21 @@ async function getOwners(_req: Request, context: HandlerContext) {
     where: { companyId },
     include: {
       leases: {
-        where: { status: "ACTIVE" },
-        select: { id: true, rentAmount: true, roomId: true },
+        where: { status: { in: [...LIVE_LEASE] } },
+        select: { id: true, rentAmount: true, paymentFrequency: true, roomId: true },
       },
       expenses: {
         where: { status: { in: ["APPROVED", "PAID"] } },
-        select: { id: true, amount: true },
+        select: { id: true, amount: true, incurredAt: true },
       },
     },
     orderBy: { createdAt: "desc" },
     take: 200,
   });
 
+  const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   const enriched = owners.map((o) => {
-    const monthlyExpectedRent = o.leases.reduce((sum, l) => sum + l.rentAmount, 0);
+    const monthlyExpectedRent = o.leases.reduce((sum, l) => sum + rentPerMonth(l), 0);
     const totalExpenses = o.expenses.reduce((sum, e) => sum + e.amount, 0);
     const managementFee = (monthlyExpectedRent * (o.managementFeePercent || 0)) / 100;
     return {
@@ -38,7 +40,8 @@ async function getOwners(_req: Request, context: HandlerContext) {
       monthlyExpectedRent,
       totalExpenses,
       estimatedManagementFee: managementFee,
-      netProjectedIncome: monthlyExpectedRent - managementFee - totalExpenses,
+      // A month of rent against a month of costs.
+      netProjectedIncome: monthlyExpectedRent - managementFee - o.expenses.filter((e) => e.incurredAt >= monthStart).reduce((sum, e) => sum + e.amount, 0),
     };
   });
 
@@ -131,13 +134,13 @@ async function deleteOwner(req: Request, context: HandlerContext) {
 
   const existing = await prisma.propertyOwner.findFirst({
     where: { id: id!, companyId },
-    include: { leases: { where: { status: "ACTIVE" }, select: { id: true } } },
+    include: { leases: { select: { id: true }, take: 1 }, expenses: { select: { id: true }, take: 1 } },
   });
   if (!existing) {
     return formatResponse(false, null, "Property owner not found", 404);
   }
-  if (existing.leases.length > 0) {
-    return formatResponse(false, null, "Cannot delete owner with active leases", 400);
+  if (existing.leases.length > 0 || existing.expenses.length > 0) {
+    return formatResponse(false, null, "This landlord has leases or expenses, which are part of your records", 409);
   }
 
   await prisma.propertyOwner.delete({ where: { id: id! } });
@@ -145,7 +148,7 @@ async function deleteOwner(req: Request, context: HandlerContext) {
 }
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-export const GET = withApiHandler(getOwners, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const GET = withApiHandler(getOwners, { ...handlerOptions, requiredPermissions: ["property.manage", "finance.view"] });
 export const POST = withApiHandler(createOwner, { ...handlerOptions, requiredPermissions: ["property.manage"] });
 export const PATCH = withApiHandler(updateOwner, { ...handlerOptions, requiredPermissions: ["property.manage"] });
 export const DELETE = withApiHandler(deleteOwner, { ...handlerOptions, requiredPermissions: ["property.manage"] });

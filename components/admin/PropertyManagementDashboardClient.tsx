@@ -22,6 +22,8 @@ import {
   ShieldCheckIcon,
   ClockIcon,
   ChartBarIcon,
+  CalendarDaysIcon,
+  ChatBubbleLeftRightIcon,
 } from "@heroicons/react/24/outline";
 
 const Chart = dynamic(() => import("react-apexcharts"), {
@@ -36,6 +38,8 @@ export interface PropertyManagementDashboardProps {
   companyId?: string;
   companyName?: string;
   currency?: string;
+  /** Staff who may not see rents and results get the operations only. */
+  hideMoney?: boolean;
   metrics?: {
     managedProperties: number;
     totalBlocks: number;
@@ -69,6 +73,9 @@ export interface PropertyManagementDashboardProps {
     completedMaintenanceThisMonth?: number;
     ownersCount?: number;
     scheduledInspectionsCount?: number;
+    newInquiries?: number;
+    viewingsToConfirm?: number;
+    openApplications?: number;
   };
   monthlySeries?: { month: string; invoiced: number; collected: number; expenses: number }[];
   blocksSummary?: {
@@ -160,12 +167,16 @@ const EMPTY_METRICS = {
   completedMaintenanceThisMonth: 0,
   ownersCount: 0,
   scheduledInspectionsCount: 0,
+  newInquiries: 0,
+  viewingsToConfirm: 0,
+  openApplications: 0,
 };
 
 export default function PropertyManagementDashboardClient({
   slug,
   companyName,
   currency = "KES",
+  hideMoney = false,
   metrics: rawMetrics,
   monthlySeries = [],
   blocksSummary = [],
@@ -206,7 +217,7 @@ export default function PropertyManagementDashboardClient({
         if (json.data?.paymentLink && navigator?.clipboard) {
           await navigator.clipboard.writeText(json.data.paymentLink).catch(() => {});
         }
-        setActionToast(`Payment link ${json.data?.emailSent || json.data?.smsSent ? "sent & " : ""}copied!`);
+        setActionToast(json.data?.sent ? "Payment link sent to the tenant, and copied" : json.message || "Payment link copied");
       } else {
         setActionToast(json.message || "Could not send payment link");
       }
@@ -241,6 +252,15 @@ export default function PropertyManagementDashboardClient({
       setTimeout(() => setActionToast(null), 4000);
     }
   };
+
+  const MONEY_PAGES = ["property-leases", "property-fee-management", "property-reports"];
+  const mayOpen = (item: { href: string }) => !hideMoney || !MONEY_PAGES.some((page) => item.href.endsWith(page));
+
+  const requests = [
+    { label: "New inquiries", value: metrics.newInquiries, href: `${baseAdmin}/properties-inquiries`, icon: ChatBubbleLeftRightIcon },
+    { label: "Viewings to confirm", value: metrics.viewingsToConfirm, href: `${baseAdmin}/properties-showings`, icon: CalendarDaysIcon },
+    { label: "Applications to review", value: metrics.openApplications, href: `${baseAdmin}/properties-offers`, icon: ClipboardDocumentCheckIcon },
+  ];
 
   const primaryKpis = [
     {
@@ -316,7 +336,7 @@ export default function PropertyManagementDashboardClient({
       accent: "text-cyan-600 dark:text-cyan-400 bg-cyan-50 dark:bg-cyan-950/60",
       href: `${baseAdmin}/property-leases`,
     },
-  ];
+  ].filter(mayOpen);
 
   const quickActions = [
     { label: "Add Property", href: `${baseAdmin}/properties`, icon: PlusCircleIcon },
@@ -326,7 +346,7 @@ export default function PropertyManagementDashboardClient({
     { label: "Record Rent", href: `${baseAdmin}/property-fee-management`, icon: CurrencyDollarIcon },
     { label: "Maintenance Ticket", href: `${baseAdmin}/property-maintenance-requests`, icon: WrenchScrewdriverIcon },
     { label: "Reports & Analytics", href: `${baseAdmin}/property-reports`, icon: ChartBarIcon },
-  ];
+  ].filter(mayOpen);
 
   const chartOptions: any = useMemo(
     () => ({
@@ -413,6 +433,8 @@ export default function PropertyManagementDashboardClient({
               <ArrowPathIcon className={`w-4 h-4 ${refreshing ? "animate-spin" : ""}`} />
               Refresh
             </button>
+            {!hideMoney && (
+            <>
             <Link
               href={`${baseAdmin}/property-fee-management`}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition-colors"
@@ -427,6 +449,8 @@ export default function PropertyManagementDashboardClient({
               <DocumentTextIcon className="w-4 h-4" />
               Leases &amp; Owners
             </Link>
+            </>
+            )}
           </div>
         </div>
 
@@ -452,6 +476,26 @@ export default function PropertyManagementDashboardClient({
         </div>
       </header>
 
+      {/* What customers are waiting for */}
+      <section aria-label="Customer requests" className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {requests.map((item) => (
+          <Link
+            key={item.label}
+            href={item.href}
+            className="group flex items-center gap-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 hover:shadow-md hover:border-indigo-300 dark:hover:border-indigo-700 transition"
+          >
+            <span className={`p-2.5 rounded-xl ${item.value > 0 ? "text-rose-600 dark:text-rose-400 bg-rose-50 dark:bg-rose-950/60" : "text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800"}`}>
+              <item.icon className="w-5 h-5" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xl font-extrabold text-slate-900 dark:text-white">{item.value}</span>
+              <span className="block text-xs text-slate-500 dark:text-slate-400 truncate">{item.label}</span>
+            </span>
+            <ArrowRightIcon className="w-4 h-4 text-slate-400 group-hover:text-indigo-500 group-hover:translate-x-0.5 transition" />
+          </Link>
+        ))}
+      </section>
+
       {/* Primary KPI Grid (8 focused metrics) */}
       <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {primaryKpis.map((card) => (
@@ -476,6 +520,8 @@ export default function PropertyManagementDashboardClient({
       </section>
 
       {/* Financial Performance & Cashflow Chart */}
+      {!hideMoney && (
+      <>
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 shadow-sm">
           <div className="flex items-center justify-between mb-4">
@@ -708,6 +754,9 @@ export default function PropertyManagementDashboardClient({
           )}
         </div>
       </section>
+
+      </>
+      )}
 
       {/* Maintenance Queue, Portfolio Blocks & Recent Activity */}
       <section className="grid grid-cols-1 lg:grid-cols-3 gap-6">

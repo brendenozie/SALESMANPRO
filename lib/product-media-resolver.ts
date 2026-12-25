@@ -42,7 +42,7 @@ export interface ResolvedProductMedia {
   gallery: GalleryMediaItem[];
 }
 
-const DEFAULT_FALLBACK_IMAGE =
+export const DEFAULT_FALLBACK_IMAGE =
   "https://images.unsplash.com/photo-1523275335684-37898b6baf30?w=1080&q=80";
 
 export function sanitizeImageUrl(url?: string): string {

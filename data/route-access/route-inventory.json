@@ -66025,7 +66025,7 @@
       "name": "Site [slug] Propertymanagement Checkout",
       "description": "App Router page at /site/[slug]/propertymanagement/checkout",
       "routeType": "PAGE",
-      "routeClass": "STORE_TENANT",
+      "routeClass": "PUBLIC",
       "module": "property",
       "vertical": "realestate",
       "sourceFile": "app/site/[slug]/propertymanagement/checkout/page.tsx",
@@ -66043,7 +66043,7 @@
       "isManaged": true,
       "isProtectedCritical": false,
       "status": "ACTIVE",
-      "accessScope": "AUTHORIZED_ROLES",
+      "accessScope": "PUBLIC",
       "requiredRoles": [],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -66060,10 +66060,10 @@
       "rolloutPercentage": 100,
       "testStatus": "PASSED",
       "approvalStatus": "APPROVED",
-      "riskLevel": "MEDIUM",
-      "recommendedPolicy": "Require authenticated user + tenant membership or verified device token.",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
       "tags": [
-        "store_tenant",
+        "public",
         "realestate",
         "property"
       ]
@@ -67530,7 +67530,7 @@
       "name": "Site [slug] Realestate Checkout",
       "description": "App Router page at /site/[slug]/realestate/checkout",
       "routeType": "PAGE",
-      "routeClass": "STORE_TENANT",
+      "routeClass": "PUBLIC",
       "module": "property",
       "vertical": "realestate",
       "sourceFile": "app/site/[slug]/realestate/checkout/page.tsx",
@@ -67548,7 +67548,7 @@
       "isManaged": true,
       "isProtectedCritical": false,
       "status": "ACTIVE",
-      "accessScope": "AUTHORIZED_ROLES",
+      "accessScope": "PUBLIC",
       "requiredRoles": [],
       "requiredPermissions": [],
       "requiresTenant": true,
@@ -67565,10 +67565,10 @@
       "rolloutPercentage": 100,
       "testStatus": "PASSED",
       "approvalStatus": "APPROVED",
-      "riskLevel": "MEDIUM",
-      "recommendedPolicy": "Require authenticated user + tenant membership or verified device token.",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
       "tags": [
-        "store_tenant",
+        "public",
         "realestate",
         "property"
       ]
@@ -215693,6 +215693,627 @@
         "public",
         "fitness",
         "fitness"
+      ]
+    },
+    {
+      "routeId": "page:/admin/[slug]/properties/[id]",
+      "pathPattern": "/admin/[slug]/properties/[id]",
+      "httpMethod": "GET",
+      "name": "Admin [slug] Properties [id]",
+      "description": "App Router page at /admin/[slug]/properties/[id]",
+      "routeType": "PAGE",
+      "routeClass": "ADMIN",
+      "module": "admin.properties",
+      "vertical": "commerce",
+      "sourceFile": "app/admin/[slug]/properties/[id]/page.tsx",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]",
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getAuthSession"
+      ],
+      "existingFeatureFlags": [
+        "commerce.dashboard"
+      ],
+      "authSignatureHash": "0dc1faeef14bf0b7",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": "commerce.dashboard",
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.properties"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/offers/[offerId]/documents/[documentId]",
+      "pathPattern": "/api/admin/offers/[offerId]/documents/[documentId]",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/offers/[offerId]/documents/[documentId]",
+      "description": "API route handler (GET) for /api/admin/offers/[offerId]/documents/[documentId]",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "documents",
+      "vertical": "productivity",
+      "sourceFile": "app/api/admin/offers/[offerId]/documents/[documentId]/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[offerId]",
+        "[documentId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "productivity",
+        "documents",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/offers/[offerId]/request-info",
+      "pathPattern": "/api/admin/offers/[offerId]/request-info",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/offers/[offerId]/request-info",
+      "description": "API route handler (POST) for /api/admin/offers/[offerId]/request-info",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.offers",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/offers/[offerId]/request-info/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[offerId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.offers",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/offers/[offerId]/tenancy",
+      "pathPattern": "/api/admin/offers/[offerId]/tenancy",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/offers/[offerId]/tenancy",
+      "description": "API route handler (GET) for /api/admin/offers/[offerId]/tenancy",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.offers",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/offers/[offerId]/tenancy/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[offerId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.offers",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/offers/[offerId]/tenancy",
+      "pathPattern": "/api/admin/offers/[offerId]/tenancy",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/offers/[offerId]/tenancy",
+      "description": "API route handler (POST) for /api/admin/offers/[offerId]/tenancy",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.offers",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/offers/[offerId]/tenancy/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[offerId]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.offers",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/properties/sync-vacant-unit",
+      "pathPattern": "/api/admin/properties/sync-vacant-unit",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/properties/sync-vacant-unit",
+      "description": "API route handler (POST) for /api/admin/properties/sync-vacant-unit",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "admin.properties",
+      "vertical": "commerce",
+      "sourceFile": "app/api/admin/properties/sync-vacant-unit/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "commerce",
+        "admin.properties",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:PUT:/api/admin/property/blocks",
+      "pathPattern": "/api/admin/property/blocks",
+      "httpMethod": "PUT",
+      "name": "PUT /api/admin/property/blocks",
+      "description": "API route handler (PUT) for /api/admin/property/blocks",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "property",
+      "vertical": "realestate",
+      "sourceFile": "app/api/admin/property/blocks/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "realestate",
+        "property",
+        "put"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/property/deposits",
+      "pathPattern": "/api/admin/property/deposits",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/property/deposits",
+      "description": "API route handler (POST) for /api/admin/property/deposits",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "property",
+      "vertical": "realestate",
+      "sourceFile": "app/api/admin/property/deposits/route.ts",
+      "isDynamic": false,
+      "dynamicSegments": [],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "realestate",
+        "property",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/admin/property/fees/[id]/send-payment-link",
+      "pathPattern": "/api/admin/property/fees/[id]/send-payment-link",
+      "httpMethod": "POST",
+      "name": "POST /api/admin/property/fees/[id]/send-payment-link",
+      "description": "API route handler (POST) for /api/admin/property/fees/[id]/send-payment-link",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "property",
+      "vertical": "realestate",
+      "sourceFile": "app/api/admin/property/fees/[id]/send-payment-link/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "HIGH",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "realestate",
+        "property",
+        "post"
+      ]
+    },
+    {
+      "routeId": "api:GET:/api/admin/property/owners/[id]/statement",
+      "pathPattern": "/api/admin/property/owners/[id]/statement",
+      "httpMethod": "GET",
+      "name": "GET /api/admin/property/owners/[id]/statement",
+      "description": "API route handler (GET) for /api/admin/property/owners/[id]/statement",
+      "routeType": "API",
+      "routeClass": "ADMIN",
+      "module": "property",
+      "vertical": "realestate",
+      "sourceFile": "app/api/admin/property/owners/[id]/statement/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[id]"
+      ],
+      "middlewareProtected": true,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "withApiHandler(auth)"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "deb2f62d7bab766c",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "ADMIN_ONLY",
+      "requiredRoles": [
+        "ADMIN",
+        "SUPER_ADMIN",
+        "MANAGER"
+      ],
+      "requiredPermissions": [],
+      "requiresTenant": true,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "MEDIUM",
+      "recommendedPolicy": "Require authenticated tenant ADMIN/SUPER_ADMIN + authoritative tenant isolation.",
+      "tags": [
+        "admin",
+        "realestate",
+        "property",
+        "get"
+      ]
+    },
+    {
+      "routeId": "api:POST:/api/site/[slug]/me/applications/[offerId]/documents",
+      "pathPattern": "/api/site/[slug]/me/applications/[offerId]/documents",
+      "httpMethod": "POST",
+      "name": "POST /api/site/[slug]/me/applications/[offerId]/documents",
+      "description": "API route handler (POST) for /api/site/[slug]/me/applications/[offerId]/documents",
+      "routeType": "API",
+      "routeClass": "PUBLIC",
+      "module": "documents",
+      "vertical": "productivity",
+      "sourceFile": "app/api/site/[slug]/me/applications/[offerId]/documents/route.ts",
+      "isDynamic": true,
+      "dynamicSegments": [
+        "[slug]",
+        "[offerId]"
+      ],
+      "middlewareProtected": false,
+      "serverProtected": true,
+      "existingAuthMechanisms": [
+        "getServerSession"
+      ],
+      "existingFeatureFlags": [],
+      "authSignatureHash": "0025e4ba904453a4",
+      "discoveryState": "SYNCED",
+      "isOrphaned": false,
+      "isManaged": true,
+      "isProtectedCritical": false,
+      "status": "ACTIVE",
+      "accessScope": "PUBLIC",
+      "requiredRoles": [],
+      "requiredPermissions": [],
+      "requiresTenant": false,
+      "requiredPlanTier": null,
+      "requiredSubscriptionGate": null,
+      "allowedEnvironments": [
+        "development",
+        "staging",
+        "production"
+      ],
+      "featureGroup": null,
+      "linkedFeatureFlagKey": null,
+      "dependencies": [],
+      "rolloutPercentage": 100,
+      "testStatus": "PASSED",
+      "approvalStatus": "APPROVED",
+      "riskLevel": "LOW",
+      "recommendedPolicy": "Public discovery/marketing route; fail-open if policy DB unavailable.",
+      "tags": [
+        "public",
+        "productivity",
+        "documents",
+        "post"
       ]
     }
   ]

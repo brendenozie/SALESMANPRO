@@ -1,6 +1,9 @@
-import { CONSUMER_CONTACT, flattenConsumer } from "@/lib/properties/tenants";
+import { CONSUMER_CONTACT, flattenConsumer, withTenantNames } from "@/lib/properties/tenants";
+import { checkOut, occupy, residentFor, tenantCandidates, withoutUnit } from "@/lib/properties/tenancies";
+import { PropertyError, syncUnit } from "@/lib/properties/units";
+import { runBalanceTransaction } from "@/lib/payments/ledgerService";
 import { findForeignLink } from "@/lib/auth/tenantRecords";
-import { buildTenantCacheKey, cacheDel, cacheGet, cacheSet } from "@/lib/cache";
+import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
@@ -25,14 +28,12 @@ async function getAllocateCandidates(req: Request, context: HandlerContext) {
 
   const consumers = await prisma.consumer.findMany({
           where: {
-            companyId,
+            AND: [await withoutUnit(companyId)],
             OR: [
               { user: { is: { name: { contains: query, mode: "insensitive" } } } },
               { user: { is: { email: { contains: query, mode: "insensitive" } } } },
               { user: { is: { phone: { contains: query, mode: "insensitive" } } } },
             ],
-            // A new customer has no resident record yet.
-            AND: [{ OR: [{ hostelMember: { is: null } }, { hostelMember: { is: { hostelAllocations: { none: { status: "ACTIVE" } } } } }] }],
       },
       ...CONSUMER_CONTACT,
       take: 10,
@@ -46,9 +47,7 @@ async function getAllocateCandidates(req: Request, context: HandlerContext) {
               { lastName: { contains: query, mode: "insensitive" } },
               { admissionNumber: { contains: query, mode: "insensitive" } },
             ],
-            hostelMember: {
-              hostelAllocations: { none: { status: "ACTIVE" } },
-            },
+            AND: [{ OR: [{ hostelMember: { is: null } }, { hostelMember: { is: { hostelAllocations: { none: { status: "ACTIVE" } } } } }] }],
       },
       select: {
         id: true,
@@ -87,161 +86,60 @@ async function getAllocateCandidates(req: Request, context: HandlerContext) {
   return formatResponse(true, candidates, "Candidates fetched successfully", 200);
 }
 
-  async function createAllocation(req: Request, context: HandlerContext) {
-    const companyId = context.companyId;
-    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
+async function createAllocation(req: Request, context: HandlerContext) {
+  const companyId = context.companyId;
+  if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const { roomId, consumerId, studentId, educatorId, endDate } = parsed_body.data as any;
 
-    try {
-      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-      if (!parsed_body.success) return parsed_body.response;
-      const body = parsed_body.data as any;
-      const { roomId, consumerId, studentId, educatorId, endDate } = body;
-      const foreign = await findForeignLink(companyId, { consumer: consumerId, student: studentId, educator: educatorId });
-      if (foreign) return formatResponse(false, null, "A selected record was not found for this company", 404);
+  const people = { consumerId, studentId, educatorId };
+  if (Object.values(people).filter(Boolean).length !== 1) return formatResponse(false, null, "Choose one person to move in", 400);
+  if (!isValidObjectId(roomId)) return formatResponse(false, null, "Valid roomId is required", 400);
+  const foreign = await findForeignLink(companyId, { student: studentId, educator: educatorId });
+  const customer = !consumerId || (isValidObjectId(consumerId) && (await prisma.consumer.count({ where: { AND: [{ id: consumerId }, await tenantCandidates(companyId)] } })) > 0);
+  if (foreign || !customer) return formatResponse(false, null, "A selected record was not found for this company", 404);
 
-      const providedCount = [consumerId, studentId, educatorId].filter(Boolean).length;
-      if (providedCount !== 1) {
-        return formatResponse(
-          false,
-          null,
-          "Exactly one recipient (consumerId, studentId, or educatorId) must be provided.",
-          400
-        );
-      }
-
-        if (!roomId || !isValidObjectId(roomId)) {
-          return formatResponse(false, null, "Valid roomId is required", 400);
-        }
-
-        const result = await prisma.$transaction(async (tx) => {
-      const room = await tx.hostelRoom.findFirst({
-              where: { id: roomId, block: { companyId } },
-              include: { _count: { select: { allocations: { where: { status: "ACTIVE" } } } } },
-            });
-
-            if(!room) throw new Error("Room not found for this tenant");
-            if(room._count.allocations >= room.capacity) {
-              throw new Error(`Room is at maximum capacity (${room.capacity} slots filled)`);
-        }
-
-      let member;
-        if (consumerId) {
-          member = await tx.hostelMember.upsert({
-            where: { consumerId },
+  try {
+    const created = await runBalanceTransaction(async (tx) => {
+      const member = consumerId
+        ? await residentFor(tx, companyId, consumerId)
+        : await tx.hostelMember.upsert({
+            where: studentId ? { studentId } : { educatorId },
             update: { status: "ACTIVE" },
-            create: {
-              companyId,
-              consumerId,
-              memberId: `TENANT-${Date.now().toString().slice(-6)}`,
-          },
-        });
-      } else if (studentId) {
-        member = await tx.hostelMember.upsert({
-          where: { studentId },
-          update: { status: "ACTIVE" },
-          create: {
-            companyId,
-            studentId,
-            memberId: studentId || `MEM-${Date.now()}`,
-        },
-        });
-    } else {
-      member = await tx.hostelMember.upsert({
-        where: { educatorId: educatorId! },
-        update: { status: "ACTIVE" },
-        create: {
-          companyId,
-          educatorId: educatorId!,
-          memberId: educatorId || `STAFF-${Date.now()}`,
-      },
-        });
-  }
-
-  const activeAlloc = await tx.hostelAllocation.findFirst({
-        where: { hostelMemberId: member.id, status: "ACTIVE" },
-  });
-  if (activeAlloc) {
-    throw new Error("This resident already has an active room allocation.");
-  }
-
-    return tx.hostelAllocation.create({
-      data: {
-        roomId,
-        hostelMemberId: member.id,
-        endDate: endDate ? new Date(endDate) : null,
-          status: "ACTIVE",
-      },
-      include: {
-          room: { include: { block: true } },
-      hostelMember: { include: { consumer: true, student: true, educator: true } },
-    },
-      });
-});
-
-try {
-  await cacheDel(`tenant:${companyId}:allocate:*`);
-  await cacheDel(`tenant:${companyId}:rooms:*`);
-  await cacheDel(`admin:rooms:*`);
-} catch (e) { }
-
-return formatResponse(true, result, "Allocation created successfully", 201);
-  } catch (error: any) {
-  console.error("[ALLOCATE_POST_ERROR]", error);
-  return formatResponse(false, null, "Failed to create allocation", 400);
-}
-}
-
-  async function checkoutAllocation(req: Request, context: HandlerContext) {
-    const companyId = context.companyId;
-    if (!companyId) return formatResponse(false, null, "Tenant context is required", 403);
-
-    try {
-      const parsed_body = await parseJsonBody(req, portalPayloadSchema);
-      if (!parsed_body.success) return parsed_body.response;
-      const body = parsed_body.data as any;
-      const { allocationId, status } = body;
-
-        if (!allocationId || !isValidObjectId(allocationId)) {
-          return formatResponse(false, null, "Valid Allocation ID is required", 400);
-        }
-
-        const updatedAllocation = await prisma.$transaction(async (tx) => {
-      const existing = await tx.hostelAllocation.findFirst({
-              where: { id: allocationId, room: { block: { companyId } } },
-              include: { room: { include: { block: true } } },
-            });
-
-            if(!existing) {
-              throw new Error("Allocation record not found");
-            }
-
-      if(existing.status === "INACTIVE") {
-              throw new Error("Resident is already checked out");
-        }
-
-          return tx.hostelAllocation.update({
-            where: { id: allocationId },
-            data: {
-              status: status || "INACTIVE",
-              endDate: new Date(),
-            },
-        include: { room: true, hostelMember: true },
+            create: { companyId, ...(studentId ? { studentId, memberId: studentId } : { educatorId, memberId: educatorId }) },
           });
-        });
+      const already = await tx.hostelAllocation.count({ where: { hostelMemberId: member.id, status: "ACTIVE" } });
+      if (already) throw new PropertyError("This resident already has a unit", 409);
+      return occupy(tx, companyId, roomId, member.id, { endDate: endDate ? new Date(endDate) : null });
+    });
+    await syncUnit(companyId, roomId);
+    const result = await prisma.hostelAllocation.findUnique({
+      where: { id: created.id },
+      include: { room: { include: { block: true } }, hostelMember: { include: { consumer: CONSUMER_CONTACT, student: true, educator: true } } },
+    });
+    return formatResponse(true, result && withTenantNames(result), "Allocation created successfully", 201);
+  } catch (error) {
+    if (error instanceof PropertyError) return formatResponse(false, null, error.message, error.status);
+    throw error;
+  }
+}
 
-        try {
-          await cacheDel(`tenant:${companyId}:allocate:*`);
-          await cacheDel(`tenant:${companyId}:rooms:*`);
-        } catch (e) { }
-
-        return formatResponse(true, updatedAllocation, "Resident checked out successfully", 200);
-      } catch (error: any) {
-        console.error("[CHECKOUT_PATCH_ERROR]", error);
-        return formatResponse(false, null, "Internal Server Error", 400);
-      }
-    }
+async function checkoutAllocation(req: Request, context: HandlerContext) {
+  if (!context.companyId) return formatResponse(false, null, "Tenant context is required", 403);
+  const parsed_body = await parseJsonBody(req, portalPayloadSchema);
+  if (!parsed_body.success) return parsed_body.response;
+  const { allocationId } = parsed_body.data as any;
+  if (!isValidObjectId(allocationId)) return formatResponse(false, null, "Valid Allocation ID is required", 400);
+  try {
+    return formatResponse(true, await checkOut(context.companyId, { allocationId }), "Resident checked out successfully", 200);
+  } catch (error) {
+    if (error instanceof PropertyError) return formatResponse(false, null, error.message, error.status);
+    throw error;
+  }
+}
 
 const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const GET = withApiHandler(getAllocateCandidates, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
-    export const POST = withApiHandler(createAllocation, { ...handlerOptions, requiredPermissions: ["property.manage"] });
-    export const PATCH = withApiHandler(checkoutAllocation, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+export const GET = withApiHandler(getAllocateCandidates, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+export const POST = withApiHandler(createAllocation, { ...handlerOptions, requiredPermissions: ["property.manage"] });
+export const PATCH = withApiHandler(checkoutAllocation, { ...handlerOptions, requiredPermissions: ["property.manage"] });

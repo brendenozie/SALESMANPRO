@@ -9,6 +9,7 @@ import {
   afterwards, findLeadCompany, findListingAgent, findTeamMember, isPropertyBusiness, leadKind, notifyTeam, resolveLeadListing, tellCustomer, visibleLeads,
 } from "@/lib/properties/leads";
 import { isRental } from "@/lib/properties/propertyStatus";
+import { documentsOf } from "@/lib/properties/applicationDocuments";
 import { changeDealStatus, dealMoney, DealError, newDealReference, recordDealPayment } from "@/lib/automotive/deals";
 
 import { z } from "zod";
@@ -35,7 +36,7 @@ async function handleGetOffers(_request: Request, context: HandlerContext) {
     orderBy: { offerDate: "desc" },
     take: 200,
     include: {
-      property: { select: { name: true, id: true, images: true } },
+      property: { select: { name: true, id: true, images: true, listingTransactionType: true, type: true } },
       client: { select: { name: true, id: true, email: true } },
       agent: { select: { name: true, id: true, email: true } },
     },
@@ -69,6 +70,9 @@ async function handleGetOffers(_request: Request, context: HandlerContext) {
     handoverCompletedAt: offer.handoverCompletedAt?.toISOString() || null,
     kind: offer.kind || null,
     reference: offer.reference || null,
+    leaseId: offer.leaseId || null,
+    documents: documentsOf(offer),
+    rental: offer.property ? isRental(offer.property) : false,
     payments: offer.payments || [],
     amountPaid: dealMoney(offer).paid,
     createdAt: offer.createdAt.toISOString(),
@@ -221,6 +225,12 @@ async function handlePostOffer(request: Request) {
   const parsedTradeIn = vehicleBusiness && !isPrivilegedStaff ? 0 : Math.max(0, Number(tradeInValue || 0) || 0);
   const computedBalance = Math.max(0, parsedAmount - parsedDeposit - parsedTradeIn);
 
+  // A second press of the button, or someone who forgot they applied.
+  if (propertyBusiness && !isPrivilegedStaff) {
+    const open = await prisma.offerContract.findFirst({ where: { companyId, propertyId, clientId, status: { in: ["Pending", "Accepted"] } }, select: { reference: true } });
+    if (open) return formatResponse(false, null, `You already have an open ${isRental(property) ? "application" : "offer"} for this property${open.reference ? ` (${open.reference})` : ""}. We will contact you about it.`, 409);
+  }
+
   let newOffer = await prisma.offerContract.create({
     data: {
       companyId,
@@ -232,7 +242,7 @@ async function handlePostOffer(request: Request) {
       agentName: agentName || "Agent",
       offerAmount: parsedAmount,
       status: vehicleBusiness ? "Pending" : validStatus,
-      ...(vehicleBusiness ? { reference: newDealReference("DEAL") } : {}),
+      ...(vehicleBusiness ? { reference: newDealReference("DEAL") } : propertyBusiness ? { reference: newDealReference(isRental(property) ? "APP" : "OFFER") } : {}),
       offerDate: finalOfferDate,
       // From a customer this is the date they would like to close or move in.
       closureDate: closureDate && !isNaN(new Date(closureDate).getTime()) ? new Date(closureDate) : null,
@@ -288,13 +298,13 @@ async function handlePostOffer(request: Request) {
       afterwards(tellCustomer({
         company, model: "offerContract", id: newOffer.id, key: "received", name: clientName || "there", email: clientEmail, phone: clientPhone,
         subject: `We received your ${kind}: ${propertyName}`,
-        text: `We have received your ${kind} of ${amount} for ${propertyName}. We will review it and let you know the decision.`,
+        text: `We have received your ${kind} of ${amount} for ${propertyName}. ${newOffer.reference ? ` Your reference is ${newOffer.reference}.` : ""} We will review it and let you know the decision.`,
       }));
     }
   }
 
   // The full record names the agent's and customer's accounts. A visitor gets a receipt.
-  return formatResponse(true, isPrivilegedStaff || !managed ? newOffer : { id: newOffer.id, status: newOffer.status, propertyName, offerAmount: parsedAmount }, "Offer created successfully", 201);
+  return formatResponse(true, isPrivilegedStaff || !managed ? newOffer : { id: newOffer.id, reference: newOffer.reference, status: newOffer.status, propertyName, offerAmount: parsedAmount }, "Offer created successfully", 201);
 }
 
 export const GET = withApiHandler(handleGetOffers, {

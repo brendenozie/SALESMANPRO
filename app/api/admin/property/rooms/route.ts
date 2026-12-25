@@ -58,7 +58,9 @@ const portalPayloadSchema = z.object({}).passthrough();
           : room.allocations.length > 0
             ? "Partial"
             : "Available",
-      amenities: ["Wi-Fi", "AC"],
+      rentPerMonth: room.rentPerMonth,
+      isAvailable: room.isAvailable,
+      listingId: room.listingId,
       hasMaintenance: room.maintenanceRequests.length > 0,
     }));
 
@@ -79,7 +81,8 @@ const portalPayloadSchema = z.object({}).passthrough();
       const parsed_body = await parseJsonBody(req, portalPayloadSchema);
       if (!parsed_body.success) return parsed_body.response;
       const body = parsed_body.data as any;
-      const { blockId, roomNumber, capacity, type, floor } = body;
+      const { blockId, roomNumber, capacity, type, floor, rentPerMonth } = body;
+      if (rentPerMonth !== undefined && !(Number(rentPerMonth) >= 0)) return formatResponse(false, null, "Enter a valid monthly rent", 400);
 
         if (!blockId || !isValidObjectId(blockId) || !roomNumber || !capacity || !type) {
           return formatResponse(false, null, "Missing required fields", 400);
@@ -99,6 +102,7 @@ const portalPayloadSchema = z.object({}).passthrough();
             roomNumber,
             capacity: parseInt(capacity),
             type,
+            rentPerMonth: Number(rentPerMonth) || 0,
             floor: floor ? parseInt(floor) : null,
           },
         });

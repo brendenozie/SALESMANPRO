@@ -296,7 +296,7 @@ export default function PropertyDetailsClient({ data, similar = [] }: { data: an
       }
 
       if (!result.success && !result.booking) {
-        throw new Error(result.error || result.message || "Failed to process request");
+        throw new Error(result.message || result.error || "Failed to process request");
       }
 
       setIsSuccess(true);

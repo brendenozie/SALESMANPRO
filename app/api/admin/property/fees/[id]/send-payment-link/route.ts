@@ -3,6 +3,7 @@ import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
 import { dispatchPropertyNotification } from "@/lib/properties/notifications";
+import { propertyPageUrl } from "@/lib/properties/links";
 
 async function sendPaymentLink(_req: Request, context: HandlerContext) {
   const companyId = context.companyId;
@@ -29,7 +30,7 @@ async function sendPaymentLink(_req: Request, context: HandlerContext) {
     }),
     prisma.company.findUnique({
       where: { id: companyId },
-      select: { slug: true, name: true, currency: true },
+      select: { id: true, slug: true, name: true, currency: true, category: true, variant: true, domain: true },
     }),
   ]);
 
@@ -40,8 +41,7 @@ async function sendPaymentLink(_req: Request, context: HandlerContext) {
 
   const balance = Math.max(0, (fee.totalAmount || 0) - (fee.amountPaid || 0));
   const currency = company?.currency || "KES";
-  const appBaseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://salesmanpro.store";
-  const paymentLink = `${appBaseUrl}/site/${encodeURIComponent(company?.slug || companyId)}/propertymanagement/checkout?feeId=${encodeURIComponent(fee.id)}`;
+  const paymentLink = propertyPageUrl(company || { id: companyId }, `checkout?feeId=${encodeURIComponent(fee.id)}`);
 
   const member = fee.hostelMember;
   const tenantName = member?.student
@@ -51,7 +51,7 @@ async function sendPaymentLink(_req: Request, context: HandlerContext) {
     member?.student?.user?.email || member?.consumer?.user?.email || member?.educator?.user?.email || null;
   const recipientPhone = member?.student?.phone || member?.consumer?.user?.phone || member?.educator?.phone || null;
 
-  let dispatchResult = { emailSent: false, smsSent: false, errors: [] as string[] };
+  let dispatchResult: Awaited<ReturnType<typeof dispatchPropertyNotification>> = { sent: false, channel: null, emailSent: false, smsSent: false, errors: [] };
   if (recipientEmail || recipientPhone) {
     dispatchResult = await dispatchPropertyNotification({
       companyId,
@@ -73,9 +73,11 @@ async function sendPaymentLink(_req: Request, context: HandlerContext) {
       tenantName,
       ...dispatchResult,
     },
-    recipientEmail || recipientPhone
-      ? "Payment link dispatched to tenant"
-      : "Payment link generated (no tenant email/phone on file)",
+    dispatchResult.sent
+      ? "Payment link sent to the tenant"
+      : recipientEmail || recipientPhone
+        ? "The message could not be delivered. Copy the link and send it yourself"
+        : "No email or phone is on file for this tenant. Copy the link and send it yourself",
     200
   );
 }
@@ -83,5 +85,5 @@ async function sendPaymentLink(_req: Request, context: HandlerContext) {
 export const POST = withApiHandler(sendPaymentLink, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true, requiredPermissions: ["property.manage"],
+  requireRateLimit: true, requiredPermissions: ["property.manage", "finance.transactions"],
 });

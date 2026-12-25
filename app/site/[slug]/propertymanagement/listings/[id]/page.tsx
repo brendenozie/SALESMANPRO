@@ -1,68 +1,41 @@
 import { notFound } from "next/navigation";
-import { Metadata } from "next";
-import prisma from "@/server/db/prismadb";
+import type { Metadata } from "next";
 import PropertyDetailsClient from "./PropertyDetailsClient";
 import { extractListingId } from "@/lib/ghuba-slug";
 import { findCompanyCached } from "@/lib/company-fetcher";
+import { findPublicProperty, findSimilarProperties } from "@/lib/properties/publicSearch";
+import { isPropertyOpen } from "@/lib/properties/propertyStatus";
+import { publicUnits } from "@/lib/properties/units";
 
 export const revalidate = 60;
 
 interface PageProps {
-  params: Promise<{ slug: string; id: string }> | { slug: string; id: string };
+  params: Promise<{ slug: string; id: string }>;
 }
 
-// 1. Dynamic SEO Metadata
+async function loadProperty(params: PageProps["params"]) {
+  const { slug, id } = await params;
+  const company = slug ? await findCompanyCached(slug, "lean") : null;
+  const property = company ? await findPublicProperty(company.id, extractListingId(id)) : null;
+  return { company, property };
+}
+
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
-  const resolved = (params as any) instanceof Promise ? await params : params;
-  const realId = extractListingId(resolved.id);
-  const company = resolved.slug ? await findCompanyCached(resolved.slug, "lean") : null;
-  if (!company) return { title: "Property Not Found" };
-
-  const listing = await prisma.marketplaceListings.findFirst({
-    where: { id: realId, companyId: company.id },
-    select: { name: true, description: true, images: true },
-  });
-
-  if (!listing) return { title: "Property Not Found" };
-
-  // Ensure images are strings suitable for openGraph.images (OGImage | OGImage[])
-  const images: string[] = Array.isArray(listing.images)
-    ? listing.images.filter((img): img is string => typeof img === "string")
-    : [];
-
+  const { company, property } = await loadProperty(params);
+  if (!property) return { title: "Property Not Found" };
+  const images = (property.images as any[]).map((image) => (typeof image === "string" ? image : image?.url)).filter(Boolean);
   return {
-    title: listing.name,
-    description: listing.description?.slice(0, 160),
-    openGraph: {
-      images: images.length ? images : undefined,
-    },
+    title: `${property.name} | ${company?.name || "Property Management"}`,
+    description: property.description?.slice(0, 160),
+    openGraph: { title: property.name, description: property.description || "", images: images.map((url: string) => ({ url })) },
+    // Sold and rented pages keep working for people with the link, but are not search results.
+    ...(isPropertyOpen(property) ? {} : { robots: { index: false } }),
   };
 }
 
-// 2. Main Page Component
-export default async function ListingPage({ params }: PageProps) {
-  const resolved = (params as any) instanceof Promise ? await params : params;
-  const realId = extractListingId(resolved.id);
-  const company = resolved.slug ? await findCompanyCached(resolved.slug, "lean") : null;
-  if (!company) return notFound();
-
-  // Fetch with strict tenant isolation
-  const listing = await prisma.marketplaceListings.findFirst({
-    where: { id: realId, companyId: company.id },
-  });
-
-  if (!listing) return notFound();
-
-  // 3. Serialize Data (strip sensitive internal cost fields)
-  const serializedListing = {
-    ...listing,
-    finalPrice: Number(listing.finalPrice || 0),
-    sellingPrice: Number(listing.sellingPrice || 0),
-    buyingPrice: 0,
-    costPrice: 0,
-    createdAt: listing.createdAt?.toISOString(),
-    updatedAt: listing.updatedAt?.toISOString(),
-  };
-
-  return <PropertyDetailsClient data={serializedListing} />;
+export default async function PropertyPage({ params }: PageProps) {
+  const { company, property } = await loadProperty(params);
+  if (!company || !property) return notFound();
+  const [similar, units] = await Promise.all([findSimilarProperties(company.id, property), publicUnits(company.id, property.id)]);
+  return <PropertyDetailsClient data={JSON.parse(JSON.stringify(property))} similar={JSON.parse(JSON.stringify(similar))} units={units} />;
 }

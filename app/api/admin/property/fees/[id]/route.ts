@@ -75,7 +75,7 @@ const FEE_SELECT = {
         const parsed_body = await parseJsonBody(req, portalPayloadSchema);
         if (!parsed_body.success) return parsed_body.response;
         const body = parsed_body.data as any;
-        const { status, rentAmount, messAmount, dueDate, hostelMemberId, roomId } = body;
+        const { rentAmount, messAmount, dueDate, hostelMemberId, roomId } = body;
 
         let totalAmount;
         if (rentAmount !== undefined || messAmount !== undefined) {
@@ -91,7 +91,8 @@ const FEE_SELECT = {
         const updatedFee = await prisma.hostelFee.update({
           where: { id },
           data: {
-            ...(status && { status }),
+            // Follows the money and the date. Payments are recorded at /pay.
+            status: existing.amountPaid >= (totalAmount ?? existing.totalAmount) ? "PAID" : (dueDate ? new Date(dueDate) : existing.dueDate) < new Date() ? "OVERDUE" : existing.amountPaid > 0 ? "PARTIAL" : "PENDING",
             ...(rentAmount !== undefined && { rentAmount: Number(rentAmount) }),
             ...(messAmount !== undefined && { messAmount: Number(messAmount) }),
             ...(totalAmount !== undefined && { totalAmount }),
@@ -126,9 +127,12 @@ const FEE_SELECT = {
           return NextResponse.json({ message: "Invalid fee ID" }, { status: 400 });
         }
 
-        const existing = await prisma.hostelFee.findFirst({ where: { id, companyId }, select: { id: true } });
+        const existing = await prisma.hostelFee.findFirst({ where: { id, companyId }, select: { id: true, amountPaid: true } });
         if (!existing) {
           return NextResponse.json({ message: "Fee not found or unauthorized" }, { status: 404 });
+        }
+        if (existing.amountPaid > 0) {
+          return NextResponse.json({ message: "This invoice has payments and is part of your records" }, { status: 409 });
         }
 
         await prisma.hostelFee.delete({ where: { id } });
@@ -143,7 +147,7 @@ const FEE_SELECT = {
     };
 
     const handlerOptions = { requireAuth: true, requireTenant: true, requireRateLimit: true };
-    export const GET = withApiHandler(getFee, { ...handlerOptions, requiredPermissions: ["property.view", "property.manage"] });
+    export const GET = withApiHandler(getFee, { ...handlerOptions, requiredPermissions: ["property.manage", "finance.view"] });
     export const PUT = withApiHandler(updateFee, { ...handlerOptions, requiredPermissions: ["property.manage"] });
     export const PATCH = withApiHandler(updateFee, { ...handlerOptions, requiredPermissions: ["property.manage"] });
     export const DELETE = withApiHandler(deleteFee, { ...handlerOptions, requiredPermissions: ["property.manage"] });

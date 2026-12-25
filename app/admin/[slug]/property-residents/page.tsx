@@ -41,7 +41,7 @@ export default async function ResidentsPage({ params }: PageProps) {
             consumer: { include: { user: { select: { name: true, email: true, phone: true } } } },
           },
         },
-        room: true,
+        room: { include: { block: { select: { name: true } } } },
       },
     })
     .catch(() => []);
@@ -58,6 +58,8 @@ export default async function ResidentsPage({ params }: PageProps) {
           ? `${member.student.firstName} ${member.student.lastName}`
           : member.educator?.user?.name || member.consumer?.user?.name || member.consumer?.name || "N/A",
         room: res.room.roomNumber,
+        block: res.room.block?.name || null,
+        since: res.startDate,
         phone: member.student?.phone || member.educator?.phone || member.consumer?.user?.phone || "No Contact",
         status: "In-House",
       };

@@ -3,6 +3,7 @@ import prisma from "@/server/db/prismadb";
 import { formatResponse } from "@/lib/formatResponse";
 import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 import { isValidObjectId } from "@/lib/auth/tenantScope";
+import { LIVE_LEASE, syncUnit } from "@/lib/properties/units";
 
 import { z } from "zod";
 import { parseJsonBody } from "@/lib/api/parseBody";
@@ -56,8 +57,9 @@ async function getRoomById(_req: Request, context: HandlerContext) {
       type: room.type,
       floor: room.floor,
       capacity: room.capacity,
-      costPerMonth: room.costPerMonth,
-      costPerSemester: room.costPerSemester,
+      rentPerMonth: room.rentPerMonth,
+      isAvailable: room.isAvailable,
+      listingId: room.listingId,
       occupancy: room.allocations.length,
       availableSlots: Math.max(0, room.capacity - room.allocations.length),
       wing: room.block.name,
@@ -83,7 +85,6 @@ async function getRoomById(_req: Request, context: HandlerContext) {
         count: room.maintenanceRequests.length,
         latest: room.maintenanceRequests[0] || null,
       },
-      amenities: ["High-speed Wi-Fi", "Daily Cleaning", "Climate Control"],
     };
 
     try {
@@ -114,7 +115,8 @@ async function getRoomById(_req: Request, context: HandlerContext) {
       const parsed_body = await parseJsonBody(req, portalPayloadSchema);
       if (!parsed_body.success) return parsed_body.response;
       const body = parsed_body.data as any;
-      const { roomNumber, type, floor, capacity, costPerMonth, costPerSemester } = body;
+      const { roomNumber, type, floor, capacity, rentPerMonth } = body;
+      if (rentPerMonth !== undefined && !(Number(rentPerMonth) >= 0)) return formatResponse(false, null, "Enter a valid monthly rent", 400);
 
       if (capacity !== undefined && capacity < existing.allocations.length) {
         return formatResponse(
@@ -130,14 +132,18 @@ async function getRoomById(_req: Request, context: HandlerContext) {
       if (type !== undefined) updateData.type = type;
       if (floor !== undefined) updateData.floor = Number(floor);
       if (capacity !== undefined) updateData.capacity = Number(capacity);
-      if (costPerMonth !== undefined) updateData.costPerMonth = Number(costPerMonth);
-      if (costPerSemester !== undefined) updateData.costPerSemester = Number(costPerSemester);
+      if (rentPerMonth !== undefined) updateData.rentPerMonth = Number(rentPerMonth);
 
       const updated = await prisma.hostelRoom.update({
         where: { id },
         data: updateData,
         include: { block: true },
       });
+      // The website shows the rent of a unit it advertises.
+      if (rentPerMonth !== undefined && updated.listingId) {
+        await prisma.marketplaceListings.update({ where: { id: updated.listingId, companyId }, data: { sellingPrice: updated.rentPerMonth, finalPrice: updated.rentPerMonth } });
+      }
+      await syncUnit(companyId, updated.id);
 
       try {
         await cacheDel(`tenant:${companyId}:rooms:*`);
@@ -176,6 +182,12 @@ async function getRoomById(_req: Request, context: HandlerContext) {
             400
           );
         }
+
+        const [leases, invoices] = await Promise.all([
+          prisma.propertyLease.count({ where: { companyId, roomId: id, status: { in: [...LIVE_LEASE] } } }),
+          prisma.hostelFee.count({ where: { companyId, roomId: id } }),
+        ]);
+        if (leases || invoices) return formatResponse(false, null, leases ? "This unit has a lease. End it first" : "This unit has invoices, which are part of your records", 409);
 
         await prisma.hostelRoom.delete({ where: { id } });
 

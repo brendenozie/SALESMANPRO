@@ -66,20 +66,20 @@ import { formatResponse } from "@/lib/formatResponse";
             where: {
               companyId,
               OR: [
-                { name: { contains: query, mode: "insensitive" } },
-                { email: { contains: query, mode: "insensitive" } },
                 { user: { name: { contains: query, mode: "insensitive" } } },
+                { user: { email: { contains: query, mode: "insensitive" } } },
+                { user: { phone: { contains: query } } },
                 { loginCode: { contains: query, mode: "insensitive" } },
               ],
             },
-            include: { user: { select: { name: true, email: true } } },
+            include: { user: { select: { name: true, email: true, phone: true } } },
             take: 10,
           });
 
             results = consumers.map((c) => ({
               id: c.id,
-      name: c.name || c.user?.name || "Unknown Tenant",
-              identifier: c.loginCode || c.email || "",
+      name: c.user?.name || "Unknown Tenant",
+              identifier: c.loginCode || c.user?.email || c.user?.phone || "",
               type: "CONSUMER",
             }));
           }

@@ -72,6 +72,8 @@ A request passes each in order.
 | Travel bookings and departures | `lib/travel/access.ts`. `services.manage` runs them, `services.view` reads, `finance.transactions` reads and records payments. Own-record staff get what they are assigned or lead |
 | Gym memberships, classes, sessions and members | `lib/fitness/access.ts`. `services.manage` runs everything, `fitness.desk` is reception, `fitness.coach` is a trainer, `finance.transactions` reads and records payments. Trainers and own-record staff get what they lead. Role templates: `gym_manager`, `gym_front_desk`, `gym_trainer` |
 | Vehicles, test drives and deals | `products.edit` or `products.publish` changes a vehicle, `customers.edit` works enquiries and test drives, `orders.process` works deals, `orders.process` or `finance.transactions` records payments. Costs need `products.edit` or a finance permission. Own-record staff get what they are assigned |
+| Rents, leases, deposits, landlords and property reports | `property.manage` or `finance.view` reads, `property.manage` or `finance.transactions` records money. `property.view` opens properties, leads and assigned repairs only (ADR-041) |
+| A repair request | `visibleTickets` and `changeTicket` in `lib/properties/maintenance.ts` |
 | A customer's own travel booking | `ownBookings` and `bookingIdFrom` in `lib/travel/customerAccess.ts`. An email counts only when it is verified |
 | Tasks on the shared board | `lib/tasks/taskBoard.ts`: `staff.view` or `staff.edit` manages all, others see and move their own |
 | A form that can change someone's sign-in email | `mayEditLogin` in the same file |

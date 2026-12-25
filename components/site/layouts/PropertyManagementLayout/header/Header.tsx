@@ -23,71 +23,31 @@ import {
 } from "@heroicons/react/24/outline";
 import { SparklesIcon } from "@heroicons/react/24/solid";
 import { useStoreContext } from "@/contexts/StoreContext";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
+import { useTheme } from "next-themes";
 import { useSession, signOut } from "next-auth/react";
 import StoreHeaderSearch from "@/components/search/StoreHeaderSearch";
 
-const defaultStoreData = {
-  name: "DreamNest Management",
-  slug: "dreamnest",
-  logoUrl: "/logos/dreamnest-logo.png",
-  contactPhone: "+254 712 345 678",
-  contactEmail: "leasing@dreamnest.com",
-  themeSettings: {
-    primaryColor: "#10B981",
-    secondaryColor: "#F59E0B",
-  },
-};
-
-interface HeaderProps {
-  /** Optional external theme control; syncs with documentElement `dark` class if omitted */
-  theme?: "light" | "dark";
-  onThemeToggle?: () => void;
-}
-
-export default function Header({ theme: controlledTheme, onThemeToggle }: HeaderProps) {
+export default function Header() {
   const router = useRouter();
   const { storeFormData } = useStoreContext();
   const { data: session } = useSession();
 
-  const {
-    name,
-    logoUrl,
-    contactPhone,
-    contactEmail,
-    themeSettings,
-  } = { ...defaultStoreData, ...storeFormData };
+  const { name = "", logoUrl, contactPhone, contactEmail, themeSettings } = (storeFormData || {}) as any;
 
   const primaryColor = themeSettings?.primaryColor || "#10B981";
   const user = session?.user as { role?: string; name?: string; email?: string } | undefined;
 
-  // --- Theme State ---
-  const [internalDark, setInternalDark] = useState<boolean>(true);
-  const isDark = controlledTheme ? controlledTheme === "dark" : internalDark;
+  // The site-wide theme. No separate state here, so every page and tab agrees.
+  const { resolvedTheme, setTheme } = useTheme();
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const isDark = mounted && resolvedTheme === "dark";
+  const handleToggleTheme = () => setTheme(isDark ? "light" : "dark");
 
-  useEffect(() => {
-    if (controlledTheme) return;
-    const root = document.documentElement;
-    if (root.classList.contains("dark")) {
-      setInternalDark(true);
-    } else if (root.classList.contains("light")) {
-      setInternalDark(false);
-    }
-  }, [controlledTheme]);
-
-  const handleToggleTheme = () => {
-    if (onThemeToggle) {
-      onThemeToggle();
-      return;
-    }
-    setInternalDark((prev) => {
-      const next = !prev;
-      const root = document.documentElement;
-      root.classList.toggle("dark", next);
-      root.classList.toggle("light", !next);
-      return next;
-    });
-  };
+  // Over the landing page's hero the bar floats. Elsewhere it takes its own space.
+  const pathname = usePathname() || "/";
+  const isHome = pathname === "/" || /^\/site\/[^/]+\/?$/.test(pathname);
 
   // --- Navigation & UI States ---
   const [isScrolled, setIsScrolled] = useState(false);
@@ -112,7 +72,7 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
 
   const handleGoogleSignIn = (roleHint?: string) => {
     const authUrl = new URL("https://auth.salesmanpro.store/signin");
-    authUrl.searchParams.set("callbackUrl", `${window.location.origin}`);
+    authUrl.searchParams.set("callbackUrl", `${window.location.origin}/propertymanagement/profile`);
     if (roleHint) authUrl.searchParams.set("role", roleHint);
     window.location.href = authUrl.toString();
   };
@@ -141,21 +101,19 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
   };
 
   const navItems = [
-    { label: "Properties", href: "/propertymanagement/#listings" },
-    { label: "Management Services", href: "/propertymanagement/#services" },
-    { label: "Our Agents", href: "/propertymanagement/#agents" },
-    { label: "About", href: "/propertymanagement/#about" },
-    { label: "Contact", href: "/propertymanagement/#contact" },
+    { label: "Properties", href: "/propertymanagement/listings" },
+    { label: "Management Services", href: "/#management-quote" },
+    { label: "Our Agents", href: "/#agents" },
+    { label: "About", href: "/propertymanagement/about" },
+    { label: "Contact", href: "/propertymanagement/contact" },
   ];
 
   return (
     <header
-      className={`${
-        isDark ? "dark" : ""
-      } fixed top-0 inset-x-0 z-50 transition-all duration-300 ${
+      className={`${isHome ? "fixed inset-x-0" : "sticky"} top-0 z-50 transition-all duration-300 ${
         isScrolled
           ? "bg-white/90 dark:bg-gray-950/90 backdrop-blur-2xl shadow-[0_10px_35px_-10px_rgba(15,23,42,0.08)] dark:shadow-[0_10px_35px_-10px_rgba(0,0,0,0.75)] border-b border-slate-200/80 dark:border-white/10"
-          : "bg-stone-50/75 dark:bg-gradient-to-b dark:from-gray-950/90 dark:via-gray-950/55 dark:to-transparent backdrop-blur-md dark:backdrop-blur-none border-b border-slate-200/50 dark:border-transparent"
+          : "bg-stone-50/75 dark:bg-transparent dark:bg-gradient-to-b dark:from-gray-950/90 dark:via-gray-950/55 dark:to-transparent backdrop-blur-md dark:backdrop-blur-none border-b border-slate-200/50 dark:border-transparent"
       }`}
     >
       {/* UTILITY TOP BAR */}
@@ -174,7 +132,7 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
                 className="flex items-center gap-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
               >
                 <PhoneIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                <span>24/7 Leasing & Support: {contactPhone}</span>
+                <span>Leasing & Support: {contactPhone}</span>
               </a>
             )}
             {contactEmail && (
@@ -190,7 +148,7 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
 
           <div className="flex items-center space-x-5">
             <Link
-              href="/propertymanagement/#maintenance"
+              href="/propertymanagement/profile?tab=maintenance"
               className="flex items-center gap-1.5 hover:text-emerald-600 dark:hover:text-emerald-400 transition-colors"
             >
               <WrenchScrewdriverIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -198,11 +156,11 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
             </Link>
             <span className="text-slate-300 dark:text-white/20">|</span>
             <Link
-              href="/propertymanagement/#management-quote"
+              href="/#management-quote"
               className="flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold hover:underline"
             >
               <SparklesIcon className="w-3.5 h-3.5" />
-              <span>Free Rental Valuation</span>
+              <span>Get a Management Quote</span>
             </Link>
           </div>
         </div>
@@ -247,7 +205,7 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
         <nav
           aria-label="Primary Navigation"
           onMouseLeave={() => setHoveredNav(null)}
-          className="hidden lg:flex items-center gap-1"
+          className="hidden xl:flex items-center gap-1"
         >
           {navItems.map((item) => (
             <Link
@@ -405,7 +363,7 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
             type="button"
             onClick={() => setMobileMenu(true)}
             aria-label="Open Navigation"
-            className="lg:hidden p-2.5 rounded-xl border border-slate-200/80 dark:border-white/15 bg-white/80 dark:bg-white/[0.07] text-slate-900 dark:text-white backdrop-blur-md transition-colors cursor-pointer"
+            className="xl:hidden p-2.5 rounded-xl border border-slate-200/80 dark:border-white/15 bg-white/80 dark:bg-white/[0.07] text-slate-900 dark:text-white backdrop-blur-md transition-colors cursor-pointer"
           >
             <Bars3BottomRightIcon className="w-6 h-6" />
           </button>
@@ -421,14 +379,14 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setMobileMenu(false)}
-              className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 lg:hidden"
+              className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm z-50 xl:hidden"
             />
             <motion.div
               initial={{ x: "100%" }}
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 30, stiffness: 300 }}
-              className="fixed inset-y-0 right-0 w-80 max-w-[86vw] bg-stone-50 dark:bg-gray-950 border-l border-slate-200 dark:border-white/10 shadow-2xl p-6 flex flex-col z-50 lg:hidden overflow-y-auto"
+              className="fixed inset-y-0 right-0 w-80 max-w-[86vw] bg-stone-50 dark:bg-gray-950 border-l border-slate-200 dark:border-white/10 shadow-2xl p-6 flex flex-col z-50 xl:hidden overflow-y-auto"
             >
               {/* DRAWER HEADER */}
               <div className="flex items-center justify-between pb-5 border-b border-slate-200/80 dark:border-white/10">
@@ -481,7 +439,7 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
               {/* UTILITY SHORTCUTS */}
               <div className="mt-4 pt-4 border-t border-slate-200/80 dark:border-white/10 space-y-2 text-xs">
                 <Link
-                  href="/propertymanagement/#maintenance"
+                  href="/propertymanagement/profile?tab=maintenance"
                   onClick={() => setMobileMenu(false)}
                   className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-white dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/10 text-slate-700 dark:text-gray-300 font-semibold"
                 >
@@ -489,12 +447,12 @@ export default function Header({ theme: controlledTheme, onThemeToggle }: Header
                   <span>Submit Maintenance Request</span>
                 </Link>
                 <Link
-                  href="/propertymanagement/#management-quote"
+                  href="/#management-quote"
                   onClick={() => setMobileMenu(false)}
                   className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold"
                 >
                   <SparklesIcon className="w-4 h-4" />
-                  <span>Free Rental Valuation</span>
+                  <span>Get a Management Quote</span>
                 </Link>
               </div>
 

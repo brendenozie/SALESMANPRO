@@ -17,10 +17,10 @@ import { getVehicleStage } from "@/lib/automotive/vehicleStatus";
 import { getPropertyStage, isPropertyOpen, isRental, propertyStatusFields, type PropertyStage } from "./propertyStatus";
 
 export type LeadModel = "inquiry" | "showing" | "offerContract";
-export type LeadEvent = "NOTE" | "REPLY" | "STATUS" | "ASSIGNED" | "CUSTOMER_UPDATE";
+export type LeadEvent = "NOTE" | "REPLY" | "STATUS" | "ASSIGNED" | "CUSTOMER_UPDATE" | "CUSTOMER_MESSAGE" | "REQUEST" | "DOCUMENT";
 const ADMIN_PAGE: Record<LeadModel, string> = { inquiry: "properties-inquiries", showing: "properties-showings", offerContract: "properties-offers" };
 
-export const LEAD_COMPANY = { id: true, name: true, slug: true, userId: true, category: true, variant: true, currency: true } as const;
+export const LEAD_COMPANY = { id: true, name: true, slug: true, userId: true, category: true, variant: true, currency: true, domain: true } as const;
 export type LeadCompany = { id: string; name: string; slug: string | null; userId: string | null; category: string | null; variant: string | null; currency?: string | null };
 
 export async function findLeadCompany(idOrSlug: unknown): Promise<LeadCompany | null> {
@@ -163,6 +163,12 @@ export async function tellCustomer(input: { company: LeadCompany; model: LeadMod
   return result;
 }
 
+/** What the customer may read of a lead's history: the messages both ways, never the staff's notes. */
+export const conversationOf = (activity: unknown) =>
+  (Array.isArray(activity) ? activity : [])
+    .filter((e: any) => ["REPLY", "CUSTOMER_MESSAGE", "REQUEST", "DOCUMENT"].includes(e?.type))
+    .map((e: any) => ({ id: e.id, text: e.text, at: e.at, from: ["CUSTOMER_MESSAGE", "DOCUMENT"].includes(e.type) ? "ME" : "BUSINESS", request: e.type === "REQUEST" }));
+
 export const formatViewingTime = (when: Date) =>
   when.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Nairobi" });
 
@@ -183,6 +189,9 @@ export async function followOffer(company: LeadCompany, offer: { id: string; pro
     if (!held) next = "AVAILABLE";
   }
   if (!next || next === stage) return null;
+  // A building with several units stays listed while one is free: its units decide (lib/properties/units.ts).
+  const units = await prisma.hostelRoom.count({ where: { block: { companyId: company.id, propertyId: listing.id } } });
+  if (units > 1) return null;
   await prisma.marketplaceListings.update({ where: { id: listing.id }, data: propertyStatusFields(next) });
   await refreshPropertyPages(company);
   return next;

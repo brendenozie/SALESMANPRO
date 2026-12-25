@@ -44,6 +44,9 @@ const SKIP_DIRS = new Set([
 const GUEST_CHECKOUT_PAGES = new Set([
   "/site/[slug]/service-provider/checkout",
   "/site/[slug]/bookings/checkout",
+  // Short stays can be booked and paid by a guest. A rent invoice asks for its tenant itself.
+  "/site/[slug]/propertymanagement/checkout",
+  "/site/[slug]/realestate/checkout",
   "/site/[slug]/restaurent/checkout",
   "/site/[slug]/restaurent/checkoutFlow",
   "/site/[slug]/events/checkout/[eventId]",

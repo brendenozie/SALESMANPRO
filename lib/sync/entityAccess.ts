@@ -66,8 +66,10 @@ const RULES: [string, Rule][] = [
   ["patientInvoices", { read: [...CLINIC, ...MONEY], write: ["finance.transactions"] }],
   ["restaurantAreas restaurantTables tableSessions reservations", { read: FOOD, write: FOOD.filter((p) => p !== "restaurant.view") }],
   ["ingredients recipes", { read: [...FOOD, "inventory.view"], write: ["restaurant.manage", "inventory.edit"] }],
-  ["properties propertyCategories propertyTypes propertyOwners propertyLeases propertyInspections tenantAccessWhitelist showings hostelBlocks hostelRooms hostelAllocations hostelMembers hostelStaff hostelVisitors", { read: PROPERTY, write: ["property.manage"] }],
-  ["propertyDeposits propertyExpenses hostelFees", { read: [...PROPERTY, ...MONEY], write: ["finance.transactions", "property.manage"] }],
+  ["properties propertyCategories propertyTypes propertyInspections tenantAccessWhitelist showings hostelBlocks hostelRooms hostelAllocations hostelMembers hostelStaff hostelVisitors", { read: PROPERTY, write: ["property.manage"] }],
+  // Rents and landlords' payout accounts are for managers and finance (ADR-041).
+  ["propertyOwners propertyLeases", { read: ["property.manage", ...MONEY], write: ["property.manage"] }],
+  ["propertyDeposits propertyExpenses hostelFees", { read: ["property.manage", ...MONEY], write: ["finance.transactions", "property.manage"] }],
   ["membershipPlans fitnessMemberships gymCheckIns trainingPlans fitnessAssessments fitnessExercises", { read: SERVICE, write: ["services.manage"] }],
   ["fitnessEntitlements benefitAwards benefitEntitlements benefitCoupons", { read: SERVICE, write: NEVER }],
   ["benefitProgrammes benefitReservations nonprofitPrograms volunteers communityGroups impactIndicators", { read: [...SERVICE, "customers.view"], write: ["services.manage"] }],
@@ -106,7 +108,7 @@ const TYPE_RULES: Record<string, Rule> = Object.fromEntries(
     ["CLINIC_VISIT", { read: ["healthcare.manage"], write: CLINIC }],
     ["TABLE_SESSION", { read: FOOD, write: ["pos.access", "restaurant.manage"] }],
     ["CHECKIN_LOG", { read: SERVICE, write: [...SERVICE, "pos.access"] }],
-    ["RENT_RECEIPT", { read: [...PROPERTY, ...MONEY], write: ["property.manage", "finance.transactions"] }],
+    ["RENT_RECEIPT", { read: ["property.manage", ...MONEY], write: ["property.manage", "finance.transactions"] }],
     ["OUTBOUND_COMM", { read: ["customers.view", "marketing.view"], write: ["customers.edit", "marketing.manage", "pos.access"] }],
   ] as [string, Rule][]).flatMap(([names, rule]) => names.split(" ").map((name) => [name, rule])),
 );

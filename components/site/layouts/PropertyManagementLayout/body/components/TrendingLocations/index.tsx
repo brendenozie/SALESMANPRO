@@ -1,11 +1,12 @@
 "use client";
-import { EditableElement } from "@/components/site/EditableElement";
 
 import React from "react";
 import { motion, Variants } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { ILocation } from "@/types/typings";
+import { usePropertyInsights } from "../../../../RealEstateLayout/usePropertyInsights";
+import { EmptySection, Words, type SectionText } from "../../../sectionText";
 import {
   MapPinIcon,
   FireIcon,
@@ -81,17 +82,17 @@ const DotPattern = () => (
  * Location Card Component
  * Features: Portrait aspect ratio, zoom hover, glass data capsules
  */
-const LocationCard = ({ loc, slug }: { loc: ILocation; slug: string }) => {
-  // Mock data handling for display purposes
-  const anyLoc = loc as any;
-  const listingsCount = anyLoc.listings || Math.floor(Math.random() * 150) + 10;
-  const avgPrice =
-    anyLoc.avgPrice || Math.floor(Math.random() * 5000000) + 1000000;
+const LocationCard = ({ loc }: { loc: ILocation }) => {
+  // Counted from the open listings.
+  const insights = usePropertyInsights();
+  const figures = insights?.locations[String(loc.name || "").trim().toLowerCase()];
+  const listingsCount = figures?.listings ?? 0;
+  const priceText = figures?.avgPrice ? `${insights?.currency || "KES"} ${figures.avgPrice.toLocaleString()}${figures.perMonth ? " / month" : ""}` : "On request";
 
   return (
     <motion.div variants={cardVariants} className="group relative h-full">
       <Link
-        href={`/location/${loc.slug}`}
+        href={`/propertymanagement/listings?location=${encodeURIComponent(loc.name)}#listings-section`}
         className="block relative h-[450px] w-full overflow-hidden rounded-[2rem] shadow-xl transition-all duration-500 hover:shadow-2xl hover:-translate-y-2"
       >
         {/* 1. Image Layer */}
@@ -111,11 +112,11 @@ const LocationCard = ({ loc, slug }: { loc: ILocation; slug: string }) => {
         <div className="absolute top-5 left-5 right-5 flex justify-between items-start z-10">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/20 px-3 py-1.5 text-xs font-bold text-white shadow-sm">
             <HomeModernIcon className="w-3.5 h-3.5 text-emerald-400" />
-            {listingsCount} Listings
+            {listingsCount} {listingsCount === 1 ? "Listing" : "Listings"}
           </span>
           
-          {/* "Trending" Badge - Only show for some logic (mocked here) */}
-          {listingsCount > 50 && (
+          {/* Busy area */}
+          {listingsCount >= 10 && (
             <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-amber-500/90 text-white shadow-lg animate-pulse">
               <FireIcon className="w-4 h-4" />
             </span>
@@ -144,7 +145,7 @@ const LocationCard = ({ loc, slug }: { loc: ILocation; slug: string }) => {
               <div>
                 <p className="text-xs text-gray-400 uppercase tracking-wider font-semibold">Avg. Price</p>
                 <p className="text-lg font-bold text-white">
-                  KES {avgPrice.toLocaleString()}
+                  {priceText}
                 </p>
               </div>
 
@@ -165,25 +166,16 @@ const LocationCard = ({ loc, slug }: { loc: ILocation; slug: string }) => {
 
 interface TrendingLocationsProps {
   locations: ILocation[];
-  slug: string;
+  sectionContent?: SectionText;
 }
 
 export default function TrendingLocations({
   locations,
-  slug,
+  sectionContent,
 }: TrendingLocationsProps) {
   
   // Handle empty state
-  if (!locations || locations.length === 0) {
-    return (
-      <section className="py-24 bg-gray-50 dark:bg-gray-950 text-center">
-         <div className="inline-block p-4 rounded-full bg-gray-100 dark:bg-gray-800 mb-4">
-            <MapPinIcon className="w-8 h-8 text-gray-400" />
-         </div>
-        <p className="text-gray-500 font-medium">Trending locations coming soon.</p>
-      </section>
-    );
-  }
+  if (!locations?.length) return <EmptySection>Add the locations you work in and they appear here.</EmptySection>;
 
   return (
     <section className="relative overflow-hidden bg-gray-50 dark:bg-gray-950 py-24 sm:py-32 text-gray-900 dark:text-gray-100">
@@ -200,9 +192,7 @@ export default function TrendingLocations({
             className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 text-xs font-bold uppercase tracking-wide mb-4"
           >
             <SparklesIcon className="w-4 h-4" />
-            <EditableElement targetId="home.trendinglocations.badgeText" label="Hotspots Badge" defaultValue="Hotspots" inline>
-              Hotspots
-            </EditableElement>
+            <Words id="home.trendinglocations.badgeText" section="TrendingLocations" name="badgeText" label="Badge" value={sectionContent?.badgeText} text="Hotspots" />
           </motion.div>
 
           <motion.h2
@@ -212,9 +202,7 @@ export default function TrendingLocations({
             viewport={{ once: true }}
             transition={{ delay: 0.1 }}
           >
-            <EditableElement targetId="home.trendinglocations.title" label="Trending Destinations Title" defaultValue="Trending Destinations" inline>
-              Trending <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-500">Destinations</span>
-            </EditableElement>
+            <Words id="home.trendinglocations.title" section="TrendingLocations" name="title" label="Section Title" value={sectionContent?.title} text="Trending Destinations" accent="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-500" />
           </motion.h2>
 
           <motion.p
@@ -224,8 +212,7 @@ export default function TrendingLocations({
             viewport={{ once: true }}
             transition={{ delay: 0.2 }}
           >
-            Discover the most sought-after neighborhoods and cities. 
-            High demand, excellent amenities, and prime investment opportunities.
+            <Words id="home.trendinglocations.description" section="TrendingLocations" name="description" label="Section Text" value={sectionContent?.subtitle} text="See what is available in each neighborhood, and what it costs on average." long />
           </motion.p>
         </div>
 
@@ -238,7 +225,7 @@ export default function TrendingLocations({
           viewport={{ once: true, margin: "-100px" }}
         >
           {locations.map((loc) => (
-            <LocationCard key={loc.id} loc={loc} slug={slug} />
+            <LocationCard key={loc.id || loc.name} loc={loc} />
           ))}
         </motion.div>
 
@@ -250,9 +237,9 @@ export default function TrendingLocations({
           viewport={{ once: true }}
           transition={{ delay: 0.3 }}
         >
-          <Link href={`/locations`} passHref legacyBehavior>
+          <Link href="/propertymanagement/listings" passHref legacyBehavior>
             <a className="group inline-flex items-center gap-2 px-8 py-4 rounded-full bg-white dark:bg-gray-800 text-gray-900 dark:text-white font-bold shadow-lg ring-1 ring-gray-200 dark:ring-gray-700 transition-all duration-300 hover:ring-emerald-500 hover:text-emerald-600 dark:hover:ring-emerald-400 dark:hover:text-emerald-400 hover:scale-105">
-              Explore All Locations
+              Explore All Properties
               <ArrowRightIcon className="w-4 h-4 transition-transform group-hover:translate-x-1" />
             </a>
           </Link>

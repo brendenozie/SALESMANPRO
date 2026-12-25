@@ -14,6 +14,7 @@ import {
   CalendarDaysIcon,
   LinkIcon, // For contract URL
 } from '@heroicons/react/24/outline';
+import ApplicationActions from '@/components/admin/property/ApplicationActions';
 import LeadHistory from '@/components/admin/property/LeadHistory';
 import { OfferContract } from './OffersClientPage'; // UPDATED: Adjust path to new client component
 
@@ -21,9 +22,10 @@ type OfferDetailsModalProps = {
   isOpen: boolean;
   onClose: () => void;
   offer: OfferContract | null; // The offer to display
+  onChanged?: (change: Partial<OfferContract>) => void;
 };
 
-export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, onClose, offer }) => {
+export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, onClose, offer, onChanged }) => {
   if (!isOpen || !offer) return null;
 
   // Helper to get status badge class
@@ -52,7 +54,7 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
         <div className="flex justify-between items-center mb-6">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center">
             <DocumentTextIcon className="h-7 w-7 text-green-600 mr-3" />
-            Offer Details
+            {offer.rental ? 'Rental Application' : 'Offer Details'}
           </h2>
           <button
             onClick={onClose}
@@ -69,30 +71,31 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
             <span className={`px-3.5 py-1.5 inline-flex text-sm leading-5 font-bold rounded-full shadow-sm ring-1 ring-inset ${getStatusBadgeClass(offer.status)}`}>
               {offer.status}
             </span>
+            {offer.reference && <span className="ml-3 text-sm font-mono text-gray-500 dark:text-slate-400">{offer.reference}</span>}
           </div>
 
           {/* Property */}
           <div className="flex items-center">
             <HomeIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
-            <p><strong className="font-semibold">Property:</strong> {offer.propertyName} (ID: {offer.propertyId})</p>
+            <p><strong className="font-semibold">Property:</strong> {offer.propertyName} </p>
           </div>
 
           {/* Client */}
           <div className="flex items-center">
             <UserIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
-            <p><strong className="font-semibold">Client:</strong> {offer.clientName} (ID: {offer.clientId})</p>
+            <p><strong className="font-semibold">Client:</strong> {offer.clientName} </p>
           </div>
 
           {/* Agent */}
           <div className="flex items-center">
             <BriefcaseIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
-            <p><strong className="font-semibold">Agent:</strong> {offer.agentName} (ID: {offer.agentId})</p>
+            <p><strong className="font-semibold">Agent:</strong> {offer.agentName} </p>
           </div>
 
           {/* Offer Amount */}
           <div className="flex items-center">
             <BanknotesIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
-            <p><strong className="font-semibold">Offer Amount:</strong> {formatPrice(offer.offerAmount)}</p>
+            <p><strong className="font-semibold">{offer.rental ? 'Rent offered' : 'Offer Amount'}:</strong> {formatPrice(offer.offerAmount)}</p>
           </div>
 
           {/* Offer Date */}
@@ -105,7 +108,7 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
           {offer.closureDate && (
             <div className="flex items-center">
               <ClockIcon className="h-5 w-5 text-gray-500 dark:text-slate-400 mr-3" />
-              <p><strong className="font-semibold">Closure Date:</strong> {new Date(offer.closureDate).toLocaleDateString()}</p>
+              <p><strong className="font-semibold">{offer.rental && offer.status !== 'Closed' ? 'Wants to move in' : 'Closure Date'}:</strong> {new Date(offer.closureDate).toLocaleDateString()}</p>
             </div>
           )}
 
@@ -133,6 +136,7 @@ export const OfferDetailsModal: React.FC<OfferDetailsModalProps> = ({ isOpen, on
           {(offer.clientEmail || offer.clientPhone) && (
             <p className="text-sm"><strong className="font-semibold">Contact:</strong> {[offer.clientEmail, offer.clientPhone].filter(Boolean).join(", ")}</p>
           )}
+          {onChanged && <ApplicationActions offer={offer} onChanged={(change) => onChanged(change as Partial<OfferContract>)} />}
           <div>
             <h4 className="mb-2 font-semibold">History</h4>
             <LeadHistory activity={offer.activity} />

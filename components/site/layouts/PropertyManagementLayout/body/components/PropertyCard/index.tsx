@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useMemo, useState } from 'react';
 import { getTenantProductPublicUrl } from '@/lib/ghuba-slug';
 import Link from 'next/link';
@@ -7,8 +9,9 @@ import { MapPinIcon, CheckBadgeIcon, CalendarDaysIcon } from '@heroicons/react/2
 import { VideoCameraIcon } from '@heroicons/react/24/solid';
 
 import { useStoreContext } from '@/contexts/StoreContext';
-import { resolveProductMedia } from '@/lib/product-media-resolver';
+import { propertyMedia } from '@/lib/properties/media';
 import { extractPropertyVariants } from '@/lib/properties/variantBooking';
+import { isRental, isShortStay } from '@/lib/properties/propertyStatus';
 import QuickPropertyBookModal from './QuickPropertyBookModal';
 
 // Custom WhatsApp Icon for Real Estate Agents
@@ -18,18 +21,24 @@ const WhatsAppIcon = ({ className }: { className?: string }) => (
   </svg>
 );
 
-const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
+const PropertyCard = ({ item, itemVariants }: { item: any; itemVariants?: any }) => {
   const { storeFormData } = useStoreContext();
-  const resolvedMedia = resolveProductMedia(item);
+  const resolvedMedia = propertyMedia(item);
   const [isBookModalOpen, setIsBookModalOpen] = useState(false);
   const [selectedVariantKey, setSelectedVariantKey] = useState("");
 
   const variants = useMemo(() => extractPropertyVariants(item), [item]);
 
-  // WhatsApp Agent Config
-  const whatsappNumber = `${storeFormData?.contactPhone || "254732 771 353"}`;
+  const currency = storeFormData?.currency || 'KES';
+  const rental = isRental(item);
+  // Nights are sold only where the price is for a night.
+  const nightly = isShortStay(item);
+  const period = !rental ? '' : nightly ? '/night' : `/${item.duration || 'month'}`;
+
+  // The contact on the listing, or the business
+  const whatsappNumber = String(item.contact || storeFormData?.contactPhone || '').replace(/\D/g, '').replace(/^0(?=\d{9}$)/, '254');
   const message = encodeURIComponent(
-    `Hi, I'm interested in viewing the property: "${item.name}" (ID: ${item.id?.slice(0, 6)}). Is it currently available for a site visit?`
+    `Hi, I'm interested in viewing the property: "${item.name}". Is it currently available for a site visit?`
   );
   const whatsappUrl = `https://wa.me/${whatsappNumber}?text=${message}`;
 
@@ -42,16 +51,16 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
       ? Math.min(...item.pricingTiers.map((tier: any) => tier.price))
       : item.finalPrice || item.sellingPrice || 0;
 
-  // 2. Extract a readable location from tags if locationName is just coordinates
-  const readableLocation =
-    item.tags?.find((tag: string) => tag.toLowerCase() === 'kilimani') ||
-    (item.locationName && !item.locationName.includes('-1.') ? item.locationName : 'Kilimani, Nairobi');
+  // 2. Coordinates are not an address
+  const readableLocation = item.locationName && !/^-?\d+\.\d+/.test(item.locationName) ? item.locationName : 'Location on request';
 
   // 3. Get available unit types from pricing tiers (fallback when no bedroom/studio variants)
   const availableUnits =
     item.pricingTiers?.map((tier: any) =>
       tier.name.replace(' Bedroom', ' BR').replace(' Blocks', '')
     ) || [];
+
+  const unitLabels: string[] = variants.length ? variants.map((v) => v.type) : availableUnits;
 
   const openBookModal = (e: React.MouseEvent, variantKey = "") => {
     e.preventDefault();
@@ -62,7 +71,7 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
 
   return (
     <>
-      <Link key={key} href={getTenantProductPublicUrl('/propertymanagement/listings', item)} passHref legacyBehavior>
+      <Link href={getTenantProductPublicUrl('/propertymanagement/listings', item)} passHref legacyBehavior>
         <motion.a
           className="group relative flex flex-col bg-white dark:bg-gray-900 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-800
                      hover:shadow-xl hover:border-emerald-500/50 dark:hover:border-emerald-400/50 transition-all duration-300 ease-out cursor-pointer
@@ -104,22 +113,24 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
                 </span>
               )}
               <span className="bg-emerald-600/90 backdrop-blur-sm text-white text-[10px] font-bold tracking-wider uppercase px-2.5 py-1 rounded-md shadow-sm">
-                {item.listingTransactionType || 'RENT'}
+                {rental ? 'For Rent' : 'For Sale'}
               </span>
             </div>
 
             {/* Quick Contact Agent (WhatsApp Floating) */}
-            <div
+            {whatsappNumber.length >= 9 && <button
+              type="button"
+              aria-label="Chat on WhatsApp"
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                window.open(whatsappUrl, '_blank');
+                window.open(whatsappUrl, '_blank', 'noopener');
               }}
               className="absolute bottom-5 right-5 z-20 p-3 bg-[#25D366] text-white rounded-2xl shadow-2xl hover:scale-110 transition-transform cursor-pointer"
               title="Chat with Agent"
             >
               <WhatsAppIcon className="w-5 h-5" />
-            </div>
+            </button>}
           </div>
 
           {/* --- Content Area --- */}
@@ -127,13 +138,11 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
             {/* Price & Title */}
             <div className="mb-3">
               <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
-                Starting From
+                {variantPrices.length > 1 ? 'Starting From' : rental ? 'Rent' : 'Price'}
               </p>
               <p className="text-2xl font-black text-gray-900 dark:text-white mb-1">
-                KES {startingPrice?.toLocaleString()}{' '}
-                <span className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                  {item.duration ? `/${item.duration}` : '/mo'}
-                </span>
+                {startingPrice > 0 ? `${currency} ${startingPrice.toLocaleString()}` : 'On request'}{' '}
+                {startingPrice > 0 && <span className="text-sm font-medium text-gray-500 dark:text-gray-400">{period}</span>}
               </p>
               <h3 className="text-lg font-bold text-gray-800 dark:text-gray-100 truncate" title={item.name}>
                 {item.name}
@@ -147,7 +156,7 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
             </p>
 
             {/* Unit Types / Variants (clickable for direct booking) */}
-            {variants.length > 0 ? (
+            {variants.length > 0 && nightly ? (
               <div className="flex flex-wrap gap-2 mb-4">
                 {variants.map((v) => (
                   <button
@@ -158,14 +167,14 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
                     title={`Book ${v.type}`}
                   >
                     {v.type}
-                    {v.price > 0 ? ` • KES ${v.price.toLocaleString()}` : ""}
+                    {v.price > 0 ? ` • ${currency} ${v.price.toLocaleString()}` : ""}
                   </button>
                 ))}
               </div>
             ) : (
-              availableUnits.length > 0 && (
+              unitLabels.length > 0 && (
                 <div className="flex flex-wrap gap-2 mb-4">
-                  {availableUnits.map((unit: string, idx: number) => (
+                  {unitLabels.map((unit: string, idx: number) => (
                     <span
                       key={idx}
                       className="bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 text-xs font-medium px-2.5 py-1 rounded-md border border-gray-200 dark:border-gray-700"
@@ -183,7 +192,7 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
                 {item.amenities.slice(0, 3).map((amenity: string, idx: number) => (
                   <span key={idx} className="flex items-center capitalize">
                     <CheckBadgeIcon className="w-3.5 h-3.5 mr-1 text-emerald-500" />
-                    {amenity.replace('_', ' ')}
+                    {amenity.replace(/_/g, ' ')}
                   </span>
                 ))}
                 {item.amenities.length > 3 && (
@@ -199,14 +208,15 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
 
             {/* Call to Action */}
             <div className="mt-auto pt-3 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between gap-2 text-sm font-semibold">
-              <button
+              {nightly && <button
                 type="button"
                 onClick={(e) => openBookModal(e)}
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm transition-colors"
               >
                 <CalendarDaysIcon className="w-4 h-4" />
                 Book Now
-              </button>
+              </button>}
+              {!nightly && <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-gray-500 dark:text-gray-400"><CalendarDaysIcon className="w-4 h-4" /> Viewings by request</span>}
               <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 group-hover:text-emerald-700 dark:group-hover:text-emerald-300 transition-colors">
                 <span className="text-xs font-bold">View Details</span>
                 <span className="w-7 h-7 rounded-full bg-emerald-50 dark:bg-emerald-900/30 flex items-center justify-center group-hover:bg-emerald-500 group-hover:text-white transition-colors duration-300">
@@ -218,7 +228,7 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
         </motion.a>
       </Link>
 
-      <QuickPropertyBookModal
+      {isBookModalOpen && <QuickPropertyBookModal
         isOpen={isBookModalOpen}
         onClose={() => setIsBookModalOpen(false)}
         property={{
@@ -230,7 +240,7 @@ const PropertyCard = ({ item, key, itemVariants, customLoader }: any) => {
         }}
         variants={variants}
         initialVariantKey={selectedVariantKey}
-      />
+      />}
     </>
   );
 };

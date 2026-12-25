@@ -21,6 +21,7 @@ async function dispatchReminders(req: Request, context: HandlerContext) {
   const summary = {
     leaseAlertsSent: 0,
     rentRemindersSent: 0,
+    notDelivered: 0,
   };
 
   if (type === "ALL" || type === "LEASE_EXPIRATION") {
@@ -39,7 +40,7 @@ async function dispatchReminders(req: Request, context: HandlerContext) {
     const memberIds = Array.from(new Set(expiringLeases.map((l) => l.hostelMemberId).filter(Boolean)));
     const members = memberIds.length
       ? await prisma.hostelMember.findMany({
-          where: { id: { in: memberIds } },
+          where: { companyId, id: { in: memberIds } },
           include: { consumer: CONSUMER_CONTACT },
         })
       : [];
@@ -48,16 +49,16 @@ async function dispatchReminders(req: Request, context: HandlerContext) {
     for (const lease of expiringLeases) {
       const member = memberMap.get(lease.hostelMemberId);
       if (member?.consumer) {
-        await dispatchPropertyNotification({
+        const result = await dispatchPropertyNotification({
           companyId,
           recipientEmail: member.consumer.email,
           recipientPhone: member.consumer.phone,
           recipientName: member.consumer.name,
           subject: `Lease ${lease.leaseNumber} Expiring Soon`,
           message: `Your lease ${lease.leaseNumber} expires on ${lease.endDate.toLocaleDateString()}. Please contact property management for renewal or notice.`,
-          data: { propertyName: lease.leaseNumber },
         });
-        summary.leaseAlertsSent++;
+        if (result.sent) summary.leaseAlertsSent++;
+        else summary.notDelivered++;
       }
     }
   }
@@ -80,16 +81,16 @@ async function dispatchReminders(req: Request, context: HandlerContext) {
       const consumer = flattenConsumer(fee.hostelMember?.consumer);
       const balance = Math.max(0, fee.totalAmount - fee.amountPaid);
       if (consumer && balance > 0) {
-        await dispatchPropertyNotification({
+        const result = await dispatchPropertyNotification({
           companyId,
           recipientEmail: consumer.email,
           recipientPhone: consumer.phone,
           recipientName: consumer.name,
           subject: `Rent Reminder: Invoice ${fee.invoiceNumber}`,
           message: `Reminder: Invoice ${fee.invoiceNumber} has an outstanding balance of ${balance.toLocaleString()} due on ${fee.dueDate.toLocaleDateString()}.`,
-          data: { propertyName: fee.invoiceNumber },
         });
-        summary.rentRemindersSent++;
+        if (result.sent) summary.rentRemindersSent++;
+        else summary.notDelivered++;
       }
     }
   }
@@ -100,5 +101,5 @@ async function dispatchReminders(req: Request, context: HandlerContext) {
 export const POST = withApiHandler(dispatchReminders, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true, requiredPermissions: ["property.manage"],
+  requireRateLimit: true, requiredPermissions: ["property.manage", "finance.transactions"],
 });

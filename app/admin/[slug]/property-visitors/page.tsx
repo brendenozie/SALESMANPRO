@@ -28,6 +28,11 @@ export default async function VisitorsPage({ params }: PageProps) {
   const initialLogs = await prisma.hostelVisitor
     .findMany({
       where: { companyId },
+      include: {
+        student: { select: { firstName: true, lastName: true } },
+        educator: { select: { user: { select: { name: true } } } },
+        hostelMember: { select: { consumer: { select: { user: { select: { name: true } } } } } },
+      },
       orderBy: { checkIn: "desc" },
       take: 200,
     })

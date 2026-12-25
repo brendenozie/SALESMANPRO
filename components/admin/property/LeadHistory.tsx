@@ -4,7 +4,7 @@ import React from "react";
 
 export interface LeadActivity {
   id: string;
-  type: "NOTE" | "REPLY" | "STATUS" | "ASSIGNED" | "CUSTOMER_UPDATE";
+  type: "NOTE" | "REPLY" | "STATUS" | "ASSIGNED" | "CUSTOMER_UPDATE" | "CUSTOMER_MESSAGE" | "REQUEST" | "DOCUMENT";
   text: string;
   at: string;
   by?: string;
@@ -14,6 +14,7 @@ export interface LeadActivity {
 
 const LABELS: Record<LeadActivity["type"], string> = {
   NOTE: "Note", REPLY: "Reply", STATUS: "Status", ASSIGNED: "Assignment", CUSTOMER_UPDATE: "Message to customer",
+  CUSTOMER_MESSAGE: "From the customer", REQUEST: "Asked the customer for", DOCUMENT: "Document received",
 };
 const DELIVERY: Record<string, string> = { SENT: "Sent", FAILED: "Not delivered", NO_CHANNEL: "No channel to reach the customer" };
 

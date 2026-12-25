@@ -8449,6 +8449,8 @@ model OfferContract {
   kind                String? // RESERVATION when the customer asked to reserve. Unset for an offer
   reference           String? // What the customer quotes, e.g. RES-7K2M9Q
   payments            Json[] // Money received and returned, recorded by staff: lib/automotive/deals.ts
+  leaseId             String?   @db.ObjectId // Property: the tenancy an accepted rental application became
+  documents           Json[] // Property: files the applicant sent, { id (MediaAsset), name, at }. Never public
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -12027,8 +12029,9 @@ model HostelRoom {
   capacity            Int
   type                HostelRoomType
   rentPerMonth        Float                      @default(0)
-  isAvailable         Boolean                    @default(true)
+  isAvailable         Boolean                    @default(true) // Kept by syncUnit in lib/properties/units.ts
   floor               Int?
+  listingId           String?                    @db.ObjectId // The website listing that advertises this unit
   createdAt           DateTime                   @default(now())
   updatedAt           DateTime                   @updatedAt
   allocations         HostelAllocation[]
@@ -12036,6 +12039,7 @@ model HostelRoom {
   hostelFees          HostelFee[]
 
   @@unique([blockId, roomNumber])
+  @@index([listingId])
   @@index([blockId])
   @@index([type])
 }
@@ -12098,6 +12102,9 @@ model HostelMaintenanceRequest {
   room         HostelRoom                       @relation(fields: [roomId], references: [id], onDelete: Cascade)
   reportedBy   String                           @db.ObjectId // User who reported
   reporter     User                             @relation("HostelMaintenanceRequests", fields: [reportedBy], references: [id], onDelete: Cascade)
+  assignedToId   String?                        @db.ObjectId // User id of the staff member doing the work
+  assignedToName String?
+  activity     Json[] // History, same shape as Inquiry.activity
   category     String
   description  String
   priority     HostelMaintenanceRequestPriority @default(MEDIUM)
@@ -12109,6 +12116,7 @@ model HostelMaintenanceRequest {
 
   @@index([roomId])
   @@index([reportedBy])
+  @@index([assignedToId])
   @@index([status])
   @@index([priority])
 }
@@ -12205,6 +12213,10 @@ model HostelFee {
   amountPaid Float     @default(0) // Tracks how much of THIS invoice is paid
   status     FeeStatus @default(PENDING) // PAID, OVERDUE, PARTIAL, PENDING
 
+  payments       Json[] // Every payment attempt and refund: lib/properties/payments.ts
+  paymentRefs    String[]  @default([]) // Gateway references of those attempts
+  reminderSentAt DateTime? // Last rent reminder
+
   dueDate DateTime
 
   createdAt DateTime @default(now())
@@ -12213,6 +12225,7 @@ model HostelFee {
   @@index([companyId])
   @@index([hostelMemberId])
   @@index([status])
+  @@index([paymentRefs])
 }
 
 // ============================================================

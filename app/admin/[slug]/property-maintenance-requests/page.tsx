@@ -4,6 +4,8 @@ import prisma from "@/server/db/prismadb";
 import { getAuthSession } from "@/lib/auth";
 import { findCompanyCached } from "@/lib/company-fetcher";
 import { requireAdminPage } from "@/lib/rbac/adminPageGuard";
+import { hasAnyPermission, resolveAuthorizationContext } from "@/lib/rbac";
+import { assignableStaff, listTickets } from "@/lib/properties/maintenance";
 import MaintenancePageClient from "./MaintenancePageClient";
 
 interface PageProps {
@@ -25,32 +27,24 @@ export default async function MaintenancePage({ params }: PageProps) {
 
   const companyId = company.id;
 
-  const [initialTickets, rooms] = await Promise.all([
-    prisma.hostelMaintenanceRequest
-      .findMany({
-        where: { room: { block: { companyId } } },
-        include: {
-          room: { select: { id: true, roomNumber: true, block: { select: { name: true } } } },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 200,
-      })
-      .catch(() => []),
-    prisma.hostelRoom
-      .findMany({
-        where: { block: { companyId } },
-        include: { block: { select: { name: true } } },
-        orderBy: { roomNumber: "asc" },
-        take: 200,
-      })
-      .catch(() => []),
+  const access = await resolveAuthorizationContext(session?.user as any, companyId);
+  const canManage = hasAnyPermission(access, ["property.manage"]);
+  const userId = access?.userId || null;
+  const [initialTickets, rooms, staff] = await Promise.all([
+    listTickets(companyId, { access: access || undefined, id: userId }),
+    canManage
+      ? prisma.hostelRoom.findMany({ where: { block: { companyId } }, select: { id: true, roomNumber: true, block: { select: { name: true } } }, orderBy: { roomNumber: "asc" }, take: 500 })
+      : [],
+    canManage ? assignableStaff(companyId) : [],
   ]);
 
   return (
     <MaintenancePageClient
       initialTickets={JSON.parse(JSON.stringify(initialTickets))}
       rooms={JSON.parse(JSON.stringify(rooms))}
-      companyId={companyId}
+      staff={staff}
+      canManage={canManage}
+      userId={userId}
     />
   );
 }

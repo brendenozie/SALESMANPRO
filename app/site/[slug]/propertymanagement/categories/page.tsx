@@ -25,18 +25,18 @@ export default function CategoriesPage() {
 
   return (
     <div className="bg-gray-50 dark:bg-gray-900 text-gray-800 dark:text-gray-200 min-h-screen">
-      <Section title="Shop by Category">
+      <Section title="Browse by Category">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
             {categories.map(cat => (
               <Link
                 key={cat.id}
-                href={`/propertymanagement/products?category=${cat.id}`}
+                href={`/propertymanagement/listings?categoryId=${cat.categoryId || cat.id}`}
                 className="group block bg-white dark:bg-gray-800 rounded-lg overflow-hidden shadow hover:shadow-lg transition"
               >
                 <div className="relative h-48 w-full">
                   <Image
-                    src={cat.icon || ''}
+                    src={(cat as any).image || (/^(https?:|\/)/.test(cat.icon || '') ? cat.icon! : 'https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=80')}
                     alt={cat.displayName || 'displayName'}
                     loader={loader}
                     fill
@@ -45,7 +45,6 @@ export default function CategoriesPage() {
                   />
                 </div>
                 <div className="p-4 text-center">
-                  {cat.icon && <div className="mb-2 text-3xl">{cat.icon}</div>}
                   <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-100">
                     {cat.displayName}
                   </h3>

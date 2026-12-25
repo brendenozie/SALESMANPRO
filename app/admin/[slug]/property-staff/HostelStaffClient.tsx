@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 import { Toaster, toast } from "react-hot-toast";
 import { 
   ClockIcon, ShieldCheckIcon, PhoneArrowUpRightIcon,
@@ -35,7 +36,7 @@ const HostelStaffClient = ({ initialStaff, schoolId }: Props) => {
         throw new Error("Failed to sync with server");
       }
 
-      const updatedMember = await res.json();
+      const updatedMember = (await res.json()).data;
       toast.success(`${updatedMember.name} is now ${newStatus ? 'On-Duty' : 'Off-Duty'}`);
       
     } catch (err) {
@@ -68,9 +69,9 @@ const stats = {
           </div>
 
           <div className="flex gap-3">
-            <button className="flex items-center gap-2 px-6 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-400 hover:text-white transition-all font-bold text-xs">
+            <Link href="schedule" className="flex items-center gap-2 px-6 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl text-slate-400 hover:text-slate-900 dark:hover:text-white transition-all font-bold text-xs">
               <CalendarDaysIcon className="h-4 w-4" /> Manage Schedule
-            </button>
+            </Link>
             <button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2 px-6 py-3 bg-violet-600 hover:bg-violet-500 text-white rounded-2xl font-bold text-xs transition-all shadow-lg shadow-violet-900/40">
               <IdentificationIcon className="h-4 w-4" /> Onboard Staff
             </button>
@@ -128,18 +129,18 @@ const stats = {
               <button 
                 onClick={() => toggleDuty(member.id, member.isOnDuty)}
                 className={`h-3 w-3 rounded-full transition-all cursor-pointer ${
-                  member.isOnDuty ? 'bg-emerald-500 shadow-[0_0_10px_#10b981]' : 'bg-slate-700'
+                  member.isOnDuty ? 'bg-emerald-500 shadow-[0_0_10px_#10b981]' : 'bg-slate-200 dark:bg-slate-700'
                 }`} 
               />
             </div>
 
             {/* Map correct fields */}
             <div className="space-y-4 mb-8">
-              <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
+              <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
                 <ClockIcon className="h-4 w-4 text-slate-400" />
                 <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">{member.shiftLabel}</p>
               </div>
-              <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
+              <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
                 <PhoneArrowUpRightIcon className="h-4 w-4 text-slate-400" />
                 <p className="text-xs font-mono text-slate-700 dark:text-slate-300">{member.phoneNumber}</p>
               </div>
@@ -169,27 +170,27 @@ const stats = {
                 <button 
                   onClick={() => toggleDuty(member.dbId, member.status)}
                   className={`h-3 w-3 rounded-full transition-all cursor-pointer ${
-                    member.status === 'On-Duty' ? 'bg-emerald-500 shadow-[0_0_10px_#10b981]' : 'bg-slate-700'
+                    member.status === 'On-Duty' ? 'bg-emerald-500 shadow-[0_0_10px_#10b981]' : 'bg-slate-200 dark:bg-slate-700'
                   }`} 
                 />
               </div>
 
               <div className="space-y-4 mb-8">
-                <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
+                <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
                   <ClockIcon className="h-4 w-4 text-slate-500" />
                   <p className="text-xs text-slate-700 dark:text-slate-300 font-medium">{member.shift}</p>
                 </div>
-                <div className="flex items-center gap-3 p-3 bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
+                <div className="flex items-center gap-3 p-3 bg-slate-50 dark:bg-black/40 rounded-2xl border border-slate-200 dark:border-slate-800/50">
                   <PhoneArrowUpRightIcon className="h-4 w-4 text-slate-500" />
                   <p className="text-xs font-mono text-slate-700 dark:text-slate-300 tracking-wider">{member.contact}</p>
                 </div>
               </div>
 
               <div className="flex gap-2">
-                <button className="flex-grow py-3 bg-slate-800 hover:bg-violet-600 text-white rounded-xl text-[10px] font-black uppercase transition-all flex items-center justify-center gap-2">
+                <button className="flex-grow py-3 bg-slate-100 dark:bg-slate-800 hover:bg-violet-600 text-slate-700 dark:text-white hover:text-white rounded-xl text-[10px] font-black uppercase transition-all flex items-center justify-center gap-2">
                   <ChatBubbleLeftEllipsisIcon className="h-4 w-4" /> Message
                 </button>
-                <button className="px-4 py-3 bg-slate-800 hover:bg-slate-700 text-slate-400 rounded-xl transition-all">
+                <button className="px-4 py-3 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 rounded-xl transition-all">
                   <IdentificationIcon className="h-4 w-4" />
                 </button>
               </div>

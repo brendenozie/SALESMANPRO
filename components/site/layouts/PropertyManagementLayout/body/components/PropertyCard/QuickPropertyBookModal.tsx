@@ -89,7 +89,7 @@ export default function QuickPropertyBookModal({
         const json = await res.json();
         if (!active) return;
         if (!res.ok) {
-          setError(json.error || "Unable to check availability");
+          setError(json.message || json.error || "Unable to check availability");
           setAvailabilityQuote(null);
         } else {
           setAvailabilityQuote(json);
@@ -135,7 +135,7 @@ export default function QuickPropertyBookModal({
       });
       const json = await res.json();
       if (!res.ok || (!json.success && !json.booking)) {
-        throw new Error(json.error || json.message || "Booking failed");
+        throw new Error(json.message || json.error || "Booking failed");
       }
       setBookingResult(json);
     } catch (err: any) {
@@ -148,9 +148,9 @@ export default function QuickPropertyBookModal({
   const handleProceedToCheckout = () => {
     const bookingId = bookingResult?.booking?.id;
     if (!bookingId) return;
-    const target = slug
-      ? `/site/${encodeURIComponent(slug)}/propertymanagement/checkout?bookingId=${encodeURIComponent(bookingId)}`
-      : `/propertymanagement/checkout?bookingId=${encodeURIComponent(bookingId)}`;
+    // The booking says which site it belongs to; `slug` is in the address only when the site is opened by path.
+    const path = bookingResult.checkoutUrl || `/propertymanagement/checkout?bookingId=${encodeURIComponent(bookingId)}`;
+    const target = window.location.pathname.startsWith(`/site/${slug}`) ? `/site/${encodeURIComponent(slug)}${path}` : path;
     onClose();
     router.push(target);
   };
@@ -200,7 +200,7 @@ export default function QuickPropertyBookModal({
               </div>
               <div>
                 <h4 className="text-xl font-black text-gray-900 dark:text-white">
-                  Stay Reserved!
+                  Dates held for 30 minutes
                 </h4>
                 <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                   {selectedVariant ? `${selectedVariant.type} • ` : ""}
@@ -208,7 +208,7 @@ export default function QuickPropertyBookModal({
                 </p>
                 {bookingResult.pricing?.totalPrice != null && (
                   <p className="text-base font-bold text-emerald-600 dark:text-emerald-400 mt-2">
-                    Total Due: KES {Number(bookingResult.pricing.totalPrice).toLocaleString()}
+                    Total Due: {bookingResult.pricing.currency} {Number(bookingResult.pricing.totalPrice).toLocaleString()}
                   </p>
                 )}
               </div>
@@ -225,7 +225,7 @@ export default function QuickPropertyBookModal({
                   onClick={handleProceedToCheckout}
                   className="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md"
                 >
-                  Proceed to Checkout
+                  Pay and Confirm
                 </button>
               </div>
             </div>
@@ -244,7 +244,7 @@ export default function QuickPropertyBookModal({
                     {variants.map((v) => (
                       <option key={v.key} value={v.key}>
                         {v.type}
-                        {v.price > 0 ? ` — KES ${v.price.toLocaleString()}` : ""}
+                        {v.price > 0 ? ` — ${v.price.toLocaleString()}` : ""}
                       </option>
                     ))}
                   </select>
@@ -291,17 +291,17 @@ export default function QuickPropertyBookModal({
                   <div className="p-3.5 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs space-y-1">
                     <div className="flex justify-between text-gray-600 dark:text-gray-300">
                       <span>
-                        {availabilityQuote.pricing?.nights} nights × KES{" "}
+                        {availabilityQuote.pricing?.nights} nights × {availabilityQuote.pricing?.currency}{" "}
                         {Number(availabilityQuote.pricing?.nightlyRate || 0).toLocaleString()}
                       </span>
                       <span>
-                        KES {Number(availabilityQuote.pricing?.subtotal || 0).toLocaleString()}
+                        {availabilityQuote.pricing?.currency} {Number(availabilityQuote.pricing?.subtotal || 0).toLocaleString()}
                       </span>
                     </div>
                     <div className="flex justify-between text-gray-600 dark:text-gray-300">
                       <span>Cleaning, service & taxes</span>
                       <span>
-                        KES{" "}
+                        {availabilityQuote.pricing?.currency}{" "}
                         {Number(
                           (availabilityQuote.pricing?.cleaningFee || 0) +
                             (availabilityQuote.pricing?.serviceFee || 0) +
@@ -312,7 +312,7 @@ export default function QuickPropertyBookModal({
                     <div className="flex justify-between font-black text-sm text-emerald-700 dark:text-emerald-400 pt-1.5 border-t border-emerald-200 dark:border-emerald-800">
                       <span>Total Due</span>
                       <span>
-                        KES {Number(availabilityQuote.pricing?.total || 0).toLocaleString()}
+                        {availabilityQuote.pricing?.currency} {Number(availabilityQuote.pricing?.total || 0).toLocaleString()}
                       </span>
                     </div>
                   </div>
@@ -411,7 +411,7 @@ export default function QuickPropertyBookModal({
                 }
                 className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-black text-sm shadow-lg transition-colors"
               >
-                {isSubmitting ? "Reserving..." : "Confirm & Reserve Stay"}
+                {isSubmitting ? "Reserving..." : "Hold These Dates"}
               </button>
             </form>
           )}

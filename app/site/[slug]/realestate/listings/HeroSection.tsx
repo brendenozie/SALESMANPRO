@@ -25,17 +25,18 @@ interface HeroSectionProps {
   categories: any[]; 
   slug: string;
   initialLocations?: any[]; 
+  basePath?: "realestate" | "propertymanagement";
 }
 
 const defaultSlides = [
   {
-    imageUrl: "https://images.unsplash.com/photo-1600596542815-2a4d9f0152ba?auto=format&fit=crop&w=2000&q=80",
+    imageUrl: "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?auto=format&fit=crop&w=2000&q=80",
     headline: "Find Your Dream Home",
     subline: "Explore the best properties in prime locations."
   }
 ];
 
-export default function HeroSection({ store, categories, slug, initialLocations }: HeroSectionProps) {
+export default function HeroSection({ store, categories, slug, initialLocations, basePath = "realestate" }: HeroSectionProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   
@@ -77,7 +78,7 @@ export default function HeroSection({ store, categories, slug, initialLocations 
 
     params.set("page", "1"); 
     // Navigate and ensure we hit the listings-section anchor
-    router.push(`/realestate/listings?${params.toString()}#listings-section`);
+    router.push(`/${basePath}/listings?${params.toString()}#listings-section`);
   };
 
   return (

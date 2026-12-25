@@ -1,11 +1,11 @@
 "use client";
-import { EditableElement } from '@/components/site/EditableElement';
 
 import React, { useMemo, useState } from "react";
 import { motion, Variants } from "framer-motion";
 import Image from "next/image";
 import Link from "next/link";
 import { IStoreCategory, ISubcategory, StoreForm } from "@/types/typings";
+import { EmptySection, Words, type SectionText } from "../../../sectionText";
 import {
   ArrowRightIcon,
   BuildingLibraryIcon,
@@ -23,7 +23,7 @@ import {
 /* -------------------------------------------------------------------------- */
 const MAX_SUBCATEGORIES = 8; // Reduced slightly for better layout balance
 const FALLBACK_IMAGE_URL =
-  "https://images.unsplash.com/photo-1600596542815-2250c36ee326?q=80&w=2000&auto=format&fit=crop";
+  "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9?q=80&w=2000&auto=format&fit=crop";
 
 const customLoader = ({ src, width, quality }: any) =>
   `${src}?w=${width}&q=${quality || 75}`;
@@ -100,17 +100,6 @@ function resolveCategoryStyle(_name: string, index: number) {
   return { icon, theme };
 }
 
-const fallbackCategories: IStoreCategory[] = [
-  {
-    id: "fallback-1",
-    categoryId: "properties",
-    displayName: "Properties",
-    visible: true,
-    sortOrder: 0,
-    subcategories: [],
-  } as unknown as IStoreCategory,
-];
-
 /* -------------------------------------------------------------------------- */
 /* Animations */
 /* -------------------------------------------------------------------------- */
@@ -160,7 +149,7 @@ function CategoryCard({
   return (
     <motion.div variants={itemVariants} className="group h-full">
       <Link
-        href={`/propertymanagement/listings?category=${catSlug}`}
+        href={`/propertymanagement/listings?categoryId=${cat.categoryId || cat.id}#listings-section`}
         className="block relative h-[380px] w-full overflow-hidden rounded-3xl bg-gray-100 shadow-lg transition-all duration-500 hover:shadow-2xl dark:bg-gray-800"
       >
         {/* Image Layer */}
@@ -192,32 +181,17 @@ function CategoryCard({
               {icon}
             </div>
 
-            <EditableElement
-              targetId="home.categories.title"
-              componentKey="CategoriesSection"
-              elementKey="title"
-              label="CategoriesSection Title"
-            >
-              <h3 className="text-2xl font-bold text-white tracking-tight mb-1">
+            <h3 className="text-2xl font-bold text-white tracking-tight mb-1">
               {cat.displayName}
             </h3>
-            </EditableElement>
 
             <div className="flex items-center justify-between border-t border-white/20 pt-3 mt-3 opacity-80 group-hover:opacity-100 transition-opacity">
                 <span className="text-sm font-medium text-gray-300">
                     {subCount > 0 ? `${subCount} Collections` : "Explore"}
                 </span>
-                <EditableElement
-              targetId="home.categories.badge"
-              componentKey="CategoriesSection"
-              elementKey="badge"
-              label="CategoriesSection Badge"
-              inline
-            >
-              <span className="text-xs font-semibold uppercase tracking-wider text-white/90 bg-white/10 px-2 py-1 rounded">
+                <span className="text-xs font-semibold uppercase tracking-wider text-white/90 bg-white/10 px-2 py-1 rounded">
                     View
                 </span>
-            </EditableElement>
             </div>
           </div>
         </div>
@@ -244,7 +218,7 @@ function SubcategoryTile({
   return (
     <motion.div variants={itemVariants}>
       <Link
-        href={`/propertymanagement/listings?subcategory=${sub.name}`}
+        href={`/propertymanagement/listings?subcategory=${encodeURIComponent(sub.name)}#listings-section`}
         className={`group relative flex items-center gap-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md dark:border-gray-700 dark:bg-gray-800 ${theme.border}`}
       >
         {/* Icon Box */}
@@ -295,8 +269,10 @@ const DotPattern = () => (
 
 export default function CategoriesSectionV5({
   store,
+  sectionContent,
 }: {
   store: StoreForm | null;
+  sectionContent?: SectionText;
 }) {
   const storeSlug = store?.slug ?? "site";
 
@@ -305,7 +281,7 @@ export default function CategoriesSectionV5({
     const raw = (store?.StoreCategory ?? [])
       .filter((c) => c.visible ?? true)
       .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0));
-    return raw.length ? raw : fallbackCategories;
+    return raw;
   }, [store]);
 
   const isFew = categoriesToShow.length <= 2;
@@ -330,6 +306,8 @@ export default function CategoriesSectionV5({
     return list.slice(0, MAX_SUBCATEGORIES);
   }, [categoriesToShow, isFew]);
 
+  if (isFew && !limitedSubcategories.length) return <EmptySection>Add property categories and they appear here.</EmptySection>;
+
   return (
     <section className="relative overflow-hidden bg-gray-50 py-24 dark:bg-gray-950 text-gray-900 dark:text-gray-100">
       {/* Decorative Background */}
@@ -345,7 +323,7 @@ export default function CategoriesSectionV5({
                 className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 text-xs font-bold uppercase tracking-wide mb-4"
             >
                 <SparklesIcon className="w-4 h-4" />
-                {isFew ? "Curated Selections" : "Discover More"}
+                <Words id="home.categories.badgeText" section="CategoriesSection" name="badgeText" label="Badge" value={sectionContent?.badgeText} text={isFew ? "Curated Selections" : "Discover More"} />
             </motion.div>
 
           <motion.h2
@@ -355,11 +333,7 @@ export default function CategoriesSectionV5({
             viewport={{ once: true }}
             transition={{ delay: 0.1 }}
           >
-            {isFew ? (
-              <>Popular <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-orange-600">Collections</span></>
-            ) : (
-              <>Explore by <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-teal-600">Category</span></>
-            )}
+            <Words id="home.categories.title" section="CategoriesSection" name="title" label="Section Title" value={sectionContent?.title} text={isFew ? "Popular Collections" : "Explore by Category"} accent={isFew ? "text-transparent bg-clip-text bg-gradient-to-r from-amber-500 to-orange-600" : "text-transparent bg-clip-text bg-gradient-to-r from-emerald-500 to-teal-600"} />
           </motion.h2>
 
           <motion.p
@@ -369,9 +343,7 @@ export default function CategoriesSectionV5({
             viewport={{ once: true }}
             transition={{ delay: 0.2 }}
           >
-            {isFew
-              ? "Refine your search with our most popular specific property types."
-              : "Browse our wide range of property classes to find exactly what you need."}
+            <Words id="home.categories.description" section="CategoriesSection" name="description" label="Section Text" value={sectionContent?.subtitle} text={isFew ? "Refine your search with our most popular specific property types." : "Browse our wide range of property classes to find exactly what you need."} long />
           </motion.p>
         </div>
 
@@ -429,7 +401,7 @@ export default function CategoriesSectionV5({
             transition={{ delay: 0.4 }}
             className="mt-16 text-center"
         >
-          <Link href={`/propertymanagement/listings/categories`} passHref legacyBehavior>
+          <Link href="/propertymanagement/categories" passHref legacyBehavior>
             <a className="group inline-flex items-center gap-2 rounded-full bg-gray-900 px-8 py-4 text-base font-semibold text-white shadow-lg transition-all duration-300 hover:scale-105 hover:bg-emerald-600 hover:shadow-xl focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 dark:bg-white dark:text-gray-900 dark:hover:bg-emerald-400">
               View Full Catalog
               <ArrowRightIcon className="h-4 w-4 transition-transform group-hover:translate-x-1" />

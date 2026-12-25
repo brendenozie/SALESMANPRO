@@ -10,6 +10,7 @@ import { NotificationService } from "@/lib/notifications/notificationService";
 import { reconcileContentRefund } from "@/lib/media/refunds";
 import { reconcileTravelRefund, settleTravelPayment } from "@/lib/travel/payments";
 import { isFitnessReference, reconcileFitnessRefund, settleFitnessPayment } from "@/lib/fitness/payments";
+import { isPropertyReference, reconcilePropertyRefund, settlePropertyPayment } from "@/lib/properties/payments";
 import { reconcileEventTicketPayment, reconcileEventTicketRefund } from "@/lib/events/paymentReconciliation";
 import { revalidateCompanyCache } from "@/lib/company-fetcher";
 import { rateLimit, TIER_LIMITS } from "@/lib/rate-limit";
@@ -447,6 +448,17 @@ export async function POST(req: Request) {
               }
 
               // =========================================================================
+              // 2E. RENT INVOICES AND SHORT STAYS
+              // =========================================================================
+              if (isPropertyReference(reference)) {
+                const rent = await settlePropertyPayment({
+                  reference, paid: true, amount: amountInUnits, currency: data.currency, receipt: String(data.id || "") || undefined, signedByStore,
+                });
+                if (rent.refused && signedByStore) return refuseStore();
+                if (rent.matched) return NextResponse.json({ ok: true, type: "PROPERTY", alreadyProcessed: Boolean(rent.repeated) });
+              }
+
+              // =========================================================================
               // 3. CUSTOMER ORDER RECONCILIATION
               // =========================================================================
               const order = await prisma.customerOrder.findFirst({
@@ -540,6 +552,10 @@ export async function POST(req: Request) {
               const reference = String(data?.reference || "");
               if (isFitnessReference(reference)) {
                 await settleFitnessPayment({ reference, paid: false, reason: data?.gateway_response || "Declined", signedByStore });
+                return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
+              }
+              if (isPropertyReference(reference)) {
+                await settlePropertyPayment({ reference, paid: false, reason: data?.gateway_response || "Declined", signedByStore });
                 return NextResponse.json({ ok: true, type: "CHARGE_FAILED" });
               }
               if (reference.startsWith("TRV-")) {
@@ -644,7 +660,10 @@ export async function POST(req: Request) {
                   const gym = tickets.matched || content?.matched || trip?.matched
                     ? null
                     : await reconcileFitnessRefund({ reference, amount: Number(data?.amount || 0) / 100, refundId, signedByStore });
-                  if (!tickets.matched && !content?.matched && !trip?.matched && !gym?.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
+                  const rent = tickets.matched || content?.matched || trip?.matched || gym?.matched
+                    ? null
+                    : await reconcilePropertyRefund({ reference, amount: Number(data?.amount || 0) / 100, refundId, signedByStore });
+                  if (!tickets.matched && !content?.matched && !trip?.matched && !gym?.matched && !rent?.matched) console.warn(`⚠️ [PAYSTACK_WEBHOOK] No order found for refunded reference: ${reference}`);
                 }
               }
               return NextResponse.json({ ok: true, type: "REFUND_PROCESSED" });

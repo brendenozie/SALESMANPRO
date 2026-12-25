@@ -1,59 +1,25 @@
+"use client";
 
-// 4. Terms of Service (terms-of-service.tsx)
-import React from 'react';
-import Section from '@/components/site/Section/Section';
-import { motion } from 'framer-motion';
-import { useStore } from '@/contexts/StoreContext';
+import React from "react";
+import Link from "next/link";
+import Section from "@/components/site/Section/Section";
+import { useStoreContext } from "@/contexts/StoreContext";
 
-
-// Type definitions
-interface Promo { id: string; title: string; subtitle: string; imageUrl: string; }
-interface Category { id: string; name: string; imageUrl: string; }
-interface StoreCategoryUI { id: string; name: string; imageUrl: string; slug: string; icon?: string }
-interface SocialLink { channel: string; url: string }
-interface Policy { type: string; title?: string; content: string }
-interface FAQ { question: string; answer: string }
-interface Testimonial { author: string; quote: string; avatarUrl?: string; rating?: number }
-interface Banner { imageUrl: string; headline?: string; subline?: string; ctaText?: string; ctaLink?: string }
-interface Promotion { code?: string; title: string; description?: string; startsAt?: string; endsAt?: string; bannerUrl?: string }
-interface Product { id: string; name: string; price: number; imageUrl: string; slug?: string }
-
-interface Store {
-  id: string;
-  name: string;
-  slug: string;
-  description?: string;
-  category: string;
-  logoUrl?: string;
-  bannerUrl?: string;
-  contactEmail: string;
-  contactPhone?: string;
-  address?: string;
-  // themeSettings
-  StoreCategory: StoreCategoryUI[];
-  socialLinks: SocialLink[];
-  policies: Policy[];
-  faqs: FAQ[];
-  testimonials: Testimonial[];
-  heroSlides: Banner[];
-  promotions: Promotion[];
-  products: Product[];
-}
-
-const loader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => `${src}?w=${width}&q=${quality || 75}`;
-
-
-const TermsPage: React.FC = () => {
-  const store = useStore();
+/** What the business wrote under Policies. */
+export default function TermsPage() {
+  const policies: any[] = (useStoreContext()?.storeFormData as any)?.policies || [];
+  const mine = policies.filter((p) => /terms|service|condition/i.test(`${p?.type || ""} ${p?.title || ""}`) && p?.content);
   return (
-      <Section title="Terms of Service" background="none">
-        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6 }} className="max-w-3xl mx-auto space-y-4 text-sm">
-          <h3 className="font-semibold text-lg">Acceptance of Terms</h3>
-          <p>Users agree to comply with these terms.</p>
-          {/* Add rest of clauses */}
-        </motion.div>
-      </Section>
-  )
-};
-
-export default TermsPage;
+    <Section title="Terms of Service" background="none">
+      <div className="max-w-3xl mx-auto space-y-6 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
+        {mine.map((p, i) => (
+          <div key={p.id || i}>
+            {p.title && <h3 className="mb-2 font-semibold text-lg text-gray-900 dark:text-white">{p.title}</h3>}
+            <p className="whitespace-pre-line">{p.content}</p>
+          </div>
+        ))}
+        {!mine.length && <p>To ask for a copy of our terms: <Link href="/propertymanagement/contact" className="font-semibold text-emerald-700 dark:text-emerald-400 underline">Contact us</Link>.</p>}
+      </div>
+    </Section>
+  );
+}

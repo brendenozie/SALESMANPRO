@@ -22,7 +22,7 @@ export function FloorPlanView({ rooms, onEditRoom }: { rooms: Room[], onEditRoom
 
   if (rooms.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 bg-slate-900/10 rounded-[3rem] border-2 border-dashed border-slate-800">
+      <div className="flex flex-col items-center justify-center py-20 bg-slate-50 dark:bg-slate-900/10 rounded-[3rem] border-2 border-dashed border-slate-200 dark:border-slate-800">
         <HashtagIcon className="h-10 w-10 text-slate-700 mb-4" />
         <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">
           No rooms architectural data available.
@@ -73,7 +73,7 @@ export function FloorPlanView({ rooms, onEditRoom }: { rooms: Room[], onEditRoom
                   className={`relative p-6 rounded-[2rem] border transition-all duration-300 text-left group/room overflow-hidden
                     ${isFull 
                       ? 'bg-rose-500/5 border-rose-500/10 hover:border-rose-500/40' 
-                      : 'bg-slate-900/40 border-slate-800 hover:border-purple-500/40'}
+                      : 'bg-slate-50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 hover:border-purple-500/40'}
                     hover:shadow-2xl hover:shadow-purple-500/5 active:scale-95`}
                 >
                   {/* Visual Status Indicator */}
@@ -99,7 +99,7 @@ export function FloorPlanView({ rooms, onEditRoom }: { rooms: Room[], onEditRoom
                     </div>
 
                     {/* Occupancy Progress Bar */}
-                    <div className="h-1.5 w-full bg-black/40 rounded-full overflow-hidden border border-slate-800/50">
+                    <div className="h-1.5 w-full bg-slate-50 dark:bg-black/40 rounded-full overflow-hidden border border-slate-200 dark:border-slate-800/50">
                       <div 
                         className={`h-full transition-all duration-700 ease-out rounded-full
                           ${isFull ? 'bg-rose-500' : 'bg-gradient-to-r from-purple-600 to-indigo-500'}`} 

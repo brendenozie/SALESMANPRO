@@ -126,5 +126,5 @@ import { withApiHandler, HandlerContext } from "@/lib/hooks/withApiHandler";
 export const GET = withApiHandler(getAnalytics, {
   requireAuth: true,
   requireTenant: true,
-  requireRateLimit: true, requiredPermissions: ["property.view", "property.manage"],
+  requireRateLimit: true, requiredPermissions: ["property.manage", "finance.view"],
 });
