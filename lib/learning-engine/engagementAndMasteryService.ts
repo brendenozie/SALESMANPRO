@@ -1,4 +1,5 @@
 import prisma from "@/server/db/prismadb";
+import { badgeNames } from "@/lib/school/badges";
 import {
   ActivityEvaluationResult,
   evaluateLearningActivity,
@@ -125,7 +126,7 @@ export async function getLearnerEngagementState(
     xp,
     level: Math.max(1, Math.floor(xp / 100) + 1),
     weeklyGoalLessons: typeof raw.weeklyGoalLessons === "number" ? raw.weeklyGoalLessons : 5,
-    badges: Array.isArray(raw.badges) ? raw.badges : [],
+    badges: badgeNames(raw.badges),
     missions: Array.isArray(raw.missions) && raw.missions.length > 0 ? raw.missions : DEFAULT_MISSIONS,
     topicMastery:
       raw.topicMastery && typeof raw.topicMastery === "object" ? raw.topicMastery : {},

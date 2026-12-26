@@ -20,6 +20,7 @@ import { clinicPatientWhere } from "@/lib/healthcare/patients";
 import { balanceOf } from "@/lib/healthcare/billing";
 import { ACCOUNT_ID, withAccounts } from "@/lib/travel/accounts";
 import prisma from "@/server/db/prismadb";
+import { badgeNames } from "@/lib/school/badges";
 import { RELEASED_GRADES, scopedStudentWhere, teacherScope, visibleAnnouncements } from "@/lib/school/portalAccess";
 import { markPercent } from "@/lib/school/portalData";
 import { getPropertyStage, isPropertyOpen, isRental, STAGE_LABELS } from "@/lib/properties/propertyStatus";
@@ -7054,7 +7055,7 @@ export async function getStudentDashboardData(companyId: string, userId: string)
   const mem: any = companionMemory?.metadata || {};
   const xp = typeof mem.xp === "number" ? mem.xp : 0;
   const level = typeof mem.level === "number" ? mem.level : Math.max(1, Math.floor(xp / 100) + 1);
-  const badges: string[] = Array.isArray(mem.badges) ? mem.badges : [];
+  const badges = badgeNames(mem.badges);
 
   return {
     studentId: student.id,
