@@ -6,7 +6,7 @@ import { EditableElement } from '@/components/website-builder/EditableElement';
 import { sectionText, useBookingSite } from '@/components/site/services/useBookingSite';
 import { Stars } from '@/components/site/services/siteParts';
 import { SALON_COPY } from '@/lib/website-builder/registry/booking-copy';
-import { quotesOf } from '@/components/site/services/themeKit';
+import { quotesOf } from '@/components/site/services/siteParts';
 import SectionHead from '../SectionHead';
 
 /** One guest at a time, in large type. Real reviews and the salon's own quotes only. */

@@ -7,15 +7,15 @@
  */
 export const HUB_COPY = {
   hero: { headline: "Effortless Online Bookings & Appointments", subline: "Choose your service, pick who you see, and secure your time in under a minute.", buttonText: "Continue to booking" },
-  features: { title: "Why Book With Us", description: "Everything you need to know before you arrive, and nothing to chase afterwards." },
-  services: { title: "Featured Specialties", description: "Prices and lengths are what you pay and how long to set aside." },
-  pricing: { title: "Transparent Pricing", subtitle: "Buy a package once and book your visits whenever they suit you." },
-  team: { title: "Meet the Team", description: "Book the person you prefer, or let us find whoever is free." },
-  benefits: { title: "Customer Advantages", buttonText: "More about us" },
+  services: { title: "Find the Right Service", description: "Prices and lengths are what you pay and how long to set aside." },
+  features: { title: "Booked in Three Steps", description: "No calls and no waiting for a reply." },
+  team: { title: "Meet the Professionals", description: "Book the person you prefer, or let us find whoever is free." },
+  pricing: { title: "Packages & Plans", subtitle: "Buy once and book your visits whenever they suit you." },
+  benefits: { title: "Why Book With Us", buttonText: "More about us" },
   testimonials: { title: "What Clients Say", description: "Reviews from people who booked and came." },
-  cta: { title: "Ready to Book Your Next Appointment?", description: "See what is free today.", buttonText: "Schedule Now" },
-  faqs: { title: "Booking FAQs", description: "Can't find your answer? Send us a message." },
+  faqs: { title: "Got Questions? We Have Answers.", description: "Can't find yours? Send us a message." },
   visit: { title: "Visit Us", description: "Opening hours, directions and how to reach us." },
+  cta: { title: "Let's Talk", description: "Not sure which service you need? Ask us and we will point you to it.", buttonText: "Send message" },
 } as const;
 
 export const SALON_COPY = {
@@ -33,30 +33,31 @@ export const SALON_COPY = {
 
 export const BARBER_COPY = {
   hero: { headline: "Take a Seat", subline: "Choose your cut, your barber and your time.", buttonText: "Book the chair" },
-  features: { title: "How It Works", description: "No waiting to find out if we have time for you." },
-  services: { title: "The Menu", description: "Cuts, shaves and care, with the price beside each." },
-  team: { title: "The Barbers", description: "Ask for your regular, or take the next free chair." },
-  pricing: { title: "Packages", subtitle: "Pay once, then book your visits as you need them." },
-  gallery: { title: "Fresh From the Chair", description: "Recent work from the shop." },
-  benefits: { title: "The Shop", buttonText: "More about us" },
-  testimonials: { title: "Word of Mouth", description: "From people who sat in the chair." },
-  faqs: { title: "Good to Know", description: "Quick answers before you come in." },
+  services: { title: "Cuts & Treatments", description: "Every service with its price and its time in the chair." },
+  team: { title: "Meet the Barbers", description: "Ask for your regular, or try a new pair of hands." },
+  gallery: { title: "The Portfolio", description: "Recent work from the shop." },
+  pricing: { title: "Choose Your Package", subtitle: "Pay once, then book your visits as you need them." },
+  features: { title: "Why Choose Us?", description: "" },
+  benefits: { title: "More Than a Haircut", buttonText: "Step inside" },
+  testimonials: { title: "Voices From the Chair", description: "From people who sat in it." },
   visit: { title: "Find the Shop", description: "Hours, directions and how to reach us." },
-  cta: { title: "Look Sharp. Reserve Your Chair.", description: "See which times are still free.", buttonText: "Book Appointment" },
+  faqs: { title: "Often Asked", description: "Quick answers before you come in." },
+  cta: { title: "Got a Style in Mind?", description: "Send a message and we will tell you what suits you, or how long it takes.", buttonText: "Send message" },
 } as const;
 
 export const DRY_COPY = {
-  hero: { headline: "Clean Clothes, Made Easy", subline: "Pick a service and a time. Drop off, or ask us to come to you.", buttonText: "Book this time" },
-  features: { title: "From Drop-off to Wardrobe", description: "What happens after you book." },
-  services: { title: "What We Clean", description: "The price and the time it takes, before you hand anything over." },
-  team: { title: "Who Looks After Your Clothes", description: "The people behind the counter." },
-  pricing: { title: "Bundles", subtitle: "For the clothes you wash every week." },
-  gallery: { title: "The Finish", description: "Our work, close up." },
-  benefits: { title: "About Us", buttonText: "More about us" },
-  testimonials: { title: "What Customers Say", description: "From people who booked with us." },
-  faqs: { title: "Common Questions", description: "Ask us anything else before you book." },
-  visit: { title: "Visit or Call", description: "Hours, directions and how to reach us." },
-  cta: { title: "Laundry Day, Sorted", description: "Choose a time that suits you.", buttonText: "Schedule a visit" },
+  hero: { headline: "Your Clothes, Cared for Properly", subline: "Add your garments, see the price, and choose a time. Follow every order until it is ready.", buttonText: "Continue" },
+  features: { title: "From Counter to Wardrobe", description: "How an order works, from the first shirt to the last hanger." },
+  services: { title: "Prices for Every Garment", description: "Add what you have. You see the total before you send anything." },
+  tracking: { title: "Where Are My Clothes?", description: "Enter your order reference and phone number to see how far your order is." },
+  pricing: { title: "Care for Every Wardrobe", subtitle: "Bundles for the clothes you wash every week." },
+  gallery: { title: "A Finish Worth Wearing", description: "Our work, close up." },
+  benefits: { title: "Reviving the Soul of Cloth", buttonText: "More about us" },
+  testimonials: { title: "Notes From Our Customers", description: "From people who trusted us with their clothes." },
+  team: { title: "The Hands Behind the Press", description: "The people who look after your order." },
+  cta: { title: "Ask Us About a Garment", description: "A stain, a delicate fabric or a large order. Tell us about it first.", buttonText: "Send message" },
+  faqs: { title: "Good to Know", description: "What people ask before their first order." },
+  visit: { title: "Visit the Counter", description: "Hours, directions and how to reach us." },
 } as const;
 
 /**

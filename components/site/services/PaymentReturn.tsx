@@ -22,7 +22,7 @@ export default function PaymentReturn({ failed = false }: { failed?: boolean }) 
       </p>
       {reference && <p className="mt-3 text-sm">Payment reference: {reference}</p>}
       <div className="mt-7 grid gap-3">
-        <Link href={storeUrl(`${look.base}/trackorder`)} className={`py-3 font-semibold text-white ${look.button}`} style={{ backgroundColor: look.primary }}>Check my booking</Link>
+        <Link href={storeUrl(`${look.base}/trackorder`)} className={`py-3 font-semibold text-white ${look.button}`} style={{ backgroundColor: look.primary, color: look.ink }}>Check my booking</Link>
         <Link href={storeUrl(`${look.base}/products`)} className="py-3 font-semibold">See services</Link>
       </div>
     </main>

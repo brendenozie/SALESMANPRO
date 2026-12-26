@@ -5,6 +5,7 @@
  * and admins see; the job card stage is the detail behind IN_PROGRESS.
  */
 import { randomInt } from "crypto";
+import { readReturn } from "./returnVisit";
 import { getVerticalProfile } from "./verticalProfiles";
 
 const JOB_PREFIX: Record<string, string> = {
@@ -59,8 +60,16 @@ export async function syncJobCardsFromBooking(tx: any, booking: any, actor: Acto
 
   if (["CHECKED_IN", "IN_PROGRESS"].includes(booking.status) && cards.length === 0) {
     if (!getVerticalProfile(booking.vertical).requiresJobCard) return;
+    const back = readReturn(booking.propertyDetails);
+    // The garments a customer listed online become the lines of the garment ticket.
+    const listed =
+      booking.vertical === "DRYCLEANING_LAUNDRY"
+        ? await tx.serviceBookingItem.findMany({ where: { bookingId: booking.id, marketplaceListingId: { not: null } }, select: { id: true, title: true, quantity: true }, orderBy: { createdAt: "asc" } })
+        : [];
     await tx.serviceJobCard.create({
       data: {
+        ...(back ? { estimatedReadyDate: new Date(back.at) } : {}),
+        ...(listed.length ? { servicePayload: { garments: listed.map((g: any) => ({ id: g.id, type: g.title, qty: g.quantity, status: "TAGGED" })) } } : {}),
         companyId: booking.companyId,
         bookingId: booking.id,
         orderId: booking.orderId || null,

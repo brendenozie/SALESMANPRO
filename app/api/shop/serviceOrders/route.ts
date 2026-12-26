@@ -12,7 +12,8 @@ import {
   SlotConflictError,
   transitionServiceBookingStatus,
 } from "@/lib/services/serviceLifecycle";
-import { businessNow, normalizeBookingPolicies, toStartTime } from "@/lib/services/bookingPolicies";
+import { daysToReady, earliestReturn, makeReturn, returnProblem, type ReturnVisit } from "@/lib/services/returnVisit";
+import { businessNow, findServiceArea, normalizeBookingPolicies, SERVICE_PLACES, toStartTime } from "@/lib/services/bookingPolicies";
 import { PAYMENT_HOLD_MINUTES } from "@/lib/services/bookingPayment";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 import { calculateServiceAvailability, parseDurationStringToMinutes } from "@/lib/services/availabilityEngine";
@@ -89,6 +90,7 @@ const publicBooking = (b: any) => ({
         startTime: b.startTime,
         endTime: b.endTime,
         totalAmount: b.totalAmount,
+        returnVisit: b.propertyDetails?.returnVisit || null,
         holdExpiresAt: b.holdExpiresAt,
       }
     : null,
@@ -230,6 +232,21 @@ export const POST = withApiHandler(
         if (["cod", "pickupatshop", "pending"].includes(data.paymentOption) && !rules.allowPayOnSite) {
           return response({ success: false, error: "This business asks for payment when booking. Please choose a payment method." }, 400);
         }
+        const place = String(appointment.locationType || "").toUpperCase();
+        if (SERVICE_PLACES.includes(place as any) && !rules.servicePlaces.includes(place as any)) {
+          return response({ success: false, error: "This business does not offer that. Please choose another place." }, 400);
+        }
+      }
+      // The area decides the fee, so it is taken from the business's own list and never from a price sent.
+      let serviceArea: string | null = null;
+      let returnVisit: ReturnVisit | null = null;
+      if (isOnlineBooking && data.companyId && String(appointment.locationType || "").toUpperCase() === "CUSTOMER_LOCATION") {
+        const rules = normalizeBookingPolicies((await prisma.company.findUnique({ where: { id: data.companyId }, select: { serviceBookingPolicies: true } }))?.serviceBookingPolicies);
+        if (rules.serviceAreas.length) {
+          const area = findServiceArea(rules, appointment.area);
+          if (!area) return response({ success: false, error: "Please choose the area we should come to." }, 400);
+          serviceArea = area.name;
+        }
       }
       const preCheckItem = data.items?.[0];
       const preCheckDate = preCheckItem?.date || appointment.date;
@@ -272,6 +289,18 @@ export const POST = withApiHandler(
             409
           );
         }
+      }
+
+      if (isOnlineBooking && isTimed && data.companyId && (appointment.returnDate || appointment.returnTime)) {
+        const [store, rows] = await Promise.all([
+          prisma.company.findUnique({ where: { id: data.companyId }, select: { serviceBookingPolicies: true } }),
+          prisma.marketplaceListings.findMany({ where: { companyId: data.companyId, id: { in: data.items.map((i: any) => String(i.marketplaceListingId)).filter((id: string) => /^[0-9a-fA-F]{24}$/.test(id)) } }, select: { duration: true } }),
+        ]);
+        const rules = normalizeBookingPolicies(store?.serviceBookingPolicies);
+        const days = daysToReady(Math.max(0, ...rows.map((r) => parseDurationStringToMinutes(r.duration) || 0)));
+        const wrong = returnProblem(appointment.returnDate, appointment.returnTime, earliestReturn(String(preCheckDate).slice(0, 10), days, rules), rules);
+        if (wrong) return response({ success: false, error: wrong }, 400);
+        returnVisit = makeReturn(String(appointment.locationType || "").toUpperCase() === "CUSTOMER_LOCATION" ? "DELIVER" : "PICK_UP", appointment.returnDate, appointment.returnTime, rules);
       }
 
       // Phase 1 & 5: If settling an existing ServiceJobCard from Service POS, validate & guard against duplicate settlement
@@ -399,6 +428,7 @@ export const POST = withApiHandler(
         items: data.items,
         shippingAddress: data.shippingAddress,
         shippingMethod: data.shippingMethod,
+        serviceArea,
         promoCode: data.promoCode,
         notes: data.notes,
         trackingNumber: data.trackingNumber,
@@ -459,6 +489,30 @@ export const POST = withApiHandler(
             });
             const base = parseDurationStringToMinutes(listing?.duration) || 30;
             const serviceMinutes = base < 24 * 60 ? base : 30;
+            // Several services, or several of one: a dry cleaning order, or a cut and a beard trim.
+            const basket = data.items.length > 1 || Number(firstItem.quantity || 1) > 1;
+            const rows = basket
+              ? await prisma.marketplaceListings.findMany({
+                  where: { id: { in: data.items.map((i: any) => i.marketplaceListingId) }, companyId: result.order.companyId },
+                  select: { id: true, name: true, duration: true },
+                })
+              : [];
+            const priced = basket ? await prisma.orderItem.findMany({ where: { orderId: result.order.id }, select: { marketplaceListingId: true, price: true } }) : [];
+            const lines = data.items.map((i: any) => {
+              const row = rows.find((r) => r.id === i.marketplaceListingId);
+              const minutes = parseDurationStringToMinutes(row?.duration) || 0;
+              return {
+                marketplaceListingId: i.marketplaceListingId,
+                title: row?.name || "Service",
+                quantity: Number(i.quantity || 1),
+                unitPrice: Number(priced.find((p) => p.marketplaceListingId === i.marketplaceListingId)?.price || 0),
+                // Work measured in days happens after the visit, so it takes no time in the diary.
+                durationMinutes: minutes < 24 * 60 ? minutes : 0,
+              };
+            });
+            const areaFee = serviceArea ? Number(result.pricing?.shipping || 0) : 0;
+            const feeLine = areaFee > 0 ? [{ title: `${returnVisit ? "Collection and return" : "Travel"}: ${serviceArea}`, unitPrice: areaFee, durationMinutes: 0 }] : [];
+            const visitMinutes = lines.reduce((sum: number, l: any) => sum + l.durationMinutes * l.quantity, 0);
             const locationType = String(appointment.locationType || "").toLowerCase();
             const created = await createAuthoritativeServiceBooking({
               companyId: result.order.companyId,
@@ -473,7 +527,7 @@ export const POST = withApiHandler(
               pricingModel: firstItem.tierId ? "PACKAGE" : "FIXED",
               bookingDate: String(preCheckDate),
               startTime: preCheckStartTime,
-              durationMinutes: extras.minutes > 0 ? serviceMinutes + extras.minutes : undefined,
+              durationMinutes: basket ? Math.max(serviceMinutes, visitMinutes) + extras.minutes : extras.minutes > 0 ? serviceMinutes + extras.minutes : undefined,
               basePrice: Number(result.order.totalFinalPrice || 0),
               totalAmount: Number(result.order.totalFinalPrice || 0),
               totalIsFinal: true,
@@ -489,17 +543,23 @@ export const POST = withApiHandler(
                   : "ON_SITE",
               serviceAddress: String(appointment.address || (typeof data.shippingAddress === "string" ? data.shippingAddress : "")).slice(0, 300) || null,
               customerInstructions: String(incoming.customerInstructions || data.notes || "").slice(0, 1000) || null,
-              propertyDetails: firstItem.tierId ? { packageName: firstItem.tierId } : null,
-              notes: listing?.name || null,
-              items: extras.addons.length
+              propertyDetails:
+                firstItem.tierId || serviceArea || returnVisit
+                  ? { ...(firstItem.tierId ? { packageName: firstItem.tierId } : {}), ...(serviceArea ? { serviceArea, areaFee } : {}), ...(returnVisit ? { returnVisit } : {}) }
+                  : null,
+              notes: basket ? lines.map((l: any) => `${l.quantity} x ${l.title}`).join(", ").slice(0, 500) : listing?.name || null,
+              items: basket
+                ? [...lines, ...extras.addons.map((a: any) => ({ addonId: a.id, title: a.name, quantity: a.quantity, unitPrice: a.price, durationMinutes: a.durationMinutes })), ...feeLine]
+                : extras.addons.length || feeLine.length
                 ? [
                     {
                       marketplaceListingId: firstItem.marketplaceListingId,
                       title: `${listing?.name || "Service"}${firstItem.tierId ? ` (${firstItem.tierId})` : ""}`,
-                      unitPrice: Math.max(0, Number(result.order.totalFinalPrice || 0) - extras.total),
+                      unitPrice: Math.max(0, Number(result.order.totalFinalPrice || 0) - extras.total - areaFee),
                       durationMinutes: serviceMinutes,
                     },
                     ...extras.addons.map((a: any) => ({ addonId: a.id, title: a.name, quantity: a.quantity, unitPrice: a.price, durationMinutes: a.durationMinutes })),
+                    ...feeLine,
                   ]
                 : undefined,
               // Keyed by the checkout, not the order: two clicks can each create an order before either is saved.

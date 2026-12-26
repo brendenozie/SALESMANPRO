@@ -1,37 +1,42 @@
 'use client';
 
-import React from 'react';
+import React, { useRef } from 'react';
+import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline';
 import { EditableElement } from '@/components/website-builder/EditableElement';
-import { sectionText, useBookingSite } from '@/components/site/services/useBookingSite';
-import { Stars } from '@/components/site/services/siteParts';
-import { quotesOf } from '@/components/site/services/themeKit';
-import { HUB_COPY } from '@/lib/website-builder/registry/booking-copy';
-import SectionHead from '../SectionHead';
+import { quotesOf, Stars } from '@/components/site/services/siteParts';
+import { useBookingSite } from '@/components/site/services/useBookingSite';
+import { CARD, Heading, LINE, MUTED, WRAP } from '../../../parts';
 
-export default function TestimonialsSection({ testimonials, sectionContent }: { name?: string | null; testimonials?: any[] | null; themeSettings?: any; sectionContent?: any }) {
+/** A row of review cards to swipe through. Real customers only. */
+export default function TestimonialsSection({ testimonials, sectionContent }: { testimonials?: any[] | null; sectionContent?: any }) {
   const { info, store, editing } = useBookingSite();
-  const quotes = quotesOf(info.reviews.latest, testimonials?.length ? testimonials : store.testimonials).slice(0, 6);
+  const rail = useRef<HTMLDivElement>(null);
+  const quotes = quotesOf(info.reviews.latest, testimonials?.length ? testimonials : store.testimonials);
   if (!quotes.length && !editing) return null;
+  const move = (by: number) => rail.current?.scrollBy({ left: by * rail.current.clientWidth * 0.8, behavior: 'smooth' });
   return (
-    <section id="testimonials" className="scroll-mt-24 border-b border-neutral-200 bg-neutral-50 py-16 dark:border-neutral-800 dark:bg-neutral-950 lg:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="flex flex-wrap items-end justify-between gap-6">
-          <SectionHead target="bookings.home.testimonials" label="Testimonials" title={sectionText(sectionContent, 'title', undefined, '', HUB_COPY.testimonials.title)} description={sectionText(sectionContent, 'description', undefined, '', HUB_COPY.testimonials.description)} />
-          {info.reviews.average && <p className="flex items-center gap-2 text-lg font-bold text-neutral-950 dark:text-white"><Stars value={info.reviews.average} className="h-5 w-5" /> {info.reviews.average} from {info.reviews.count}</p>}
-        </div>
-        {!quotes.length && <p className="mt-8 rounded-2xl border border-dashed border-neutral-300 p-10 text-center text-neutral-700 dark:border-neutral-700 dark:text-neutral-300">Customer reviews appear here after completed bookings.</p>}
-        <div className="mt-10 columns-1 gap-5 sm:columns-2 lg:columns-3">
-          {quotes.map((q, i) => (
-            <figure key={q.id} className="mb-5 break-inside-avoid rounded-2xl border border-neutral-200 bg-white p-6 dark:border-neutral-800 dark:bg-neutral-900">
-              {q.rating ? <Stars value={q.rating} /> : null}
-              <EditableElement targetId={`home.testimonials.items.${i}.quote`} label={`Quote ${i + 1}`} type="textarea" defaultValue={q.quote}>
-                {(v) => <blockquote className="mt-3 leading-relaxed text-neutral-800 dark:text-neutral-200">{v}</blockquote>}
-              </EditableElement>
-              <figcaption className="mt-4 text-sm"><span className="font-bold text-neutral-950 dark:text-white">{q.name}</span>{q.note && <span className="block text-neutral-600 dark:text-neutral-400">{q.note}</span>}</figcaption>
-            </figure>
-          ))}
+    <section id="testimonials" className={`relative scroll-mt-24 overflow-hidden border-t bg-white py-14 sm:py-14 text-neutral-950 dark:bg-neutral-900/40 dark:text-white lg:py-28 ${LINE}`}>
+      <div className={WRAP}>
+        <div className="flex flex-wrap items-end justify-between gap-6"><Heading name="testimonials" label="Reviews" sectionContent={sectionContent} />
+          {quotes.length > 2 && <div className="flex gap-3">{([['Previous reviews', -1, ChevronLeftIcon], ['More reviews', 1, ChevronRightIcon]] as const).map(([label, by, Icon]) => <button key={label} type="button" onClick={() => move(by)} aria-label={label} className={`flex h-12 w-12 items-center justify-center rounded-full border ${LINE}`}><Icon className="h-6 w-6" /></button>)}</div>}</div>
+        {!quotes.length && <p className={`mt-10 rounded-3xl border border-dashed p-10 text-center ${LINE} ${MUTED}`}>Customer reviews appear here after completed bookings.</p>}
+        <div ref={rail} tabIndex={0} aria-label="Customer reviews" className="-mx-4 mt-12 flex snap-x gap-6 overflow-x-auto px-4 pb-4 sm:mx-0 sm:px-0">
+          {quotes.map((q) => {
+            const own = q.own !== undefined ? `home.testimonials.items.${q.own}` : '';
+            return (
+              <figure key={q.id} className={`relative flex w-[85%] shrink-0 snap-start flex-col justify-between overflow-hidden p-8 sm:w-[calc(50%-0.75rem)] ${CARD}`}>
+                <span aria-hidden className="absolute right-6 top-2 font-serif text-9xl leading-none text-[color:var(--accent)] opacity-15">”</span>
+                <div>{q.rating ? <Stars value={q.rating} className="h-5 w-5" /> : null}{own ? <EditableElement targetId={`${own}.quote`} label="Quote" type="textarea" defaultValue={q.quote}>{(v) => <blockquote className="mt-5 text-xl leading-relaxed">“{v}”</blockquote>}</EditableElement> : <blockquote className="mt-5 text-xl leading-relaxed">“{q.quote}”</blockquote>}</div>
+                <figcaption className={`mt-8 flex items-center gap-4 border-t pt-6 ${LINE}`}>
+                  {own ? <EditableElement targetId={`${own}.avatar`} label="Quote Photo" type="image" defaultValue={q.image || ''}>{(v) => <Avatar src={v} name={q.name} />}</EditableElement> : <Avatar name={q.name} />}
+                  <span>{own ? <EditableElement targetId={`${own}.authorName`} label="Quote Name" defaultValue={q.name}>{(v) => <b className="block">{v}</b>}</EditableElement> : <b className="block">{q.name}</b>}{own ? <EditableElement targetId={`${own}.role`} label="Quote Role" defaultValue={q.note}>{(v) => (v ? <span className={`text-sm ${MUTED}`}>{v}</span> : null)}</EditableElement> : <span className={`text-sm ${MUTED}`}>{q.note}</span>}</span>
+                </figcaption>
+              </figure>
+            );
+          })}
         </div>
       </div>
     </section>
   );
 }
+const Avatar = ({ src, name }: { src?: string; name: string }) => (src ? <img src={src} alt="" loading="lazy" className="h-12 w-12 rounded-full object-cover" /> : <span aria-hidden className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[color:var(--btn)] font-bold text-[color:var(--ink)]">{name.charAt(0)}</span>);

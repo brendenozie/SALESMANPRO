@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { inkOn } from './accent';
 import { XMarkIcon } from '@heroicons/react/24/outline';
 import type { BookingSiteInfo } from '@/lib/services/bookingSite';
 
@@ -92,14 +93,14 @@ export function FooterSignup({ slug, inputClass, buttonClass, color }: { slug: s
         <span className="sr-only">Email address</span>
         <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Email address" autoComplete="email" className={inputClass} />
       </label>
-      <button type="submit" disabled={busy} className={buttonClass} style={{ backgroundColor: color }}>{busy ? 'Sending…' : 'Sign up'}</button>
+      <button type="submit" disabled={busy} className={buttonClass} style={{ backgroundColor: color, color: inkOn(color) }}>{busy ? 'Sending…' : 'Sign up'}</button>
       {note && <p role="status" className={`text-sm ${note.ok ? 'text-green-700 dark:text-green-400' : 'text-red-700 dark:text-red-400'}`}>{note.text}</p>}
     </form>
   );
 }
 
 /** A dialog that closes with Escape or a click outside, and gives the focus back. */
-export function Dialog({ label, onClose, className, children }: { label: string; onClose: () => void; className: string; children: React.ReactNode }) {
+export function Dialog({ label, onClose, className, children, side = false, style }: { label: string; onClose: () => void; className: string; children: React.ReactNode; /** A drawer on the right instead of a box in the middle. */ side?: boolean; style?: React.CSSProperties }) {
   const box = useRef<HTMLDivElement>(null);
   const close = useRef(onClose);
   close.current = onClose;
@@ -128,8 +129,8 @@ export function Dialog({ label, onClose, className, children }: { label: string;
   }, []);
   // On the page itself, so no section, header or floating button can cover it.
   return createPortal(
-    <div className="fixed inset-0 z-[900] flex items-end justify-center bg-black/60 sm:items-center sm:p-6" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div ref={box} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} className={`relative max-h-[92dvh] w-full overflow-y-auto outline-none ${className}`}>
+    <div className={`fixed inset-0 z-[900] flex bg-black/60 ${side ? 'justify-end' : 'items-end justify-center sm:items-center sm:p-6'}`} style={style} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={label} tabIndex={-1} className={`relative w-full overflow-y-auto outline-none ${side ? 'h-[100dvh]' : 'max-h-[92dvh]'} ${className}`}>
         <button type="button" onClick={onClose} aria-label="Close" className="absolute right-3 top-3 z-10 rounded-full bg-white/90 p-2 text-gray-800 shadow-sm dark:bg-gray-800/90 dark:text-gray-100">
           <XMarkIcon className="h-5 w-5" />
         </button>
@@ -149,6 +150,16 @@ export function useSlides(count: number, paused: boolean): [number, (i: number) 
     return () => clearInterval(t);
   }, [count, paused, index]);
   return [count ? index % count : 0, setIndex];
+}
+
+export interface Quote { id: string; quote: string; name: string; note: string; rating: number | null; image?: string; own?: number }
+
+/** Reviews customers left after a completed booking, then quotes the business added itself. Never samples. */
+export function quotesOf(reviews: any[], testimonials?: any[] | null): Quote[] {
+  return [
+    ...reviews.map((r) => ({ id: r.id, quote: r.comment, name: r.name, note: r.service ? `Booked ${r.service}` : 'Verified booking', rating: r.rating })),
+    ...(testimonials || []).map((t: any, i: number) => ({ id: t.id || `t${i}`, own: i, quote: t.quote || t.content || '', name: t.authorName || t.author?.name || (typeof t.author === 'string' ? t.author : '') || 'Client', note: t.authorTitle || '', rating: t.rating ?? null, image: t.avatarUrl })),
+  ].filter((q) => q.quote);
 }
 
 /** Slides for a hero: what was published in the builder, otherwise the business's own. */

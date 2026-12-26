@@ -5,6 +5,13 @@
  * booking writer, so a saved rule means the same thing everywhere.
  */
 
+/** Where a booking can take place. For a dry cleaner, CUSTOMER_LOCATION means collecting from the customer. */
+export type ServicePlace = "ON_SITE" | "CUSTOMER_LOCATION" | "REMOTE";
+export const SERVICE_PLACES: ServicePlace[] = ["ON_SITE", "CUSTOMER_LOCATION", "REMOTE"];
+
+/** Somewhere the business travels to, and what it charges for it. */
+export interface ServiceArea { name: string; fee: number }
+
 export interface ServiceBookingPolicies {
   confirmationMode: "AUTO" | "MANUAL";
   minNoticeMinutes: number;
@@ -27,6 +34,12 @@ export interface ServiceBookingPolicies {
   depositPercent: number;
   /** Give a booking to the free person with the least work when the customer did not choose one. */
   autoAssignStaff: boolean;
+  /** Where customers may ask to be served. Never empty. */
+  servicePlaces: ServicePlace[];
+  /** Where the business travels to. Empty means anywhere, free. For a dry cleaner the fee covers collection and return. */
+  serviceAreas: ServiceArea[];
+  /** Orders of this much or more pay no area fee. 0 = the fee always applies. */
+  freeAreaFeeOver: number;
   timezoneOffsetMinutes: number;
 }
 
@@ -46,6 +59,9 @@ export const DEFAULT_BOOKING_POLICIES: ServiceBookingPolicies = {
   allowPayOnSite: true,
   depositPercent: 50,
   autoAssignStaff: false,
+  servicePlaces: SERVICE_PLACES,
+  serviceAreas: [],
+  freeAreaFeeOver: 0,
   timezoneOffsetMinutes: 180,
 };
 
@@ -58,6 +74,23 @@ function num(value: unknown, fallback: number, min: number, max: number): number
 const time = (value: unknown, fallback: string) =>
   typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value) ? value : fallback;
 
+const money = (value: unknown) => {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.min(1_000_000, Math.round(n * 100) / 100) : 0;
+};
+
+function areas(raw: unknown): ServiceArea[] {
+  const seen = new Set<string>();
+  return (Array.isArray(raw) ? raw : [])
+    .map((a: any) => ({ name: String(a?.name || "").trim().slice(0, 60), fee: money(a?.fee) }))
+    .filter((a) => a.name && !seen.has(a.name.toLowerCase()) && seen.add(a.name.toLowerCase()))
+    .slice(0, 60);
+}
+
+/** The saved area with this name, however the customer's page wrote it. */
+export const findServiceArea = (p: Pick<ServiceBookingPolicies, "serviceAreas">, name: unknown) =>
+  p.serviceAreas.find((a) => a.name.toLowerCase() === String(name || "").trim().toLowerCase());
+
 const bool = (value: unknown, fallback: boolean) => (typeof value === "boolean" ? value : fallback);
 
 export function normalizeBookingPolicies(raw: unknown): ServiceBookingPolicies {
@@ -69,6 +102,7 @@ export function normalizeBookingPolicies(raw: unknown): ServiceBookingPolicies {
     0,
     60 * 24 * 90
   );
+  const places = Array.isArray(src.servicePlaces) ? SERVICE_PLACES.filter((p) => src.servicePlaces.includes(p)) : [];
   return {
     confirmationMode: src.confirmationMode === "MANUAL" ? "MANUAL" : "AUTO",
     minNoticeMinutes,
@@ -89,6 +123,9 @@ export function normalizeBookingPolicies(raw: unknown): ServiceBookingPolicies {
     allowPayOnSite: bool(src.allowPayOnSite, d.allowPayOnSite),
     depositPercent: num(src.depositPercent, d.depositPercent, 1, 100),
     autoAssignStaff: bool(src.autoAssignStaff, d.autoAssignStaff),
+    servicePlaces: places.length ? places : [...d.servicePlaces],
+    serviceAreas: areas(src.serviceAreas),
+    freeAreaFeeOver: money(src.freeAreaFeeOver),
     timezoneOffsetMinutes: num(src.timezoneOffsetMinutes, d.timezoneOffsetMinutes, -720, 840),
   };
 }

@@ -24,7 +24,7 @@ const EMPTY: BookingSiteInfo = {
   hours: [], today: 0, openNow: false, closedDates: [], team: [],
   reviews: { average: null, count: 0, latest: [] },
   stats: { completed: 0, customers: 0 },
-  terms: { approvalNeeded: false, allowPayOnSite: true, allowCustomerCancel: false, allowCustomerReschedule: false, changeCutoffHours: 0 },
+  terms: { approvalNeeded: false, allowPayOnSite: true, allowCustomerCancel: false, allowCustomerReschedule: false, changeCutoffHours: 0, places: ['ON_SITE'], areas: [], freeAreaFeeOver: 0 },
 };
 
 const load = async (url: string): Promise<BookingSiteInfo> => {
@@ -44,7 +44,7 @@ export function useBookingSite(listings?: any[] | null) {
   const look = useServiceLook();
   const url = useStoreUrl();
   const store = (storeFormData || {}) as any;
-  const { data, error, isLoading } = useSWR(store.slug ? `/api/site/${encodeURIComponent(store.slug)}/booking-info` : null, load, { revalidateOnFocus: false, dedupingInterval: 60_000 });
+  const { data, error, isLoading } = useSWR(store.slug ? `/api/site/${encodeURIComponent(store.slug)}/booking-info` : null, load, { revalidateOnFocus: false, dedupingInterval: 60_000, fallbackData: store.bookingInfo || undefined });
 
   const source = listings?.length ? listings : store.marketplaceListings;
   const services: SiteService[] = useMemo(

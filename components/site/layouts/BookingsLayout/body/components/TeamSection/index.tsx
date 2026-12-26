@@ -2,33 +2,32 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { sectionText, useBookingSite } from '@/components/site/services/useBookingSite';
-import StaffPhoto from '@/components/site/services/StaffPhoto';
-import { HUB_COPY } from '@/lib/website-builder/registry/booking-copy';
-import SectionHead from '../SectionHead';
+import { ArrowRightIcon } from '@heroicons/react/24/outline';
+import Reveal from '@/components/site/services/Reveal';
+import { useBookingSite } from '@/components/site/services/useBookingSite';
+import { CARD, Heading, LINE, MUTED, PAGE, Picture, WRAP } from '../../../parts';
 
-/** The people customers can book. Set under Staff Schedules in the dashboard. */
+/** Each professional, with what they do and a way to book them. */
 export default function TeamSection({ sectionContent }: { sectionContent?: any }) {
-  const { look, info, page, services, editing } = useBookingSite();
+  const { info, services, page, editing } = useBookingSite();
   if (!info.team.length && !editing) return null;
   return (
-    <section id="team" className="scroll-mt-24 border-b border-neutral-200 bg-neutral-50 py-16 dark:border-neutral-800 dark:bg-neutral-950 lg:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <SectionHead target="bookings.home.team" label="Team" title={sectionText(sectionContent, 'title', undefined, '', HUB_COPY.team.title)} description={sectionText(sectionContent, 'description', undefined, '', HUB_COPY.team.description)} />
-        {!info.team.length && <p className="mt-8 rounded-2xl border border-dashed border-neutral-300 p-10 text-center text-neutral-700 dark:border-neutral-700 dark:text-neutral-300">Staff who take bookings appear here.</p>}
-        <ul className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+    <section id="team" className={`scroll-mt-24 py-14 sm:py-20 lg:py-28 ${PAGE}`}>
+      <div className={WRAP}>
+        <Heading name="team" label="Our people" sectionContent={sectionContent} />
+        {!info.team.length && <p className={`mt-10 rounded-3xl border border-dashed p-10 text-center ${LINE} ${MUTED}`}>Staff who take bookings appear here.</p>}
+        <ul className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {info.team.map((p) => {
-            const only = p.serviceIds.length === 1 ? services.find((s) => s.id === p.serviceIds[0] && s.open) : null;
+            const does = services.filter((s) => s.open && (!p.serviceIds.length || p.serviceIds.includes(s.id)));
             return (
-              <li key={p.id} className="flex gap-4 rounded-2xl border border-neutral-200 bg-white p-5 dark:border-neutral-800 dark:bg-neutral-900">
-                <StaffPhoto name={p.name} image={p.image} color={look.primary} className="h-16 w-16 text-lg" />
-                <div className="min-w-0">
-                  <h3 className="font-bold text-neutral-950 dark:text-white">{p.name}</h3>
-                  <p className="text-sm text-neutral-600 dark:text-neutral-400">{p.jobTitle}</p>
-                  {p.bio && <p className="mt-2 text-sm leading-relaxed text-neutral-700 dark:text-neutral-300">{p.bio}</p>}
-                  <Link href={only ? page('checkout', { listingId: only.id, staffId: p.id }) : page('services')} className="mt-2 inline-block text-sm font-semibold underline">Book {p.name.split(' ')[0]}</Link>
-                </div>
-              </li>
+              <li key={p.id}><Reveal className={`flex h-full flex-col p-7 ${CARD}`}>
+                <div className="flex items-center gap-5"><Picture src={p.image} name={p.name} className="h-20 w-20 shrink-0 rounded-2xl text-3xl" /><div><h3 className="text-xl font-extrabold tracking-tight">{p.name}</h3><p className="font-semibold text-[color:var(--accent)]">{p.jobTitle}</p></div></div>
+                {p.bio && <p className={`mt-5 leading-relaxed ${MUTED}`}>{p.bio}</p>}
+                {does.length > 0 && (
+                  <div className={`mt-auto pt-6`}><p className={`mb-2 text-sm font-semibold ${MUTED}`}>Book {p.name.split(' ')[0]} for</p>
+                    <ul className="space-y-1">{does.slice(0, 3).map((s) => <li key={s.id}><Link href={page('checkout', { listingId: s.id, staffId: p.id })} className={`flex items-center justify-between gap-3 border-t py-3 font-semibold hover:text-[color:var(--accent)] ${LINE}`}>{s.name}<ArrowRightIcon className="h-4 w-4 shrink-0" aria-hidden /></Link></li>)}</ul></div>
+                )}
+              </Reveal></li>
             );
           })}
         </ul>

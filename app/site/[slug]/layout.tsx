@@ -1,6 +1,6 @@
 import { notFound, redirect } from 'next/navigation';
 import { buildTenantUrl } from '@/lib/tenant/tenant-router';
-import { bookingInsteadOfShopPage, serviceBaseForTemplate } from '@/lib/services/serviceBase';
+import { BOOKING_TEMPLATE_IDS, bookingInsteadOfShopPage, serviceBaseForTemplate } from '@/lib/services/serviceBase';
 import { logisticsInsteadOfShopPage, LOGISTICS_TEMPLATE_ID } from '@/lib/logistics/sitePages';
 import { headers } from 'next/headers';
 import { resolveCanonicalHost } from '@/lib/seo/canonical-builder';
@@ -14,6 +14,7 @@ import { transformCompanyToStoreForm } from '@/utils/transformPrismaToStoreForm'
 import LoadingSpinner from '@/components/site/LoadingSpinner';
 import { SITE_CATEGORIES } from '@/utils/sitedata';
 import { findCompanyCached } from '@/lib/company-fetcher';
+import { getBookingSiteInfo } from '@/lib/services/bookingSite';
 import WhatsAppBubble from '@/components/WhatsAppBubble';
 
 import siteMetadata from '@/data/siteMetadata';
@@ -315,6 +316,10 @@ export default async function StoreLayout({ params, children }: StoreLayoutProps
 
   // Booking pages use it to stay in the theme's own folder and style.
   (storeFormData as any).templateId = canonicalTemplate.id;
+  // Hours, people and terms come with the page, so sections do not jump about when they arrive later.
+  if (BOOKING_TEMPLATE_IDS.includes(canonicalTemplate.id)) {
+    (storeFormData as any).bookingInfo = await getBookingSiteInfo(raw.id).catch(() => null);
+  }
 
   const isCoursesLogin = /(?:^|\/)courses\/login(?:\/|$)/i.test(currentPathname || "");
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
+import { inkOn } from './accent';
 
 /** A person's photo, or their initials when there is none or it does not load. */
 export default function StaffPhoto({ name, image, color, className = '' }: { name: string; image: string | null; color: string; className?: string }) {
@@ -11,7 +12,7 @@ export default function StaffPhoto({ name, image, color, className = '' }: { nam
   }
   const initials = name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
   return (
-    <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${className}`} style={{ backgroundColor: color }}>
+    <span aria-hidden className={`flex shrink-0 items-center justify-center rounded-full font-semibold text-white ${className}`} style={{ backgroundColor: color, color: inkOn(color) }}>
       {initials}
     </span>
   );

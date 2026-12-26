@@ -53,6 +53,9 @@ import * as schedulesApi from "../app/api/services/schedules/route";
 import * as policiesApi from "../app/api/services/policies/route";
 import * as ordersApi from "../app/api/shop/serviceOrders/route";
 import * as infoApi from "../app/api/site/[slug]/booking-info/route";
+import * as quoteApi from "../app/api/services/quote/route";
+import { fetchUnifiedBookingsForCompany } from "../lib/services/unifiedBookingsReader";
+import { garmentProgress } from "../components/site/services/garmentProgress";
 
 const notices: any[] = [];
 (NotificationService as any).publishEvent = async (e: any) => (notices.push(e), { success: true });
@@ -278,12 +281,110 @@ async function run() {
     assert.equal(new Set(people.map((p: any) => p.assignedStaffId)).size, 2, "each has their own therapist");
   });
 
+  await check("G1 a dry cleaning order: many garments, collection, one garment ticket the customer can follow", async () => {
+    const b = await business("dry");
+    const suit = await prisma.marketplaceListings.create({ data: { companyId: b.id, name: "Suit", itemType: "SERVICE", subCategory: {}, sellingPrice: 900, finalPrice: 900, quantity: 0, duration: "2 days", status: "ACTIVE" } as any });
+    const shirt = await prisma.marketplaceListings.create({ data: { companyId: b.id, name: "Shirt", itemType: "SERVICE", subCategory: {}, sellingPrice: 200, finalPrice: 200, quantity: 0, duration: "1 day", status: "ACTIVE" } as any });
+    const quote = await call(quoteApi.GET, "GET", { query: { companyId: b.id, items: `${suit.id}:2,${shirt.id}:3` } });
+    assert.deepEqual([quote.status, quote.json.data.total, quote.json.data.turnaround, quote.json.data.durationMinutes], [200, 2400, "2 days", 30], JSON.stringify(quote.json));
+    const order = (extra: any = {}) => call(ordersApi.POST, "POST", { body: { companyId: b.id, listingId: suit.id, items: [{ listingId: suit.id, quantity: 2, price: 1 }, { listingId: shirt.id, quantity: 3, price: 1 }], paymentOption: "cod", customerInstructions: "Wine on the left sleeve", billing: { name: "Wanjiku Kamau", email: "w@example.com", phone: "0712345678" }, appointment: { date: DAY, timeSlot: "10:00", locationType: "CUSTOMER_LOCATION", address: "Rose Avenue 12", ...extra } } });
+    const made = await order();
+    assert.equal(made.status, 201, JSON.stringify(made.json));
+    const { serviceBooking: bk, trackingToken } = made.json.data;
+    assert.equal(bk.totalAmount, 2400, "the server's prices, not the ones sent");
+    const row = await prisma.serviceBooking.findUniqueOrThrow({ where: { id: bk.id }, include: { items: { orderBy: { createdAt: "asc" } } } });
+    assert.deepEqual(row.items.map((i: any) => [i.title, i.quantity, i.totalPrice]).sort(), [["Shirt", 3, 600], ["Suit", 2, 1800]]);
+    assert.deepEqual([row.vertical, row.serviceAddress, row.durationMinutes], ["DRYCLEANING_LAUNDRY", "Rose Avenue 12", 30], "two days of cleaning do not fill the diary");
+    const diary = await fetchUnifiedBookingsForCompany(b.id, { limit: 10 });
+    assert.match(diary.find((x) => x.id === bk.id)!.serviceName, /2 x Suit/);
+    assert.equal((await patch(b, b.owner.token, { id: bk.id, status: "CHECKED_IN" })).status, 200);
+    const card = await prisma.serviceJobCard.findFirstOrThrow({ where: { bookingId: bk.id } });
+    assert.deepEqual((card.servicePayload as any).garments.map((g: any) => [g.type, g.qty]).sort(), [["Shirt", 3], ["Suit", 2]]);
+    const step = async () => { const d = (await call(publicApi.GET, "GET", { query: { token: trackingToken } })).json.data; const p = garmentProgress(d.booking, d.jobCard); return p.steps[p.at]; };
+    assert.equal(await step(), "Collected");
+    for (const [stage, words] of [["WASHING", "Cleaning"], ["READY_FOR_COLLECTION", "Ready"], ["DISPATCHED", "On its way back"], ["DELIVERED", "With you"]]) {
+      await prisma.serviceJobCard.update({ where: { id: card.id }, data: { stage: stage as any } });
+      assert.equal(await step(), words, stage);
+    }
+  });
+
+  await check("G2 customers are only offered, and can only use, the places a business serves", async () => {
+    const b = await business("barber");
+    assert.deepEqual((await info(b)).json.data.terms.places, ["ON_SITE", "CUSTOMER_LOCATION", "REMOTE"], "nothing changes until the business says so");
+    const saved = await call(policiesApi.PATCH, "PATCH", { token: b.owner.token, body: { companyId: b.id, servicePlaces: ["ON_SITE", "MOON"] } });
+    assert.deepEqual(saved.json.data.servicePlaces, ["ON_SITE"]);
+    assert.deepEqual((await info(b)).json.data.terms.places, ["ON_SITE"]);
+    const at = (locationType: string, timeSlot: string) => call(ordersApi.POST, "POST", { body: { companyId: b.id, listingId: b.listing, paymentOption: "cod", billing: { name: "Ann Otieno", email: "a@example.com", phone: "0712345678" }, appointment: { date: DAY, timeSlot, locationType } } });
+    assert.equal((await at("CUSTOMER_LOCATION", "10:00")).status, 400);
+    assert.equal((await at("ON_SITE", "10:00")).status, 201);
+  });
+
+  await check("G3 a basket cannot carry another business's service or one that is not offered", async () => {
+    const [a, b] = [await business("dry"), await business("dry")];
+    assert.equal((await call(quoteApi.GET, "GET", { query: { companyId: a.id, items: `${a.listing}:1,${b.listing}:1` } })).status, 409);
+    const mixed = await call(ordersApi.POST, "POST", { body: { companyId: a.id, listingId: a.listing, items: [{ listingId: a.listing, quantity: 1 }, { listingId: b.listing, quantity: 1 }], paymentOption: "cod", billing: { name: "Ann Otieno", email: "a@example.com", phone: "0712345678" }, appointment: { date: DAY, timeSlot: "10:00" } } });
+    assert.ok(mixed.status >= 400, String(mixed.status));
+    assert.equal(await prisma.serviceBooking.count({ where: { companyId: a.id } }), 0);
+  });
+
+  await check("G4 collection areas: the server adds the fee once, everywhere the same, and free over the limit", async () => {
+    const b = await business("dry", { serviceAreas: [{ name: "Kilimani", fee: 200 }, { name: "Karen", fee: 450 }], freeAreaFeeOver: 5000 });
+    const suit = await prisma.marketplaceListings.create({ data: { companyId: b.id, name: "Suit", itemType: "SERVICE", subCategory: {}, sellingPrice: 900, finalPrice: 900, quantity: 0, duration: "2 days", status: "ACTIVE" } as any });
+    const quote = (q: number, area?: string) => call(quoteApi.GET, "GET", { query: { companyId: b.id, items: `${suit.id}:${q}`, ...(area ? { area } : {}) } });
+    assert.deepEqual([(await quote(2, "karen")).json.data.total, (await quote(2)).json.data.total, (await quote(6, "Karen")).json.data.total], [2250, 1800, 5400]);
+    assert.equal((await quote(2, "Mombasa")).status, 400);
+    const order = (appointment: any) => call(ordersApi.POST, "POST", { body: { companyId: b.id, listingId: suit.id, items: [{ listingId: suit.id, quantity: 2 }], paymentOption: "cod", billing: { name: "Ann Otieno", email: "a@example.com", phone: "0712345678" }, appointment: { date: DAY, timeSlot: "10:00", address: "Rose Avenue 12", ...appointment } } });
+    assert.equal((await order({ locationType: "CUSTOMER_LOCATION" })).status, 400, "an area is needed");
+    assert.equal((await order({ locationType: "CUSTOMER_LOCATION", area: "Mombasa" })).status, 400);
+    const made = await order({ locationType: "CUSTOMER_LOCATION", area: "Kilimani", areaFee: 0, returnDate: dayAhead(5), returnTime: "11:00" });
+    assert.equal(made.status, 201, JSON.stringify(made.json));
+    const row = await prisma.serviceBooking.findUniqueOrThrow({ where: { id: made.json.data.serviceBooking.id }, include: { items: true, order: true } });
+    assert.deepEqual([row.totalAmount, row.order!.totalFinalPrice, row.items.reduce((n: number, i: any) => n + i.totalPrice, 0)], [2000, 2000, 2000]);
+    const dropped = await order({ locationType: "ON_SITE", area: "Karen", timeSlot: "12:00" });
+    assert.equal(dropped.json.data.serviceBooking.totalAmount, 1800, "no fee when the customer comes in");
+    const haircut = await business("barber", { serviceAreas: [{ name: "Karen", fee: 450 }] });
+    const visit = await call(ordersApi.POST, "POST", { body: { companyId: haircut.id, listingId: haircut.listing, paymentOption: "cod", billing: { name: "Ann Otieno", email: "a@example.com", phone: "0712345678" }, appointment: { date: DAY, timeSlot: "10:00", locationType: "CUSTOMER_LOCATION", address: "Karen Road", area: "Karen" } } });
+    assert.equal(visit.json.data.serviceBooking.totalAmount, 3450, "a home visit too");
+    assert.equal((await prisma.serviceBooking.findUniqueOrThrow({ where: { id: visit.json.data.serviceBooking.id } })).durationMinutes, 60);
+  });
+
+  await check("G5 the return of clean clothes: not before they are ready, never on a closed day, and it follows the order", async () => {
+    const shut = new Date(`${dayAhead(6)}T00:00:00Z`).getUTCDay();
+    const b = await business("dry", { closedDays: [shut] });
+    await prisma.marketplaceListings.update({ where: { id: b.listing }, data: { duration: "2 days" } });
+    const order = (returnDate?: string, returnTime = "11:00", timeSlot = "10:00") => call(ordersApi.POST, "POST", { body: { companyId: b.id, listingId: b.listing, paymentOption: "cod", billing: { name: "Ann Otieno", email: "a@example.com", phone: "0712345678" }, appointment: { date: DAY, timeSlot, locationType: "CUSTOMER_LOCATION", address: "Rose Avenue 12", ...(returnDate ? { returnDate, returnTime } : {}) } } });
+    for (const [d, t] of [[dayAhead(4), "11:00"], [dayAhead(6), "11:00"], [dayAhead(5), "23:00"], ["soon", "11:00"], [dayAhead(200), "11:00"]]) assert.equal((await order(d, t)).status, 400, `${d} ${t}`);
+    assert.equal((await order(undefined, "", "14:00")).status, 201, "older apps send none");
+    const made = await order(dayAhead(5));
+    assert.equal(made.status, 201, JSON.stringify(made.json));
+    const { serviceBooking: bk, trackingToken } = made.json.data;
+    assert.deepEqual([bk.returnVisit.method, bk.returnVisit.date, bk.returnVisit.startTime], ["DELIVER", dayAhead(5), "11:00"]);
+    const seenBy = async () => (await call(publicApi.GET, "GET", { query: { token: trackingToken } })).json.data;
+    assert.equal((await seenBy()).booking.returnVisit.date, dayAhead(5));
+
+    const moved = await patch(b, b.owner.token, { id: bk.id, newDate: dayAhead(4), newStartTime: "10:00" });
+    assert.equal(moved.status, 200, JSON.stringify(moved.json));
+    assert.equal((await seenBy()).booking.returnVisit.date, dayAhead(7), "a day later would be the closed day, so the next open one");
+
+    assert.equal((await patch(b, b.one.token, { id: bk.id, action: "SET_RETURN", returnDate: dayAhead(8), returnTime: "15:00" })).status, 404, "not their booking");
+    assert.equal((await patch(b, b.owner.token, { id: bk.id, status: "CHECKED_IN" })).status, 200);
+    const card = () => prisma.serviceJobCard.findFirstOrThrow({ where: { bookingId: bk.id } });
+    assert.equal((await card()).estimatedReadyDate!.toISOString(), `${dayAhead(7)}T08:00:00.000Z`, "11:00 in Nairobi");
+    assert.equal((await patch(b, b.owner.token, { id: bk.id, action: "SET_RETURN", returnDate: dayAhead(6), returnTime: "15:00" })).status, 400, "closed");
+    const set = await patch(b, b.owner.token, { id: bk.id, action: "SET_RETURN", returnDate: dayAhead(8), returnTime: "15:00" });
+    assert.equal(set.status, 200, JSON.stringify(set.json));
+    assert.equal((await card()).estimatedReadyDate!.toISOString(), `${dayAhead(8)}T12:00:00.000Z`);
+    const after = await seenBy();
+    assert.equal(after.booking.returnVisit.startTime, "15:00");
+    assert.ok(after.booking.messages.some((m: any) => /bring your clothes back/.test(m.text)), "the customer is told");
+  });
+
   await check("F1 every link and builder page of all four themes leads to a page that exists", () => {
     const folder = path.join(ROOT, "app/site/[slug]");
     const has = (p: string) => existsSync(path.join(folder, p.replace(/^\//, ""), "page.tsx"));
     const walk = (dir: string): string[] => readdirSync(dir).flatMap((f) => (statSync(path.join(dir, f)).isDirectory() ? walk(path.join(dir, f)) : [path.join(dir, f)]));
     for (const theme of ["BookingsLayout", "SalonBookingsLayout", "BarbershopBookingsLayout", "DrycleaningBookingsLayout"]) {
-      for (const file of [...walk(path.join(ROOT, "components/site/layouts", theme)), path.join(ROOT, "components/site/services/themeKit.tsx")]) {
+      for (const file of walk(path.join(ROOT, "components/site/layouts", theme))) {
         const src = readFileSync(file, "utf8");
         for (const m of src.matchAll(/\bpage\('([\w-]+)'/g)) assert.ok(has(`bookings/${m[1]}`), `${file}: page('${m[1]}')`);
         for (const m of src.matchAll(/\burl\('(\/bookings\/[\w-]+)'/g)) assert.ok(has(m[1]), `${file}: ${m[1]}`);
@@ -351,14 +452,16 @@ async function run() {
       const plain = show(Site, tpl);
       assert.ok(plain.includes("Quiet Facial") && plain.includes("5,500") && plain.includes("1 hour"), `${tpl}: real services`);
       const words = plain.replace(/<[^>]+>/g, " ");
+      // Headings are set in two styles, so read them without their tags.
+      const read = (html: string) => html.replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
       assert.equal(/Sarah L\.|SwiftServe|4\.9|verified bookings|24\/7|Starter|Enterprise|guarantee/i.exec(words)?.[0], undefined, `${tpl}: no sample text`);
       assert.equal(/<(?:img|video)[^>]*(?:unsplash|placehold)[^>]*>/i.exec(plain)?.[0], undefined, `${tpl}: no sample photos`);
       assert.ok(!plain.includes("No times are free"), `${tpl}: does not look full before the diary has loaded`);
-      assert.ok(show(Site, tpl, {}, { overrides: { [headline]: "Rest starts here" } }).includes("Rest starts here"), `${tpl}: an edit shows on the website`);
+      assert.ok(read(show(Site, tpl, {}, { overrides: { [headline]: "Rest starts here" } })).includes("Rest starts here"), `${tpl}: an edit shows on the website`);
 
       const sections = list.map((s: any) => ({ id: `sec-${s.id}`, type: s.type, component: s.component, isVisible: !s.id.endsWith("-faqs"), content: ["MessagesSection", "MassageFeatures"].includes(s.component) ? { title: "What we do best" } : { ...s.defaultContent } }));
       const published = show(Site, tpl, { sections });
-      assert.ok(published.includes("What we do best"), `${tpl}: text typed in the side panel`);
+      assert.ok(read(published).includes("What we do best"), `${tpl}: text typed in the side panel`);
       assert.ok(!published.includes('id="faq"'), `${tpl}: a hidden section is gone`);
 
       const editor = show(Site, tpl, { sections: sections.map((s: any) => ({ ...s, isVisible: true })) }, { editor: true });

@@ -54,6 +54,8 @@ export type PricingRequest = {
   serviceMode?: string | null;
   /** Restaurants: one of the store's delivery areas. */
   deliveryZone?: string | null;
+  /** Services at the customer's address: one of the business's areas. Adds its fee. */
+  serviceArea?: string | null;
   companyId: string;
   items: PricingItemInput[];
 

@@ -39,7 +39,7 @@
 | --- | --- | --- | --- | --- |
 | Blog and content | Implemented | `lib/blog/`, `app/site/[slug]/blog/` | `npm run test:blog` (passed 2026-12-23) | Report: [blog-content-certification](../blog-content-certification.md) |
 | Services and bookings | Implemented | `lib/services/` | `npm run test:services` (passed 2026-12-23) | Coexists with older booking models |
-| Booking & Appointments websites (hub, salon, barbershop, dry cleaning), admin and staff | Implemented | `docs/booking-appointments.md` | `npm run test:bookings` (passed 2026-12-25) | Live gateways and message delivery not tried |
+| Booking & Appointments websites (hub, salon, barbershop, dry cleaning), admin and staff | Implemented | `docs/booking-appointments.md` | `npm run test:bookings` (passed 2026-12-26) | Live gateways and message delivery not tried. Return times for clothes do not hold a place in the diary |
 | Delivery & Logistics: website, bookings, dispatch, drivers, tracking, payments | Implemented | `lib/logistics/`, `docs/logistics.md` | `npm run test:logistics` (passed 2026-12-25) | Live gateways and message delivery not tried. No warehouse screens: transfers between locations are not recorded |
 | School management | Implemented | `lib/school/`, `app/school/`, `app/admin/[slug]/teacher*`, `parent*`, `student*` | `npm run test:school` | [Report](../school-management-certification.md) |
 | Online courses: website, payments, learning, marking, certificates, instructors | Implemented | `lib/lms/`, `lib/education/` | `npm run test:online-courses` (passed 2026-12-25) | Live gateways and message delivery not tried. No recurring course subscriptions. Report: [online-courses-certification](../online-courses-certification.md) |

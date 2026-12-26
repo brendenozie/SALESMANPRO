@@ -20,6 +20,8 @@ import {
 import { bookingTrackingUrl, deliverToCustomer } from "@/lib/services/bookingNotifier";
 import { SERVICE_BASE_SELECT } from "@/lib/services/storefrontBase";
 import { addBookingMessage } from "@/lib/services/bookingMessages";
+import { normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
+import { makeReturn, returnProblem } from "@/lib/services/returnVisit";
 import { getBookingBalance } from "@/lib/services/bookingBalance";
 import { buildSignedTrackingToken } from "@/lib/services/trackingToken";
 // Completes the payment through syncAuthoritativePayment and keeps order, payment and booking together.
@@ -319,12 +321,41 @@ export const PATCH = withApiHandler(
         select: { id: true },
       });
       if (!mine) return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
-      if (isRescheduleRequest || action === "DECLINE_RESCHEDULE" || Array.isArray(crewStaffIds) || (status && !OWN_BOOKING_STATUSES.has(String(status)))) {
+      if (isRescheduleRequest || action === "DECLINE_RESCHEDULE" || action === "SET_RETURN" || Array.isArray(crewStaffIds) || (status && !OWN_BOOKING_STATUSES.has(String(status)))) {
         return NextResponse.json(
           { success: false, error: "You can update progress on your own appointments. Ask a manager for other changes." },
           { status: 403 }
         );
       }
+    }
+
+    // When the clean clothes go back. Staff may choose any open day, sooner than the website would offer too.
+    if (action === "SET_RETURN") {
+      const booking = await prisma.serviceBooking.findFirst({ where: { id, companyId }, include: { company: { select: { serviceBookingPolicies: true } } } });
+      if (!booking) return NextResponse.json({ success: false, error: "Booking not found" }, { status: 404 });
+      if (["COMPLETED", "CANCELLED", "REJECTED", "NO_SHOW", "EXPIRED"].includes(booking.status)) {
+        return NextResponse.json({ success: false, error: "This order is closed." }, { status: 409 });
+      }
+      const rules = normalizeBookingPolicies(booking.company?.serviceBookingPolicies);
+      const wrong = returnProblem(body.returnDate, body.returnTime, booking.bookingDate.toISOString().slice(0, 10), rules);
+      if (wrong) return NextResponse.json({ success: false, error: wrong }, { status: 400 });
+      const visit = makeReturn(booking.serviceLocationType === "CUSTOMER_LOCATION" ? "DELIVER" : "PICK_UP", body.returnDate, body.returnTime, rules);
+      await prisma.serviceBooking.update({
+        where: { id },
+        data: {
+          propertyDetails: { ...((booking.propertyDetails as any) || {}), returnVisit: visit },
+          auditHistory: [
+            ...(Array.isArray(booking.auditHistory) ? (booking.auditHistory as any[]) : []),
+            { actorId: context.user?.id || "STAFF", actorRole: context.user?.role || "ADMIN", fromStatus: booking.status, toStatus: booking.status, reason: `Return set to ${visit.date} ${visit.startTime}`, timestamp: new Date().toISOString() },
+          ],
+        } as any,
+      });
+      const cards = await prisma.serviceJobCard.findMany({ where: { bookingId: id, companyId, stage: { notIn: ["COMPLETED", "CANCELLED", "DELIVERED"] } }, select: { id: true } });
+      for (const card of cards) await prisma.serviceJobCard.update({ where: { id: card.id }, data: { estimatedReadyDate: new Date(visit.at) } });
+      // The customer hears about it the way they hear about everything else.
+      const day = new Date(`${visit.date}T00:00:00.000Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+      await addBookingMessage({ bookingId: id, companyId, from: "BUSINESS", name: (context.user as any)?.name || "Team", text: visit.method === "DELIVER" ? `We will bring your clothes back on ${day} at ${visit.startTime}.` : `Your clothes will be ready to pick up on ${day} from ${visit.startTime}.` }).catch(() => {});
+      return NextResponse.json({ success: true, data: { id, returnVisit: visit } });
     }
 
     if (action === "NOTE") {

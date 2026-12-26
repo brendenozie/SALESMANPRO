@@ -6,7 +6,7 @@ export default function DrycleaningBookingsHeaderLayout({ children }: { params: 
   return (
     <>
       <Header />
-      <section className="bg-slate-50 dark:bg-slate-950">{children}</section>
+      <section className="bg-slate-50 dark:bg-[#070a12]">{children}</section>
       <Footer />
     </>
   );

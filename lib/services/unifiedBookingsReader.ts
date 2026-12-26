@@ -95,6 +95,7 @@ export async function fetchUnifiedBookingsForCompany(
         include: {
           marketplaceListing: { select: { id: true, name: true } },
           assignedStaff: { select: { id: true, jobTitle: true, user: { select: { name: true } } } },
+          items: { where: { marketplaceListingId: { not: null } }, select: { title: true, quantity: true }, orderBy: { createdAt: "asc" } },
           jobCards: {
             where: { stage: { not: "CANCELLED" } },
             select: { id: true, jobNumber: true, stage: true },
@@ -166,7 +167,8 @@ export async function fetchUnifiedBookingsForCompany(
       customerPhone: b.customerPhone || "",
       customerEmail: b.customerEmail || "",
       consumerId: b.consumerId || null,
-      serviceName: b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
+      // A basket is named by everything in it, so staff see what to expect.
+      serviceName: b.items?.length > 1 ? b.items.map((i: any) => `${i.quantity > 1 ? `${i.quantity} x ` : ""}${i.title}`).join(", ") : b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
       vertical: b.vertical || "GENERAL_SERVICE",
       pricingModel: b.pricingModel || "FIXED",
       customerPackageId: b.customerPackageId || null,

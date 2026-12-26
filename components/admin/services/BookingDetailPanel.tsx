@@ -30,6 +30,7 @@ export default function BookingDetailPanel({ bookingId, companyId, staffList, on
   const [reply, setReply] = useState('');
   const [method, setMethod] = useState('CASH');
   const [move, setMove] = useState<{ date: string; time: string } | null>(null);
+  const [back, setBack] = useState<{ date: string; time: string } | null>(null);
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/services/bookings?companyId=${companyId}&id=${bookingId}`);
@@ -45,6 +46,7 @@ export default function BookingDetailPanel({ bookingId, companyId, staffList, on
     setB(null);
     setNote(null);
     setMove(null);
+    setBack(null);
     setReply('');
     setTeamNote('');
     load().catch(() => setMissing(true));
@@ -113,7 +115,7 @@ export default function BookingDetailPanel({ bookingId, companyId, staffList, on
         <Title>Customer</Title>
         <p className="font-medium text-slate-900 dark:text-slate-100">{b.customerName}</p>
         <p><a className="underline" href={`tel:${b.customerPhone}`}>{b.customerPhone}</a>{b.customerEmail ? ` - ${b.customerEmail}` : ''}</p>
-        <p className="mt-2">{PLACE[b.serviceLocationType] || words(b.serviceLocationType)}{b.serviceAddress ? `: ${b.serviceAddress}` : ''}</p>
+        <p className="mt-2">{PLACE[b.serviceLocationType] || words(b.serviceLocationType)}{b.serviceAddress ? `: ${b.serviceAddress}` : ''}{b.propertyDetails?.serviceArea ? ` (${b.propertyDetails.serviceArea})` : ''}</p>
         {b.customerInstructions && <p className="mt-2 whitespace-pre-line rounded-lg bg-slate-50 p-3 dark:bg-slate-900">{b.customerInstructions}</p>}
         <p className="mt-2 text-slate-500 dark:text-slate-400">Reference {b.bookingReference}, via {words(b.channel)}{b.propertyDetails?.packageName ? `, ${b.propertyDetails.packageName} package` : ''}</p>
       </section>
@@ -140,6 +142,22 @@ export default function BookingDetailPanel({ bookingId, companyId, staffList, on
             <input aria-label="New time" type="time" className={field} value={move.time} onChange={(e) => setMove({ ...move, time: e.target.value })} />
             <button type="button" className={button} disabled={Boolean(busy)} onClick={async () => { if (await act('move', { newDate: move.date, newStartTime: move.time }, 'Moved. The customer has been told.')) setMove(null); }}>Save</button>
             <button type="button" className="px-2 text-sm underline" onClick={() => setMove(null)}>Cancel</button>
+          </div>
+        )}
+        {(b.propertyDetails?.returnVisit || b.vertical === 'DRYCLEANING_LAUNDRY') && (
+          <div className="mt-3">
+            <p>
+              {b.propertyDetails?.returnVisit ? `${b.propertyDetails.returnVisit.method === 'DELIVER' ? 'Bring clothes back' : 'Customer picks up'}: ${b.propertyDetails.returnVisit.date} ${b.propertyDetails.returnVisit.startTime}` : 'No return time agreed'}
+              {open && access.schedule && !back && <button type="button" className={`ml-2 ${button}`} onClick={() => setBack({ date: b.propertyDetails?.returnVisit?.date || String(b.bookingDate).slice(0, 10), time: b.propertyDetails?.returnVisit?.startTime || b.startTime })}>Change return</button>}
+            </p>
+            {back && (
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <input aria-label="Return date" type="date" className={field} value={back.date} onChange={(e) => setBack({ ...back, date: e.target.value })} />
+                <input aria-label="Return time" type="time" className={field} value={back.time} onChange={(e) => setBack({ ...back, time: e.target.value })} />
+                <button type="button" className={button} disabled={Boolean(busy)} onClick={async () => { if (await act('return', { action: 'SET_RETURN', returnDate: back.date, returnTime: back.time }, 'Return time saved. The customer will be sent a message.')) setBack(null); }}>Save</button>
+                <button type="button" className="px-2 text-sm underline" onClick={() => setBack(null)}>Cancel</button>
+              </div>
+            )}
           </div>
         )}
         {b.jobCards?.length > 0 && (
