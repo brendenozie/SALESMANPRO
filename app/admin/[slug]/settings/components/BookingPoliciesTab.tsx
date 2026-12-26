@@ -18,6 +18,9 @@ interface BookingPolicies {
   allowPayOnSite: boolean;
   depositPercent: number;
   autoAssignStaff: boolean;
+  servicePlaces: string[];
+  serviceAreas: { name: string; fee: number }[];
+  freeAreaFeeOver: number;
 }
 
 const DEFAULT_STATE: BookingPolicies = {
@@ -35,7 +38,16 @@ const DEFAULT_STATE: BookingPolicies = {
   allowPayOnSite: true,
   depositPercent: 50,
   autoAssignStaff: false,
+  servicePlaces: ['ON_SITE', 'CUSTOMER_LOCATION', 'REMOTE'],
+  serviceAreas: [],
+  freeAreaFeeOver: 0,
 };
+
+const PLACES = [
+  ['ON_SITE', 'At our premises'],
+  ['CUSTOMER_LOCATION', 'At the customer (visits, collection)'],
+  ['REMOTE', 'Online or by phone'],
+];
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -263,6 +275,52 @@ export function BookingPoliciesTab({
             ))}
           </div>
         </div>
+        <fieldset>
+          <legend className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">Where customers can be served</legend>
+          <div className="space-y-2">
+            {PLACES.map(([id, label]) => {
+              const on = policies.servicePlaces.includes(id);
+              return (
+                <label key={id} className="flex items-center gap-2.5 text-sm text-gray-700 dark:text-gray-300">
+                  <input
+                    type="checkbox"
+                    checked={on}
+                    disabled={on && policies.servicePlaces.length === 1}
+                    onChange={() => setPolicies((p) => ({ ...p, servicePlaces: on ? p.servicePlaces.filter((x) => x !== id) : [...p.servicePlaces, id] }))}
+                    className="h-4 w-4 rounded accent-[var(--primary-color)]"
+                  />
+                  {label}
+                </label>
+              );
+            })}
+          </div>
+          <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">Your website and checkout offer only these.</p>
+        </fieldset>
+        {policies.servicePlaces.includes('CUSTOMER_LOCATION') && (
+          <fieldset>
+            <legend className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">Areas you travel to, and the fee</legend>
+            <div className="space-y-2">
+              {policies.serviceAreas.map((a, i) => {
+                const set = (change: Partial<typeof a>) => setPolicies((p) => ({ ...p, serviceAreas: p.serviceAreas.map((x, n) => (n === i ? { ...x, ...change } : x)) }));
+                const box = 'rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-2 text-sm bg-white dark:bg-gray-900 dark:text-gray-100';
+                return (
+                  <div key={i} className="flex gap-2">
+                    <input aria-label={`Area ${i + 1}`} value={a.name} maxLength={60} placeholder="e.g. Kilimani" onChange={(e) => set({ name: e.target.value })} className={`min-w-0 flex-1 ${box}`} />
+                    <input aria-label={`Fee for area ${i + 1}`} type="number" min={0} value={a.fee} onChange={(e) => set({ fee: Math.max(0, Number(e.target.value) || 0) })} className={`w-24 ${box}`} />
+                    <button type="button" aria-label={`Remove ${a.name || `area ${i + 1}`}`} onClick={() => setPolicies((p) => ({ ...p, serviceAreas: p.serviceAreas.filter((_, n) => n !== i) }))} className="px-2 text-gray-500">×</button>
+                  </div>
+                );
+              })}
+              <button type="button" onClick={() => setPolicies((p) => ({ ...p, serviceAreas: [...p.serviceAreas, { name: '', fee: 0 }] }))} className="text-sm font-semibold underline text-gray-700 dark:text-gray-300">Add an area</button>
+            </div>
+            <p className="text-xs text-gray-500 mt-1 dark:text-gray-400">Customers must choose one. With no areas, you go anywhere for free. For laundry, the fee covers collection and return.</p>
+            {policies.serviceAreas.length > 0 && (
+              <label className="mt-3 block text-sm text-gray-700 dark:text-gray-300">No fee for orders of at least (0 = always charge)
+                <input type="number" min={0} value={policies.freeAreaFeeOver} onChange={(e) => setPolicies((p) => ({ ...p, freeAreaFeeOver: Math.max(0, Number(e.target.value) || 0) }))} className="mt-1 w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3 py-2 text-sm bg-white dark:bg-gray-900 dark:text-gray-100" />
+              </label>
+            )}
+          </fieldset>
+        )}
         <div>
           <label htmlFor="change-cutoff" className="block text-sm font-semibold text-gray-700 mb-1.5 dark:text-gray-300">Customers can change a booking until (hours before)</label>
           <input id="change-cutoff" type="number" min={0} max={720} value={policies.changeCutoffHours} onChange={(e) => setPolicies((p) => ({ ...p, changeCutoffHours: Math.max(0, Number(e.target.value) || 0) }))} className="w-full rounded-xl border border-gray-200 dark:border-gray-700 px-3.5 py-2.5 text-sm bg-white dark:bg-gray-900 dark:text-gray-100 dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-[var(--primary-color)]" />

@@ -104,6 +104,9 @@ Every booking is created, moved and closed by `lib/services/serviceLifecycle.ts`
 How it works:
 
 - **Online checkout** (`app/api/shop/serviceOrders/route.ts`): price the order, reserve the slot, then start the payment. The booking is `AWAITING_DEPOSIT` with `holdExpiresAt` until the gateway confirms. An expired hold stops blocking at once and the cron worker closes it. Money that arrives after the slot was taken puts the booking in `PENDING_APPROVAL` for a person to settle.
+- **Several services in one booking**: `items` with quantities on the checkout and `items=` on the quote. Each becomes a `ServiceBookingItem`. Work measured in days takes no diary time beyond the visit. A cleaning order's garment ticket starts from these rows (`syncJobCardsFromBooking`).
+- **Where a booking takes place** must be one of the business's `servicePlaces` (booking policies). For a dry cleaner, `CUSTOMER_LOCATION` means collection. When the business lists `serviceAreas`, the customer must choose one and `calculateOrderPricing` adds its fee.
+- **Return of clean clothes**: `lib/services/returnVisit.ts`, stored in `propertyDetails.returnVisit`. It sets the garment ticket's ready-by date and does not hold a place in the diary.
 - **Package visits** (`app/api/site/[slug]/me/packages/route.ts`) are booked through the same lifecycle. Cancelling or rejecting the booking gives the visit back (`returnPackageVisit`).
 - **Prices** for services come from `calculateOrderPricing`. A listing with `itemType: "SERVICE"` has no stock. Named packages (`pricingTiers`) apply only when chosen. `app/api/services/quote/route.ts` gives customers the same figure.
 - **Customer updates** are stored on the booking in the same transaction as the change, then sent by WhatsApp, email or SMS. They are marked sent only when a channel accepted them.

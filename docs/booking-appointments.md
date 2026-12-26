@@ -25,7 +25,20 @@ Two trades have their own theme on the same pages and engine:
 | Edit targets | `barbershop.home.*` | `drycleaning.home.*` |
 | Admin dashboard | `BarbershopDashboardClient` | `DrycleaningDashboardClient` |
 
-Each has its own header, footer, hero, service menu and `skin.ts` (shapes and type). The other sections are in `components/site/services/themeKit.tsx`, drawn with that skin. A service lasting a day or more is shown as "Ready in 2 days", and the customer picks when to hand it over.
+Every theme draws all of its own sections. `parts.tsx` in each theme folder holds its shapes, type and headings. **Do not share sections between themes**: that was tried, and the websites stopped looking like different businesses (see [the audit](booking-redesign-audit.md)). What is shared has no appearance:
+
+| Shared piece (`components/site/services/`) | What it gives |
+| --- | --- |
+| `useBookingSite` | Services, hours, team, reviews, terms. The first copy comes with the page (`storeFormData.bookingInfo`, set in `app/site/[slug]/layout.tsx`) |
+| `useQuickBook` | Day, person and live times, then on to the checkout |
+| `usePackages.ts` | Packages, counted figures, gallery photos |
+| `useInquiry` | The message form. Arrives in the business's inbox |
+| `accent.ts` | Shades of the brand colour that can be read on white and on black: `--btn`, `--ink`, `--accent`, `--accent-lg` |
+| `garmentProgress.ts` | The steps of a cleaning order |
+
+**Dry cleaning orders.** A visitor fills a basket of garments (`OrderProvider` in the theme's `parts.tsx`). It travels to the checkout as `?items=<id>:<quantity>,...`, is priced by `/api/services/quote?items=`, and is stored as `ServiceBookingItem` rows on one booking. When staff check it in, the garment ticket (`ServiceJobCard.servicePayload.garments`) starts from those rows, and its stage drives the tracking the customer sees. A service lasting a day or more is shown as "Ready in 2 days" and takes only the visit's half hour in the diary.
+
+**Collection areas and return times.** `serviceAreas` and `freeAreaFeeOver` in the booking policies hold where a business travels and what it charges. The fee is added in `calculateOrderPricing` (`serviceArea`), so the quote, order, booking and payment agree, and it is a line of its own on the booking. It applies to every theme: a barber's home visit too. The return time is `ServiceBooking.propertyDetails.returnVisit`, with its rules in `lib/services/returnVisit.ts`. It cannot be before the slowest garment is ready or on a closed day, moves with the collection, and becomes the garment ticket's ready-by date. Staff change it with `SET_RETURN`. It takes no place in the diary.
 
 Sections and text are registered in `lib/website-builder/registry/bookings.ts` and `booking-copy.ts`. Section ids (`bookings-hero` and so on) are stored in published sites: do not rename them. To add a section, add it there, to the section map of each theme's site component, and to `editable-adapters.ts`.
 
@@ -53,7 +66,7 @@ WhatsApp, POS, front desk, desktop sync  ------------------>|
 | `profile` | A signed-in customer's bookings. The only page that needs an account |
 | `payment-success`, `payment-failed` | Return from a gateway |
 | `about`, `categories`, `contact`, `helpcenter`, `returns`, `shipping`, `privacypolicy`, `termsofservice` | The business's own content |
-| `cart` | Sends visitors to the service list. Appointments have no basket |
+| `cart` | Sends visitors to the service list. A cleaning order keeps its basket in the link, not in the shop cart |
 
 Most files here re-export `service-provider/*`. `useServiceLook()` (`components/site/services/look.ts`) keeps links and style in the business's own theme. Short addresses such as `/services` or `/book` are mapped by `bookingPageFor` in `lib/services/serviceBase.ts`.
 
@@ -70,7 +83,7 @@ Most files here re-export `service-provider/*`. `useServiceLook()` (`components/
 | `/api/shop/serviceOrders` | Storefront and POS checkout |
 | `/api/services/bookings/public` | Customer with a signed link, or reference and phone |
 | `/api/site/[slug]/me/bookings` | Signed-in customer |
-| `/api/services/bookings` | Staff. PATCH `action`: `MESSAGE`, `NOTE`, `SEND_REMINDER`, `DECLINE_RESCHEDULE` |
+| `/api/services/bookings` | Staff. PATCH `action`: `MESSAGE`, `NOTE`, `SEND_REMINDER`, `DECLINE_RESCHEDULE`, `SET_RETURN` |
 | `/api/services/jobcards`, `schedules`, `policies`, `resources`, `queue`, `recurring` | Staff |
 | `/api/admin/dashboard/booking/[slug]` | Managers |
 
@@ -78,7 +91,7 @@ Most files here re-export `service-provider/*`. `useServiceLook()` (`components/
 
 | Setting | Stored in |
 | --- | --- |
-| Hours, closed days, notice, buffers, approval, deposits, automatic assignment | `Company.serviceBookingPolicies`, read only through `normalizeBookingPolicies` |
+| Hours, closed days, notice, buffers, approval, deposits, automatic assignment, where customers can be served (`servicePlaces`), areas and fees (`serviceAreas`, `freeAreaFeeOver`) | `Company.serviceBookingPolicies`, read only through `normalizeBookingPolicies` |
 | Shifts and breaks | `StaffSchedule`. Leave: `StaffLeave`, `LeaveRequest` |
 | Takes bookings, website text and photo | `StaffProfile.permissions`: `takesBookings`, `publicBio`, `publicPhoto` |
 | Services a person can do | `StaffProfile.permissions.qualifiedServiceIds` |

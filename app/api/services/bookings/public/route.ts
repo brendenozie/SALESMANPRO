@@ -21,6 +21,7 @@ import { recordBookingPayment } from "@/lib/services/bookingPayment";
 import { addBookingMessage } from "@/lib/services/bookingMessages";
 import { getBookingReview, saveBookingReview } from "@/lib/services/bookingReviews";
 import { moveBookingWithJob, stageAfterApproval, withJobBooking } from "@/lib/services/jobCardLifecycle";
+import { readReturn } from "@/lib/services/returnVisit";
 import { stageAudit } from "@/lib/services/jobCardSync";
 import { NotificationService } from "@/lib/notifications/notificationService";
 import { getStkTransactionStatus, initiateStkPush, usesStoreMpesaCredentials } from "@/lib/pos/mpesaService";
@@ -46,6 +47,7 @@ const BOOKING_INCLUDE = {
   marketplaceListing: LISTING,
   company: COMPANY,
   assignedStaff: { select: { jobTitle: true, user: { select: { name: true } } } },
+  items: { select: { marketplaceListingId: true, title: true, quantity: true, totalPrice: true }, orderBy: { createdAt: "asc" as const } },
 };
 
 async function resolveBookingAndJobCard(params: {
@@ -131,6 +133,8 @@ function serializeLookup(booking: any, jobCard: any) {
           customerName: booking.customerName,
           serviceName: booking.marketplaceListing?.name || "Service Booking",
           marketplaceListingId: booking.marketplaceListingId,
+          items: booking.items || [],
+          returnVisit: readReturn(booking.propertyDetails),
           assignedStaffId: booking.assignedStaffId,
           staffName: booking.assignedStaff?.user?.name || null,
           serviceLocationType: booking.serviceLocationType,

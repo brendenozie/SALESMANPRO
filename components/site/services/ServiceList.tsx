@@ -57,7 +57,7 @@ export default function ServiceList({ services, categories, filters, page, pages
               <option value="priceDesc">Price: high to low</option>
             </select>
           </label>
-          <button type="submit" className={`px-6 py-3 font-semibold text-white ${look.button}`} style={{ backgroundColor: primary }}>Search</button>
+          <button type="submit" className={`px-6 py-3 font-semibold text-white ${look.button}`} style={{ backgroundColor: primary, color: look.ink }}>Search</button>
         </form>
 
         {services.length === 0 ? (

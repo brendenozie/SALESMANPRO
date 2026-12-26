@@ -38,7 +38,7 @@ export default function ServiceCard({ service, currency = 'KES', primaryColor }:
           )}
         </div>
         {open ? (
-          <Link href={storeUrl(`${look.base}/checkout`, { listingId: service.id })} className={`mt-3 block py-2.5 text-center text-sm font-semibold text-white ${look.button}`} style={{ backgroundColor: primaryColor || look.primary }}>
+          <Link href={storeUrl(`${look.base}/checkout`, { listingId: service.id })} className={`mt-3 block py-2.5 text-center text-sm font-semibold text-white ${look.button}`} style={{ backgroundColor: primaryColor || look.primary, color: look.ink }}>
             Book
           </Link>
         ) : (

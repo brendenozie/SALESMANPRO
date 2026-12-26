@@ -2,6 +2,7 @@
 
 import prisma from "@/server/db/prismadb";
 import { isRestaurantCompany, normalizeOrderPolicies } from "@/lib/restaurant/orderPolicies";
+import { findServiceArea, normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
 import { splitDishOptions } from "@/lib/restaurant/dishOptions";
 
 import {
@@ -582,6 +583,7 @@ async function getCompanyShippingSettings(companyId: string) {
         category: true,
         variant: true,
         restaurantOrderPolicies: true,
+        serviceBookingPolicies: true,
       },
     });
     return company;
@@ -1059,6 +1061,14 @@ export async function calculateOrderPricing(
       request.promoCode,
       subtotalAfterItemDiscount,
     );
+  }
+
+  if (request.isServiceOrder && request.serviceArea) {
+    const policies = normalizeBookingPolicies(company?.serviceBookingPolicies);
+    const area = findServiceArea(policies, request.serviceArea);
+    if (!area) throw new PricingError("We do not come to that area. Please choose another.", "UNKNOWN_AREA", 400);
+    const spend = roundMoney(Math.max(0, subtotalAfterItemDiscount - promoDiscount));
+    shipping = policies.freeAreaFeeOver > 0 && spend >= policies.freeAreaFeeOver ? 0 : area.fee;
   }
 
   const totalDiscount = roundMoney(itemDiscount + promoDiscount);

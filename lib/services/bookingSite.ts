@@ -7,7 +7,7 @@
  */
 import prisma from "../../server/db/prismadb";
 import { takesBookings } from "./availabilityEngine";
-import { businessNow, normalizeBookingPolicies } from "./bookingPolicies";
+import { businessNow, normalizeBookingPolicies, type ServiceArea, type ServicePlace } from "./bookingPolicies";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
@@ -20,7 +20,7 @@ export interface BookingSiteInfo {
   team: { id: string; name: string; jobTitle: string; image: string | null; bio: string; serviceIds: string[] }[];
   reviews: { average: number | null; count: number; latest: { id: string; name: string; rating: number; comment: string; service: string }[] };
   stats: { completed: number; customers: number };
-  terms: { approvalNeeded: boolean; allowPayOnSite: boolean; allowCustomerCancel: boolean; allowCustomerReschedule: boolean; changeCutoffHours: number };
+  terms: { approvalNeeded: boolean; allowPayOnSite: boolean; allowCustomerCancel: boolean; allowCustomerReschedule: boolean; changeCutoffHours: number; places: ServicePlace[]; areas: ServiceArea[]; freeAreaFeeOver: number };
 }
 
 /** First name and initial only: these are shown to everyone. */
@@ -88,6 +88,9 @@ export async function getBookingSiteInfo(companyId: string): Promise<BookingSite
       allowCustomerCancel: p.allowCustomerCancel,
       allowCustomerReschedule: p.allowCustomerReschedule,
       changeCutoffHours: p.changeCutoffHours,
+      places: p.servicePlaces,
+      areas: p.serviceAreas,
+      freeAreaFeeOver: p.freeAreaFeeOver,
     },
   };
 }

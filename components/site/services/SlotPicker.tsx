@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import { CalendarDaysIcon } from '@heroicons/react/24/outline';
+import { inkOn } from './accent';
 import { formatDay, localDate, useLiveSlots } from './useServiceBooking';
 
 interface SlotPickerProps {
@@ -16,6 +17,8 @@ interface SlotPickerProps {
   allowStaff?: boolean;
   primaryColor?: string;
   refreshKey?: number;
+  /** What the day is for, such as "Collection day". */
+  dateLabel?: string;
 }
 
 /**
@@ -30,7 +33,7 @@ export default function SlotPicker(props: SlotPickerProps) {
 }
 
 function Picker({
-  companyId, serviceId, durationMinutes, date, time, staffId, onChange, allowStaff = false, primaryColor = '#4F46E5', refreshKey,
+  companyId, serviceId, durationMinutes, date, time, staffId, onChange, allowStaff = false, primaryColor = '#4F46E5', refreshKey, dateLabel = 'Date',
 }: SlotPickerProps) {
   const days = useMemo(
     () =>
@@ -47,7 +50,7 @@ function Picker({
     []
   );
   const { loading, error, closedReason, slots, staff, retry } = useLiveSlots({ companyId, serviceId, staffId, date, durationMinutes, refreshKey });
-  const selected = { backgroundColor: primaryColor, borderColor: primaryColor, color: '#fff' };
+  const selected = { backgroundColor: primaryColor, borderColor: primaryColor, color: inkOn(primaryColor) };
   const box = 'border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-800 dark:text-gray-100';
   const groups = [
     { label: 'Morning', slots: slots.filter((s) => s.startTime < '12:00') },
@@ -59,7 +62,7 @@ function Picker({
     <div className="space-y-5 text-left">
       <div>
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-          <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">Date</span>
+          <span className="text-sm font-semibold text-gray-800 dark:text-gray-200">{dateLabel}</span>
           <label className={`inline-flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm ${box}`}>
             <CalendarDaysIcon className="h-4 w-4 text-gray-400" aria-hidden />
             <span className="sr-only">Pick another date</span>

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { useStoreContext } from '@/contexts/StoreContext';
+import { garmentProgress } from '@/components/site/services/garmentProgress';
 import {
   CalendarDaysIcon,
   ClockIcon,
@@ -28,6 +29,9 @@ interface LookupResult {
     durationMinutes: number;
     customerName: string;
     serviceName: string;
+    serviceLocationType?: string;
+    returnVisit?: { method: string; date: string; startTime: string } | null;
+    items?: { marketplaceListingId?: string | null; title: string; quantity: number; totalPrice: number }[];
     marketplaceListingId?: string | null;
     assignedStaffId?: string | null;
     depositRequired: boolean;
@@ -463,13 +467,36 @@ export default function ServiceBookingTracker() {
                   <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
                     {booking.bookingReference}
                   </span>
-                  <h2 className="text-xl font-bold text-slate-900">{booking.serviceName}</h2>
+                  <h2 className="text-xl font-bold text-slate-900">{(booking.items?.length || 0) > 1 ? `${booking.items!.reduce((n, i) => n + (i.marketplaceListingId ? i.quantity : 0), 0)} items` : booking.serviceName}</h2>
                   <p className="text-sm text-slate-500">Booked for {booking.customerName}</p>
                 </div>
                 <span className="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200">
                   {plain(booking.status)}
                 </span>
               </div>
+
+              {booking.vertical === 'DRYCLEANING_LAUNDRY' && (() => {
+                const p = garmentProgress(booking, jobCard);
+                return p.closed ? null : (
+                  <ol className="flex flex-wrap gap-x-2 gap-y-3" aria-label="Order progress">
+                    {p.steps.map((s, i) => (
+                      <li key={s} aria-current={i === p.at ? 'step' : undefined} className={`flex-1 min-w-[5rem] border-t-4 pt-2 text-sm ${i <= p.at ? 'border-emerald-600' : 'border-slate-200'} ${i === p.at ? 'font-bold text-slate-900' : 'text-slate-600'}`}>{s}</li>
+                    ))}
+                  </ol>
+                );
+              })()}
+
+              {booking.returnVisit && !['CANCELLED', 'REJECTED', 'EXPIRED', 'NO_SHOW', 'COMPLETED'].includes(booking.status) && (
+                <p className="rounded-xl bg-emerald-50 p-4 text-sm text-emerald-950">{booking.returnVisit.method === 'DELIVER' ? 'We bring your clothes back on' : 'Pick up your clothes on'} <strong>{new Date(`${booking.returnVisit.date}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}, {booking.returnVisit.startTime}</strong>. To change this, send us a message below.</p>
+              )}
+
+              {(booking.items?.length || 0) > 0 && (
+                <ul className="divide-y divide-slate-100 rounded-xl border border-slate-200 px-4 text-sm text-slate-900">
+                  {booking.items!.map((item, i) => (
+                    <li key={i} className="flex justify-between gap-4 py-2.5"><span>{item.quantity} x {item.title}</span><span className="font-semibold">KES {item.totalPrice.toLocaleString()}</span></li>
+                  ))}
+                </ul>
+              )}
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 bg-slate-50 rounded-xl p-4">
                 <div className="flex items-center gap-2.5">

@@ -119,17 +119,19 @@ export const SERVICES_SECTIONS: AuthenticSectionDefinition[] = [
 ];
 
 /**
- * Barbershop and Dry Cleaning are the same booking site in their own words and looks. Each keeps the
- * section ids it was first published with. The words of a section are the ones under its key in the copy.
+ * Barbershop and Dry Cleaning each have their own sections, in their own order and look, over the shared
+ * booking engine. They keep the section ids they were first published with. The words of a section are the
+ * ones under its key in the copy.
  */
 const tradeSections = (
   copy: typeof BARBER_COPY | typeof DRY_COPY,
-  rows: [keyof typeof BARBER_COPY, string, string][]
+  rows: [keyof typeof DRY_COPY, string, string][]
 ): AuthenticSectionDefinition[] => {
-  const kinds: Record<keyof typeof BARBER_COPY, Pick<AuthenticSectionDefinition, "component" | "type" | "category" | "dataSource">> = {
+  const kinds: Record<keyof typeof DRY_COPY, Pick<AuthenticSectionDefinition, "component" | "type" | "category" | "dataSource">> = {
     hero: { component: "Hero", type: "hero", category: "hero" },
     features: { component: "FeaturesSection", type: "featuresBadges", category: "content" },
     services: { component: "MassageFeatures", type: "productGrid", category: "commerce", dataSource: { type: "products" } },
+    tracking: { component: "OrderTrackingSection", type: "custom", category: "conversion" },
     team: { component: "BookingTeamSection", type: "imageWithText", category: "content" },
     pricing: { component: "PricingAndStatsSection", type: "productGrid", category: "commerce" },
     gallery: { component: "StyleGallerySection", type: "imageWithText", category: "media" },
@@ -141,7 +143,7 @@ const tradeSections = (
   };
   return rows.map(([key, id, name]) => {
     // The about button is edited on the page itself.
-    const { buttonText, ...text } = copy[key] as Record<string, string>;
+    const { buttonText, ...text } = (copy as Record<string, any>)[key] as Record<string, string>;
     const defaultContent = buttonText && key !== "benefits" ? { ...text, buttonText } : text;
     return { id, name, ...kinds[key], editableProps: [...Object.keys(defaultContent), ...(key === "benefits" ? ["description"] : []), "badge"], defaultContent };
   });
@@ -149,30 +151,31 @@ const tradeSections = (
 
 export const BARBERSHOP_BOOKINGS_SECTIONS = tradeSections(BARBER_COPY, [
   ["hero", "barbershop-hero", "Shop Front & Booking Panel"],
-  ["services", "massage-features", "Price Board"],
-  ["features", "barbershop-features", "How It Works"],
+  ["services", "massage-features", "Service Menu"],
   ["team", "barbershop-team", "Barbers"],
-  ["gallery", "style-gallery", "Cuts & Styles Gallery"],
-  ["pricing", "pricing-stats", "Packages & Figures"],
+  ["gallery", "style-gallery", "Portfolio"],
+  ["pricing", "pricing-stats", "Scoreboard & Packages"],
+  ["features", "barbershop-features", "Why Choose Us"],
   ["benefits", "barbershop-benefits", "About the Shop"],
   ["testimonials", "barbershop-testimonials", "Client Reviews"],
+  ["visit", "barbershop-visit", "Hours & Map"],
   ["faqs", "barbershop-faqs", "Questions"],
-  ["visit", "barbershop-visit", "Hours, Map & Contact"],
-  ["cta", "barbershop-cta", "Book Now Banner"],
+  ["cta", "barbershop-cta", "Message the Shop"],
 ]);
 
 export const DRYCLEANING_BOOKINGS_SECTIONS = tradeSections(DRY_COPY, [
-  ["hero", "drycleaning-hero", "Hero & Scheduling Panel"],
+  ["hero", "drycleaning-hero", "Hero & Order Card"],
+  ["services", "drycleaning-services", "Garment Price List"],
   ["features", "drycleaning-features", "How It Works"],
-  ["services", "drycleaning-services", "Garment Care Services"],
-  ["pricing", "drycleaning-pricing", "Bundles & Figures"],
+  ["tracking", "drycleaning-tracking", "Order Tracking"],
+  ["pricing", "drycleaning-pricing", "Figures & Bundles"],
   ["gallery", "drycleaning-gallery", "Finished Work Gallery"],
   ["benefits", "drycleaning-benefits", "About the Business"],
   ["testimonials", "drycleaning-testimonials", "Customer Reviews"],
   ["team", "drycleaning-team", "Team"],
+  ["cta", "drycleaning-cta", "Message Form"],
   ["faqs", "drycleaning-faqs", "Questions"],
-  ["visit", "drycleaning-visit", "Hours, Map & Contact"],
-  ["cta", "drycleaning-cta", "Book Now Banner"],
+  ["visit", "drycleaning-visit", "Hours & Map"],
 ]);
 
 /**
@@ -201,8 +204,8 @@ const bookingSections = (
 
 export const BOOKINGS_APPOINTMENTS_SECTIONS = bookingSections(
   HUB_COPY,
-  { hero: "Hero & Booking Ticket", features: "Why Book With Us", services: "Bookable Services", team: "Team", pricing: "Figures & Packages", benefits: "About the Business", testimonials: "Client Reviews", faqs: "Questions", visit: "Hours, Map & Contact", cta: "Book Now Banner" },
-  ["hero", "features", "services", "team", "pricing", "benefits", "testimonials", "faqs", "visit", "cta"]
+  { hero: "Hero & Booking Ticket", features: "How Booking Works", services: "Service Finder", team: "Team", pricing: "Figures & Packages", benefits: "About the Business", testimonials: "Client Reviews", faqs: "Questions", visit: "Hours & Map", cta: "Message Form" },
+  ["hero", "services", "team", "features", "pricing", "benefits", "testimonials", "faqs", "visit", "cta"]
 );
 
 export const SALON_BOOKINGS_SECTIONS = bookingSections(

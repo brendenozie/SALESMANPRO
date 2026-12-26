@@ -120,6 +120,8 @@ export interface CreateOrderInput {
   fulfillmentResponsibility?: "STORE_MANAGED" | "GHUBA_MANAGED" | string | null;
   /** Restaurants: the delivery area the customer chose. */
   deliveryZone?: string | null;
+  /** Services at the customer's address: one of the business's areas. */
+  serviceArea?: string | null;
   /** Set for orders customers place themselves: a restaurant's opening, minimum and delivery rules apply. */
   isCustomerCheckout?: boolean;
 }
@@ -352,6 +354,7 @@ export async function createOrder(
     shippingMethod: input.shippingMethod ?? undefined,
     serviceMode: input.serviceMode ?? undefined,
     deliveryZone: input.deliveryZone ?? undefined,
+    serviceArea: input.serviceArea ?? undefined,
     isMarketplace: isMarketplaceOrder,
     isServiceOrder: input.orderType === "SERVICE",
   });

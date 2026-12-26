@@ -3,6 +3,8 @@
  *
  * Public price and booking terms for one service. Uses the same pricing engine as the checkout, so the
  * price a customer sees is the price they are charged.
+ *
+ * `items=<id>:<quantity>,...` prices a basket, for example the garments in a dry cleaning order.
  */
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/server/db/prismadb";
@@ -10,6 +12,7 @@ import { withApiHandler } from "@/lib/hooks/withApiHandler";
 import { calculateOrderPricing, getServiceAddons, PricingError, serviceListPrice } from "@/lib/pricing";
 import { parseDurationStringToMinutes } from "@/lib/services/availabilityEngine";
 import { normalizeBookingPolicies } from "@/lib/services/bookingPolicies";
+import { daysToReady } from "@/lib/services/returnVisit";
 import { isHiddenListing } from "@/lib/marketplace/hiddenListings";
 
 const isId = (v: string | null): v is string => Boolean(v && /^[0-9a-fA-F]{24}$/.test(v));
@@ -18,7 +21,14 @@ export const GET = withApiHandler(
   async (req: NextRequest) => {
     const { searchParams } = new URL(req.url);
     const companyId = searchParams.get("companyId");
-    const serviceId = searchParams.get("serviceId");
+    const basket = [
+      ...(searchParams.get("items") || "").split(",").filter(Boolean).reduce((all, part) => {
+        const [id, n] = part.split(":");
+        return all.set(id, Math.min(99, (all.get(id) || 0) + Math.max(1, Math.floor(Number(n)) || 1)));
+      }, new Map<string, number>()),
+    ].slice(0, 30);
+    if (basket.some(([id]) => !isId(id))) return NextResponse.json({ success: false, error: "Unknown service." }, { status: 400 });
+    const serviceId = basket[0]?.[0] || searchParams.get("serviceId");
     if (!isId(companyId) || !isId(serviceId)) {
       return NextResponse.json({ success: false, error: "Unknown service." }, { status: 400 });
     }
@@ -44,13 +54,27 @@ export const GET = withApiHandler(
       .map((part) => ({ addonId: part.split(":")[0], quantity: Number(part.split(":")[1]) || 1 }));
     const promoCode = searchParams.get("promoCode")?.trim() || undefined;
     try {
+      const others = basket.length
+        ? await prisma.marketplaceListings.findMany({
+            where: { id: { in: basket.map(([id]) => id) }, companyId },
+            select: { id: true, name: true, status: true, duration: true, isAvailable: true, sellingPrice: true, finalPrice: true, startDealDate: true, endDealDate: true, images: true },
+          })
+        : [];
+      const lines = basket.map(([id, quantity]) => ({ row: others.find((l) => l.id === id), quantity }));
+      const gone = lines.find((l) => !l.row || isHiddenListing(l.row) || l.row.isAvailable === false);
+      if (gone) return NextResponse.json({ success: false, error: `${gone.row?.name || "One of these services"} is not offered right now. Please remove it.` }, { status: 409 });
+      // The slowest item decides when a basket is ready.
+      const slowest = lines.map((l) => ({ text: l.row!.duration, minutes: parseDurationStringToMinutes(l.row!.duration) || 0 })).sort((a, b) => b.minutes - a.minutes)[0];
       const [price, extras] = await Promise.all([
         calculateOrderPricing({
           companyId,
           isServiceOrder: true,
+          serviceArea: searchParams.get("area")?.trim() || undefined,
           promoCode,
           // The placeholder date marks this as an appointment for services saved without a type.
-          items: [{ marketplaceListingId: serviceId, quantity: 1, date: "quote", tierId, selectedAddons }],
+          items: basket.length
+            ? basket.map(([id, quantity], i) => ({ marketplaceListingId: id, quantity, date: "quote", ...(i ? {} : { selectedAddons }) }))
+            : [{ marketplaceListingId: serviceId, quantity: 1, date: "quote", tierId, selectedAddons }],
         }),
         getServiceAddons(companyId, serviceId, selectedAddons),
       ]);
@@ -68,10 +92,16 @@ export const GET = withApiHandler(
           subtotal: price.subtotal,
           discount: price.totalDiscount,
           tax: price.tax,
+          areaFee: price.shipping,
           total: price.total,
+          // The slowest item, in whole days: a return cannot be sooner.
+          daysToReady: daysToReady(slowest?.minutes ?? base),
           promoApplied: Boolean(promoCode) && price.totalDiscount > 0,
-          durationMinutes: (base < 24 * 60 ? base : 30) + extras.minutes,
-          turnaround: base >= 24 * 60 ? listing.duration : null,
+          // Work measured in days happens after the visit, so only the visit itself is in the diary.
+          durationMinutes:
+            Math.max(base < 24 * 60 ? base : 30, lines.reduce((sum, l) => { const m = parseDurationStringToMinutes(l.row!.duration) || 0; return sum + (m < 24 * 60 ? m * l.quantity : 0); }, 0)) + extras.minutes,
+          turnaround: slowest ? (slowest.minutes >= 24 * 60 ? slowest.text : null) : base >= 24 * 60 ? listing.duration : null,
+          items: lines.map((l) => ({ id: l.row!.id, name: l.row!.name, quantity: l.quantity, price: serviceListPrice(l.row!) })),
           packages: ((listing.pricingTiers as any[]) || [])
             .filter((t) => t?.name && Number.isFinite(Number(t.price)))
             .map((t) => ({ id: String(t.id || t.name), name: String(t.name), price: Number(t.price), description: t.description || "", features: Array.isArray(t.features) ? t.features.filter(Boolean) : [] })),
@@ -86,6 +116,9 @@ export const GET = withApiHandler(
             allowCustomerReschedule: policies.allowCustomerReschedule,
             allowCustomerCancel: policies.allowCustomerCancel,
             changeCutoffHours: policies.changeCutoffHours,
+            places: policies.servicePlaces,
+            areas: policies.serviceAreas,
+            freeAreaFeeOver: policies.freeAreaFeeOver,
           },
         },
       });

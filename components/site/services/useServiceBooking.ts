@@ -20,6 +20,9 @@ export interface ServiceQuote {
   price: number;
   subtotal: number;
   discount: number;
+  /** What the business charges to come to the chosen area. Part of the total. */
+  areaFee: number;
+  daysToReady: number;
   tax: number;
   total: number;
   promoApplied: boolean;
@@ -29,6 +32,8 @@ export interface ServiceQuote {
   addons: { id: string; name: string; description?: string | null; price: number; durationMinutes: number }[];
   deliveryMethod: string | null;
   requiredClientInfo: string[];
+  /** The basket, when several services were priced together. */
+  items: { id: string; name: string; quantity: number; price: number }[];
   terms: {
     allowPayOnSite: boolean;
     approvalNeeded: boolean;
@@ -37,6 +42,9 @@ export interface ServiceQuote {
     allowCustomerReschedule: boolean;
     allowCustomerCancel: boolean;
     changeCutoffHours: number;
+    places: ('ON_SITE' | 'CUSTOMER_LOCATION' | 'REMOTE')[];
+    areas: { name: string; fee: number }[];
+    freeAreaFeeOver: number;
   };
 }
 
@@ -128,8 +136,11 @@ export function useServiceQuote(input: {
   tierId?: string;
   addons?: string[];
   promoCode?: string;
+  /** `id:quantity,...` */
+  items?: string;
+  area?: string;
 }) {
-  const { companyId, serviceId, tierId, promoCode } = input;
+  const { companyId, serviceId, tierId, promoCode, items, area } = input;
   const addons = (input.addons || []).join(',');
   const [state, setState] = useState<{ loading: boolean; error: string; quote: ServiceQuote | null }>({ loading: true, error: '', quote: null });
 
@@ -141,6 +152,8 @@ export function useServiceQuote(input: {
     if (tierId) params.set('tierId', tierId);
     if (addons) params.set('addons', addons);
     if (promoCode) params.set('promoCode', promoCode);
+    if (items) params.set('items', items);
+    if (area) params.set('area', area);
     fetch(`/api/services/quote?${params}`, { signal: abort.signal })
       .then(async (res) => {
         const body = await res.json().catch(() => null);
@@ -151,10 +164,15 @@ export function useServiceQuote(input: {
         if (!abort.signal.aborted) setState((s) => ({ ...s, loading: false, error: err?.message || 'We could not load this service.' }));
       });
     return () => abort.abort();
-  }, [companyId, serviceId, tierId, addons, promoCode]);
+  }, [companyId, serviceId, tierId, addons, promoCode, items, area]);
 
   return state;
 }
+
+/** A basket in a link: `id:quantity,id:quantity`. */
+export const readBasket = (text?: string | null): Record<string, number> =>
+  Object.fromEntries((text || '').split(',').map((p) => p.split(':')).filter(([id]) => /^[0-9a-f]{24}$/i.test(id)).map(([id, n]) => [id, Math.min(99, Math.max(1, Math.floor(Number(n)) || 1))]));
+export const writeBasket = (basket: Record<string, number>) => Object.entries(basket).filter(([, n]) => n > 0).map(([id, n]) => `${id}:${n}`).join(',');
 
 /** One key per booking attempt, so sending it again finds the first booking instead of making another. */
 export const newAttemptKey = () =>

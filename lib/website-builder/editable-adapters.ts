@@ -174,6 +174,7 @@ export function getEditableComponent(componentKey: string): EditableComponentDef
     "drycleaning-benefits": "BenefitsSection",
     "massagefeatures": "MassageFeatures",
     "drycleaning-services": "MassageFeatures",
+    "drycleaning-tracking": "OrderTrackingSection",
     "bookings-hero": "HeroSection",
     "bookings-features": "FeaturesSection",
     "bookings-massage-features": "MassageFeatures",
@@ -2167,6 +2168,20 @@ registerEditableComponent({
   properties: {
     title: { key: "title", label: "Section Title", type: "text", group: "content", defaultValue: "Meet the Team" },
     description: { key: "description", label: "Section Text", type: "textarea", group: "content", defaultValue: "Book the person you prefer, or let us find whoever is free." },
+  },
+});
+
+registerEditableComponent({
+  componentKey: "OrderTrackingSection",
+  label: "Order Tracking",
+  category: "content",
+  description: "Customers look up a cleaning order with its reference and their phone number. Steps come from the garment ticket.",
+  status: "FULLY_EDITABLE",
+  capabilities: ["content"],
+  properties: {
+    title: { key: "title", label: "Section Title", type: "text", group: "content", defaultValue: "Where Are My Clothes?" },
+    description: { key: "description", label: "Section Text", type: "textarea", group: "content", defaultValue: "Enter your order reference and phone number to see how far your order is." },
+    badge: { key: "badge", label: "Small Heading", type: "text", group: "content", defaultValue: "" },
   },
 });
 

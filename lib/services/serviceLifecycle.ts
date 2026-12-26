@@ -22,6 +22,7 @@ import {
   type DayContext,
 } from "./availabilityEngine";
 import { normalizeBookingPolicies } from "./bookingPolicies";
+import { readReturn, shiftReturn } from "./returnVisit";
 import { withBookingDays } from "./dayGuard";
 import { syncJobCardsFromBooking } from "./jobCardSync";
 import { returnPackageVisit } from "../packages/packageFulfilment";
@@ -402,7 +403,7 @@ export async function createAuthoritativeServiceBooking(input: CreateBookingInpu
                   title: it.title,
                   quantity: qty(it),
                   unitPrice: Number(it.unitPrice || 0),
-                  durationMinutes: Number(it.durationMinutes || 30),
+                  durationMinutes: Number(it.durationMinutes ?? 30),
                   totalPrice: round2(qty(it) * Number(it.unitPrice || 0)),
                 })),
               },
@@ -549,6 +550,15 @@ export async function applyTransition(tx: any, params: TransitionInput & { skipJ
   if (existing.status === "RESCHEDULE_REQUESTED" && toStatus !== "RESCHEDULE_REQUESTED") {
     const { previousSlot: _settled, ...rest } = (existing.propertyDetails as any) || {};
     data.propertyDetails = rest;
+  }
+
+  const back = moved && targetDate !== existingDate ? readReturn(existing.propertyDetails) : null;
+  if (back) {
+    const owner = await tx.company.findUnique({ where: { id: companyId }, select: { serviceBookingPolicies: true } });
+    data.propertyDetails = {
+      ...(data.propertyDetails || (existing.propertyDetails as any)),
+      returnVisit: shiftReturn(back, existingDate, targetDate, normalizeBookingPolicies(owner?.serviceBookingPolicies)),
+    };
   }
 
   const event: BookingEvent | null =

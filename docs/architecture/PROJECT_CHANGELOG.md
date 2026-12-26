@@ -4,6 +4,14 @@ Changes that alter how the system fits together, newest first. Not a release cha
 
 Format: **Change** → architectural impact. Affected docs.
 
+## 2026-12-26
+
+- **Each booking theme draws its own sections again** → the hub, barbershop and dry cleaning websites have their original designs back, on live data. `themeKit.tsx` is gone; only logic is shared. `docs/booking-appointments.md`, `docs/booking-redesign-audit.md`.
+- **A service booking can hold several services with quantities** → `/api/services/quote?items=`, `ServiceBookingItem` rows from the website checkout, and garment tickets filled from them. No schema change. BUSINESS_LOGIC.
+- **Businesses say where they serve customers** → `servicePlaces` in `Company.serviceBookingPolicies`, set under Booking Policies, shown on the website and checked by `/api/shop/serviceOrders`. All places stay on until changed. BUSINESS_LOGIC.
+- **Areas and fees for services at the customer's address** → `serviceAreas` in the booking policies, priced by `calculateOrderPricing`. BUSINESS_LOGIC.
+- **Cleaning orders have an agreed return time** → `lib/services/returnVisit.ts`; it sets the garment ticket's ready-by date. BUSINESS_LOGIC.
+
 ## 2026-12-25
 
 - **School records have one set of access rules** → `lib/school/portalAccess.ts` and `teacherApi.ts`. Every `/api/student`, `/api/parent` and `/api/teacher` route decides from the signed-in person, not from the ids sent. BUSINESS_LOGIC, AUTH, ADR-043. `npm run test:school`. Report: `docs/school-management-certification.md`.
@@ -28,7 +36,7 @@ Format: **Change** → architectural impact. Affected docs.
 - **Drivers have a real working screen** → `components/admin/StoreDriverDashboard.tsx`, also shown at `/deliveries` to staff who see only their own records. The simulated position and placeholder signature are gone. ROUTES.
 - **The logistics website shows only the business's own content** → services and zones from `/api/site/[slug]/logistics-info`; the product grid, basket and categories lead to the services page. ROUTES.
 
-- **Barbershop and Dry Cleaning use the booking engine too** → their home pages share `components/site/services/themeKit.tsx`, drawn with each theme's `skin.ts`. In `ThemeSectionContainer`, a saved `sec-<id>` now matches the section with exactly that id first. Reference: `docs/booking-appointments.md`.
+- **Barbershop and Dry Cleaning use the booking engine too** → their home pages share a shared set of sections (removed on 2026-12-26), drawn with each theme's a style file per theme. In `ThemeSectionContainer`, a saved `sec-<id>` now matches the section with exactly that id first. Reference: `docs/booking-appointments.md`.
 
 ## 2026-12-24
 
