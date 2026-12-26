@@ -1,6 +1,7 @@
 import { buildTenantCacheKey, cacheGet, cacheSet } from "@/lib/cache";
 import { formatResponse } from "@/lib/formatResponse";
 import prisma from "@/server/db/prismadb";
+import { badgeNames } from "@/lib/school/badges";
 import { scoreToCbcRating } from "@/lib/school/cbcEngine";
 import { NextRequest, NextResponse } from "next/server";
 import { withApiHandler } from "@/lib/hooks/withApiHandler";
@@ -381,7 +382,7 @@ export const GET = withApiHandler(
       const mem: any = companionMemory?.metadata || {};
       const xp = typeof mem.xp === "number" ? mem.xp : 0;
       const level = typeof mem.level === "number" ? mem.level : Math.max(1, Math.floor(xp / 100) + 1);
-      const badges: string[] = Array.isArray(mem.badges) ? mem.badges : [];
+      const badges = badgeNames(mem.badges);
 
       const responseData = {
         studentId: student.id,

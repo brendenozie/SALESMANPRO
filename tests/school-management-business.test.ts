@@ -31,11 +31,14 @@ require(cacheModule);
 require.cache[cacheModule]!.exports = { unstable_cache: (fn: any) => fn, revalidateTag: () => {}, revalidatePath: () => {} };
 
 import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 (globalThis as any).React = React;
 import prisma from "../server/db/prismadb";
 import { NotificationService } from "../lib/notifications/notificationService";
 import { processMpesaC2bCallback } from "../lib/whatsapp/payments/mpesaCallbackHandler";
 import { getParentPortalData, getStudentPortalData } from "../lib/school/portalData";
+import { getStudentDashboardData } from "../lib/multi-vertical-dashboard-service";
+import StudentDashboard from "../components/admin/StudentDashboard";
 import { getSchoolReports } from "../lib/school/schoolReports";
 import { getSchoolDashboardStats, generateReportCard } from "../lib/school/schoolService";
 import { getTeacherHomework, getTeacherPupils, getTeachingMaterials } from "../lib/school/teacherPages";
@@ -128,7 +131,7 @@ async function prepareDatabase() {
   const have = new Set(((await prisma.$runCommandRaw({ listCollections: 1, nameOnly: true, cursor: { batchSize: 1000 } })) as any).cursor.firstBatch.map((c: any) => c.name));
   const need = ["User", "Company", "Role", "StaffProfile", "Student", "Parent", "Educator", "HeadTeacher", "AcademicYear", "Term", "AcademicLevel", "Classroom", "StudentAcademicLevel", "Course", "Module", "Lesson", "CourseEnrollment", "CourseMaterial",
     "CourseEducatorAssignment", "EducatorAcademicLevelAssignment", "CourseAssignment", "CourseAssignmentQuestion", "AssignmentSubmission", "Exam", "ExamQuestion", "ExamSubmission", "Grade", "GradeAmendment", "ReportCardSnapshot", "AttendanceRecord",
-    "FeeItem", "StudentFeeRecord", "SchoolFeePaymentLink", "Announcement", "Event", "Conversation", "ConversationParticipant", "Message", "Inquiry", "Payment", "AuditLog"];
+    "FeeItem", "StudentFeeRecord", "SchoolFeePaymentLink", "Announcement", "Event", "Conversation", "ConversationParticipant", "Message", "Inquiry", "Payment", "AuditLog", "AIAgentMemory"];
   for (const name of need) if (!have.has(name)) await prisma.$runCommandRaw({ create: name });
 }
 
@@ -424,6 +427,19 @@ async function main() {
     refused(await call(studentsApi.GET, "GET", { who: s.amy, query: { companyId: s.id } }));
     refused(await call(studentApi.PATCH, "PATCH", { who: s.amy, params: { id: s.amy.id }, body: { companyId: s.id, firstName: "Z" } }));
     for (const who of [s.amy, s.mum]) refused(await call(zipApi.GET, "GET", { who, query: { companyId: s.id, classroomId: s.red.id, termId: s.term.id } }));
+  });
+  await check("F5 a pupil with badges from the study coach can open their dashboard", async () => {
+    const s = await school();
+    const quiz = { action: "COMPLETE_ASSESSMENT", studentId: s.amy.id, assessmentType: "LESSON_TOPIC_QUIZ", courseId: s.maths.id, subject: "Maths", topic: "Counting", questions: [{ questionText: "1+1?", options: ["2", "3"], correctAnswer: "2", points: 5 }], studentAnswers: { "0": "2" } };
+    const done = await call(studentAiApi.POST, "POST", { who: s.amy, params: { slug: s.slug }, body: quiz });
+    assert.equal(done.status, 200, JSON.stringify(done.json));
+    const saved: any = (await prisma.aIAgentMemory.findFirstOrThrow({ where: { key: `student_companion_profile:${s.amy.id}` } })).metadata;
+    assert.ok(saved.badges.length > 0 && saved.badges.every((b: any) => b.name && b.earnedAt), "the coach saves badges as records");
+    const data: any = await getStudentDashboardData(s.id, s.amy.user);
+    const draw = (d: any) => renderToStaticMarkup(React.createElement(StudentDashboard as any, { ...d, adminSlug: s.slug, companyId: s.id, currentUserId: s.amy.user }));
+    assert.throws(() => draw({ ...data, learningAchievements: { ...data.learningAchievements, badges: saved.badges } }), /Objects are not valid as a React child/, "the crash this guards against");
+    assert.deepEqual(data.learningAchievements.badges, saved.badges.map((b: any) => b.name));
+    assert.ok(draw(data).includes(saved.badges[0].name));
   });
   await check("F3 a teacher reaches their own class, subject and materials; one without classes reaches none", async () => {
     const s = await school();
