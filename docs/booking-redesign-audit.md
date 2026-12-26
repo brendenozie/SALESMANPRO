@@ -79,7 +79,7 @@ Invented content removed for good: "150.7K rituals", "4.9 from 2,400+ garments",
 11. **Where:** `DrycleaningBookingsLayout/`: `parts.tsx` (`OrderProvider`), `HeroSection` (order card), `MessagesSection` (price list), `OrderTrackingSection`. Backend: `/api/services/quote`, `/api/shop/serviceOrders`, `lib/services/jobCardSync.ts`. Models: `ServiceBooking`, `ServiceBookingItem`, `ServiceJobCard`. No schema change.
 12. **Remaining:** the agreed return time does not hold a place in the diary, so several returns can fall in the same hour.
 
-Added after the first version of this report: collection areas with fees (Settings, Booking Policies), and a return time the customer chooses at checkout. Both are covered by tests G4 and G5. They have not been clicked through in a browser yet.
+Added after the first version of this report: collection areas with fees (Settings, Booking Policies), and a return time the customer chooses at checkout. Both are covered by tests G4 and G5. Both were then clicked through in a browser on a production build.
 
 ---
 
@@ -104,6 +104,12 @@ On a local server with a disposable database and three made-up businesses. A rea
 | Collection switched off in the settings | The website changes to drop-off, and the server refuses collection |
 | Closed day, full day and a failed lookup in each booking card | A clear message, and "Try again" brings the times back (seen on Barbershop and Dry cleaning) |
 | Tampered prices, another business's service in the basket, ten people for two places | Covered by `npm run test:bookings`: 22 of 22 |
+| Settings screen: areas Kilimani 200 and Karen 450, free from 5,000, online visits off | Saved, and the checkout follows it |
+| Dry cleaning: 2 suits, collection in Kilimani, chosen return time (phone) | KES 1,800 + 200 = 2,000. Refused until an area is chosen. The owner sees address, area and return time |
+| Owner changes the return time | Saved and shown on the order |
+| Message form on each site | A bad email address is stopped. The dry cleaning message was seen in the owner's inbox |
+| A package on each site | Shown with its price, and opens its own page |
+| Builder on each site: change the headline and a section title, publish | The live site shows the new text |
 | Phone (390), tablet (820), desktop (1360), light and dark | No sideways scroll. One hydration warning found and fixed (barber date field). One was seen once on the Booking home page and did not come back in eight more loads |
 
 | Requirement | Booking | Barbershop | Dry cleaning | Based on |
@@ -112,11 +118,15 @@ On a local server with a disposable database and three made-up businesses. A rea
 | Navigation | 5 | 5 | 5 | Every link leads to a page (test F1) |
 | Hero and main action | 5 | 5 | 5 | The booking card is in the first screen on desktop. On a phone its button is |
 | Service presentation | 5 | 5 | 5 | Real prices, lengths, categories |
-| Customer journey | 5 | 5 | 4 | The new area and return steps are tested on the server, not yet in a browser |
+| Customer journey | 5 | 5 | 5 | Journeys above |
 | Phone | 5 | 4 | 4 | Works well. Pages are long when every section is on |
 | Admin and backend | 5 | 5 | 5 | Tests and journeys above |
 | Booking and orders | 5 | 5 | 5 | Tests and journeys above |
 | Loading and errors | 5 | 5 | 5 | Skeletons, retry, full day, closed day, refused fields |
 | Production readiness | 4 | 4 | 4 | See below |
 
-**Not tested, so not claimed:** paying through a live gateway, delivery of real WhatsApp, SMS or email messages, sending the message forms, packages with real data, the new settings screen, loading speed on a real network, editing by hand in the builder (covered by tests only), and the desktop and mobile apps. The production build compiles without errors, but it was stopped while generating pages (3 of 966 in an hour, on a busy machine with blank settings), so a finished build has not been run.
+**Not tested, so not claimed:** paying through a live gateway, delivery of real WhatsApp, SMS or email messages, loading speed on a real network, and the desktop and mobile apps.
+
+**Production build:** the code compiles and the compiled site was used for the checks above. The build command has not been seen to finish: it stopped moving while generating pages (3 of 966 in an hour, on a busy machine with blank settings). The cause is not known.
+
+**Two late fixes** came from these checks and have not been seen in a browser: the "Choose your area" message now clears once an area is chosen, and the owner's list now shows the quantity when an order has one kind of item ("2 x Two-piece Suit").

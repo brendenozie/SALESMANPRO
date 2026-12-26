@@ -100,7 +100,7 @@ async function business(theme: keyof typeof THEMES, policies: any = {}) {
   const co = id();
   const owner = await person("ADMIN", co, "Owner");
   await prisma.$runCommandRaw({ insert: "Company", documents: [{ _id: { $oid: co }, name: "Amani", slug: `s${co}`, ...kind, contactEmail: "a@example.com", userId: { $oid: owner.user }, serviceBookingPolicies: { minNoticeMinutes: 0, ...policies } }] });
-  await prisma.website.create({ data: { companyId: co, templateKey: website } as any }).catch(() => {});
+  await prisma.website.create({ data: { companyId: co, name: "Amani", templateKey: website, theme: {}, navigation: {} } });
   const listing = await prisma.marketplaceListings.create({ data: { companyId: co, name: "Facial", itemType: "SERVICE", subCategory: {}, sellingPrice: 3000, finalPrice: 3000, quantity: 0, duration: "60 mins", status: "ACTIVE" } as any });
   return { id: co, slug: `s${co}`, owner, listing: listing.id, one: await staffMember(co, "Zawadi"), two: await staffMember(co, "Neema") };
 }

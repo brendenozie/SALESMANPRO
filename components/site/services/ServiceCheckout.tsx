@@ -214,7 +214,7 @@ export default function ServiceCheckout({ paymentMethods = [] }: { paymentMethod
   const areaChoice = place === 'CUSTOMER_LOCATION' && areas.length > 0 && (
     <label className="block">
       <span className="mb-1.5 block text-sm font-semibold">{garments ? 'Your area (collection and return)' : 'Your area'}</span>
-      <select value={area} onChange={(e) => setArea(e.target.value)} aria-invalid={Boolean(errors.area)} className={field}>
+      <select value={area} onChange={(e) => { setArea(e.target.value); setErrors((x) => ({ ...x, area: '' })); }} aria-invalid={Boolean(errors.area)} className={field}>
         <option value="">Choose your area</option>
         {areas.map((a) => <option key={a.name} value={a.name}>{a.name}, {a.fee ? money(a.fee) : 'free'}</option>)}
       </select>

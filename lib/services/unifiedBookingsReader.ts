@@ -168,7 +168,7 @@ export async function fetchUnifiedBookingsForCompany(
       customerEmail: b.customerEmail || "",
       consumerId: b.consumerId || null,
       // A basket is named by everything in it, so staff see what to expect.
-      serviceName: b.items?.length > 1 ? b.items.map((i: any) => `${i.quantity > 1 ? `${i.quantity} x ` : ""}${i.title}`).join(", ") : b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
+      serviceName: b.items?.length > 1 || b.items?.[0]?.quantity > 1 ? b.items.map((i: any) => `${i.quantity > 1 ? `${i.quantity} x ` : ""}${i.title}`).join(", ") : b.marketplaceListing?.name || b.notes || b.vertical || "Service Booking",
       vertical: b.vertical || "GENERAL_SERVICE",
       pricingModel: b.pricingModel || "FIXED",
       customerPackageId: b.customerPackageId || null,
